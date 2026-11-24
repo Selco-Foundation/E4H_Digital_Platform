@@ -9,10 +9,10 @@ import ForgotPassword from "./ForgotPassword";
 import EmployeeLogin from "./Login";
 import UserProfile from "../citizen/Home/UserProfile";
 import ErrorComponent from "../../components/ErrorComponent";
-import { PrivateRoute } from "@selco/digit-ui-react-components";
+import { PrivateRoute, Loader } from "@selco/digit-ui-react-components";
 import { useSelector } from "react-redux";
 import TermsPrivacyPolicy from "./TermsPrivacyPolicy";
-import { getPasswordChangeRedirect } from "../../utilities/passwordChangeRequired";
+import { usePasswordChangeCheck } from "../../utilities/passwordChangeRequired";
 
 const userScreensExempted = ["user/profile", "user/error"];
 
@@ -59,7 +59,9 @@ const EmployeeApp = ({
   // MH2-10: while the backend says this user must change their password, every employee route
   // except the change screen (and login) redirects to it. Gating the route - not hiding the
   // navigation - means a typed URL, Back or a refresh cannot get around it.
-  const passwordChangeRedirect = getPasswordChangeRedirect(location.pathname);
+  // The flag needs one user search after login; a loader shows until it answers.
+  const { checking: isCheckingPasswordChange, redirect: passwordChangeRedirect } = usePasswordChangeCheck(location.pathname);
+  if (isCheckingPasswordChange) return <Loader />;
   if (passwordChangeRedirect) return <Redirect to={passwordChangeRedirect} />;
 
   return (

@@ -24,6 +24,9 @@ import { Request } from "@egovernments/digit-ui-libraries";
 // Same value as Urls.ChangePassword1 in @egovernments/digit-ui-libraries.
 const UPDATE_PASSWORD_URL = "/user/password/_update";
 
+// Same value as Urls.UserSearch in @egovernments/digit-ui-libraries.
+const USER_SEARCH_URL = "/user/_search";
+
 // egov-user validatePassword() error codes (UserService.validatePassword, MH2-01 §2).
 const POLICY_ERROR_CODES = ["INVALID_PWD_LENGTH", "INVALID_PWD_PATTERN"];
 
@@ -85,5 +88,23 @@ export const PasswordService = {
     } catch (err) {
       throw toPasswordError(err);
     }
+  },
+
+  /**
+   * MH2-10: the signed-in user's own egov-user record, read for `pwdExpiryDate` (the MH2-01 contract
+   * puts the first-login flag here; it is not on the login response).
+   *   POST /user/_search  { RequestInfo, tenantId, uuid: [uuid] }  ->  { user: [...] }
+   * Resolves with the matching user, or undefined when none matched. Rejects on any failure; the
+   * caller (utilities/passwordChangeRequired.js) decides what that means.
+   */
+  searchUserByUuid: async ({ tenantId, uuid }) => {
+    const response = await Request({
+      url: USER_SEARCH_URL,
+      method: "POST",
+      auth: true,
+      userService: true,
+      data: { tenantId, uuid: [uuid] },
+    });
+    return (response?.user || []).find((user) => user?.uuid === uuid);
   },
 };
