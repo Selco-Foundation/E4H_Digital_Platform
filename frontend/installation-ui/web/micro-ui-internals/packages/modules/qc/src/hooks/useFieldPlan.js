@@ -1,4 +1,5 @@
 import { useQuery, useQueryClient } from "react-query";
+import { REVIEWER_ROLE } from "../constants/Roles";
 import { QCService } from "../services/QC";
 import {ActivityService} from "../services/Activity";
 
@@ -61,7 +62,10 @@ const useFieldPlan = (queryFilter, pageSize, pageOffset) => {
   const filter = {
     ActivityAssignment : {
       tenantId: Digit.ULBService.getCurrentTenantId(),
-      roles: ["INSTALLATION_REPORT_APPROVER_QC_TEAM"],
+      roles: [REVIEWER_ROLE],
+      // Own assignments only. A project manager would otherwise get every reviewer's plans in
+      // their projects.
+      assignedTo: Digit.UserService.getUser()?.info?.uuid,
     }
   };
 
