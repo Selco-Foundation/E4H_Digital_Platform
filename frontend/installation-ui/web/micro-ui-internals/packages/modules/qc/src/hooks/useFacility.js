@@ -1,4 +1,5 @@
 import { useQuery, useQueryClient } from "react-query";
+import { REVIEWER_ROLE } from "../constants/Roles";
 import { ActivityService } from "../services/Activity";
 import { isRectificationSite } from "../components/Custom/RectificationBadge";
 
@@ -32,6 +33,8 @@ const useFacility = (projectQueryFilter, pageSize, pageOffset) => {
   const filter = {
     ActivityFacility: {
       tenantId: Digit.ULBService.getCurrentTenantId(),
+      // Only installations the user reviews, not ones they see through another role.
+      assignedRoles: [REVIEWER_ROLE],
     },
     moduleSearchCriteria: {}
   };

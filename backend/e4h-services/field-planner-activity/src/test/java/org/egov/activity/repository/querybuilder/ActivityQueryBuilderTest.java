@@ -172,4 +172,60 @@ class ActivityQueryBuilderTest {
                 "fetching a row before acting on it is not a permission check");
         assertFalse(binds.contains(UUID));
     }
+
+    private static final String ROLE_CLAUSE = "EXISTS (SELECT 1 FROM activity_assignments asg";
+    private static final String QC = "INSTALLATION_REPORT_APPROVER_QC_TEAM";
+
+    private static ActivityFacilitySearchRequest withAssignedRoles(ActivityFacilitySearchRequest request, String... roles) {
+        request.getCriteria().setAssignedRoles(Arrays.asList(roles));
+        return request;
+    }
+
+    @Test
+    @DisplayName("without assignedRoles nothing changes")
+    void noAssignedRolesNoRoleClause() {
+        assertFalse(query(request(UUID, QC), new ArrayList<>()).contains(ROLE_CLAUSE));
+    }
+
+    @Test
+    @DisplayName("assignedRoles keeps only facilities whose plan activity assigns the caller that role")
+    void assignedRolesNarrowsToTheCallersRole() {
+        List<Object> binds = new ArrayList<>();
+        String sql = query(withAssignedRoles(request(UUID, QC, "INSTALLATION_REPORT_PART_B_EDITOR"), QC), binds);
+
+        assertTrue(sql.contains(ROLE_CLAUSE));
+        assertTrue(sql.contains("asg.field_plan_id = fa.field_plan_id AND asg.activity_id = fa.activity_id"),
+                "matched per plan activity, the same key canAct uses");
+        assertTrue(sql.contains("COALESCE(asg.isdeleted, false) = false"), "an unassigned reviewer must drop out");
+        int uuidAt = binds.lastIndexOf(UUID);
+        assertEquals(QC, binds.get(uuidAt + 1), "the role binds straight after the caller's uuid");
+    }
+
+    @Test
+    @DisplayName("assignedRoles narrows project managers and facility admins too - it is the screen's choice")
+    void assignedRolesAppliesToPrivilegedCallers() {
+        for (String role : new String[]{"PROJECT_MANAGER", "FACILITY_ADMIN"}) {
+            String sql = query(withAssignedRoles(request(UUID, QC, role), QC), new ArrayList<>());
+            assertTrue(sql.contains(ROLE_CLAUSE), role + " on the reviewer screen sees only their reviewer rows");
+        }
+    }
+
+    @Test
+    @DisplayName("assignedRoles with no caller uuid matches nothing rather than everything")
+    void assignedRolesWithBlankUuidBindsNull() {
+        List<Object> binds = new ArrayList<>();
+        String sql = query(withAssignedRoles(request("", QC), QC), binds);
+
+        assertTrue(sql.contains(ROLE_CLAUSE));
+        assertTrue(binds.contains(null), "asg.assigned_to = NULL is never true");
+        assertFalse(binds.contains(""));
+    }
+
+    @Test
+    @DisplayName("the count query carries assignedRoles as well")
+    void assignedRolesOnTheCountQuery() {
+        ActivityFacilitySearchRequest request = withAssignedRoles(request(UUID, QC), QC);
+        request.getCriteria().setCountQuery(true);
+        assertTrue(query(request, new ArrayList<>()).contains(ROLE_CLAUSE));
+    }
 }

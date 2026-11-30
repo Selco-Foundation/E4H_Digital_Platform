@@ -42,7 +42,6 @@ class OrgUserPhoneReuseTest {
     @Mock private OrganisationUserRepository userRepository;
     @Mock private FacilityUtil facilityUtil;
     @Mock private ObjectMapper mapper;
-    @Mock private JurisdictionScopeResolver jurisdictionScopeResolver;
     @Mock private OrgAdminScopeResolver orgAdminScopeResolver;
 
     @Mock private org.egov.util.PasswordScopeGuard passwordScopeGuard;
@@ -55,7 +54,6 @@ class OrgUserPhoneReuseTest {
 
     @BeforeEach
     void setUp() {
-        when(jurisdictionScopeResolver.resolve(any())).thenReturn(JurisdictionScopeResolver.Scope.everything());
         when(userUtil.mapToUserRequest(any())).thenReturn(UserRequest.builder().build());
         when(configuration.getUserHost()).thenReturn("http://user");
         when(configuration.getUserUpdateEndpoint()).thenReturn("/user/users/_updatenovalidate");
