@@ -5,6 +5,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import facility.config.Configuration;
 import facility.repository.ServiceRequestRepository;
 import facility.util.MdmsUtil;
+import facility.util.PocPassword;
 import facility.web.models.Facility;
 import facility.web.models.HealthFacilityDetails;
 import facility.web.models.User;
@@ -398,7 +399,7 @@ public class HRMSService {
             }
 
             // Set default password
-            user.put("password", configs.getDefaultUserPassword());
+            user.put("password", PocPassword.derive((String) user.get("name"), (String) user.get("mobileNumber")));
             
             // Build user update request
             Map<String, Object> userUpdateRequest = new HashMap<>();
@@ -437,7 +438,7 @@ public class HRMSService {
         try {
             // Preserve all existing user fields and only override the password to avoid wiping data
             Map<String, Object> userMap = mapper.convertValue(user, new TypeReference<Map<String, Object>>() {});
-            userMap.put("password", configs.getDefaultUserPassword());
+            userMap.put("password", PocPassword.derive(user.getName(), user.getMobileNumber()));
 
             Map<String, Object> userUpdateRequest = new HashMap<>();
             userUpdateRequest.put("RequestInfo", requestInfo);
