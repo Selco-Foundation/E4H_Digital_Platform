@@ -45,7 +45,6 @@ class OrgAdminExistingAccountTest {
     @Mock private OrganisationUserRepository userRepository;
     @Mock private FacilityUtil facilityUtil;
     @Mock private ObjectMapper mapper;
-    @Mock private JurisdictionScopeResolver jurisdictionScopeResolver;
     @Mock private OrgAdminScopeResolver orgAdminScopeResolver;
 
     @Mock private org.egov.util.PasswordScopeGuard passwordScopeGuard;
@@ -90,6 +89,5 @@ class OrgAdminExistingAccountTest {
     void accountAlreadyInTheOwnOrgIsAllowed() {
         when(userRepository.isUserLinkedToOrg("existing", "org-1")).thenReturn(true);
         assertDoesNotThrow(() -> check(existing("EMPLOYEE")));
-        verifyNoInteractions(jurisdictionScopeResolver);
     }
 }

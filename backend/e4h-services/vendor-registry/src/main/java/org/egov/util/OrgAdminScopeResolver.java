@@ -29,9 +29,11 @@ import static org.egov.util.OrganisationConstant.VENDOR_ORG_TYPE;
  * a caller holds it. A caller holding both ORG_ADMIN and VENDOR_ADMIN is treated as ORG_ADMIN.
  * Every other caller is not restricted on this axis.
  *
- * This is deliberately organisation based, not jurisdiction based. A VENDOR_ADMIN is not narrowed
- * by jurisdiction ({@link JurisdictionScopeResolver} treats it as unscoped): a jurisdiction can span
- * many vendor orgs, so it says nothing about whose users the caller may administer.
+ * This is deliberately organisation based, not jurisdiction based: a jurisdiction can span many
+ * vendor orgs, so it says nothing about whose users the caller may administer.
+ *
+ * Only those three roles administer organisation users at all ({@link #requireOrgUserAdmin}); any
+ * other caller is refused on create, update and delete, and sees users only through search.
  *
  * **This fails closed.** A restricted caller whose organisation cannot be resolved to exactly one
  * active org of the expected type is refused, never shown everything.
@@ -112,6 +114,27 @@ public class OrgAdminScopeResolver {
     /** True for any caller restricted to one organisation. */
     public static boolean isOrgRestricted(RequestInfo requestInfo) {
         return isOrgAdmin(requestInfo) || isVendorAdmin(requestInfo);
+    }
+
+    /** True for a caller who administers organisation users: ORG_PLATFORM_ADMIN, ORG_ADMIN or VENDOR_ADMIN. */
+    public static boolean isOrgUserAdmin(RequestInfo requestInfo) {
+        return holdsRole(requestInfo, ORG_PLATFORM_ADMIN_ROLE_CODE)
+                || holdsRole(requestInfo, ORG_ADMIN_ROLE_CODE)
+                || holdsRole(requestInfo, VENDOR_ADMIN);
+    }
+
+    /**
+     * Refuses a caller who is not an organisation administrator.
+     *
+     * Which organisation they may act on is {@link #resolve}'s job; this only asks whether they may
+     * administer organisation users at all. Needed because {@link #resolve} treats a caller with none
+     * of these roles as unrestricted, which is right for searching and wrong for changing anything.
+     */
+    public static void requireOrgUserAdmin(RequestInfo requestInfo) {
+        if (!isOrgUserAdmin(requestInfo)) {
+            throw new CustomException("ORG_USER_ADMIN_REQUIRED",
+                    "Only an organisation administrator can create, change or remove organisation users");
+        }
     }
 
     /** Resolved once per HTTP request, then reused by the service and validator calls behind it. */

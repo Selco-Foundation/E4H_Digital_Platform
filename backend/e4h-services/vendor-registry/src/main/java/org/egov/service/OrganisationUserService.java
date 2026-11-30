@@ -11,7 +11,6 @@ import org.egov.repository.OrganisationRepository;
 import org.egov.repository.OrganisationUserRepository;
 import org.egov.tracer.model.CustomException;
 import org.egov.util.HRMSUtils;
-import org.egov.util.JurisdictionScopeResolver;
 import org.egov.util.OrgAdminScopeResolver;
 
 import static org.egov.util.OrganisationConstant.ORG_PLATFORM_ADMIN_ROLE_CODE;
@@ -21,11 +20,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import java.util.Collections;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
-import java.util.function.Function;
 import java.util.stream.Collectors;
 
 
@@ -49,7 +45,6 @@ public class OrganisationUserService {
 
     private final ObjectMapper mapper;
 
-    private final JurisdictionScopeResolver jurisdictionScopeResolver;
 
     private final OrgAdminScopeResolver orgAdminScopeResolver;
 
@@ -58,7 +53,7 @@ public class OrganisationUserService {
     private final OrganisationRepository organisationRepository;
 
     @Autowired
-    public OrganisationUserService(OrganisationUserServiceValidator validator, OrganisationUserRepository userRepository, OrganisationUserEnrichmentService organisationEnrichmentService, OrganizationProducer organizationProducer, Configuration configuration, NotificationService notificationService, HRMSUtils hrmsUtils, ObjectMapper mapper, JurisdictionScopeResolver jurisdictionScopeResolver, OrgAdminScopeResolver orgAdminScopeResolver, CredentialsNotificationService credentialsNotificationService, OrganisationRepository organisationRepository) {
+    public OrganisationUserService(OrganisationUserServiceValidator validator, OrganisationUserRepository userRepository, OrganisationUserEnrichmentService organisationEnrichmentService, OrganizationProducer organizationProducer, Configuration configuration, NotificationService notificationService, HRMSUtils hrmsUtils, ObjectMapper mapper, OrgAdminScopeResolver orgAdminScopeResolver, CredentialsNotificationService credentialsNotificationService, OrganisationRepository organisationRepository) {
         this.validator = validator;
         this.userRepository = userRepository;
         this.organisationEnrichmentService = organisationEnrichmentService;
@@ -67,7 +62,6 @@ public class OrganisationUserService {
         this.notificationService = notificationService;
         this.hrmsUtils = hrmsUtils;
         this.mapper = mapper;
-        this.jurisdictionScopeResolver = jurisdictionScopeResolver;
         this.orgAdminScopeResolver = orgAdminScopeResolver;
         this.credentialsNotificationService = credentialsNotificationService;
         this.organisationRepository = organisationRepository;
@@ -77,7 +71,8 @@ public class OrganisationUserService {
     public OrgUserRequest createOrgUser(OrgUserRequest request) {
         log.info("received request to create org user {} ", request );
 
-        // An ORG_ADMIN creates users in their own organisation only; the payload's id is ignored.
+        OrgAdminScopeResolver.requireOrgUserAdmin(request.getRequestInfo());
+        // An ORG_ADMIN or VENDOR_ADMIN creates users in their own organisation only; the payload's id is ignored.
         OrgAdminScopeResolver.OrgScope orgScope = orgAdminScopeResolver.resolve(request.getRequestInfo());
         if (orgScope.restricted()) {
             request.setOrganizationId(orgScope.orgId());
@@ -147,19 +142,7 @@ public class OrganisationUserService {
             return Collections.emptyList();
         }
 
-        JurisdictionScopeResolver.Scope scope =
-                jurisdictionScopeResolver.resolve(request.getRequestInfo());
-
-        if (scope.unscoped()) {
-            return userRepository.getOrgUsers(request, urlParams);
-        }
-
-        Map<String, Employee> inScope = resolveUsersInScope(request, urlParams, scope);
-        if (inScope.isEmpty() || !narrowToUsers(request, inScope.keySet())) {
-            return Collections.emptyList();
-        }
-
-        return userRepository.getOrgUsers(request, urlParams, inScope, scope);
+        return userRepository.getOrgUsers(request, urlParams);
     }
 
     /**
@@ -173,52 +156,7 @@ public class OrganisationUserService {
         if (!narrowToCallerOrg(request) || !narrowByHrmsFilters(request, urlParams)) {
             return 0;
         }
-        JurisdictionScopeResolver.Scope scope =
-                jurisdictionScopeResolver.resolve(request.getRequestInfo());
-
-        if (scope.unscoped()) {
-            return userRepository.getOrganisationsCount(request, urlParams);
-        }
-
-        Map<String, Employee> inScope = resolveUsersInScope(request, urlParams, scope);
-        if (inScope.isEmpty() || !narrowToUsers(request, inScope.keySet())) {
-            return 0;
-        }
-
         return userRepository.getOrganisationsCount(request, urlParams);
-    }
-
-    /**
-     * The users this search matches that the caller may actually administer, keyed by uuid.
-     *
-     * Asked of HRMS in one call for the whole matching set rather than per row, because the
-     * answer has to be known *before* paging: filtering afterwards would return short pages
-     * beneath a total that counted users the caller cannot see.
-     */
-    private Map<String, Employee> resolveUsersInScope(OrgUserSearchRequest request, URLParams urlParams,
-                                                      JurisdictionScopeResolver.Scope scope) {
-        List<String> candidateIds = userRepository.getOrgUserIds(request, urlParams);
-        if (candidateIds.isEmpty() || scope.codes().isEmpty()) {
-            return Collections.emptyMap();
-        }
-
-        /*
-         * Fetch the candidates, then decide which of them the caller administers.
-         *
-         * The boundary filter is deliberately NOT pushed into the HRMS query. Doing that meant
-         * listing every descendant of the caller's jurisdictions, and a state-level administrator
-         * expands to thousands of facility codes - a request line far past what the servlet will
-         * accept, rejected before HRMS ever sees it. Containment is decided here instead, from
-         * the boundary codes themselves, which costs nothing.
-         */
-        List<Employee> employees = hrmsUtils.getUsersByIds(request, candidateIds);
-
-        return employees.stream()
-                .filter(employee -> employee != null && employee.getUser() != null
-                        && employee.getUser().getUuid() != null)
-                .filter(employee -> !scope.within(employee.getJurisdictions()).isEmpty())
-                .collect(Collectors.toMap(employee -> employee.getUser().getUuid(),
-                        Function.identity(), (first, second) -> first, LinkedHashMap::new));
     }
 
     /**
@@ -342,6 +280,7 @@ public class OrganisationUserService {
     public OrgUserRequest updateOrgUser(OrgUserRequest request) {
         log.info("received request to update org user {} ", request );
 
+        OrgAdminScopeResolver.requireOrgUserAdmin(request.getRequestInfo());
         // The target must be in the caller's organisation, and an ORG_ADMIN cannot move it out.
         requireEditableByCaller(request.getRequestInfo(), request.getId());
         OrgAdminScopeResolver.OrgScope orgScope = orgAdminScopeResolver.resolve(request.getRequestInfo());
@@ -370,6 +309,7 @@ public class OrganisationUserService {
 
     public DeleteOrgUserRequest deleteUserOrg(DeleteOrgUserRequest request) {
         log.info("received request to delete org user {}", request.getId());
+        OrgAdminScopeResolver.requireOrgUserAdmin(request.getRequestInfo());
         requireEditableByCaller(request.getRequestInfo(), request.getId());
         validator.validateDeleteOrgUserRequest(request);
         try {
