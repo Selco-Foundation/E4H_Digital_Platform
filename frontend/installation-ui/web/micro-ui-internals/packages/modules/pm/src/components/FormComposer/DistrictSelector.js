@@ -1,6 +1,6 @@
 import React, {useEffect, useState} from "react";
 import {MultiSelectDropdown} from "@egovernments/digit-ui-components";
-import {inSelectionOrder} from "../../utilities/GeographyUtils";
+import {byBoundaryName, inSelectionOrder} from "../../utilities/GeographyUtils";
 
 const DistrictSelector = ({
   data = {},
@@ -9,8 +9,8 @@ const DistrictSelector = ({
 }) => {
 
   const { t, name, stateIdentifier, boundaryData, selectedOptions = [], keepSelectionOrder = false } = props;
-  // Alphabetical by code unless the caller needs the order the user picked them in.
-  const ordered = (list) => (keepSelectionOrder ? list : list.sort((a, b) => a.code?.localeCompare(b.code)));
+  // Alphabetical by name unless the caller needs the order the user picked them in.
+  const ordered = (list) => (keepSelectionOrder ? list : list.sort(byBoundaryName(t)));
   const [selectedState, setSelectedState] = useState(data[stateIdentifier]);
   const [districtMenu, setDistrictMenu] = useState([]);
   const [selectedDistricts, setSelectedDistricts] = useState(
@@ -38,7 +38,8 @@ const DistrictSelector = ({
         .map((district) => ({
           ...district,
           name: `Boundary_${district.code}`,
-        }));
+        }))
+        .sort(byBoundaryName(t));
       setDistrictMenu(newDistrictMenu);
 
       const newSelectedDistricts = selectedDistricts.filter((district) => district.stateCode === selectedStateCode);
