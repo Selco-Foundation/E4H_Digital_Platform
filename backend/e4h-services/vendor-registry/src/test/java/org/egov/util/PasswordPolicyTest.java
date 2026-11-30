@@ -43,13 +43,14 @@ class PasswordPolicyTest {
 
     @ParameterizedTest
     @CsvSource({
-            "Ramesh Kumar, 9876543210, Rame@3210",
-            "Ram, 9876543210, Ram@3210",
-            "Ra, 9876543210, Ra@3210",
-            "R, 9876543210, R@43210",
-            "रमेश, 9876543210, @543210",
-            "'J. o-1 Lee', 9876543210, JoLe@3210",
-            "rAMesh, 9876543210, rAMe@3210"
+            "Ramesh Kumar, 9876543210, Rame@9876",
+            "Ram, 9876543210, Ram@9876",
+            "Ra, 9876543210, Ra@9876",
+            "R, 9876543210, R@98765",
+            "रमेश, 9876543210, @987654",
+            "'J. o-1 Lee', 9876543210, Jole@9876",
+            "rAMesh, 9876543210, Rame@9876",
+            "RAMESH, 9876543210, Rame@9876"
     })
     void derivesTheInitialPasswordFromNameAndMobile(String name, String mobile, String expected) {
         String derived = PasswordPolicy.derive(name, mobile);
