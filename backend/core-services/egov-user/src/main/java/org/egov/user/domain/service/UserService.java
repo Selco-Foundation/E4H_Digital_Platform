@@ -5,9 +5,11 @@ import static org.apache.commons.lang3.StringUtils.isEmpty;
 import static org.egov.user.config.UserServiceConstants.USER_CLIENT_ID;
 import static org.springframework.util.CollectionUtils.isEmpty;
 
+import org.apache.commons.lang3.time.DateUtils;
 import java.util.Collection;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Date;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -108,6 +110,15 @@ public class UserService {
 
     @Autowired
     private NotificationUtil notificationUtil;
+
+    /**
+     * How long a password the user chose themselves stays valid. Changing it moves
+     * pwdExpiryDate this far ahead, which clears the "change your password" prompt the web app
+     * shows when an admin-set password has expired (MH2-10). Nothing blocks login on this date.
+     * A field with a default rather than a constructor argument, so existing callers are unchanged.
+     */
+    @Value("${user.password.change.expiry.in.years:10}")
+    private int passwordChangeExpiryInYears = 10;
 
     public UserService(UserRepository userRepository, OtpRepository otpRepository, FileStoreRepository fileRepository, UserUtils userUtils,
                        PasswordEncoder passwordEncoder, EncryptionDecryptionUtil encryptionDecryptionUtil, TokenStore tokenStore,
@@ -578,6 +589,7 @@ public class UserService {
         validateExistingPassword(user, updatePasswordRequest.getExistingPassword());
         validatePassword(updatePasswordRequest.getNewPassword());
         user.updatePassword(encryptPwd(updatePasswordRequest.getNewPassword()));
+        user.setPasswordExpiryDate(passwordChangedExpiryDate());
         userRepository.update(user, user, user.getId() , user.getUuid());
     }
 
@@ -608,7 +620,14 @@ public class UserService {
         /* encrypt here */
         /* encrypted value is stored in DB*/
         user = encryptionDecryptionUtil.encryptObject(user, "User", User.class);
+        // Set after encryption so the copy encryptObject returns cannot drop it.
+        user.setPasswordExpiryDate(passwordChangedExpiryDate());
         userRepository.update(user, user,user.getId() , user.getUuid());
+    }
+
+    /** The expiry for a password the user has just chosen themselves. */
+    private Date passwordChangedExpiryDate() {
+        return DateUtils.addYears(new Date(), passwordChangeExpiryInYears);
     }
 
 
