@@ -333,13 +333,23 @@ class FacilityTemplateService:
             )
             facility_writer.write_data(df_facility)
 
+            # A column locked on the prefilled rows gets its list only from the first blank row,
+            # so a locked cell offers no dropdown arrow. Locked means what lock_prefilled_rows_in_excel
+            # takes it to mean: no editable column name inside the header.
+            first_new_row = len(formatted_facilities) + 2
+            locked_dropdown_rows = {
+                header: first_new_row for header in dropdowns_map
+                if not any(editable in header for editable in editable_columns)
+            }
+
             # Add Dropdowns
             add_dropdowns_to_excel(
                 file_path=output_path,
                 sheet_name="FacilityMapping",
                 dropdowns=dropdowns_map,
                 allow_blank_map=allow_blank_map,
-                max_extra_rows= extra_append_rows
+                max_extra_rows= extra_append_rows,
+                first_row_by_header=locked_dropdown_rows,
             )
 
             # Add Validations (Regex + Unique) as comments/hints.
@@ -361,6 +371,7 @@ class FacilityTemplateService:
                     sheet_name="FacilityMapping",
                     boundary_records=boundary_records,
                     max_extra_rows=extra_append_rows,
+                    first_row=first_new_row,
                 )
 
             # Add Boundary Data Sheet
