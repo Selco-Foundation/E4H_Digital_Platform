@@ -11,6 +11,7 @@ import org.egov.common.models.project.Project;
 import org.egov.common.models.project.ProjectSearch;
 import org.egov.common.models.project.ProjectSearchRequest;
 import org.egov.project.config.ProjectConfiguration;
+import org.egov.project.web.models.ExtendedProjectSearchRequest;
 import org.egov.project.web.models.ProjectSearchCriteria;
 import org.egov.project.web.models.ProjectSortCriteria;
 import org.springframework.stereotype.Component;
@@ -279,6 +280,21 @@ public class ProjectAddressQueryBuilder {
 
         // Check if project IDs are provided
         addClauseOnProjects(projectSearch, preparedStmtList, queryBuilder, userUuid);
+
+        // My Projects search: one text, partial and case-insensitive, in the name, the project type
+        // or the state's name (stored by create/update in additionalDetails.geographyDetails.state).
+        // Reaches the count query too, since both are built here, so pagination totals match the rows.
+        if (projectSearchRequest instanceof ExtendedProjectSearchRequest extended
+                && StringUtils.isNotBlank(extended.getSearchText())) {
+            String pattern = "%" + escapeLikeWildcards(extended.getSearchText().trim().toLowerCase()) + "%";
+            addClauseIfRequired(preparedStmtList, queryBuilder);
+            queryBuilder.append(" ( LOWER(prj.name) LIKE ? ESCAPE '\\'"
+                    + " OR LOWER(prj.projectType) LIKE ? ESCAPE '\\'"
+                    + " OR LOWER(prj.additionalDetails -> 'geographyDetails' -> 'state' ->> 'name') LIKE ? ESCAPE '\\' ) ");
+            preparedStmtList.add(pattern);
+            preparedStmtList.add(pattern);
+            preparedStmtList.add(pattern);
+        }
 
         // Check if boundary code is provided
         if (projectSearch.getBoundaryCode() != null && StringUtils.isNotBlank(projectSearch.getBoundaryCode())) {
