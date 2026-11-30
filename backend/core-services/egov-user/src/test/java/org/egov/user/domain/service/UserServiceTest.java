@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.Assert.assertEquals;
 import static org.mockito.Matchers.any;
 import static org.mockito.Matchers.anyString;
+import static org.mockito.Matchers.anyLong;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -46,6 +47,9 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.mockito.Mock;
 import org.mockito.Mockito;
+import java.util.concurrent.TimeUnit;
+import java.util.Date;
+import org.mockito.ArgumentCaptor;
 import org.mockito.runners.MockitoJUnitRunner;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.oauth2.provider.token.TokenStore;
@@ -603,6 +607,56 @@ public class UserServiceTest {
         when(encryptionDecryptionUtil.decryptObject(domainUser, "User", User.class, getValidRequestInfo())).thenReturn(domainUser);
         userService.updatePasswordForNonLoggedInUser(request, getValidRequestInfo());
 
+    }
+
+    @Test
+    public void test_should_move_password_expiry_ten_years_ahead_when_user_changes_their_own_password() {
+        final LoggedInUserUpdatePasswordRequest updatePasswordRequest = LoggedInUserUpdatePasswordRequest.builder()
+                .userName("xyz")
+                .tenantId("default")
+                .type(UserType.SYSTEM)
+                .newPassword("P@ssw0rd")
+                .existingPassword("existingPassword")
+                .build();
+        Date expired = new Date(0);
+        User user = User.builder().username("xyz").tenantId("default").type(UserType.SYSTEM).id(1L).uuid("uuid")
+                .password("stored-hash").passwordExpiryDate(expired).build();
+        when(userRepository.findAll(any(UserSearchCriteria.class))).thenReturn(Collections.singletonList(user));
+        when(passwordEncoder.matches("existingPassword", "stored-hash")).thenReturn(true);
+
+        userService.updatePasswordForLoggedInUser(updatePasswordRequest);
+
+        ArgumentCaptor<User> saved = ArgumentCaptor.forClass(User.class);
+        verify(userRepository).update(saved.capture(), any(User.class), anyLong(), any());
+        assertTenYearsAhead(saved.getValue().getPasswordExpiryDate());
+    }
+
+    @Test
+    public void test_should_move_password_expiry_ten_years_ahead_on_forgot_password() {
+        final NonLoggedInUserUpdatePasswordRequest request = NonLoggedInUserUpdatePasswordRequest.builder()
+                .userName("xyz")
+                .tenantId("default")
+                .type(UserType.SYSTEM)
+                .newPassword("P@ssw0rd")
+                .otpReference("123456")
+                .build();
+        when(otpRepository.isOtpValidationComplete(any())).thenReturn(true);
+        final User domainUser = User.builder().type(UserType.SYSTEM).id(1L).uuid("uuid").passwordExpiryDate(new Date(0)).build();
+        when(userRepository.findAll(any(UserSearchCriteria.class))).thenReturn(Collections.singletonList(domainUser));
+        when(encryptionDecryptionUtil.encryptObject(domainUser, "User", User.class)).thenReturn(domainUser);
+        when(encryptionDecryptionUtil.decryptObject(domainUser, "User", User.class, getValidRequestInfo())).thenReturn(domainUser);
+
+        userService.updatePasswordForNonLoggedInUser(request, getValidRequestInfo());
+
+        ArgumentCaptor<User> saved = ArgumentCaptor.forClass(User.class);
+        verify(userRepository).update(saved.capture(), any(User.class), anyLong(), any());
+        assertTenYearsAhead(saved.getValue().getPasswordExpiryDate());
+    }
+
+    /** Ten years ahead, give or take a day for the test's own clock. */
+    private static void assertTenYearsAhead(Date expiry) {
+        Date tenYears = org.apache.commons.lang3.time.DateUtils.addYears(new Date(), 10);
+        assertThat(Math.abs(expiry.getTime() - tenYears.getTime())).isLessThan(TimeUnit.DAYS.toMillis(1));
     }
 
     @Test(expected = UserNotFoundException.class)
