@@ -281,13 +281,19 @@ public class ProjectAddressQueryBuilder {
         // Check if project IDs are provided
         addClauseOnProjects(projectSearch, preparedStmtList, queryBuilder, userUuid);
 
-        // Partial, case-insensitive project type (My Projects search). Reaches the count query
-        // too, since both are built here, so pagination totals match the rows.
+        // My Projects search: one text, partial and case-insensitive, in the name, the project type
+        // or the state's name (stored by create/update in additionalDetails.geographyDetails.state).
+        // Reaches the count query too, since both are built here, so pagination totals match the rows.
         if (projectSearchRequest instanceof ExtendedProjectSearchRequest extended
-                && StringUtils.isNotBlank(extended.getProjectTypeContains())) {
+                && StringUtils.isNotBlank(extended.getSearchText())) {
+            String pattern = "%" + escapeLikeWildcards(extended.getSearchText().trim().toLowerCase()) + "%";
             addClauseIfRequired(preparedStmtList, queryBuilder);
-            queryBuilder.append(" LOWER(prj.projectType) LIKE ? ESCAPE '\\' ");
-            preparedStmtList.add("%" + escapeLikeWildcards(extended.getProjectTypeContains().trim().toLowerCase()) + "%");
+            queryBuilder.append(" ( LOWER(prj.name) LIKE ? ESCAPE '\\'"
+                    + " OR LOWER(prj.projectType) LIKE ? ESCAPE '\\'"
+                    + " OR LOWER(prj.additionalDetails -> 'geographyDetails' -> 'state' ->> 'name') LIKE ? ESCAPE '\\' ) ");
+            preparedStmtList.add(pattern);
+            preparedStmtList.add(pattern);
+            preparedStmtList.add(pattern);
         }
 
         // Check if boundary code is provided

@@ -17,10 +17,14 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/** The My Projects project-type search on /project/v2/_search. */
-class ProjectTypeContainsQueryTest {
+/** The My Projects search box on /project/v2/_search: name, project type or state name. */
+class ProjectSearchTextQueryTest {
 
     private static final String CLAUSE = "LOWER(prj.projectType) LIKE ?";
+    private static final List<String> ALTERNATIVES = List.of(
+            "LOWER(prj.name) LIKE ?",
+            "LOWER(prj.projectType) LIKE ?",
+            "LOWER(prj.additionalDetails -> 'geographyDetails' -> 'state' ->> 'name') LIKE ?");
 
     private final ProjectAddressQueryBuilder builder = new ProjectAddressQueryBuilder(new ProjectConfiguration());
 
@@ -43,18 +47,19 @@ class ProjectTypeContainsQueryTest {
 
     private static ExtendedProjectSearchRequest searching(String text) {
         ExtendedProjectSearchRequest request = withCaller(new ExtendedProjectSearchRequest());
-        request.setProjectTypeContains(text);
+        request.setSearchText(text);
         return request;
     }
 
     @Test
-    @DisplayName("matches anywhere in the type, case-insensitively, on the count query as well")
-    void partialCaseInsensitiveMatch() {
+    @DisplayName("one text matches the name, the project type or the state name, on the count query as well")
+    void partialCaseInsensitiveMatchOnAnyOfThree() {
         List<Object> binds = new ArrayList<>();
-        String sql = builder.getSearchCountQueryString(searching("  Solar "), params(), binds, null);
+        String sql = builder.getSearchCountQueryString(searching("  Karna "), params(), binds, null);
 
-        assertTrue(sql.contains(CLAUSE));
-        assertTrue(binds.contains("%solar%"));
+        ALTERNATIVES.forEach(alternative -> assertTrue(sql.contains(alternative), alternative));
+        assertTrue(sql.contains(" OR "));
+        assertEquals(3, binds.stream().filter("%karna%"::equals).count());
     }
 
     @Test
@@ -63,7 +68,7 @@ class ProjectTypeContainsQueryTest {
         List<Object> binds = new ArrayList<>();
         builder.getSearchCountQueryString(searching("50%_off"), params(), binds, null);
 
-        assertTrue(binds.contains("%50\\%\\_off%"));
+        assertEquals(3, binds.stream().filter("%50\\%\\_off%"::equals).count());
     }
 
     @Test

@@ -15,10 +15,10 @@ public class ExtendedProjectSearchRequest extends ProjectSearchRequest {
     private List<String> workflowStatus;
 
     /**
-     * Part of a project type, matched anywhere in it and case-insensitively - the My Projects
-     * search box. Separate from Project.projectTypeId, which other callers rely on matching
-     * exactly ("Facility", "FieldPlan").
+     * The My Projects search box: text matched anywhere, case-insensitively, in the project's name
+     * (its ID as users see it), its project type, or its state's name. Separate from
+     * Project.name and Project.projectTypeId, which other callers rely on as they are.
      */
-    @JsonProperty("projectTypeContains")
-    private String projectTypeContains;
+    @JsonProperty("searchText")
+    private String searchText;
 }
