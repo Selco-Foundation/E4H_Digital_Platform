@@ -143,7 +143,11 @@ async def export_facilities(
         logger.error(f"Facility export: writing the workbook failed: {e}")
         raise HTTPException(status_code=500, detail=f"Could not build the export: {e}")
     background_tasks.add_task(cleanup_temp_file, output_path)
-    logger.info(f"Facility export: {len(rows)} facilities as {x_acting_role or 'no acting role'}")
+    safe_acting_role = (
+        x_acting_role.replace("\r", "").replace("\n", "")
+        if x_acting_role is not None else "no acting role"
+    )
+    logger.info(f"Facility export: {len(rows)} facilities as {safe_acting_role}")
     return FileResponse(
         path=output_path,
         filename=f"facilities_{datetime.now().strftime('%Y-%m-%d')}.xlsx",
