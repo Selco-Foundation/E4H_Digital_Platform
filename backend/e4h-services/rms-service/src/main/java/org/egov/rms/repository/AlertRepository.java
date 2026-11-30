@@ -2,7 +2,6 @@ package org.egov.rms.repository;
 
 import lombok.extern.slf4j.Slf4j;
 import org.egov.rms.model.Alert;
-import org.egov.rms.util.IncidentTypeMapper;
 import org.postgresql.util.PGobject;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
@@ -12,8 +11,6 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.time.Instant;
-import java.util.ArrayList;
-import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -153,121 +150,6 @@ public class AlertRepository {
         int updated = jdbcTemplate.update(sql, ticketId);
         log.info("Resolved {} alert(s) for ticket ID: {}", updated, ticketId);
         return updated;
-    }
-
-    /**
-     * Checks if an alert already has a ticket created
-     * Returns true if a ticket exists for the given facility, alert type, and sub-type
-     * This method only checks active_alerts table - use hasOpenTicket() for status check
-     */
-    public boolean hasExistingTicket(String facilityId, Alert.AlertType alertType, Alert.AlertSubType alertSubType) {
-        String sql = "SELECT COUNT(*) FROM active_alerts " +
-                "WHERE facility_id = ? AND alert_type = ? AND alert_sub_type = ? " +
-                "AND ticket_id IS NOT NULL AND ticket_id != ''";
-
-        Integer count = jdbcTemplate.queryForObject(sql, Integer.class,
-                facilityId, alertType.name(), alertSubType.name());
-
-        return count != null && count > 0;
-    }
-
-    /**
-     * Fallback for {@link org.egov.rms.service.OpenIncidentChecker} when im-services cannot be reached:
-     * checks eg_incident_v2 directly for an open ticket of the alert's incident type/sub-type.
-     *
-     * Only RMS-created tickets carry {@code rmsFacilityId}, so the facility's boundaryCode is borrowed
-     * from a previous RMS ticket when one exists; without one, tickets raised from other sources (HCR)
-     * are not seen by this check.
-     */
-    public boolean hasOpenTicket(String facilityId, Alert.AlertType alertType, Alert.AlertSubType alertSubType) {
-        try {
-            String incidentType = IncidentTypeMapper.toIncidentType(alertType);
-            String incidentSubType = IncidentTypeMapper.toIncidentSubType(alertSubType);
-
-            String boundaryCode = null;
-            try {
-                String getBoundaryCodeSql = "SELECT boundarycode FROM eg_incident_v2 " +
-                        "WHERE incidenttype = ? " +
-                        "AND incidentsubtype = ? " +
-                        "AND additionaldetails->>'rmsFacilityId' = ? " +
-                        "LIMIT 1";
-                List<String> boundaryCodes = jdbcTemplate.queryForList(getBoundaryCodeSql, String.class,
-                        incidentType, incidentSubType, facilityId);
-                if (!boundaryCodes.isEmpty()) {
-                    boundaryCode = boundaryCodes.get(0);
-                }
-            } catch (Exception e) {
-                log.debug("Could not fetch boundaryCode from existing tickets: {}", e.getMessage());
-            }
-
-            List<Object> params = new ArrayList<>();
-            params.add(incidentType);
-            params.add(incidentSubType);
-            params.addAll(IncidentTypeMapper.OPEN_STATUSES);
-            params.add(facilityId);
-
-            String sql = "SELECT applicationstatus FROM eg_incident_v2 " +
-                    "WHERE incidenttype = ? " +
-                    "AND incidentsubtype = ? " +
-                    "AND applicationstatus IN (" + openStatusPlaceholders() + ") ";
-            if (boundaryCode != null && !boundaryCode.trim().isEmpty()) {
-                sql += "AND (additionaldetails->>'rmsFacilityId' = ? OR boundarycode = ?) ";
-                params.add(boundaryCode);
-            } else {
-                sql += "AND additionaldetails->>'rmsFacilityId' = ? ";
-            }
-            sql += "LIMIT 1";
-
-            List<String> statuses = jdbcTemplate.queryForList(sql, String.class, params.toArray());
-            if (statuses.isEmpty()) {
-                return false;
-            }
-            log.info("Found open ticket in eg_incident_v2 with status: {} for facility: {}, type: {}, subType: {}",
-                    statuses.get(0), facilityId, alertType, alertSubType);
-            return true;
-
-        } catch (Exception e) {
-            log.error("Error checking ticket status in eg_incident_v2 for facility: {}, type: {}, subType: {}",
-                    facilityId, alertType, alertSubType, e);
-            log.warn("Falling back to active_alerts check due to error");
-            return hasExistingTicket(facilityId, alertType, alertSubType);
-        }
-    }
-
-    /**
-     * Returns true if an open incident exists in eg_incident_v2 for this RMS facility id
-     * and the given IM incident type/sub-type. Matches {@code additionaldetails->>'rmsFacilityId'} only
-     * (same identifier as used when RMS creates tickets). Fallback for
-     * {@link org.egov.rms.service.OpenIncidentChecker} when im-services cannot be reached.
-     */
-    public boolean hasOpenIncidentForRmsFacility(String facilityId, String incidentType, String incidentSubType) {
-        if (facilityId == null || facilityId.trim().isEmpty()) {
-            return false;
-        }
-        try {
-            List<Object> params = new ArrayList<>();
-            params.add(incidentType);
-            params.add(incidentSubType);
-            params.addAll(IncidentTypeMapper.OPEN_STATUSES);
-            params.add(facilityId);
-
-            String sql = "SELECT applicationstatus FROM eg_incident_v2 " +
-                    "WHERE incidenttype = ? " +
-                    "AND incidentsubtype = ? " +
-                    "AND applicationstatus IN (" + openStatusPlaceholders() + ") " +
-                    "AND additionaldetails->>'rmsFacilityId' = ? " +
-                    "LIMIT 1";
-            List<String> statuses = jdbcTemplate.queryForList(sql, String.class, params.toArray());
-            return !statuses.isEmpty();
-        } catch (Exception e) {
-            log.error("Error checking open incident for facility: {}, type: {}, subType: {}",
-                    facilityId, incidentType, incidentSubType, e);
-            return false;
-        }
-    }
-
-    private static String openStatusPlaceholders() {
-        return String.join(", ", Collections.nCopies(IncidentTypeMapper.OPEN_STATUSES.size(), "?"));
     }
 
     /**

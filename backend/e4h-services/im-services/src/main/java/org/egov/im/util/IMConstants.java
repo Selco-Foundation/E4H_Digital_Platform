@@ -71,6 +71,13 @@ public class IMConstants {
 
     public static final String MDMS_DEPARTMENT_SEARCH = "$.MdmsRes.RAINMAKER-im.ServiceDefs[?(@.serviceCode=='{SERVICEDEF}')].department";
 
+    // RMS deduplication: ServiceDefs field listing the RMS alert sub-types an open ticket of that sub-type blocks
+    public static final String MDMS_ACTIVE_SERVICEDEFS_JSONPATH = "$.MdmsRes.Incident.ServiceDefs[?(@.active==true)]";
+    public static final String MDMS_SERVICEDEF_CODE = "serviceCode";
+    public static final String MDMS_RMS_DEDUPLICATION_CATEGORY = "RMSDeduplicationCategory";
+    /** RMSDeduplicationCategory value that blocks every RMS alert sub-type. */
+    public static final String RMS_DEDUPLICATION_CATEGORY_ALL = "ALL";
+
     public static final String HRMS_DEPARTMENT_JSONPATH = "$.Employees.*.assignments.*.department";
 
     public static final String HRMS_DESIGNATION_JSONPATH = "$.Employees.*.assignments[?(@.department=='{department}')].designation";

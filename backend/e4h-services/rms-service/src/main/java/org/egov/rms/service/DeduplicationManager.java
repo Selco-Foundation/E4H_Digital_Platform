@@ -29,7 +29,8 @@ public class DeduplicationManager {
         List<Alert> uniqueAlerts = new ArrayList<>();
 
         for (Alert alert : alerts) {
-            // Skip while the facility has an open ticket of this type/sub-type from any source (RMS or HCR).
+            // Skip while the facility has an open ticket, from any source, of a sub-type that MDMS
+            // (RMSDeduplicationCategory) says blocks this alert's sub-type.
             // Checked before the alert is persisted so it is not suppressed once that ticket closes.
             // Note: We don't skip alerts with ticket_id set because they might have closed tickets
             if (openIncidentChecker.hasOpenTicket(alert)) {
