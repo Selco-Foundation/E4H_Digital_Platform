@@ -1,6 +1,7 @@
 package org.egov.im.service;
 
 import lombok.extern.slf4j.Slf4j;
+import org.egov.tracer.model.CustomException;
 import org.egov.im.repository.IMRepository;
 import org.egov.im.web.models.OnHoldBackfillRequest;
 import org.egov.im.web.models.OnHoldBackfillResponse;
@@ -44,6 +45,13 @@ public class OnHoldBackfillService {
         String tenantId = request.getTenantId();
         boolean dryRun = Boolean.TRUE.equals(request.getDryRun());
         log.info("ON_HOLD backfill starting: tenantId={}, dryRun={}", tenantId, dryRun);
+
+        // Reindex runs the incident search, which needs the caller's user. Fail before touching the
+        // database rather than updating every ticket and then failing each reindex.
+        if (request.getRequestInfo() == null || request.getRequestInfo().getUserInfo() == null) {
+            throw new CustomException("USER_INFO_REQUIRED",
+                    "RequestInfo.userInfo is required: call through the gateway with an employee authToken");
+        }
 
         List<Map<String, Object>> tickets = repository.fetchOnHoldTickets(tenantId);
         Map<String, Integer> previous = new LinkedHashMap<>();
