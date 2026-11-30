@@ -16,7 +16,7 @@ const OrganizationForm = ({ t, onSubmit, orgType, createdOrganization, formToast
         .forEach((input) => input.setAttribute("autocomplete", "new-password"));
     const username = root.querySelector('input[name="orgPocUsername"]');
     if (username) username.setAttribute("autocomplete", "off");
-  })
+  });
 
   useEffect(() => {
     const handleResize = () => setMobileView(window.innerWidth <= 640);
