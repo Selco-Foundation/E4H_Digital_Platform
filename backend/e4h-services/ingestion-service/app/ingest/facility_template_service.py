@@ -127,6 +127,17 @@ def replace_boundary_code_with_names(facility_schema: List[Dict[str, Any]],
     return columns
 
 
+def _block_code_of(facility: Dict[str, Any]) -> str:
+    """The block a facility sits in. facility-service gives each facility its own boundary under
+    its block, coded "<block code>_<facility id>", and returns that as its boundary code."""
+    code = str(facility.get("boundary_code") or facility.get("boundaryCode") or "").strip()
+    facility_id = str(facility.get("facility_id") or facility.get("facilityId") or "").strip()
+    suffix = f"_{facility_id}"
+    if facility_id and code.endswith(suffix):
+        return code[:-len(suffix)]
+    return code
+
+
 def _with_boundary_names(facility_data: List[Dict[str, Any]],
                          boundary_records: List[Dict[str, str]]) -> List[Dict[str, Any]]:
     """Copies of the facilities, each carrying its block's display names (the BoundaryCodes
@@ -137,8 +148,7 @@ def _with_boundary_names(facility_data: List[Dict[str, Any]],
     }
     enriched = []
     for facility in facility_data:
-        code = str(facility.get("boundary_code") or facility.get("boundaryCode") or "").strip()
-        record = names_by_code.get(code, {})
+        record = names_by_code.get(_block_code_of(facility), {})
         enriched.append({
             **facility,
             BOUNDARY_NAMES_KEY: {key: record.get(label, "") for label, key in _BOUNDARY_NAME_COLUMNS},
@@ -546,10 +556,13 @@ class FacilityTemplateService:
                     logger.error(f"Error fetching boundary localizations: {e}", exc_info=True)
 
         def localized(raw_code: str) -> str:
+            # The value is a code here when the boundaries came from boundary-service, but a name
+            # when they came from the UI's boundary_data (pm sends names it already translated).
+            # A name has no Boundary_<name> entry, so a miss keeps the value rather than turning
+            # "Karnataka" into "Boundary_Karnataka".
             if not raw_code:
                 return ""
-            loc_key = f"Boundary_{raw_code}"
-            return localization_map.get(loc_key, loc_key)
+            return localization_map.get(f"Boundary_{raw_code}", raw_code)
 
         for boundary in boundary_data:
             boundary_records.append({
