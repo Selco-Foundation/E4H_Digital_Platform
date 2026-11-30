@@ -8,7 +8,6 @@ import org.egov.repository.OrganisationUserRepository;
 import org.egov.tracer.model.CustomException;
 import org.egov.util.FacilityUtil;
 import org.egov.util.HRMSUtils;
-import org.egov.util.JurisdictionScopeResolver;
 import org.egov.util.MDMSUtil;
 import org.egov.util.OrganisationUtil;
 import org.egov.util.UserUtil;
@@ -50,7 +49,6 @@ class OrganisationUserPasswordTest {
     @Mock private OrganisationUserRepository userRepository;
     @Mock private FacilityUtil facilityUtil;
     @Mock private ObjectMapper mapper;
-    @Mock private JurisdictionScopeResolver jurisdictionScopeResolver;
 
     @Mock private org.egov.util.PasswordScopeGuard passwordScopeGuard;
 
@@ -119,18 +117,17 @@ class OrganisationUserPasswordTest {
         Employee stored = Employee.builder().user(User.builder().uuid("u1").userName("ramesh").build()).build();
         when(configuration.getGlobalTenantId()).thenReturn("in");
         when(userRepository.getOrgUsers(any(), any())).thenReturn(List.of(
-                OrgUser.builder().id("row-1").organizationId("vendor-B").userId("u1").build()));
+                OrgUser.builder().id("row-1").organizationId("vendor-B").userId("u1")
+                        .user(User.builder().userName("ramesh").name("Ramesh").build()).build()));
         when(hrmsUtils.getUserByUsername(any(), eq("ramesh"))).thenReturn(List.of(stored));
-        when(jurisdictionScopeResolver.resolve(any())).thenThrow(new CustomException("STOP", "past the password check"));
 
         OrgUserRequest request = OrgUserRequest.builder().requestInfo(new RequestInfo()).id("row-1")
                 .organizationId("vendor-B")
                 .user(User.builder().tenantId("in").userName("ramesh").name("Ramesh").build())
                 .build();
 
-        CustomException e = assertThrows(CustomException.class,
-                () -> ReflectionTestUtils.invokeMethod(validator, "validateUserOrgUpdate", request));
-        assertEquals("STOP", e.getCode());
+        // Nothing changes, so the update completes without touching the password guard.
+        assertDoesNotThrow(() -> ReflectionTestUtils.invokeMethod(validator, "validateUserOrgUpdate", request));
         verifyNoInteractions(passwordScopeGuard);
     }
 
