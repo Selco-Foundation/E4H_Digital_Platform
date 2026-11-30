@@ -55,7 +55,7 @@ from app.utils.convertor import request_info_from_json, create_vendor_request, c
     get_user_creation_payload_supervisors, \
     get_staff_creation_payload, create_project_payload, get_installation_spoc_creation_payload, \
     get_staff_search_payload, create_update_payload, get_incident_request_info, \
-    resolve_boundary_codes_for_dataframe
+    resolve_boundary_codes_for_dataframe, resolve_new_row_boundary_codes
 from app.utils.boundary_service_client import BoundaryServiceClient
 from app.utils.facility_service_client import FacilityServiceClient
 from app.utils.fieldplan_activity_service_client import FieldPlanActivityServiceClient
@@ -168,6 +168,9 @@ localization_service_url = os.getenv("LOCALIZATION_SERVICE_URL")
 boundary_service_url = os.getenv("BOUNDARY_SERVICE_URL")
 DEFAULT_AMC_ASSET_TYPES = ["INVERTER", "PANEL", "BATTERY"]
 BULK_INGEST_CHUNK_SIZE = 200
+# The project facility template shows State/District/Block; uploads resolve them into this
+# column of data-ingestion.FacilityIngestionSchema. It is not written back to the sheet.
+PROJECT_BOUNDARY_CODE_HEADER = 'Boundary Code (Mandatory)'
 AMC_CONFIGURATION_BULK_CHUNK_SIZE = 400
 ENVIRONMENT = os.getenv("ENVIRONMENT", "uat").lower()
 base_path = os.path.dirname(os.path.abspath(__file__))
@@ -2596,11 +2599,18 @@ async def validate_facilities_excel_sheet(
         if 'Facility Id' not in df.columns:
             raise HTTPException(status_code=400, detail=f"Facility Column in '{facility_sheet_name}' not found")
 
-        # Ensure status/error columns exist
-        if 'status' not in df.columns:
-            df['status'] = ''
-        if 'error' not in df.columns:
-            df['error'] = ''
+        # A re-uploaded validation file is a new batch: its old status/error are ignored.
+        df = reset_status_columns(df)
+
+        # New rows name their block by State/District/Block; the schema checks need its code.
+        sheet_has_boundary_code = PROJECT_BOUNDARY_CODE_HEADER in df.columns
+        df = resolve_new_row_boundary_codes(
+            df, localization_service_url, boundary_code_column=PROJECT_BOUNDARY_CODE_HEADER, logger=logger,
+        )
+        boundary_errors = [
+            [str(df.at[i, 'error'])] if str(df.at[i, 'status']).strip().upper() == 'FAILED' else []
+            for i in range(len(df))
+        ]
 
         # ----------------- Run Validation ----------------- #
         validation_errors = project_facility_validation(
@@ -2611,6 +2621,13 @@ async def validate_facilities_excel_sheet(
             boundary_data_df,
             'data-ingestion.FacilityIngestionSchema'
         )
+        # A row whose block didn't resolve has no code; its reason is already the one above,
+        # which names what the user typed rather than a column the sheet doesn't have.
+        validation_errors = [
+            [e for e in errs if not (boundary_errors[i] and e.startswith("Boundary Code"))]
+            for i, errs in enumerate(validation_errors)
+        ]
+        validation_errors = merge_assessment_validation_errors(boundary_errors, validation_errors)
         category_errors = validate_facility_category_matches_project(df, project_category)
         validation_errors = merge_assessment_validation_errors(validation_errors, category_errors)
 
@@ -2646,7 +2663,9 @@ async def validate_facilities_excel_sheet(
 
         grey_fill = PatternFill(start_color="D3D3D3", end_color="D3D3D3", fill_type="solid")
         # Write data rows back (without header row)
-        export_df = prepare_dataframe_for_excel_export(df)
+        # The resolved Boundary Code is not a column of the sheet (writing goes by position).
+        written_df = df if sheet_has_boundary_code else df.drop(columns=[PROJECT_BOUNDARY_CODE_HEADER])
+        export_df = prepare_dataframe_for_excel_export(written_df)
         for r_idx, row in enumerate(dataframe_to_rows(export_df, index=False, header=False), start=2):
             for c_idx, value in enumerate(row, start=1):
                 cell = ws.cell(row=r_idx, column=c_idx, value=value)
@@ -2918,6 +2937,13 @@ async def create_facilities_and_update_project(
                 detail="Validation failed: Some rows are not marked as PASSED. Please upload a fully validated file."
             )
 
+        # The facility payload needs each new row's block code; the sheet names the block. A row
+        # that no longer resolves is marked FAILED with the reason, and is skipped below.
+        sheet_has_boundary_code = PROJECT_BOUNDARY_CODE_HEADER in df.columns
+        df = resolve_new_row_boundary_codes(
+            df, localization_service_url, boundary_code_column=PROJECT_BOUNDARY_CODE_HEADER, logger=logger,
+        )
+
         # helper to find a column by partial name (case insensitive)
         def find_col(partial):
             for c in df.columns:
@@ -3105,7 +3131,9 @@ async def create_facilities_and_update_project(
             ws.delete_rows(2, ws.max_row - 1)
 
         # Write data rows back (without header row)
-        export_df = prepare_dataframe_for_excel_export(df)
+        # The resolved Boundary Code is not a column of the sheet (writing goes by position).
+        written_df = df if sheet_has_boundary_code else df.drop(columns=[PROJECT_BOUNDARY_CODE_HEADER])
+        export_df = prepare_dataframe_for_excel_export(written_df)
         for r_idx, row in enumerate(dataframe_to_rows(export_df, index=False, header=False), start=2):
             for c_idx, value in enumerate(row, start=1):
                 ws.cell(row=r_idx, column=c_idx, value=value)

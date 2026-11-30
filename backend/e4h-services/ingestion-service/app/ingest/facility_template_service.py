@@ -95,6 +95,57 @@ def filter_assessment_include_schema(facility_schema: List[Dict[str, Any]]) -> L
     return [col for col in facility_schema if not _skip_column_for_assessment_include(col)]
 
 
+# Template types whose sheet shows State, District and Block in place of Boundary Code.
+BOUNDARY_NAME_TEMPLATE_TYPES = {"project", "fieldplan"}
+# Where each row's display names are put on the facility dict before formatting (see
+# _with_boundary_names); read back through the pseudo-columns' `code` like any other path.
+BOUNDARY_NAMES_KEY = "template_boundary_names"
+_BOUNDARY_NAME_COLUMNS = (("State", "state"), ("District", "district"), ("Block", "block"))
+
+
+def replace_boundary_code_with_names(facility_schema: List[Dict[str, Any]],
+                                     required: bool) -> List[Dict[str, Any]]:
+    """The schema's Boundary Code column becomes State, District and Block, at the same place.
+
+    Only the sheet changes: the MDMS schema still has Boundary Code, which uploads fill in from
+    these names (resolve_new_row_boundary_codes) before validating against it. A schema that
+    already lists State/District/Block (the installation plan's) loses those copies, so each
+    appears once. `required` marks the three "(Mandatory)": a new facility needs them.
+    """
+    columns: List[Dict[str, Any]] = []
+    for col in facility_schema:
+        name = str(col.get("name") or "").strip().lower()
+        if name in BOUNDARY_COLUMNS:
+            continue
+        if col.get("code") == "boundaryCode" or name == "boundary code":
+            columns.extend(
+                {"code": f"{BOUNDARY_NAMES_KEY}.{key}", "name": label, "type": "string", "required": required}
+                for label, key in _BOUNDARY_NAME_COLUMNS
+            )
+            continue
+        columns.append(col)
+    return columns
+
+
+def _with_boundary_names(facility_data: List[Dict[str, Any]],
+                         boundary_records: List[Dict[str, str]]) -> List[Dict[str, Any]]:
+    """Copies of the facilities, each carrying its block's display names (the BoundaryCodes
+    sheet's), so a prefilled row reads like one the user filled and resolves the same way."""
+    names_by_code = {
+        str(record.get("BoundaryCode") or "").strip(): record
+        for record in boundary_records if record.get("BoundaryCode")
+    }
+    enriched = []
+    for facility in facility_data:
+        code = str(facility.get("boundary_code") or facility.get("boundaryCode") or "").strip()
+        record = names_by_code.get(code, {})
+        enriched.append({
+            **facility,
+            BOUNDARY_NAMES_KEY: {key: record.get(label, "") for label, key in _BOUNDARY_NAME_COLUMNS},
+        })
+    return enriched
+
+
 class FacilityTemplateService:
 
     def get_all_boundaries(self, request_info: RequestInfo) -> List[Boundary]:
@@ -156,6 +207,14 @@ class FacilityTemplateService:
             schema_for_template = facility_schema
             if type == "assessment_include":
                 schema_for_template = filter_assessment_include_schema(facility_schema)
+            boundary_names = type in BOUNDARY_NAME_TEMPLATE_TYPES
+            if boundary_names:
+                # Only the project template takes new facilities; the installation plan's rows
+                # are all existing ones, shown for reference.
+                schema_for_template = replace_boundary_code_with_names(
+                    schema_for_template, required=type == "project"
+                )
+            boundary_records = self._format_boundary_data(boundary_list)
 
             for col in schema_for_template:
                 column_code = col.get("code")
@@ -251,6 +310,8 @@ class FacilityTemplateService:
             # Add Existing Facilities Sheet (Optional)
             formatted_facilities = []
             if facility_data:
+                if boundary_names:
+                    facility_data = _with_boundary_names(facility_data, boundary_records)
                 formatted_facilities = format_facility_data_for_template(
                     facility_data, schema_for_template, output_list, type
                 )
@@ -283,8 +344,16 @@ class FacilityTemplateService:
                     max_extra_rows=extra_append_rows
                 )
 
+            # New rows pick State, then District, then Block from the template's own blocks.
+            if boundary_names and extra_append_rows:
+                add_dependent_boundary_dropdowns(
+                    file_path=output_path,
+                    sheet_name="FacilityMapping",
+                    boundary_records=boundary_records,
+                    max_extra_rows=extra_append_rows,
+                )
+
             # Add Boundary Data Sheet
-            boundary_records = self._format_boundary_data(boundary_list)
             df_boundary = pd.DataFrame(boundary_records)
             boundary_writer = create_excel_data_writer(
                 output_path,
