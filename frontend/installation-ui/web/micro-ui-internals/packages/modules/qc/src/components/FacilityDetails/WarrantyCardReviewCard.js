@@ -30,6 +30,7 @@ const WarrantyCardReviewCard = ({ t, files, isLoadingContent, onExpand }) => {
       section="WARRANTY_CARD"
       isLoadingContent={isLoadingContent}
       onExpand={onExpand}
+      customTitle={"Warranty Card"}
       renderContent={({ setImageToView }) => (
         <div style={{ padding: "20px", display: "flex", flexDirection: "column", gap: "20px" }}>
           {images.length > 0 && (
