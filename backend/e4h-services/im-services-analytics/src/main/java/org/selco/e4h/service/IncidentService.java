@@ -281,6 +281,7 @@ public class IncidentService {
                 IncidentStatusAgregation incidentStatusAgregationDB = statusAgregations.get(0);
                 incidentStatusAgregation.setTotalOccurences(incidentStatusAgregationDB.getTotalOccurences());
                 incidentStatusAgregation.setTotalOpenOccurrences(incidentStatusAgregationDB.getTotalOpenOccurrences());
+                incidentStatusAgregation.setTotalOnHoldOccurrences(incidentStatusAgregationDB.getTotalOnHoldOccurrences());
                 incidentStatusAgregation.setTotalCloseOccurrences(incidentStatusAgregationDB.getTotalCloseOccurrences());
             }
 
