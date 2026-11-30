@@ -14,12 +14,7 @@ import { config } from "./config";
 import { getForcedChangeLabel } from "./forcedChangeLabels";
 
 /**
- * MH2-10 - forced password change on first login.
- *
- * Looks exactly like the login page (Login/login.js): the same layout, chosen the same way - the
- * MDMS banner carousel with the form panel beside it when LoginConfig has `bannerImages`, otherwise
- * the plain banner background - and the same FormComposerV2, header and footer. Login/login.js is
- * not touched; its layout is mirrored here.
+ * forced password change on first login.
  *
  * Reached only through the route gate in pages/employee/index.js, which sends every employee
  * route here while the backend's flag is set (see utilities/passwordChangeRequired.js).
@@ -42,17 +37,6 @@ const EMPTY_VALUES = { [EXISTING_PASSWORD]: "", newPassword: "", confirmPassword
 // which the logged-in endpoint does not take - egov-user reads it from the session).
 const [, NEW_PASSWORD_INPUT, CONFIRM_PASSWORD_INPUT] = config[0].inputs;
 
-/**
- * Scoped to this page; the login page is not affected.
- *
- * This form is taller than the login form (three fields, the info line and the rule checklist), and
- * both login layouts are fixed 100vh boxes that hide overflow, so on a short window the top of the
- * form would be cut off. These rules only let the page scroll in that case:
- *  - carousel layout: the form panel scrolls; the column starts at the top and centres the form
- *    with auto margins (which, unlike `align-items: center`, never push content above the top);
- *  - banner layout: the banner grows with its content instead of staying 100vh.
- * The footer sits under the form rather than pinned to the bottom, so it can never cover a field.
- */
 const PAGE_CSS = `
 .forcedPwdLogin .login-form-container { overflow-y: auto; }
 .forcedPwdLogin .forcedPwdColumn { align-self: flex-start; display: flex; flex-direction: column; width: 100%; min-height: 100%; }
@@ -202,7 +186,6 @@ const ForcedChangePassword = () => {
   const ruleChecks = getPasswordRuleChecks(values.newPassword);
   const canSubmit = !!values[EXISTING_PASSWORD] && isValidPassword(values.newPassword) && !!values.confirmPassword;
 
-  // Live checklist of the MH2-01 rule, ticked as the new password is typed.
   const ruleChecklist = (
     <div style={{ textAlign: "left", fontWeight: 400, background: "#F6F6F6", borderRadius: "4px", padding: "8px 12px", margin: "0 0 12px" }}>
       <div style={{ margin: "0 0 2px", fontSize: "13px", lineHeight: "18px", fontWeight: 600, color: "#505A5F" }}>

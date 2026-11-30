@@ -1,11 +1,4 @@
 /**
- * English fallbacks for every label the forced password change screen (MH2-10) uses.
- *
- * The localisation service stays the source of truth: getForcedChangeLabel() shows the uploaded
- * translation when the key exists and falls back to these only when it is missing, so users never
- * see raw keys. The keys are the same as in micro-ui core, so one upload to `rainmaker-common`
- * (recorded in the E4H localization tracking repo) covers both apps.
- *
  * The CORE_LOGIN_* / CORE_COMMON_* keys already exist and are reused; they are listed only so the
  * screen still reads correctly if a locale is missing them.
  */
@@ -18,7 +11,7 @@ const FORCED_CHANGE_LABELS = {
   CORE_COMMON_PROFILE_PASSWORD_MISMATCH: "New password and confirm password do not match",
   CORE_COMMON_REQUIRED_ERRMSG: "This field is required",
 
-  // New keys (MH2-10)
+  // New keys
   CORE_FORCE_PWD_HEADER: "Set a new password",
   CORE_FORCE_PWD_INFO: "You are signing in with a temporary password. Choose a new password to continue.",
   CORE_FORCE_PWD_CURRENT_PASSWORD: "Current Password",

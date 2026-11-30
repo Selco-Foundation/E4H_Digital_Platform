@@ -10,7 +10,7 @@ import { config } from "./config";
 import FORCED_CHANGE_LABELS from "./forcedChangeLabels";
 
 /**
- * MH2-10 - forced password change on first login.
+ * forced password change on first login.
  *
  * Reached only through the route gate in pages/employee/index.js, which sends every employee
  * route here while the backend's flag is set (see utilities/passwordChangeRequired.js).
@@ -216,7 +216,6 @@ const ForcedChangePassword = () => {
             {label("CORE_FORCE_PWD_INFO")}
           </p>
 
-          {/* Live checklist of the MH2-01 rule, ticked as the new password is typed. */}
           <div style={{ background: "#F6F6F6", borderRadius: "4px", padding: "8px 12px", marginBottom: "12px" }}>
             <div style={{ margin: "0 0 2px", fontSize: "13px", lineHeight: "18px", fontWeight: 600, color: "#505A5F" }}>
               {label("CORE_FORCE_PWD_RULES_TITLE")}

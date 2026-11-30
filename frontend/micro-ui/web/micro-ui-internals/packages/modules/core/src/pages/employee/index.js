@@ -56,7 +56,7 @@ const EmployeeApp = ({
     }
   }, [stateLogos]);
 
-  // MH2-10: while the backend says this user must change their password, every employee route
+  // while the backend says this user must change their password, every employee route
   // except the change screen (and login) redirects to it. Gating the route - not hiding the
   // navigation - means a typed URL, Back or a refresh cannot get around it.
   // The flag needs one user search after login; a loader shows until it answers.

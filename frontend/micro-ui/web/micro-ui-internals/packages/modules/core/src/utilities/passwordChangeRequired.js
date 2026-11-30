@@ -2,14 +2,6 @@ import { useEffect, useState } from "react";
 import { PasswordService } from "../services/PasswordService";
 
 /**
- * MH2-10 - "must this user change their password before doing anything else?"
- *
- * The ONLY file that knows where the backend's flag lives. Per the MH2-01 frontend contract the
- * flag is NOT on the login/token response: it is the signed-in user's `pwdExpiryDate`, read from
- * egov-user's POST /user/_search. A date in the past means "prompt". vendor-registry sets it one day
- * in the past whenever an admin creates the user or sets their password. The frontend keeps no role
- * list of its own: the Field Assist mobile app simply ignores the field, which exempts field users.
- *
  * How it runs:
  *  1. After login, the employee app calls usePasswordChangeCheck() (pages/employee/index.js). It
  *     searches once and shows a loader meanwhile, so no page is visible before the answer is known.
@@ -17,8 +9,6 @@ import { PasswordService } from "../services/PasswordService";
  *     or a new tab does not search again, while every new login always does.
  *  3. Logout clears localStorage (Digit.UserService.logout), so the answer never outlives the session.
  *
- * Fails open: if the search fails, or the date is missing or unreadable, the answer is "not
- * required". MH2-01 makes the prompt advisory, so a backend hiccup must never lock anyone out.
  */
 
 // The egov-user field that carries the flag, and its format ("dd-MM-yyyy HH:mm:ss", UTC).
@@ -39,8 +29,6 @@ const isLoginPath = (pathname) => normalisePath(pathname).startsWith(getLoginPat
 
 /**
  * Epoch milliseconds for a `pwdExpiryDate`, or null when it is missing or unreadable.
- * The contract says "dd-MM-yyyy HH:mm:ss in UTC", so it is parsed as UTC explicitly: `new Date(...)`
- * would read it in the browser's time zone (5h30 off in India) or not at all.
  */
 export const parsePasswordExpiry = (value) => {
   // Defensive: a plain epoch-millis number is also accepted, should the format ever change.
@@ -83,7 +71,6 @@ const readStoredAnswer = (sessionId) => {
     const stored = JSON.parse(window.localStorage.getItem(STORAGE_KEY));
     if (stored && stored.sessionId === sessionId && typeof stored.required === "boolean") return stored.required;
   } catch (e) {
-    /* see above */
   }
   return answerInMemory && answerInMemory.sessionId === sessionId ? answerInMemory.required : undefined;
 };
@@ -93,7 +80,6 @@ const storeAnswer = (sessionId, required) => {
   try {
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ sessionId, required }));
   } catch (e) {
-    /* see above */
   }
 };
 
@@ -137,7 +123,6 @@ export const isPasswordChangeRequired = () => {
  * Allowed while the flag is set:
  *  - the forced change screen itself;
  *  - the login pages, so signing in again (or as someone else) still works.
- * Everything else - module pages, home, profile, typed URLs, Back - goes to the change screen.
  */
 export const getPasswordChangeRedirect = (pathname = "") => {
   if (!isPasswordChangeRequired()) return null;

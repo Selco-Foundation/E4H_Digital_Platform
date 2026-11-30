@@ -27,7 +27,6 @@ const EmployeeChangePassword = () => {
       <Route path={`${path}`} exact>
         <ChangePasswordComponent config={params[0]} t={t} />
       </Route>
-      {/* MH2-10: forced change on first login (logged-in `_update`, not the OTP flow above). */}
       <Route path={`${path}/required`} exact>
         <ForcedChangePassword />
       </Route>
