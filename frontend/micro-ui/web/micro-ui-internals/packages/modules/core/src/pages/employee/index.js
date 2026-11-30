@@ -9,7 +9,7 @@ import ForgotPassword from "./ForgotPassword";
 import EmployeeLogin from "./Login";
 import UserProfile from "../citizen/Home/UserProfile";
 import ErrorComponent from "../../components/ErrorComponent";
-import { PrivateRoute, Loader } from "@selco/digit-ui-react-components";
+import { Loader } from "@selco/digit-ui-react-components";
 import { useSelector } from "react-redux";
 import TermsPrivacyPolicy from "./TermsPrivacyPolicy";
 import { usePasswordChangeCheck } from "../../utilities/passwordChangeRequired";
