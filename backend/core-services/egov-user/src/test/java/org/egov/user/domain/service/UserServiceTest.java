@@ -2,6 +2,8 @@ package org.egov.user.domain.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
 import static org.mockito.Matchers.any;
 import static org.mockito.Matchers.anyString;
 import static org.mockito.Mockito.mock;
@@ -758,5 +760,44 @@ public class UserServiceTest {
 
     private User getUserObject() {
         return User.builder().id(ID.get(0)).emailId(EMAIL).username(USER_NAME).build();
+    }
+
+    private static User accessUser(Boolean active, Boolean locked, String... roleCodes) {
+        java.util.Set<Role> roles = new java.util.HashSet<>();
+        for (String code : roleCodes)
+            roles.add(Role.builder().code(code).name(code + " name").tenantId("in").build());
+        return User.builder().username("test_poc_4").tenantId("in").type(UserType.EMPLOYEE)
+                .active(active).accountLocked(locked).roles(roles).build();
+    }
+
+    @Test
+    public void test_access_changed_when_a_role_is_added() {
+        assertTrue(UserService.accessChanged(accessUser(true, false, "EMPLOYEE", "VENDOR_ADMIN"),
+                accessUser(true, false, "EMPLOYEE", "VENDOR_ADMIN", "ORG_PLATFORM_ADMIN")));
+    }
+
+    @Test
+    public void test_access_changed_when_a_role_is_removed() {
+        assertTrue(UserService.accessChanged(accessUser(true, false, "EMPLOYEE", "VENDOR_ADMIN"),
+                accessUser(true, false, "EMPLOYEE")));
+    }
+
+    @Test
+    public void test_access_unchanged_when_only_role_details_or_order_differ() {
+        User before = accessUser(true, false, "EMPLOYEE", "VENDOR_ADMIN");
+        User after = accessUser(true, false, "VENDOR_ADMIN", "EMPLOYEE");
+        after.getRoles().forEach(role -> role.setName("Renamed"));
+        assertFalse(UserService.accessChanged(before, after));
+    }
+
+    @Test
+    public void test_access_changed_when_user_is_deactivated_or_locked() {
+        assertTrue(UserService.accessChanged(accessUser(true, false, "EMPLOYEE"), accessUser(false, false, "EMPLOYEE")));
+        assertTrue(UserService.accessChanged(accessUser(true, false, "EMPLOYEE"), accessUser(true, true, "EMPLOYEE")));
+    }
+
+    @Test
+    public void test_access_unchanged_when_user_is_reactivated() {
+        assertFalse(UserService.accessChanged(accessUser(false, false, "EMPLOYEE"), accessUser(true, false, "EMPLOYEE")));
     }
 }

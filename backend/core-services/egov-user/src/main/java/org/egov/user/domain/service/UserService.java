@@ -447,8 +447,51 @@ public class UserService {
             resetFailedLoginAttempts(user);
 
         User encryptedUpdatedUserfromDB = getUserByUuid(user.getUuid());
+
+        // Roles are a snapshot taken at login and kept with the token in Redis, so an access token
+        // issued before this update keeps the old access until it expires. Drop those tokens: the
+        // client's next call fails, and its refresh_token grant reloads the user with what was saved.
+        if (accessChanged(existingUser, encryptedUpdatedUserfromDB))
+            revokeAccessTokens(existingUser, requestInfo);
+
         User decryptedupdatedUserfromDB = encryptionDecryptionUtil.decryptObject(encryptedUpdatedUserfromDB, "UserSelf", User.class, requestInfo);
         return decryptedupdatedUserfromDB;
+    }
+
+    /**
+     * Whether an update changed what the user may do: their roles, their type, or their ability to sign in.
+     * Roles are compared by code and tenant only, the fields that grant access.
+     */
+    static boolean accessChanged(User before, User after) {
+        if (before == null || after == null)
+            return false;
+        return !roleKeys(before).equals(roleKeys(after))
+                || !Objects.equals(before.getType(), after.getType())
+                || (Boolean.TRUE.equals(before.getActive()) && !Boolean.TRUE.equals(after.getActive()))
+                || (!Boolean.TRUE.equals(before.getAccountLocked()) && Boolean.TRUE.equals(after.getAccountLocked()));
+    }
+
+    private static java.util.Set<String> roleKeys(User user) {
+        if (user.getRoles() == null)
+            return Collections.emptySet();
+        return user.getRoles().stream()
+                .filter(Objects::nonNull)
+                .map(role -> String.valueOf(role.getCode()).toUpperCase() + "|" + String.valueOf(role.getTenantId()).toLowerCase())
+                .collect(Collectors.toSet());
+    }
+
+    /**
+     * Revokes the user's access tokens without failing the update that triggered it. Takes the user as
+     * stored before the update, since the tokens were issued under that userName, tenant and type, and
+     * decrypts it because the tokens hold the plain userName.
+     */
+    private void revokeAccessTokens(User userBeforeUpdate, RequestInfo requestInfo) {
+        try {
+            removeTokensByUser(encryptionDecryptionUtil.decryptObject(userBeforeUpdate, "UserSelf", User.class, requestInfo));
+            log.info("Revoked access tokens of user {} after a change to their access", userBeforeUpdate.getUuid());
+        } catch (Exception e) {
+            log.error("Could not revoke access tokens of user {}", userBeforeUpdate.getUuid(), e);
+        }
     }
 
     public void removeTokensByUser(User user) {
