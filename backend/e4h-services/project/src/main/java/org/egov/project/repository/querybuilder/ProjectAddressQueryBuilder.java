@@ -11,6 +11,7 @@ import org.egov.common.models.project.Project;
 import org.egov.common.models.project.ProjectSearch;
 import org.egov.common.models.project.ProjectSearchRequest;
 import org.egov.project.config.ProjectConfiguration;
+import org.egov.project.web.models.ExtendedProjectSearchRequest;
 import org.egov.project.web.models.ProjectSearchCriteria;
 import org.egov.project.web.models.ProjectSortCriteria;
 import org.springframework.stereotype.Component;
@@ -279,6 +280,15 @@ public class ProjectAddressQueryBuilder {
 
         // Check if project IDs are provided
         addClauseOnProjects(projectSearch, preparedStmtList, queryBuilder, userUuid);
+
+        // Partial, case-insensitive project type (My Projects search). Reaches the count query
+        // too, since both are built here, so pagination totals match the rows.
+        if (projectSearchRequest instanceof ExtendedProjectSearchRequest extended
+                && StringUtils.isNotBlank(extended.getProjectTypeContains())) {
+            addClauseIfRequired(preparedStmtList, queryBuilder);
+            queryBuilder.append(" LOWER(prj.projectType) LIKE ? ESCAPE '\\' ");
+            preparedStmtList.add("%" + escapeLikeWildcards(extended.getProjectTypeContains().trim().toLowerCase()) + "%");
+        }
 
         // Check if boundary code is provided
         if (projectSearch.getBoundaryCode() != null && StringUtils.isNotBlank(projectSearch.getBoundaryCode())) {

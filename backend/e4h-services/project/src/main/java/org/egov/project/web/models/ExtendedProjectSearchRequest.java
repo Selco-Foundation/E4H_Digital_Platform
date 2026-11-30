@@ -13,4 +13,12 @@ public class ExtendedProjectSearchRequest extends ProjectSearchRequest {
     
     @JsonProperty("workflowStatus")
     private List<String> workflowStatus;
+
+    /**
+     * Part of a project type, matched anywhere in it and case-insensitively - the My Projects
+     * search box. Separate from Project.projectTypeId, which other callers rely on matching
+     * exactly ("Facility", "FieldPlan").
+     */
+    @JsonProperty("projectTypeContains")
+    private String projectTypeContains;
 }
