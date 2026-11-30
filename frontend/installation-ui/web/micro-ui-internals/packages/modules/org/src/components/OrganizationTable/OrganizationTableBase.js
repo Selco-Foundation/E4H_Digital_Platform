@@ -7,16 +7,22 @@ import Filter from "./Filter";
 import OrganizationAdminActions from "./OrganizationAdminActions";
 import useOrganizations from "../../hooks/useOrganization";
 
+const pickSearchText = (obj) => {
+  if (!obj) return undefined;
+  if (typeof obj.searchText === "string") return obj.searchText; // "" = explicit clear, keep it
+  if (typeof obj.name === "string") return obj.name;             // URLs saved before searchText
+  return undefined;
+};
 const normalizeOrgFilter = (raw) => {
   const r = raw || {};
-  const n1 = r.organizationSearch && typeof r.organizationSearch.name === "string" ? r.organizationSearch.name : "";
-  const n2 = r.organizationSearchQuery && typeof r.organizationSearchQuery.name === "string" ? r.organizationSearchQuery.name : "";
-  const name = n1 || n2 || "";
-  const trimmed = (name || "").trim();
+  let searchText = pickSearchText(r.organizationSearch);
+  if (searchText === undefined) searchText = pickSearchText(r.organizationSearchQuery);
+  if (searchText === undefined) searchText = "";
+  const trimmed = searchText.trim();
 
   return {
-    organizationSearch: { name: name || "" },
-    organizationSearchQuery: trimmed ? { name: trimmed } : {},
+    organizationSearch: { searchText },
+    organizationSearchQuery: trimmed ? { searchText: trimmed } : {},
   };
 };
 

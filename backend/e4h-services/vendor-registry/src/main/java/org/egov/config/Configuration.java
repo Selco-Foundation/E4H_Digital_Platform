@@ -197,18 +197,6 @@ public class Configuration {
     @Value("${egov.location.hierarchy.type}")
     private String locationHierarchyType;
 
-    //Jurisdiction scope
-
-    /**
-     * Roles that administer org users without a jurisdiction restriction.
-     *
-     * Configuration rather than a constant because the set is a policy decision that an
-     * environment may need to change without a release - and because getting it wrong in either
-     * direction is visible immediately (a locked-out admin, or an unscoped one).
-     */
-    @Value("${vendor.jurisdiction.unscoped.roles:ORG_PLATFORM_ADMIN}")
-    private List<String> jurisdictionUnscopedRoles;
-
     //Notification
     @Value("${notification.sms.enabled}")
     private Boolean isSMSEnabled;

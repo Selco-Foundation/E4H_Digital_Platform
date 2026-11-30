@@ -8,10 +8,13 @@ import CustomEditIcon from "../../Custom/CustomEditIcon";
 import AppliesToSelector from "./AppliesToSelector";
 import {
   appliesToAllRoles,
-  areaOnlyRolesOf,
   buildRolesFromGroups,
   collapseRoleCodesToGroups,
+  isScopedGroup,
   pruneAssignmentGroups,
+  rolesNotAllowedAtLevel,
+  allRolesUnscoped,
+  scopedRolesWithoutJurisdiction,
 } from "../../../utilities/jurisdictionRoles";
 
 /**
@@ -58,7 +61,6 @@ const resolveCascadeBoundary = (assignment) => {
 const UserForm = ({ t, createdUser = {}, onFormSubmit, wrapperStyle = {}, organizationType, organizationSubType, formToast, setFormToast }) => {
 
   const tenantId = Digit.ULBService.getCurrentTenantId();
-  const { info } = Digit.UserService.getUser()
   const [defaultValues, setDefaultValues] = useState({});
   const [mobileView, setMobileView] = useState(window.innerWidth <= 640);
   const [assignments, setAssignments] = useState([]);
@@ -68,7 +70,6 @@ const UserForm = ({ t, createdUser = {}, onFormSubmit, wrapperStyle = {}, organi
   const [pageOffset, setPageOffset] = useState(0);
   const [jurisdictionSearch, setJurisdictionSearch] = useState("");
   const [debouncedJurisdictionSearch, setDebouncedJurisdictionSearch] = useState("");
-  const isPlatformOrgAdmin = (info?.roles || []).map((role) => role?.code).includes("ORG_PLATFORM_ADMIN");
   const [totalAssignmentsToDisplay, setTotalAssignmentsToDisplay] = useState(0);
   const [selectedRoleGroups, setSelectedRoleGroups] = useState([]);
 
@@ -103,6 +104,9 @@ const UserForm = ({ t, createdUser = {}, onFormSubmit, wrapperStyle = {}, organi
 
   const roleGroups = (mdmsResponse?.Organisation?.OrgRoleGroups || [])
     .filter((role) => (role.orgType === organizationType && ((!role.orgSubType && !organizationSubType) || role.orgSubType === organizationSubType)));
+
+  // Selected roles that jurisdiction doesn't decide: left out of "Applies to", so the form says why.
+  const unscopedRoleGroups = selectedRoleGroups.filter((group) => !isScopedGroup(group, mdmsResponse?.Organisation?.OrgRoles));
 
   useEffect(() => {
     if (createdUser?.orgUserId && mdmsResponse) {
@@ -421,6 +425,28 @@ const UserForm = ({ t, createdUser = {}, onFormSubmit, wrapperStyle = {}, organi
         }
       }
 
+      const orgRoles = mdmsResponse?.Organisation?.OrgRoles;
+
+      // A user whose every role is outside jurisdiction scoping has nothing to scope, but HRMS
+      // and vendor-registry still require one active jurisdiction. Send a Country-level grant for
+      // them rather than make the admin pick one that means nothing. It names the user's roles
+      // instead of being "all roles", so a scoped role added later is not silently covered by it.
+      if (!jurisdictions.some((jurisdiction) => jurisdiction.isActive) && allRolesUnscoped(userRoles, orgRoles)) {
+        const country = boundaryData?.countries?.[0]?.code;
+        if (!country) {
+          setFormToast({ key: "error", label: t("ORG_ASSIGNMENT_BOUNDARY_REQUIRED") });
+          return;
+        }
+        jurisdictions.push({
+          hierarchy: "SELCO",
+          boundary: country,
+          boundaryType: "Country",
+          tenantId: tenantId,
+          isActive: true,
+          roles: userRoles,
+        });
+      }
+
       // Rule 4 (Q9): a user with no active jurisdiction sees nothing. This holds on update as
       // well as create - removing the last assignment is the easiest way to produce such a
       // user, and the backend refuses it too (ORG_USER_JURISDICTION_REQUIRED).
@@ -429,14 +455,32 @@ const UserForm = ({ t, createdUser = {}, onFormSubmit, wrapperStyle = {}, organi
         return;
       }
 
-      // CRM, State SPOC and Tech POC cover an area, so they may not be granted at a single
-      // facility. Checked on every active row, saved ones included, so a stored facility grant
-      // for these roles has to be moved up or scoped to other roles before the user can be saved.
-      const facilityGrantForAreaRole = jurisdictions.find((jurisdiction) =>
-        jurisdiction.isActive && jurisdiction.boundaryType === "Facility" && areaOnlyRolesOf(jurisdiction, userRoles).length
-      );
-      if (facilityGrantForAreaRole) {
-        setFormToast({ key: "error", label: t("ORG_FACILITY_JURISDICTION_NOT_ALLOWED_FOR_ROLE") });
+      // Each role may only be granted at the levels its OrgRoles record allows (for example the
+      // vendor at facility level only). Checked on every active row, saved ones included, so a
+      // stored grant at a disallowed level has to be moved or scoped to other roles before the
+      // user can be saved.
+      for (const jurisdiction of jurisdictions) {
+        if (!jurisdiction.isActive) continue;
+        const [notAllowed] = rolesNotAllowedAtLevel(jurisdiction, userRoles, orgRoles);
+        if (notAllowed) {
+          setFormToast({
+            key: "error",
+            label: t("ORG_JURISDICTION_LEVEL_NOT_ALLOWED_FOR_ROLE", {
+              role: notAllowed.name || notAllowed.code,
+              level: jurisdiction.boundaryType,
+            }),
+          });
+          return;
+        }
+      }
+
+      // Every jurisdiction-scoped role needs a grant that covers it, not just any active grant.
+      const [uncovered] = scopedRolesWithoutJurisdiction(jurisdictions, userRoles, orgRoles);
+      if (uncovered) {
+        setFormToast({
+          key: "error",
+          label: t("ORG_JURISDICTION_REQUIRED_FOR_ROLE", { role: uncovered.name || uncovered.code }),
+        });
         return;
       }
 
@@ -444,7 +488,7 @@ const UserForm = ({ t, createdUser = {}, onFormSubmit, wrapperStyle = {}, organi
     } else {
       setFormToast({ key: "error", label: t("USER_CREATION_SELECT_ROLE_ERROR") });
     }
-  }, [assignments, mdmsResponse, savedAssignments, createdUser]);
+  }, [assignments, mdmsResponse, savedAssignments, createdUser, boundaryData]);
 
   const handleAssignmentFormChange = useCallback((index, _, formData) => {
     if (CommonUtils.isNotEqual(assignments[index].country, formData.country) ||
@@ -687,167 +731,180 @@ const UserForm = ({ t, createdUser = {}, onFormSubmit, wrapperStyle = {}, organi
           onClose={() => setFormToast(null)}
         />
       )}
-      {isPlatformOrgAdmin && (
-        <div style={{ marginBottom: "30px", padding: "10px" }}>
-          <h2 style={{
-            margin: 0,
-            fontSize: "24px",
-            fontWeight: "bold",
-            marginBottom: "20px",
-          }}>
-            {t("ASSIGNMENTS")}
-          </h2>
-          <div style={{ display: "flex", justifyContent: "space-between", marginBottom: "10px" }}>
-            {createdUser?.orgUserId && (
-              <TextInput
-                t={t}
-                onChange={(e) => setJurisdictionSearch(e.target.value)}
-                placeholder={t("SEARCH_ASSIGNMENTS")}
-                textInputStyle={{ maxWidth: "300px", marginBottom: "0" }}
-                style={{ marginBottom: "0" }}
-              />
-            )}
-            <Button
-              variation="secondary"
-              label={t("ADD_ASSIGNMENT")}
-              onButtonClick={handleAssignmentAddition}
-              style={{
-                backgroundColor: "white",
-                border: "1px solid #d35400",
-                color: "#d35400",
-                padding: "8px 20px",
-                cursor: "pointer",
-                fontWeight: "bold",
-                fontSize: "16px",
-                display: "flex",
-                justifyContent: "center",
-                alignItems: "center",
-                gap: "5px",
-                height: "40px",
-              }}
-            />
+      <div style={{ marginBottom: "30px", padding: "10px" }}>
+        <h2 style={{
+          margin: 0,
+          fontSize: "24px",
+          fontWeight: "bold",
+          marginBottom: "20px",
+        }}>
+          {t("ASSIGNMENTS")}
+        </h2>
+        {unscopedRoleGroups.length > 0 && (
+          <div style={{ display: "flex", gap: "10px", alignItems: "flex-start", backgroundColor: "#E8F1F8", border: "1px solid #A6C8E3", color: "#0B3B63", padding: "10px 14px", marginBottom: "15px", fontSize: "15px" }}>
+            <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true" style={{ flex: "none", marginTop: "2px" }}>
+              <circle cx="9" cy="9" r="8" fill="none" stroke="currentColor" strokeWidth="1.5" />
+              <rect x="8.1" y="7.6" width="1.8" height="5.4" fill="currentColor" />
+              <circle cx="9" cy="5.4" r="1.1" fill="currentColor" />
+            </svg>
+            <div>
+              {t("ORG_ASSIGNMENT_UNSCOPED_ROLES_NOTE", { roles: unscopedRoleGroups.map((group) => group.name).join(", ") })}
+              {unscopedRoleGroups.length === selectedRoleGroups.length && ` ${t("ORG_ASSIGNMENT_UNSCOPED_ROLES_AUTO")}`}
+            </div>
           </div>
-          {assignments
-            .map((assignment, index) => !assignment.isDeleted && (
-              <div
-                className={"org-user-assignment"}
-                style={{
-                  border: "1px solid #ccc",
-                  padding: "20px 20px 0",
-                  marginBottom: "10px",
-                  borderRadius: "10px",
-                }}
-              >
-                <div style={{display: "flex", justifyContent: "space-between", marginBottom: "10px"}}>
-                  <h2 style={{
-                    margin: 0,
-                    fontSize: "18px",
-                    fontWeight: "bold",
-                    display: "flex",
-                    alignItems: "center",
-                    gap: "10px",
-                  }}>
-                    {assignment.id ? t("EDIT_ASSIGNMENT") + ":" : t("NEW_ASSIGNMENT") + ":"}
-                    {assignment.id && (
-                      <span style={{
-                        backgroundColor: "#EEEEEE",
-                        color: "#505A5F",
-                        padding: "4px 12px",
-                        borderRadius: "4px",
-                        fontSize: "13px",
-                        fontWeight: 500,
-                      }}>
-                        {t("ORG_ASSIGNMENT_SAVED_EARLIER")}
-                      </span>
-                    )}
-                  </h2>
-                  {assignment.id ? (
-                    <Button
-                      variation="secondary"
-                      label={t("CORE_COMMON_DONE")}
-                      onButtonClick={() => returnSavedAssignmentToTable(index)}
-                      style={{ height: "32px" }}
-                    />
-                  ) : (
-                    <button onClick={() => deleteAssignment(index)} style={{background: 'none', border: 'none', fontSize: 18, cursor: 'pointer'}}>
-                      <CustomDustbinIcon colourFill={"#bc210a"} />
-                    </button>
-                  )}
-                </div>
-                <FormComposerV2
-                  key={JSON.stringify({ ...assignment, roles: undefined })}
-                  defaultValues={assignment}
-                  config={assignmentsConfig(false)}
-                  onFormValueChange={(_, formData) => handleAssignmentFormChange(index, _, formData)}
-                  label={""}
-                  heading={""}
-                  cardStyle={{ boxShadow: "none" }}
-                  submitInForm={false}
-                />
-                <div style={{ padding: "0 0 20px" }}>
-                  <div style={{ fontWeight: 700, marginBottom: "8px" }}>{t("ORG_ASSIGNMENT_APPLIES_TO")}</div>
-                  <AppliesToSelector
-                    t={t}
-                    value={assignment.roles}
-                    options={selectedRoleGroups}
-                    onChange={(roles) => setAssignmentRoles(index, roles)}
-                  />
-                </div>
-              </div>
-            ))
-          }
-          {!!savedAssignmentsToDisplay?.length ? (
-            <Fragment>
-              <div
-                style={{
-                  backgroundColor: "white",
-                }}
-              >
-                <div
-                  className={"health-facility-table-wrapper"}
-                  style={{
-                    margin: "0",
-                    overflow: "auto",
-                  }}
-                >
-                  <Table
-                    t={t}
-                    customTableWrapperClassName={"user-jurisdictions-table"}
-                    data={savedAssignmentsToDisplay}
-                    columns={columns}
-                    getCellProps={() => {
-                      return {
-                        style: {
-                          maxWidth: "100%",
-                          padding: "17.24px 18px",
-                          fontSize: "15px",
-                        },
-                      };
-                    }}
-                    onNextPage={onNextPage}
-                    onPrevPage={onPrevPage}
-                    currentPage={Math.floor(pageOffset / pageSize)}
-                    totalRecords={totalAssignmentsToDisplay}
-                    onPageSizeChange={onPageSizeChange}
-                    pageSizeLimit={pageSize}
-                  />
-                </div>
-              </div>
-            </Fragment>
-          ) : (!assignments?.length && createdUser?.orgUserId) && (
-            <div style={{
+        )}
+        <div style={{ display: "flex", justifyContent: "space-between", marginBottom: "10px" }}>
+          {createdUser?.orgUserId && (
+            <TextInput
+              t={t}
+              onChange={(e) => setJurisdictionSearch(e.target.value)}
+              placeholder={t("SEARCH_ASSIGNMENTS")}
+              textInputStyle={{ maxWidth: "300px", marginBottom: "0" }}
+              style={{ marginBottom: "0" }}
+            />
+          )}
+          <Button
+            variation="secondary"
+            label={t("ADD_ASSIGNMENT")}
+            onButtonClick={handleAssignmentAddition}
+            style={{
+              backgroundColor: "white",
+              border: "1px solid #d35400",
+              color: "#d35400",
+              padding: "8px 20px",
+              cursor: "pointer",
+              fontWeight: "bold",
+              fontSize: "16px",
               display: "flex",
               justifyContent: "center",
               alignItems: "center",
-              height: "200px",
-              fontSize: "18px",
-              color: "#666"
-            }}>
-              {t("NO_ASSIGNMENTS_FOUND")}
-            </div>
-          )}
+              gap: "5px",
+              height: "40px",
+            }}
+          />
         </div>
-      )}
+        {assignments
+          .map((assignment, index) => !assignment.isDeleted && (
+            <div
+              className={"org-user-assignment"}
+              style={{
+                border: "1px solid #ccc",
+                padding: "20px 20px 0",
+                marginBottom: "10px",
+                borderRadius: "10px",
+              }}
+            >
+              <div style={{display: "flex", justifyContent: "space-between", marginBottom: "10px"}}>
+                <h2 style={{
+                  margin: 0,
+                  fontSize: "18px",
+                  fontWeight: "bold",
+                  display: "flex",
+                  alignItems: "center",
+                  gap: "10px",
+                }}>
+                  {assignment.id ? t("EDIT_ASSIGNMENT") + ":" : t("NEW_ASSIGNMENT") + ":"}
+                  {assignment.id && (
+                    <span style={{
+                      backgroundColor: "#EEEEEE",
+                      color: "#505A5F",
+                      padding: "4px 12px",
+                      borderRadius: "4px",
+                      fontSize: "13px",
+                      fontWeight: 500,
+                    }}>
+                      {t("ORG_ASSIGNMENT_SAVED_EARLIER")}
+                    </span>
+                  )}
+                </h2>
+                {assignment.id ? (
+                  <Button
+                    variation="secondary"
+                    label={t("CORE_COMMON_DONE")}
+                    onButtonClick={() => returnSavedAssignmentToTable(index)}
+                    style={{ height: "32px" }}
+                  />
+                ) : (
+                  <button onClick={() => deleteAssignment(index)} style={{background: 'none', border: 'none', fontSize: 18, cursor: 'pointer'}}>
+                    <CustomDustbinIcon colourFill={"#bc210a"} />
+                  </button>
+                )}
+              </div>
+              <FormComposerV2
+                key={JSON.stringify({ ...assignment, roles: undefined })}
+                defaultValues={assignment}
+                config={assignmentsConfig(false)}
+                onFormValueChange={(_, formData) => handleAssignmentFormChange(index, _, formData)}
+                label={""}
+                heading={""}
+                cardStyle={{ boxShadow: "none" }}
+                submitInForm={false}
+              />
+              <div style={{ padding: "0 0 20px" }}>
+                <div style={{ fontWeight: 700, marginBottom: "8px" }}>{t("ORG_ASSIGNMENT_APPLIES_TO")}</div>
+                <AppliesToSelector
+                  t={t}
+                  value={assignment.roles}
+                  // Only roles jurisdiction applies to. Pruning still runs against every held
+                  // group, so a saved grant scoped to a hidden role keeps it.
+                  options={selectedRoleGroups.filter((group) => isScopedGroup(group, mdmsResponse?.Organisation?.OrgRoles))}
+                  onChange={(roles) => setAssignmentRoles(index, roles)}
+                />
+              </div>
+            </div>
+          ))
+        }
+        {!!savedAssignmentsToDisplay?.length ? (
+          <Fragment>
+            <div
+              style={{
+                backgroundColor: "white",
+              }}
+            >
+              <div
+                className={"health-facility-table-wrapper"}
+                style={{
+                  margin: "0",
+                  overflow: "auto",
+                }}
+              >
+                <Table
+                  t={t}
+                  customTableWrapperClassName={"user-jurisdictions-table"}
+                  data={savedAssignmentsToDisplay}
+                  columns={columns}
+                  getCellProps={() => {
+                    return {
+                      style: {
+                        maxWidth: "100%",
+                        padding: "17.24px 18px",
+                        fontSize: "15px",
+                      },
+                    };
+                  }}
+                  onNextPage={onNextPage}
+                  onPrevPage={onPrevPage}
+                  currentPage={Math.floor(pageOffset / pageSize)}
+                  totalRecords={totalAssignmentsToDisplay}
+                  onPageSizeChange={onPageSizeChange}
+                  pageSizeLimit={pageSize}
+                />
+              </div>
+            </div>
+          </Fragment>
+        ) : (!assignments?.length && createdUser?.orgUserId) && (
+          <div style={{
+            display: "flex",
+            justifyContent: "center",
+            alignItems: "center",
+            height: "200px",
+            fontSize: "18px",
+            color: "#666"
+          }}>
+            {t("NO_ASSIGNMENTS_FOUND")}
+          </div>
+        )}
+      </div>
     </div>
   );
 };

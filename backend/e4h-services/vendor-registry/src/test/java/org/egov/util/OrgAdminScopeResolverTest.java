@@ -58,8 +58,45 @@ class OrgAdminScopeResolverTest {
 
     @Test
     void otherCallersAreNotRestrictedOnThisAxis() {
-        assertFalse(resolver.resolve(caller("VENDOR_ADMIN")).restricted());
+        assertFalse(resolver.resolve(caller("PROJECT_MANAGER")).restricted());
         verifyNoInteractions(userRepository);
+    }
+
+    @Test
+    void vendorAdminIsBoundToTheirVendorOrg() {
+        when(userRepository.getActiveOrgLinksForUser(CALLER)).thenReturn(List.of(new UserOrgLink("vendor-1", "VENDOR")));
+        OrgAdminScopeResolver.OrgScope scope = resolver.resolve(caller("VENDOR_ADMIN"));
+        assertTrue(scope.restricted());
+        assertTrue(scope.allows("vendor-1"));
+        assertFalse(scope.allows("vendor-2"));
+    }
+
+    @Test
+    void vendorAdminInAPlatformOrgIsRefused() {
+        when(userRepository.getActiveOrgLinksForUser(CALLER)).thenReturn(List.of(new UserOrgLink("org-1", "PLATFORM")));
+        CustomException e = assertThrows(CustomException.class, () -> resolver.resolve(caller("VENDOR_ADMIN")));
+        assertEquals("VENDOR_ADMIN_UNRESOLVED", e.getCode());
+    }
+
+    @Test
+    void vendorAdminWithNoOrSeveralOrgsIsRefused() {
+        when(userRepository.getActiveOrgLinksForUser(CALLER)).thenReturn(List.of());
+        assertThrows(CustomException.class, () -> resolver.resolve(caller("VENDOR_ADMIN")));
+        when(userRepository.getActiveOrgLinksForUser(CALLER)).thenReturn(List.of(
+                new UserOrgLink("vendor-1", "VENDOR"), new UserOrgLink("vendor-2", "VENDOR")));
+        assertThrows(CustomException.class, () -> resolver.resolve(caller("VENDOR_ADMIN")));
+    }
+
+    @Test
+    void platformAdminWinsOverVendorAdmin() {
+        assertFalse(resolver.resolve(caller("VENDOR_ADMIN", "ORG_PLATFORM_ADMIN")).restricted());
+        verifyNoInteractions(userRepository);
+    }
+
+    @Test
+    void orgAdminWinsOverVendorAdmin() {
+        when(userRepository.getActiveOrgLinksForUser(CALLER)).thenReturn(List.of(new UserOrgLink("org-1", "PLATFORM")));
+        assertEquals("org-1", resolver.resolve(caller("VENDOR_ADMIN", "ORG_ADMIN")).orgId());
     }
 
     @Test
@@ -104,5 +141,31 @@ class OrgAdminScopeResolverTest {
     void unrestrictedNarrowLeavesTheRequestAlone() {
         List<String> requested = List.of("org-2");
         assertSame(requested, OrgAdminScopeResolver.OrgScope.unrestricted().narrow(requested));
+    }
+
+    @Test
+    void onlyThePlatformAdminOrgAdminAndVendorAdminAdministerOrgUsers() {
+        for (String role : new String[]{"ORG_PLATFORM_ADMIN", "ORG_ADMIN", "VENDOR_ADMIN"}) {
+            assertTrue(OrgAdminScopeResolver.isOrgUserAdmin(caller(role)), role);
+            assertDoesNotThrow(() -> OrgAdminScopeResolver.requireOrgUserAdmin(caller(role)), role);
+        }
+        for (String role : new String[]{"PROJECT_MANAGER", "AMC_REVIEWER", "FACILITY_ADMIN", "EMPLOYEE"}) {
+            assertFalse(OrgAdminScopeResolver.isOrgUserAdmin(caller(role)), role);
+            CustomException refused = assertThrows(CustomException.class,
+                    () -> OrgAdminScopeResolver.requireOrgUserAdmin(caller(role)), role);
+            assertEquals("ORG_USER_ADMIN_REQUIRED", refused.getCode());
+        }
+    }
+
+    @Test
+    void aCallerWithNoRolesOrNoUserIsNotAnAdministrator() {
+        assertFalse(OrgAdminScopeResolver.isOrgUserAdmin(caller()));
+        assertFalse(OrgAdminScopeResolver.isOrgUserAdmin(RequestInfo.builder().build()));
+        assertFalse(OrgAdminScopeResolver.isOrgUserAdmin(null));
+    }
+
+    @Test
+    void holdingAnAdministratorRoleAmongOthersIsEnough() {
+        assertTrue(OrgAdminScopeResolver.isOrgUserAdmin(caller("PROJECT_MANAGER", "VENDOR_ADMIN")));
     }
 }

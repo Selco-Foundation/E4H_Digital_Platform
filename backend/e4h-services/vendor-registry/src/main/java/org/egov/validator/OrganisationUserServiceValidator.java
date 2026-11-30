@@ -15,7 +15,7 @@ import org.egov.repository.OrganisationUserRepository;
 import org.egov.tracer.model.CustomException;
 import org.egov.util.FacilityUtil;
 import org.egov.util.HRMSUtils;
-import org.egov.util.JurisdictionScopeResolver;
+import org.egov.util.JurisdictionRoleRules;
 import org.egov.util.MDMSUtil;
 import org.egov.util.OrganisationUtil;
 import org.egov.util.PasswordPolicy;
@@ -58,7 +58,6 @@ public class OrganisationUserServiceValidator {
     private final FacilityUtil facilityUtil;
 
     private final ObjectMapper mapper;
-    private final JurisdictionScopeResolver jurisdictionScopeResolver;
 
     private final OrgAdminScopeResolver orgAdminScopeResolver;
 
@@ -78,7 +77,6 @@ public class OrganisationUserServiceValidator {
     public OrganisationUserServiceValidator(MDMSUtil mdmsUtil, Configuration configuration, OrganisationRepository organisationRepository,
                                             OrganisationUtil organisationUtil, HRMSUtils hrmsUtils, UserUtil userUtil,
                                             OrganisationUserRepository userRepository, FacilityUtil facilityUtil, ObjectMapper mapper,
-                                            JurisdictionScopeResolver jurisdictionScopeResolver,
                                             OrgAdminScopeResolver orgAdminScopeResolver,
                                             PasswordScopeGuard passwordScopeGuard) {
         this.mdmsUtil = mdmsUtil;
@@ -90,7 +88,6 @@ public class OrganisationUserServiceValidator {
         this.userRepository = userRepository;
         this.facilityUtil = facilityUtil;
         this.mapper = mapper;
-        this.jurisdictionScopeResolver = jurisdictionScopeResolver;
         this.orgAdminScopeResolver = orgAdminScopeResolver;
         this.passwordScopeGuard = passwordScopeGuard;
     }
@@ -108,8 +105,6 @@ public class OrganisationUserServiceValidator {
         validateRequestInfo(requestInfo);
         //The platform administrator role is never created through this API
         rejectPlatformAdminRole(request.getUser(), null);
-        //Verify every jurisdiction being granted is one the caller holds
-        validateGrantedJurisdictions(request);
         //Verify if org users request and mandatory fields are present
         return validateUserOrgCreation(request);
     }
@@ -126,33 +121,7 @@ public class OrganisationUserServiceValidator {
      */
     public String createPocAdmin(OrgUserRequest request, Organisation organisation) {
         validateRequestInfo(request.getRequestInfo());
-        validateGrantedJurisdictions(request);
         return createOrLinkUser(request, organisation, true);
-    }
-
-    /**
-     * Refuses to grant a jurisdiction the caller does not hold themselves.
-     *
-     * This is the anti-escalation check. Without it an administrator scoped to one state can
-     * create a user in another and then act through them, which is a wider reach than anything
-     * else on these screens can be used for. The picker will not offer an out-of-scope boundary,
-     * but the picker is not what makes it safe - this is.
-     */
-    private void validateGrantedJurisdictions(OrgUserRequest request) {
-        User orgUser = request.getUser();
-        if (orgUser == null) {
-            return;
-        }
-        JurisdictionScopeResolver.Scope scope = jurisdictionScopeResolver.resolve(request.getRequestInfo());
-        if (scope.coversAll(orgUser.getJurisdictions())) {
-            return;
-        }
-        List<String> refused = scope.outside(orgUser.getJurisdictions()).stream()
-                .map(Jurisdiction::getBoundary)
-                .toList();
-        log.error("Caller attempted to grant jurisdictions outside their own scope: {}", refused);
-        throw new CustomException("JURISDICTION_OUT_OF_SCOPE",
-                "You can only assign jurisdictions you administer. Not allowed: " + refused);
     }
 
     /**
@@ -250,8 +219,18 @@ public class OrganisationUserServiceValidator {
         }
         // Every create sets a password, so it is a password set as far as scope goes.
         passwordScopeGuard.require(request.getRequestInfo(), organisation.getId(), null, orgUser.getRoles());
-        // A user with no jurisdiction can see nothing, so creation must supply one rather than
-        // fall back to a country-wide grant.
+        // The per-role jurisdiction rules from OrgRoles MDMS, the same ones the org user form applies.
+        // Not for roles this service chose itself (the PoC admin), which carries its own grant.
+        if (!systemAssignedRoles) {
+            List<JurisdictionRoleRules.RoleRule> roleRules = getOrgRoleRules(request.getRequestInfo());
+            // A user none of whose roles is scoped by jurisdiction gets a country-wide grant naming
+            // those roles, so the API accepts what the form does without an assignment.
+            orgUser.setJurisdictions(JurisdictionRoleRules.withDefaultCountryGrant(
+                    orgUser.getJurisdictions(), orgUser.getRoles(), roleRules, configuration.getGlobalTenantId()));
+            JurisdictionRoleRules.enforce(orgUser.getJurisdictions(), orgUser.getRoles(), roleRules);
+        }
+        // Any other user with no jurisdiction can see nothing, so creation must supply one rather
+        // than fall back to a country-wide grant.
         requireAtLeastOneActiveJurisdiction(orgUser.getJurisdictions(), true);
 
         // A phone match alone does not make this the same person: a deleted user's number can be
@@ -468,26 +447,19 @@ public class OrganisationUserServiceValidator {
     }
 
     private void requireCallerAdministers(RequestInfo requestInfo, Employee employee, String mobileNumber) {
-        // An ORG_ADMIN is not scoped by jurisdiction, so the check below would let them through for
-        // anyone. Their rule is the organisation: the existing account must already belong to their
-        // own org, and must not be a platform admin - otherwise entering that person's mobile number
-        // would set their password and take the account over.
-        if (OrgAdminScopeResolver.isOrgAdmin(requestInfo)) {
+        // An ORG_ADMIN or VENDOR_ADMIN is held to their own organisation: the existing account must
+        // already belong to it, and must not be a platform admin - otherwise entering that person's
+        // mobile number would set their password and take the account over. A platform admin may
+        // reuse any account.
+        if (OrgAdminScopeResolver.isOrgRestricted(requestInfo)) {
             OrgAdminScopeResolver.OrgScope orgScope = orgAdminScopeResolver.resolve(requestInfo);
             String uuid = employee.getUser() != null ? employee.getUser().getUuid() : null;
             boolean inOwnOrg = uuid != null && userRepository.isUserLinkedToOrg(uuid, orgScope.orgId());
             if (!inOwnOrg || holdsRole(employee.getUser(), ORG_PLATFORM_ADMIN_ROLE_CODE)) {
-                log.error("ORG_ADMIN attempted to create over existing user with phone {} outside their organisation or a platform admin", mobileNumber);
+                log.error("Org-restricted caller attempted to create over existing user with phone {} outside their organisation or a platform admin", mobileNumber);
                 throw new CustomException("USER_OUT_OF_SCOPE",
                         "A user with this mobile number already exists and cannot be added by you");
             }
-            return;
-        }
-        JurisdictionScopeResolver.Scope callerScope = jurisdictionScopeResolver.resolve(requestInfo);
-        if (!callerScope.unscoped() && callerScope.within(employee.getJurisdictions()).isEmpty()) {
-            log.error("Caller attempted to create over existing user with phone {} who holds no jurisdiction in their scope", mobileNumber);
-            throw new CustomException("USER_OUT_OF_SCOPE",
-                    "A user with this mobile number already exists and does not work in any jurisdiction you administer");
         }
     }
 
@@ -527,8 +499,6 @@ public class OrganisationUserServiceValidator {
         RequestInfo requestInfo = request.getRequestInfo();
         //Verify if RequestInfo and UserInfo is present
         validateRequestInfo(requestInfo);
-        //Verify every jurisdiction being granted is one the caller holds
-        validateGrantedJurisdictions(request);
         //Verify if org users request and mandatory fields are present
         return validateUserOrgUpdate(request);
     }
@@ -624,18 +594,6 @@ public class OrganisationUserServiceValidator {
                     employeeUuid, employee.getUser().getRoles());
         }
 
-        // The caller must administer somewhere this user actually works. Checked against what is
-        // stored rather than what was submitted, since the payload is the thing being validated.
-        JurisdictionScopeResolver.Scope callerScope = jurisdictionScopeResolver.resolve(request.getRequestInfo());
-        if (!callerScope.unscoped() && callerScope.within(employee.getJurisdictions()).isEmpty()) {
-            log.error("Caller attempted to update user {} who holds no jurisdiction in their scope", orgUser.getUserName());
-            throw new CustomException("USER_OUT_OF_SCOPE",
-                    "This user does not work in any jurisdiction you administer");
-        }
-
-        // Everything this caller cannot see, and therefore could not have sent back.
-        List<Jurisdiction> outsideCallerScope = callerScope.outside(employee.getJurisdictions());
-
         // -----------------------------------------
         // Detect Changes
         // -----------------------------------------
@@ -645,6 +603,10 @@ public class OrganisationUserServiceValidator {
         // HRMS Update
         // -----------------------------------------
         if (changes.shouldUpdateHRMS()) {
+            // The per-role jurisdiction rules only matter when roles or jurisdictions change, so an
+            // unrelated edit (name, email) is not held up by grants that predate them.
+            List<JurisdictionRoleRules.RoleRule> roleRules = (changes.isRolesChanged() || changes.isJurisdictionChanged())
+                    ? getOrgRoleRules(request.getRequestInfo()) : null;
             // Mobile special handling
             if (changes.isMobileChanged()) {
                 log.error("phone number is being updated. Old phoneNumber {} with new phoneNumber {}", existingOrgUser.getUser().getMobileNumber(), orgUser.getMobileNumber());
@@ -717,21 +679,25 @@ public class OrganisationUserServiceValidator {
             }
 
             if (changes.isJurisdictionChanged()) {
-                /*
-                 * Replace only the slice this caller can see.
-                 *
-                 * They were shown their own jurisdictions and no others, so the payload cannot
-                 * carry the rest - and HRMS _update deletes the employee's jurisdictions and
-                 * re-inserts whatever it is given. Submitting the visible slice alone would
-                 * therefore erase every jurisdiction outside the caller's area, silently, with
-                 * nothing on screen to suggest it had happened.
-                 */
-                List<Jurisdiction> merged = new ArrayList<>(hrmsUtils.buildJurisdictions(orgUser.getJurisdictions()));
-                merged.addAll(outsideCallerScope);
-                // Checked on the merged list: a caller may legitimately remove their whole slice
-                // from someone who still works elsewhere, but nobody may be left with none.
-                requireAtLeastOneActiveJurisdiction(merged, false);
-                employee.setJurisdictions(merged);
+                // The payload is the user's whole list of jurisdictions: nothing is hidden from the
+                // caller, so there is no slice to merge back.
+                //
+                // A user none of whose roles is scoped by jurisdiction may have no assignment: give
+                // them a country-wide grant naming their roles, as on create.
+                List<Jurisdiction> requested = JurisdictionRoleRules.withDefaultCountryGrant(
+                        orgUser.getJurisdictions(), withoutDefaultEmployeeRole(employee.getUser().getRoles()),
+                        roleRules, configuration.getGlobalTenantId());
+                List<Jurisdiction> updated = new ArrayList<>(hrmsUtils.buildJurisdictions(requested));
+                // Nobody may be left with none.
+                requireAtLeastOneActiveJurisdiction(updated, false);
+                employee.setJurisdictions(updated);
+            }
+
+            // The final roles against the final jurisdictions. Before the pruning below, which turns a
+            // grant whose roles were all removed into an "all roles" one and would hide the gap.
+            if (roleRules != null) {
+                JurisdictionRoleRules.enforce(employee.getJurisdictions(),
+                        withoutDefaultEmployeeRole(employee.getUser().getRoles()), roleRules);
             }
 
             // After both branches above: roles may have been trimmed without the jurisdiction
@@ -808,6 +774,9 @@ public class OrganisationUserServiceValidator {
      * but gives them the whole country, which is the opposite of what an admin who removed
      * every assignment intended. Requiring one here means the fallback is no longer reached
      * from the API, and an admin is told instead of over-granted.
+     *
+     * The exception is a user none of whose roles is scoped by jurisdiction: they are given a
+     * country-wide grant naming their roles before this runs ({@link JurisdictionRoleRules#withDefaultCountryGrant}).
      *
      * `listIsAuthoritative` distinguishes the two callers. On create the list is the whole
      * truth, so absent means none. On update a null list means "jurisdictions unchanged" - the
@@ -966,6 +935,31 @@ public class OrganisationUserServiceValidator {
                     throw new CustomException("INVALID_ROLES", "Invalid role assigned to the employee "+orgRolesReqSet);
                 }
             }
+        }
+    }
+
+    /** The roles minus the EMPLOYEE role this service adds to everyone, which OrgRoles does not describe. */
+    private static List<Role> withoutDefaultEmployeeRole(List<Role> roles) {
+        if (roles == null) {
+            return List.of();
+        }
+        return roles.stream()
+                .filter(role -> role != null && !EMPLOYEE_ROLE_CODE.equalsIgnoreCase(role.getCode()))
+                .toList();
+    }
+
+    /** What each OrgRoles record says about jurisdiction. Fails closed if MDMS cannot be read. */
+    public List<JurisdictionRoleRules.RoleRule> getOrgRoleRules(RequestInfo requestInfo) {
+        Object mdmsData = mdmsUtil.mDMSCall(requestInfo, configuration.getGlobalTenantId());
+        final String jsonPathForOrgRoles = MDMS_RES + MDMS_ORGANIZATION_MODULE_NAME + "." + MASTER_ORG_ROLES + "[*]";
+        try {
+            List<Map<String, Object>> orgRolesRes = JsonPath.read(mdmsData, jsonPathForOrgRoles);
+            return orgRolesRes.stream()
+                    .map(item -> mapper.convertValue(item, JurisdictionRoleRules.RoleRule.class))
+                    .toList();
+        } catch (Exception e) {
+            log.error("Failed to read OrgRoles for jurisdiction rules: {}", e.getMessage());
+            throw new CustomException("JSONPATH_ERROR", "Failed to parse mdms response");
         }
     }
 

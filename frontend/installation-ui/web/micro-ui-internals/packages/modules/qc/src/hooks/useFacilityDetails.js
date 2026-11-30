@@ -1,4 +1,5 @@
 import {useQuery, useQueryClient} from "react-query";
+import { REVIEWER_ROLE } from "../constants/Roles";
 import { QCService } from "../services/QC";
 import { ActivityService } from "../services/Activity";
 import { isRectificationSite } from "../components/Custom/RectificationBadge";
@@ -245,7 +246,7 @@ const fetchFacilityDetails = async (filter, limit, offset) => {
   const assignedVendorName =
     facility?.additionalDetails?.mappedVendorName ||
     activityFacilityData?.facility?.additionalDetails?.mappedVendorName;
-  const auditTrail = generateAuditTrail(activityFacilityData.workflow, activityFacilityData.transactions);
+  const auditTrail = generateAuditTrail(activityFacilityData?.workflow, activityFacilityData?.transactions);
   const solarSolutionDesignType = additionalDetails.solarSolutionDesignType;
   const totalSystemCapacity = additionalDetails.totalSystemCapacity;
 
@@ -258,6 +259,7 @@ const fetchFacilityDetails = async (filter, limit, offset) => {
       fieldPlanName: activityFacilityData?.activityFacility?.fieldPlan?.name,
       facilityType: facility.facility_type,
       status: activityFacilityData?.activityFacility?.status,
+      canAct: activityFacilityData?.activityFacility?.canAct === true,
       block: activityFacilityData?.activityFacility?.facility?.boundary?.block,
       district: activityFacilityData?.activityFacility?.facility?.boundary?.district,
       assigned: assignedVendorName || assigneeDetails.name,
@@ -283,6 +285,7 @@ const useFacilityDetails = (facilityAssignmentId) => {
     ActivityFacility: {
       tenantId: Digit.ULBService.getCurrentTenantId(),
       ids: [facilityAssignmentId],
+      assignedRoles: [REVIEWER_ROLE],
     }
   }
 
