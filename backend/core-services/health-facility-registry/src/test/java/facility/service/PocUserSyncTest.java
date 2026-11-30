@@ -116,7 +116,7 @@ class PocUserSyncTest {
         facilityService.syncPocUser(facility("HFR1"), "in", REQUEST_INFO, "9876543210", true);
 
         verify(hrmsUtils, never()).updateHrmsUsername(any(), anyString(), anyString(), anyString());
-        verify(hrmsService).setUserPassword(any(), eq("Asha@3210"), any());
+        verify(hrmsService).setUserPassword(any(), eq("Asha@9876"), any());
         assertEquals(Boolean.TRUE, inactive.getIsActive());
     }
 

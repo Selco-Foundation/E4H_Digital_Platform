@@ -821,7 +821,7 @@ public class FacilityService {
         try {
             // Derived first, so a failure leaves the user inactive rather than active with an
             // unknown password.
-            String password = PasswordPolicy.derive(facilityDetails.getPocName(), facilityDetails.getPocContact());
+            String password = PocPassword.derive(facilityDetails.getPocName(), facilityDetails.getPocContact());
 
             employee.getUser().setActive(true);
             employee.setIsActive(true);

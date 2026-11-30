@@ -5,7 +5,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import facility.config.Configuration;
 import facility.repository.ServiceRequestRepository;
 import facility.util.MdmsUtil;
-import facility.util.PasswordPolicy;
+import facility.util.PocPassword;
 import facility.web.models.Facility;
 import facility.web.models.HealthFacilityDetails;
 import facility.web.models.User;
@@ -238,7 +238,7 @@ public class HRMSService {
                 sanitizeForLog(facility.getFacilityId()), sanitizeForLog(employeeCode));
         try {
             // Derived before HRMS is called, so a failure leaves no user without a known password.
-            String initialPassword = PasswordPolicy.derive(facilityDetails.getPocName(), facilityDetails.getPocContact());
+            String initialPassword = PocPassword.derive(facilityDetails.getPocName(), facilityDetails.getPocContact());
 
             // Build employee object
             Map<String, Object> user = new HashMap<>();
