@@ -13,7 +13,13 @@ import CommonUtils from "../../../utilities/CommonUtils";
 import CustomKeyIcon from "../../Custom/CustomKeyIcon";
 import { getOrgUserPasswordLabel } from "./orgUserPasswordLabels";
 import { canManageOrgUser, canResetOrgUserPassword } from "../../../utilities/orgAdminRoles";
-import { getPasswordPayload, getPasswordResultToast } from "../../../utilities/orgUserPassword";
+import {
+  PASSWORD_OUT_OF_SCOPE_CODE,
+  getOrgUserErrorMessage,
+  getPasswordPayload,
+  getPasswordResultToast,
+  hasOrgUserErrorCode,
+} from "../../../utilities/orgUserPassword";
 
 const OrganizationUserTable = ({ t, organizationId, organizationType, organizationSubType }) => {
 
@@ -31,6 +37,11 @@ const OrganizationUserTable = ({ t, organizationId, organizationType, organizati
   // MH2-09 §5: "Reset password" opens the same edit form as the pencil, with the password focused.
   const [focusPasswordOnEdit, setFocusPasswordOnEdit] = useState(false);
   const currentUserInfo = Digit.UserService.getUser()?.info;
+  // MH2-09: users whose password the API refused to set (PASSWORD_SET_OUT_OF_SCOPE). Their reset
+  // action and password fields stay hidden for the rest of this visit, as the MH2-06 contract asks.
+  const [resetRefusedUserIds, setResetRefusedUserIds] = useState([]);
+  const canResetPassword = (targetUser) =>
+    canResetOrgUserPassword(currentUserInfo, targetUser) && !resetRefusedUserIds.includes(targetUser?.uuid);
 
   // However the edit form closes, the next pencil click opens it normally again.
   useEffect(() => {
@@ -210,7 +221,7 @@ const OrganizationUserTable = ({ t, organizationId, organizationType, organizati
             </button>
             {/* MH2-09 §5: shown only when the role allows the reset - see canResetOrgUserPassword.
                 A shortcut, not a second form: it opens the edit form with the password focused. */}
-            {canResetOrgUserPassword(currentUserInfo, row.original) && (
+            {canResetPassword(row.original) && (
               <button
                 type="button"
                 title={getOrgUserPasswordLabel(t, "ORG_RESET_PWD_ACTION")}
@@ -343,9 +354,15 @@ const OrganizationUserTable = ({ t, organizationId, organizationType, organizati
     } catch (e) {
       console.error("Failed to create organization user", e);
       setBlockUI(false);
+      // MH2-09: a refused password -> hide this user's reset from now on (the open form drops its
+      // password fields, so the admin can still save the other edits).
+      if (hasOrgUserErrorCode(e, PASSWORD_OUT_OF_SCOPE_CODE) && createdUser?.uuid) {
+        setResetRefusedUserIds((ids) => (ids.includes(createdUser.uuid) ? ids : [...ids, createdUser.uuid]));
+      }
       setFormToast({
         key: "error",
-        label: CommonUtils.getApiErrorMessage(e) || t("ORGANIZATION_USER_UPDATION_FAILED"),
+        // MH2-09: known MH2-01/MH2-06 error codes get their own message; anything else as before.
+        label: getOrgUserErrorMessage(t, e) || CommonUtils.getApiErrorMessage(e) || t("ORGANIZATION_USER_UPDATION_FAILED"),
       });
     }
   }
@@ -387,7 +404,7 @@ const OrganizationUserTable = ({ t, organizationId, organizationType, organizati
           createdUser={userToEdit}
           formToast={formToast}
           setFormToast={setFormToast}
-          allowPasswordChange={canResetOrgUserPassword(currentUserInfo, userToEdit)}
+          allowPasswordChange={canResetPassword(userToEdit)}
           focusPassword={focusPasswordOnEdit}
         />
       )}

@@ -4,7 +4,7 @@ import { Toast, Loader } from "@egovernments/digit-ui-react-components";
 import {VendorService} from "../../../services/Vendor";
 import {useQueryClient} from "react-query";
 import CommonUtils from "../../../utilities/CommonUtils";
-import { getPasswordPayload, getPasswordResultToast } from "../../../utilities/orgUserPassword";
+import { getOrgUserErrorMessage, getPasswordPayload, getPasswordResultToast } from "../../../utilities/orgUserPassword";
 
 const OrganizationUserAdminActions = ({ t, organizationId, organizationType, organizationSubType }) => {
 
@@ -76,7 +76,8 @@ const OrganizationUserAdminActions = ({ t, organizationId, organizationType, org
       setBlockUI(false);
       setFormToast({
         key: "error",
-        label: CommonUtils.getApiErrorMessage(e) || t("ORGANIZATION_USER_CREATION_FAILED"),
+        // MH2-09: known MH2-01/MH2-06 error codes get their own message; anything else as before.
+        label: getOrgUserErrorMessage(t, e) || CommonUtils.getApiErrorMessage(e) || t("ORGANIZATION_USER_CREATION_FAILED"),
       });
     }
   }

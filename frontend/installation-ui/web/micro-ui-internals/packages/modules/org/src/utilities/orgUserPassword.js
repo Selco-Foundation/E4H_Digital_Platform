@@ -19,10 +19,29 @@ import { getOrgUserPasswordLabel } from "../components/OrganizationDetails/Organ
 export const PASSWORD_FIELD = "password";
 export const CONFIRM_PASSWORD_FIELD = "confirmPassword";
 
-// ---- CONTRACT (MH2-06) - update if the backend names it differently -----------------------------
-// Where the _create / _update response says whether the credentials email went out.
-// true = sent, false = the save worked but the mail failed. Missing = not reported.
-const EMAIL_SENT_FIELD = "emailSent";
+// ---- CONTRACT (MH2-06) ---------------------------------------------------------------------------
+// Where the _create / _update response says whether the credentials email went out (top level of
+// the response). true = queued, false = the save worked but the mail failed, absent = no password
+// was set (an update without one).
+const EMAIL_SENT_FIELD = "credentialsEmailSent";
+
+// The API refuses a password it may not set with this code (who may set whose: orgAdminRoles.js).
+export const PASSWORD_OUT_OF_SCOPE_CODE = "PASSWORD_SET_OUT_OF_SCOPE";
+
+// Error codes the org user _create / _update calls can return (MH2-01, MH2-06), and the label to
+// show for each. Matched on the CODE, never the message: the backend may still reword messages.
+// Any other code keeps the screen's existing behaviour (the backend message, or the generic one).
+const ORG_USER_ERROR_LABELS = {
+  INVALID_PWD_LENGTH: "ORG_USER_PWD_ERR_INVALID",
+  INVALID_PWD_PATTERN: "ORG_USER_PWD_ERR_INVALID",
+  [PASSWORD_OUT_OF_SCOPE_CODE]: "ORG_USER_ERR_PWD_OUT_OF_SCOPE",
+  VENDOR_ADMIN_UNRESOLVED: "ORG_USER_ERR_ADMIN_UNRESOLVED",
+  ORG_ADMIN_UNRESOLVED: "ORG_USER_ERR_ADMIN_UNRESOLVED",
+  USER_MISMATCH: "ORG_USER_ERR_USER_MISMATCH",
+  USER_RECORD_MASKED: "ORG_USER_ERR_RECORD_MASKED",
+  PWD_DERIVATION_FAILED: "ORG_USER_ERR_PWD_DERIVATION",
+  USER_OUT_OF_SCOPE: "ORG_USER_ERR_USER_OUT_OF_SCOPE",
+};
 // -------------------------------------------------------------------------------------------------
 
 /**
@@ -91,6 +110,24 @@ export const getPasswordFieldsConfig = ({ t, isEdit, getValues }) => {
 /** `{ password }` to spread into the request's `user` when one was typed, else nothing. */
 export const getPasswordPayload = (formData) =>
   typeof formData?.[PASSWORD_FIELD] === "string" && formData[PASSWORD_FIELD] ? { password: formData[PASSWORD_FIELD] } : {};
+
+/** Every error code in a failed call's DIGIT error body ({ Errors: [{ code, message }] }). */
+const getErrorCodes = (error) => {
+  const errors = error?.response?.data?.Errors;
+  return (Array.isArray(errors) ? errors : []).map((entry) => entry?.code).filter(Boolean);
+};
+
+/** True when the failed call's errors include `code`. */
+export const hasOrgUserErrorCode = (error, code) => getErrorCodes(error).includes(code);
+
+/**
+ * The message for a failed org user _create / _update when its error code is one we know, else null
+ * (the caller then falls back to what it showed before).
+ */
+export const getOrgUserErrorMessage = (t, error) => {
+  const code = getErrorCodes(error).find((errorCode) => ORG_USER_ERROR_LABELS[errorCode]);
+  return code ? getOrgUserPasswordLabel(t, ORG_USER_ERROR_LABELS[code]) : null;
+};
 
 /** true / false when the backend said whether the credentials email went out; null when it did not. */
 const readEmailSent = (response) => {

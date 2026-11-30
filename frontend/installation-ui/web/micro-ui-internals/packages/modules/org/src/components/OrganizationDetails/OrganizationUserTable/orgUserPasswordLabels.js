@@ -37,6 +37,16 @@ const ORG_USER_PASSWORD_LABELS = {
     "User updated and password reset, but the email with the new login details could not be sent. Share the new password with the user yourself.",
   // Used only when the backend does not say either way - a neutral success instead of a guess.
   ORG_USER_PWD_RESET_SUCCESS: "User updated and password reset.",
+
+  // API errors, by code (MH2-01 / MH2-06 contracts - see orgUserPassword.js)
+  ORG_USER_ERR_PWD_OUT_OF_SCOPE: "You are not allowed to set a password for this user.",
+  ORG_USER_ERR_ADMIN_UNRESOLVED:
+    "Your account is not linked to exactly one organisation, so this can't be done. Please contact support.",
+  ORG_USER_ERR_USER_MISMATCH: "This user's details have changed. Close the form, reload the page and try again.",
+  ORG_USER_ERR_RECORD_MASKED: "The password could not be set. Other changes may have been saved. Please contact support.",
+  ORG_USER_ERR_PWD_DERIVATION: "A password could not be made from the mobile number. Enter a password for the user.",
+  ORG_USER_ERR_USER_OUT_OF_SCOPE:
+    "A user with this mobile number already exists and does not work in any jurisdiction you administer.",
 };
 
 /** The uploaded translation when it exists, otherwise the English fallback - never a raw key. */

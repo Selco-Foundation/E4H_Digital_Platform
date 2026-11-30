@@ -57,7 +57,8 @@ export const canManageOrgUser = (callerRoles, targetUser) =>
  * Whether to offer "Reset password" on a row :
  *   ORG_PLATFORM_ADMIN -> anyone
  *   ORG_ADMIN          -> their own org's users, never an ORG_PLATFORM_ADMIN
- *   VENDOR_ADMIN       -> their own org's users
+ *   VENDOR_ADMIN       -> their own org's users, never an ORG_PLATFORM_ADMIN (MH2-06 contract)
+ *   anyone else        -> no one
  * "Their own org" is already true of every row: the user list is fetched for one org, and the API
  * only returns an admin's own org.
  * Never on the admin's own row - changing your own password must ask for your current one, which
@@ -69,6 +70,6 @@ export const canResetOrgUserPassword = (callerInfo, targetUser) => {
 
   const callerRoles = callerInfo?.roles;
   if (isPlatformAdmin(callerRoles)) return true;
-  if (isScopedOrgAdmin(callerRoles)) return !isPlatformAdmin(targetUser?.roles);
-  return hasRole(callerRoles, VENDOR_ADMIN);
+  if (isScopedOrgAdmin(callerRoles) || hasRole(callerRoles, VENDOR_ADMIN)) return !isPlatformAdmin(targetUser?.roles);
+  return false;
 };
