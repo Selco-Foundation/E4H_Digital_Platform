@@ -31,9 +31,10 @@ public final class PasswordPolicy {
 
     /**
      * The initial password for a user created without one: the first 4 ASCII letters of the
-     * name, `@`, then the last `max(4, 6 - letters)` digits of the mobile number - so a short or
-     * non-Latin name still clears the 7-character minimum. `Ramesh Kumar` / `9876543210` gives
-     * `Rame@3210`.
+     * name, first letter capitalised and the rest lower-case, `@`, then the first
+     * `max(4, 6 - letters)` digits of the mobile number - so a short or non-Latin name still
+     * clears the 7-character minimum. `Ramesh Kumar` / `9876543210` gives `Rame@9876`. This is
+     * the Livelihood platform's format, also used by health-facility-registry.
      *
      * Derived rather than random so support can reconstruct it. It is therefore not a secret:
      * anyone who can see the user's name and mobile number can compute it.
@@ -41,13 +42,16 @@ public final class PasswordPolicy {
     public static String derive(String name, String mobileNumber) {
         String letters = (name == null ? "" : name.replaceAll("[^A-Za-z]", ""));
         letters = letters.substring(0, Math.min(DERIVED_LETTERS, letters.length()));
+        if (!letters.isEmpty()) {
+            letters = Character.toUpperCase(letters.charAt(0)) + letters.substring(1).toLowerCase();
+        }
         String digits = (mobileNumber == null ? "" : mobileNumber.replaceAll("\\D", ""));
         int digitCount = Math.max(DERIVED_MIN_DIGITS, MIN_LENGTH - 1 - letters.length());
         if (digits.length() < digitCount) {
             throw new CustomException("PWD_DERIVATION_FAILED",
                     "Mobile number has too few digits to derive an initial password");
         }
-        String password = letters + "@" + digits.substring(digits.length() - digitCount);
+        String password = letters + "@" + digits.substring(0, digitCount);
         // Asserted rather than assumed: the policy is config on the egov-user side and can move.
         validate(password);
         return password;

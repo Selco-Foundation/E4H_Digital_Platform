@@ -13,7 +13,6 @@ import org.egov.util.MDMSUtil;
 import org.egov.util.OrganisationUtil;
 import org.egov.util.PasswordScopeGuard;
 import org.egov.util.UserUtil;
-import org.egov.util.JurisdictionScopeResolver;
 import org.egov.web.models.Employee;
 import org.egov.web.models.Jurisdiction;
 import org.egov.web.models.OrgUser;
@@ -61,7 +60,6 @@ class OrganisationUserRoleJurisdictionRulesTest {
     @Mock private OrganisationUserRepository userRepository;
     @Mock private FacilityUtil facilityUtil;
     @Mock private PasswordScopeGuard passwordScopeGuard;
-    @Mock private JurisdictionScopeResolver jurisdictionScopeResolver;
     @Spy private ObjectMapper mapper = new ObjectMapper().disable(com.fasterxml.jackson.databind.DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES); // as in MainConfiguration
 
     @InjectMocks
@@ -82,7 +80,6 @@ class OrganisationUserRoleJurisdictionRulesTest {
                 Map.of("code", "COMPLAINT_RESOLVER", "name", "Resolver", "orgType", "VENDOR",
                         "allowedJurisdictionLevels", List.of("Facility")))))));
         when(hrmsUtils.getUserByPhoneNumber(any(), any())).thenThrow(new ReachedHrms());
-        when(jurisdictionScopeResolver.resolve(any())).thenReturn(JurisdictionScopeResolver.Scope.everything());
         when(hrmsUtils.buildJurisdictions(any())).thenAnswer(invocation -> invocation.getArgument(0));
         when(organisationRepository.getOrganisations(any())).thenReturn(List.of(Organisation.builder().id("org-1").orgType("VENDOR").build()));
         when(hrmsUtils.updateHRMSUser(any())).thenAnswer(invocation -> {
