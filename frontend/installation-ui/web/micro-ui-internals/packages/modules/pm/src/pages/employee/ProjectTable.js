@@ -40,8 +40,7 @@ const ProjectTable = () => {
   const [queryFilter, setQueryFilter] = useState(initialFilter);
   const [pageSize, setPageSize] = useState(parseInt(queryParams.get("pageSize")) || 10);
   const [pageOffset, setPageOffset] = useState(parseInt(queryParams.get("pageOffset")) || 0);
-  const [searchText, setSearchText] = useState(queryFilter.name || "");
-  const [projectTypeText, setProjectTypeText] = useState(queryFilter.projectType || "");
+  const [searchText, setSearchText] = useState(queryFilter.search || "");
   const [sortBy, setSortBy] = useState(queryParams.get("sortBy") || "");
   const [sortDir, setSortDir] = useState(queryParams.get("sortDir") || SORT_DIR.DESC);
 
@@ -77,24 +76,19 @@ const ProjectTable = () => {
   // Results follow the typing: the search runs once the user pauses, rather than on a button.
   useEffect(() => {
     const timer = setTimeout(() => {
-      const name = searchText.trim();
-      const projectType = projectTypeText.trim();
+      const search = searchText.trim();
       setQueryFilter((current) => {
-        if ((current.name || "") === name && (current.projectType || "") === projectType) {
+        if ((current.search || "") === search) {
           return current;
         }
-        const next = { subProjectTypeId: "PROJECT" };
-        if (name) next.name = name;
-        if (projectType) next.projectType = projectType;
-        return next;
+        return search ? { subProjectTypeId: "PROJECT", search } : { subProjectTypeId: "PROJECT" };
       });
     }, 400);
     return () => clearTimeout(timer);
-  }, [searchText, projectTypeText]);
+  }, [searchText]);
 
   const handleClear = () => {
     setSearchText("");
-    setProjectTypeText("");
     setQueryFilter({
       subProjectTypeId: "PROJECT"
     });
@@ -267,23 +261,17 @@ const ProjectTable = () => {
             width: "100%",
             gap: "24px",
           }}>
-          <div style={{ display: "flex", gap: "24px" }}>
-            {[
-              { label: "PM_LABEL_SEARCH_PROJECT_ID", name: "projectId", value: searchText, onChange: setSearchText },
-              { label: "PM_LABEL_PROJECT_TYPE", name: "projectType", value: projectTypeText, onChange: setProjectTypeText },
-            ].map((field) => (
-              <div key={field.name}>
-                <div style={{ marginBottom: "8px", color: "#0B0C0C", fontWeight: 400, fontSize: "16px" }}>
-                  {t(field.label)}
-                </div>
-                <TextInput
-                  name={field.name}
-                  value={field.value}
-                  onChange={(e) => field.onChange(e.target.value)}
-                  style={{ width: "300px", marginBottom: "0" }}
-                />
-              </div>
-            ))}
+          {/* One box: matches the project ID (name), project type or state, partially. */}
+          <div>
+            <div style={{ marginBottom: "8px", color: "#0B0C0C", fontWeight: 400, fontSize: "16px" }}>
+              {t("PM_LABEL_SEARCH_PROJECT")}
+            </div>
+            <TextInput
+              name="projectSearch"
+              value={searchText}
+              onChange={(e) => setSearchText(e.target.value)}
+              style={{ width: "300px", marginBottom: "0" }}
+            />
           </div>
           <button
             type="button"
