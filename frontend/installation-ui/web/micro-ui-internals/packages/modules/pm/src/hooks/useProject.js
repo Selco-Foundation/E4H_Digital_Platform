@@ -20,10 +20,15 @@ const fetchProject = async (filter, limit, offset, sortBy, sortDir) => {
 
 const useProject = (queryFilter = {}, limit = 10, offset = 0, sortBy = null, sortDir = "DESC") => {
 
-  const {id, name, subProjectTypeId} = queryFilter;
+  const {id, name, projectType, subProjectTypeId} = queryFilter;
 
   const filter = {
     Project: {}
+  }
+
+  // Partial, case-insensitive. A top-level field: Project.projectTypeId is an exact match.
+  if (projectType) {
+    filter.projectTypeContains = projectType;
   }
 
   if (id?.length) {
