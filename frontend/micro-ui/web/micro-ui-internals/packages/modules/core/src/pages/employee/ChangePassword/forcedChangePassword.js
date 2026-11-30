@@ -1,13 +1,13 @@
 import { FormComposer, Toast } from "@selco/digit-ui-react-components";
 import React, { useEffect, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { Redirect } from "react-router-dom";
 import Header from "../../../components/Header";
-import { useLabel } from "../../../hooks/useLabel";
 import { PasswordService } from "../../../services/PasswordService";
 import { isPasswordChangeRequired } from "../../../utilities/passwordChangeRequired";
 import { getPasswordRuleChecks, isValidPassword } from "../../../utilities/passwordPolicy";
 import { config } from "./config";
-import FORCED_CHANGE_LABELS from "./forcedChangeLabels";
+import { getForcedChangeLabel } from "./forcedChangeLabels";
 
 /**
  * forced password change on first login.
@@ -63,7 +63,8 @@ const PAGE_CSS = `
 `;
 
 const ForcedChangePassword = () => {
-  const label = useLabel(FORCED_CHANGE_LABELS);
+  const { t } = useTranslation();
+  const label = (key) => getForcedChangeLabel(t, key);
   const [values, setValues] = useState(EMPTY_VALUES);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [hasSucceeded, setHasSucceeded] = useState(false);

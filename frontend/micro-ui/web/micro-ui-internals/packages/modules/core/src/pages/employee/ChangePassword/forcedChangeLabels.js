@@ -27,4 +27,14 @@ const FORCED_CHANGE_LABELS = {
   CORE_FORCE_PWD_SUCCESS: "Password changed. Please log in with your new password.",
 };
 
+/**
+ * The translated text for `key`, or its English fallback when the key is not uploaded yet.
+ * (i18next returns the key itself for a missing key, which is what we detect.)
+ * Same function as installation-ui core's forcedChangeLabels.js.
+ */
+export const getForcedChangeLabel = (t, key) => {
+  const translated = typeof t === "function" ? t(key) : null;
+  return translated && translated !== key ? translated : FORCED_CHANGE_LABELS[key] || key;
+};
+
 export default FORCED_CHANGE_LABELS;
