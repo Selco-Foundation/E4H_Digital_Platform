@@ -1,12 +1,12 @@
-"""The facility Bulk Add result file.
+"""The facility Bulk Add result files.
 
 Both stages (validate and create) hand back the uploaded workbook itself, edited in place with
-openpyxl, so its dropdowns, hidden columns and other sheets survive. Every row stays in it, each
-with its outcome in the ``status`` / ``error`` columns. Statuses in an uploaded file are ignored,
-so it can be corrected and uploaded again as a new batch; rows that were already added fail
-there as duplicates in facility-service.
+openpyxl, so its dropdowns, hidden columns and other sheets survive. Validation keeps every row,
+each with its outcome in the ``status`` / ``error`` columns. Create keeps only the rows that
+failed, each with its reason, so the file can be corrected and uploaded again as a new batch
+without adding the other rows twice.
 """
-from typing import Dict, Tuple
+from typing import Dict, List, Tuple
 
 import pandas as pd
 from openpyxl.styles import Font
@@ -39,6 +39,38 @@ def _status_columns(ws) -> Tuple[int, int]:
             positions[name] = len(headers)
             ws.cell(row=1, column=positions[name], value=name).font = Font(bold=True)
     return positions[STATUS_COLUMN], positions[ERROR_COLUMN]
+
+
+def _runs(rows: List[int]) -> List[Tuple[int, int]]:
+    """Consecutive row numbers grouped into (first row, count), last run first."""
+    runs = []
+    for row in sorted(rows):
+        if runs and runs[-1][0] + runs[-1][1] == row:
+            runs[-1] = (runs[-1][0], runs[-1][1] + 1)
+        else:
+            runs.append((row, 1))
+    return list(reversed(runs))
+
+
+def keep_failed_rows_only(wb: Workbook, sheet_name: str, data_row_count: int,
+                          failures: Dict[int, str], failed_status: str) -> None:
+    """Writes each failed row's status and reason, and deletes every other data row.
+
+    `failures` maps the DataFrame index of each failed row (read with pandas from the same sheet,
+    so row ``i`` is sheet row ``i + 2``) to its reason.
+    """
+    ws = wb[sheet_name]
+    status_col, error_col = _status_columns(ws)
+    last_row = max(ws.max_row, data_row_count + FIRST_DATA_ROW - 1)
+    keep = set()
+    for index, reason in failures.items():
+        row = index + FIRST_DATA_ROW
+        keep.add(row)
+        ws.cell(row=row, column=status_col, value=failed_status)
+        ws.cell(row=row, column=error_col, value=reason)
+    # Bottom-up, in runs, so each deletion shifts as little as possible.
+    for first, count in _runs([row for row in range(FIRST_DATA_ROW, last_row + 1) if row not in keep]):
+        ws.delete_rows(first, count)
 
 
 def write_row_statuses(wb: Workbook, sheet_name: str, statuses: Dict[int, Tuple[str, str]]) -> None:
