@@ -34,11 +34,11 @@ const OrganizationUserTable = ({ t, organizationId, organizationType, organizati
   const [mobileView, setMobileView] = useState(window.innerWidth <= 640);
   const [blockUI, setBlockUI] = useState(null);
   const queryClient = useQueryClient();
-  // MH2-09 §5: "Reset password" opens the same edit form as the pencil, with the password focused.
+  // "Reset password" opens the same edit form as the pencil, with the password focused.
   const [focusPasswordOnEdit, setFocusPasswordOnEdit] = useState(false);
   const currentUserInfo = Digit.UserService.getUser()?.info;
-  // MH2-09: users whose password the API refused to set (PASSWORD_SET_OUT_OF_SCOPE). Their reset
-  // action and password fields stay hidden for the rest of this visit, as the MH2-06 contract asks.
+  // users whose password the API refused to set (PASSWORD_SET_OUT_OF_SCOPE). Their reset
+  // action and password fields stay hidden for the rest of this visit.
   const [resetRefusedUserIds, setResetRefusedUserIds] = useState([]);
   const canResetPassword = (targetUser) =>
     canResetOrgUserPassword(currentUserInfo, targetUser) && !resetRefusedUserIds.includes(targetUser?.uuid);
@@ -52,7 +52,7 @@ const OrganizationUserTable = ({ t, organizationId, organizationType, organizati
     if (toast) {
       setTimeout(() => {
         setToast(null);
-      }, toast.duration || 2500); // MH2-09: an "email failed" toast stays longer (orgUserPassword.js)
+      }, toast.duration || 2500); // an "email failed" toast stays longer (orgUserPassword.js)
     }
   }, [toast]);
 
@@ -219,7 +219,7 @@ const OrganizationUserTable = ({ t, organizationId, organizationType, organizati
             >
               <CustomDustbinIcon colourFill={"#bc210a"} />
             </button>
-            {/* MH2-09 §5: shown only when the role allows the reset - see canResetOrgUserPassword.
+            {/* shown only when the role allows the reset - see canResetOrgUserPassword.
                 A shortcut, not a second form: it opens the edit form with the password focused. */}
             {canResetPassword(row.original) && (
               <button
@@ -330,7 +330,7 @@ const OrganizationUserTable = ({ t, organizationId, organizationType, organizati
           tenantId: Digit.ULBService.getCurrentTenantId(),
           roles: userFormData.roles.map(role => ({...role, tenantId: Digit.ULBService.getCurrentTenantId()})),
           jurisdiction: formattedJurisdictions,
-          // MH2-09 §5: the reset IS this call - `user.password` only when one was typed (blank = unchanged).
+          // the reset IS this call - `user.password` only when one was typed (blank = unchanged).
           ...getPasswordPayload(userFormData),
         }
       }
@@ -346,7 +346,7 @@ const OrganizationUserTable = ({ t, organizationId, organizationType, organizati
 
       setBlockUI(false);
       setUserToEdit(null);
-      // MH2-09 §5: after a password change, say whether the user was emailed (or that the mail failed).
+      // after a password change, say whether the user was emailed (or that the mail failed).
       setToast(getPasswordResultToast({ t, isCreate: false, passwordSent, response }) || {
         key: "success",
         label: t("ORGANIZATION_USER_UPDATION_SUCCESS"),
@@ -354,14 +354,14 @@ const OrganizationUserTable = ({ t, organizationId, organizationType, organizati
     } catch (e) {
       console.error("Failed to create organization user", e);
       setBlockUI(false);
-      // MH2-09: a refused password -> hide this user's reset from now on (the open form drops its
+      // a refused password -> hide this user's reset from now on (the open form drops its
       // password fields, so the admin can still save the other edits).
       if (hasOrgUserErrorCode(e, PASSWORD_OUT_OF_SCOPE_CODE) && createdUser?.uuid) {
         setResetRefusedUserIds((ids) => (ids.includes(createdUser.uuid) ? ids : [...ids, createdUser.uuid]));
       }
       setFormToast({
         key: "error",
-        // MH2-09: known MH2-01/MH2-06 error codes get their own message; anything else as before.
+        // known error codes get their own message; anything else as before.
         label: getOrgUserErrorMessage(t, e) || CommonUtils.getApiErrorMessage(e) || t("ORGANIZATION_USER_UPDATION_FAILED"),
       });
     }

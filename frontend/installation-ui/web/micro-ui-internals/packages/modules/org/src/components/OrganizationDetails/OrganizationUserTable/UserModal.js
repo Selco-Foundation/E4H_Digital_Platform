@@ -65,7 +65,6 @@ const UserModal = ({ t, title, onClose, onSubmit, createdUser, organizationType,
           setFormToast={setFormToast}
           organizationType={organizationType}
           organizationSubType={organizationSubType}
-          // MH2-09: password fields on edit only where a reset is allowed; focused for "Reset password"
           allowPasswordChange={allowPasswordChange}
           focusPassword={focusPassword}
         />

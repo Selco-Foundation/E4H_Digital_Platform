@@ -2,16 +2,16 @@ import { isValidPassword } from "./passwordPolicy";
 import { getOrgUserPasswordLabel } from "../components/OrganizationDetails/OrganizationUserTable/orgUserPasswordLabels";
 
 /**
- * MH2-09 §4 / §5 - the optional Password + Confirm Password on the org user form.
+ * the optional Password + Confirm Password on the org user form.
  *
- * There is no reset endpoint (MH2-06): the password is `user.password` on the SAME
+ * There is no reset endpoint : the password is `user.password` on the SAME
  * `/organisation/v1/user/_create` and `/_update` calls the form already makes. "Reset password" on
  * a row only opens the edit form with these fields focused - one form, one submit path, one set of
  * validation.
  *
  *   create, blank -> the backend makes one from the user's name + mobile number and emails it
  *   edit,   blank -> the password is left as it is (blank never clears a password)
- *   either typed  -> both must be filled, match, and pass the MH2-01 rule
+ *   either typed  -> both must be filled, match, and pass 
  *
  * The password is never pre-filled from a fetched user and never echoed back after a save.
  */
@@ -19,7 +19,6 @@ import { getOrgUserPasswordLabel } from "../components/OrganizationDetails/Organ
 export const PASSWORD_FIELD = "password";
 export const CONFIRM_PASSWORD_FIELD = "confirmPassword";
 
-// ---- CONTRACT (MH2-06) ---------------------------------------------------------------------------
 // Where the _create / _update response says whether the credentials email went out (top level of
 // the response). true = queued, false = the save worked but the mail failed, absent = no password
 // was set (an update without one).
@@ -28,7 +27,7 @@ const EMAIL_SENT_FIELD = "credentialsEmailSent";
 // The API refuses a password it may not set with this code (who may set whose: orgAdminRoles.js).
 export const PASSWORD_OUT_OF_SCOPE_CODE = "PASSWORD_SET_OUT_OF_SCOPE";
 
-// Error codes the org user _create / _update calls can return (MH2-01, MH2-06), and the label to
+// Error codes the org user _create / _update calls can return , and the label to
 // show for each. Matched on the CODE, never the message: the backend may still reword messages.
 // Any other code keeps the screen's existing behaviour (the backend message, or the generic one).
 const ORG_USER_ERROR_LABELS = {

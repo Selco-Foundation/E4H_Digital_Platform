@@ -62,8 +62,8 @@ export const VendorService = {
       headers : headers,
     });
 
-    // MH2-09: the whole body - Request already unwraps axios, so `response.data` was always
-    // undefined, and the body is where MH2-06 reports whether the credentials email went out.
+    // the whole body - Request already unwraps axios, so `response.data` was always
+    // undefined, and the body is where it reports whether the credentials email went out.
     // The only caller (OrganizationUserAdminActions) ignored the old return value.
     return response;
   },
@@ -83,7 +83,7 @@ export const VendorService = {
       headers : headers,
     });
 
-    // MH2-09: the whole body, as in createOrganizationUser above (the only caller,
+    // the whole body, as in createOrganizationUser above (the only caller,
     // OrganizationUserTable, ignored the old always-undefined return value).
     return response;
   },

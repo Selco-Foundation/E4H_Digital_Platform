@@ -19,7 +19,7 @@ const OrganizationUserAdminActions = ({ t, organizationId, organizationType, org
     if (toast) {
       setTimeout(() => {
         setToast(null);
-      }, toast.duration || 2500); // MH2-09: an "email failed" toast stays longer (orgUserPassword.js)
+      }, toast.duration || 2500); // an "email failed" toast stays longer (orgUserPassword.js)
     }
   }, [toast]);
 
@@ -51,7 +51,7 @@ const OrganizationUserAdminActions = ({ t, organizationId, organizationType, org
           tenantId: Digit.ULBService.getCurrentTenantId(),
           roles: userFormData.roles.map(role => ({...role, tenantId: Digit.ULBService.getCurrentTenantId()})),
           jurisdiction: jurisdictions,
-          // MH2-09 §4: optional - left out when blank, and the backend makes one and emails it.
+          // optional - left out when blank, and the backend makes one and emails it.
           ...getPasswordPayload(userFormData),
         }
       }
@@ -66,7 +66,7 @@ const OrganizationUserAdminActions = ({ t, organizationId, organizationType, org
 
       setBlockUI(false);
       setShowUserModal(false);
-      // MH2-09 §4: says so when the backend reports the login-details email went out or failed.
+      // says so when the backend reports the login-details email went out or failed.
       setToast(getPasswordResultToast({ t, isCreate: true, response }) || {
         key: "success",
         label: t("ORGANIZATION_USER_CREATION_SUCCESS"),
@@ -76,7 +76,7 @@ const OrganizationUserAdminActions = ({ t, organizationId, organizationType, org
       setBlockUI(false);
       setFormToast({
         key: "error",
-        // MH2-09: known MH2-01/MH2-06 error codes get their own message; anything else as before.
+        // known error codes get their own message; anything else as before.
         label: getOrgUserErrorMessage(t, e) || CommonUtils.getApiErrorMessage(e) || t("ORGANIZATION_USER_CREATION_FAILED"),
       });
     }

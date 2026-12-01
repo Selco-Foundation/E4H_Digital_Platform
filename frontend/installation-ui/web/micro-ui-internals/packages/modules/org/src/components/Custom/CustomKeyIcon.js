@@ -1,6 +1,5 @@
 import React from "react";
 
-// MH2-09: "Reset password" row action. Same props and default colour as CustomEditIcon / CustomDustbinIcon.
 const CustomKeyIcon = ({ style, width = "20", height = "20", viewBox = "0 0 24 24", fill = "none", colourFill = "#c84c0e" }) => (
   <svg style={style} width={width} height={height} viewBox={viewBox} fill={fill} xmlns="http://www.w3.org/2000/svg">
     <path

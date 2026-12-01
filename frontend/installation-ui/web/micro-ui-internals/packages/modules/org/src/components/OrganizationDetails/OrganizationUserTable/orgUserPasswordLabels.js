@@ -1,14 +1,11 @@
 /**
- * MH2-09 §4 / §5 - every label the org user form's password fields and the "Reset password" row
+ * every label the org user form's password fields and the "Reset password" row
  * action use, with its English fallback.
  *
  * The localisation service stays the source of truth: the uploaded translation is shown when the
  * key exists, and this text only when it is missing, so nobody sees a raw key. All keys are new,
  * belong to `rainmaker-org` and are recorded in the E4H localization tracking repo - this list is
  * what goes there.
- *
- * Deliberately no message says the user was logged out: session invalidation is descoped (MH2-06)
- * and existing sessions keep working for up to 7 days after a password change.
  */
 const ORG_USER_PASSWORD_LABELS = {
   // Row action (opens the edit form with the password fields focused)
@@ -38,7 +35,7 @@ const ORG_USER_PASSWORD_LABELS = {
   // Used only when the backend does not say either way - a neutral success instead of a guess.
   ORG_USER_PWD_RESET_SUCCESS: "User updated and password reset.",
 
-  // API errors, by code (MH2-01 / MH2-06 contracts - see orgUserPassword.js)
+  // API errors, by code 
   ORG_USER_ERR_PWD_OUT_OF_SCOPE: "You are not allowed to set a password for this user.",
   ORG_USER_ERR_ADMIN_UNRESOLVED:
     "Your account is not linked to exactly one organisation, so this can't be done. Please contact support.",
