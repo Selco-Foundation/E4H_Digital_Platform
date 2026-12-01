@@ -42,7 +42,7 @@ from app.core.logging import AppLogger
 from app.decorators.rbac_validator import get_authorized_request_info, get_caller_scope
 from app.utils.caller_scope import CallerScope, UNRESTRICTED
 from app.ingest.excel_data_writer import ExcelDataWriter
-from app.ingest.facility_error_file import reset_status_columns, keep_failed_rows_only, clear_status_columns
+from app.ingest.facility_error_file import reset_status_columns, write_row_statuses, clear_status_columns
 from app.ingest.facility_vendor import ComplaintResolverCheck, VendorResolver, find_vendor_column
 from app.processor.factory.boundary_data_processor_factory import BoundaryDataProcessorFactory
 from app.processor.factory.vendor_data_processor_factory import VendorDataProcessorFactory
@@ -700,12 +700,10 @@ async def validate_facilities_excel_sheet(
         # ----------------- Error file, or a clean file for the create stage ----------------- #
         # Edited in place, so dropdowns, the hidden Facility Id column and the other sheets survive.
         if error_count:
-            failures = {
-                i: str(df.at[i, 'error'])
+            write_row_statuses(wb, facility_sheet_name, {
+                i: (str(df.at[i, 'status']), str(df.at[i, 'error']))
                 for i in range(len(df))
-                if str(df.at[i, 'status']).strip().upper() == 'FAILED'
-            }
-            keep_failed_rows_only(wb, facility_sheet_name, len(df), failures, failed_status='FAILED')
+            })
         else:
             clear_status_columns(wb, facility_sheet_name)
 
@@ -800,14 +798,15 @@ async def upload_facilities_excel_sheet(
                 caller_scope=caller_scope,
             )
 
-        # The uploaded workbook, edited in place: only the rows that failed, each with its reason.
-        failures = {
-            i: str(df.at[i, 'error'])
+        # The uploaded workbook, edited in place: every row, each with its outcome.
+        statuses = {
+            i: ('success', '') if str(df.at[i, 'status']).strip().lower() == 'success'
+            else ('failed', str(df.at[i, 'error']))
             for i in range(len(df))
-            if str(df.at[i, 'status']).strip().lower() != 'success'
         }
+        failure_count = sum(1 for status, _ in statuses.values() if status == 'failed')
         wb = load_workbook(facility_file_path)
-        keep_failed_rows_only(wb, facility_sheet_name, len(df), failures, failed_status='failed')
+        write_row_statuses(wb, facility_sheet_name, statuses)
         wb.save(output_file_path)
 
         response = FileResponse(
@@ -815,7 +814,7 @@ async def upload_facilities_excel_sheet(
             filename=output_filename,
             media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
         )
-        response.headers["X-Error-Count"] = str(len(failures))
+        response.headers["X-Error-Count"] = str(failure_count)
         return response
     except Exception as e:
         logger.error(f"Error processing facility data: {e}")
