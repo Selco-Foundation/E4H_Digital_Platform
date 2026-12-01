@@ -1455,12 +1455,9 @@ public class FacilityService {
      * @return List of facilities matching the filter
      */
     public List<Facility> bulkSearchFacilities(FacilityBulkSearchRequest request, FacilityScope scope, Map<String, Set<String>> levelFilters) {
-        log.trace("Entering bulkSearchFacilities method");
-        List<Facility> facilityList = loadBulkFacilitiesWithAddressJoin(request, scope, levelFilters);
-        Map<String, Boundary> listBlock = boundaryUtil.getBoundaryByCode();
-        enrichFacilitiesWithBoundaries(facilityList, listBlock);
-        log.trace("Exiting bulkSearchFacilities method");
-        return facilityList;
+        // Labels only the rows returned. Fetching the whole boundary tree on every call, to label
+        // a page of ten, was the heaviest part of the request.
+        return bulkSearchFacilitiesWithAddressAndBoundary(request, scope, levelFilters);
     }
 
     /**
