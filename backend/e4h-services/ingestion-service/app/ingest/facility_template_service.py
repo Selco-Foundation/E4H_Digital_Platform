@@ -12,9 +12,11 @@ from app.schemas.vendor_ingestion_shema_response import IngestionSchemaResponse
 from app.utils.convertor import convert_json_to_boundary, format_facility_data_for_template
 from app.utils.excel_utils import add_dropdowns_to_excel, lock_excel_columns, add_validations_to_excel, \
     lock_prefilled_rows_in_excel, add_non_blank_validations_to_file, autofit_columns, \
-    add_facility_category_conditional_validations, add_dependent_boundary_dropdowns
+    add_facility_category_conditional_validations, add_dependent_boundary_dropdowns, hide_columns_by_header
 from app.utils.file_utils import create_empty_excel_file, create_excel_data_writer, remove_default_empty_sheet
 from app.utils.localization_service_client import LocalizationServiceClient
+from app.utils.organization_service_client import OrganizationServiceClient
+from app.ingest.facility_vendor import find_vendor_column, vendor_options
 
 logger = AppLogger().get_logger()
 from dotenv import load_dotenv
@@ -24,6 +26,8 @@ boundary_service_url = os.getenv("BOUNDARY_SERVICE_URL")
 vendor_service_url = os.getenv("VENDOR_SERVICE_URL")
 localization_service_url = os.getenv("LOCALIZATION_SERVICE_URL")
 
+VENDOR_SHEET_NAME = "Vendor Name"
+FACILITY_ID_HEADER = "Facility Id"
 # Main-sheet columns whose dropdowns come from the boundary hierarchy, not MDMS.
 BOUNDARY_COLUMNS = {"state", "district", "block"}
 # Codes per localization _search: a country-wide template carries ~10k, too many for one body.
@@ -91,6 +95,67 @@ def filter_assessment_include_schema(facility_schema: List[Dict[str, Any]]) -> L
     return [col for col in facility_schema if not _skip_column_for_assessment_include(col)]
 
 
+# Template types whose sheet shows State, District and Block in place of Boundary Code.
+BOUNDARY_NAME_TEMPLATE_TYPES = {"project", "fieldplan"}
+# Where each row's display names are put on the facility dict before formatting (see
+# _with_boundary_names); read back through the pseudo-columns' `code` like any other path.
+BOUNDARY_NAMES_KEY = "template_boundary_names"
+_BOUNDARY_NAME_COLUMNS = (("State", "state"), ("District", "district"), ("Block", "block"))
+
+
+def replace_boundary_code_with_names(facility_schema: List[Dict[str, Any]],
+                                     required: bool) -> List[Dict[str, Any]]:
+    """The schema's Boundary Code column becomes State, District and Block, at the same place.
+
+    Only the sheet changes: the MDMS schema still has Boundary Code, which uploads fill in from
+    these names (resolve_new_row_boundary_codes) before validating against it. A schema that
+    already lists State/District/Block (the installation plan's) loses those copies, so each
+    appears once. `required` marks the three "(Mandatory)": a new facility needs them.
+    """
+    columns: List[Dict[str, Any]] = []
+    for col in facility_schema:
+        name = str(col.get("name") or "").strip().lower()
+        if name in BOUNDARY_COLUMNS:
+            continue
+        if col.get("code") == "boundaryCode" or name == "boundary code":
+            columns.extend(
+                {"code": f"{BOUNDARY_NAMES_KEY}.{key}", "name": label, "type": "string", "required": required}
+                for label, key in _BOUNDARY_NAME_COLUMNS
+            )
+            continue
+        columns.append(col)
+    return columns
+
+
+def _block_code_of(facility: Dict[str, Any]) -> str:
+    """The block a facility sits in. facility-service gives each facility its own boundary under
+    its block, coded "<block code>_<facility id>", and returns that as its boundary code."""
+    code = str(facility.get("boundary_code") or facility.get("boundaryCode") or "").strip()
+    facility_id = str(facility.get("facility_id") or facility.get("facilityId") or "").strip()
+    suffix = f"_{facility_id}"
+    if facility_id and code.endswith(suffix):
+        return code[:-len(suffix)]
+    return code
+
+
+def _with_boundary_names(facility_data: List[Dict[str, Any]],
+                         boundary_records: List[Dict[str, str]]) -> List[Dict[str, Any]]:
+    """Copies of the facilities, each carrying its block's display names (the BoundaryCodes
+    sheet's), so a prefilled row reads like one the user filled and resolves the same way."""
+    names_by_code = {
+        str(record.get("BoundaryCode") or "").strip(): record
+        for record in boundary_records if record.get("BoundaryCode")
+    }
+    enriched = []
+    for facility in facility_data:
+        record = names_by_code.get(_block_code_of(facility), {})
+        enriched.append({
+            **facility,
+            BOUNDARY_NAMES_KEY: {key: record.get(label, "") for label, key in _BOUNDARY_NAME_COLUMNS},
+        })
+    return enriched
+
+
 class FacilityTemplateService:
 
     def get_all_boundaries(self, request_info: RequestInfo) -> List[Boundary]:
@@ -152,6 +217,14 @@ class FacilityTemplateService:
             schema_for_template = facility_schema
             if type == "assessment_include":
                 schema_for_template = filter_assessment_include_schema(facility_schema)
+            boundary_names = type in BOUNDARY_NAME_TEMPLATE_TYPES
+            if boundary_names:
+                # Only the project template takes new facilities; the installation plan's rows
+                # are all existing ones, shown for reference.
+                schema_for_template = replace_boundary_code_with_names(
+                    schema_for_template, required=type == "project"
+                )
+            boundary_records = self._format_boundary_data(boundary_list)
 
             for col in schema_for_template:
                 column_code = col.get("code")
@@ -247,6 +320,8 @@ class FacilityTemplateService:
             # Add Existing Facilities Sheet (Optional)
             formatted_facilities = []
             if facility_data:
+                if boundary_names:
+                    facility_data = _with_boundary_names(facility_data, boundary_records)
                 formatted_facilities = format_facility_data_for_template(
                     facility_data, schema_for_template, output_list, type
                 )
@@ -258,13 +333,23 @@ class FacilityTemplateService:
             )
             facility_writer.write_data(df_facility)
 
+            # A column locked on the prefilled rows gets its list only from the first blank row,
+            # so a locked cell offers no dropdown arrow. Locked means what lock_prefilled_rows_in_excel
+            # takes it to mean: no editable column name inside the header.
+            first_new_row = len(formatted_facilities) + 2
+            locked_dropdown_rows = {
+                header: first_new_row for header in dropdowns_map
+                if not any(editable in header for editable in editable_columns)
+            }
+
             # Add Dropdowns
             add_dropdowns_to_excel(
                 file_path=output_path,
                 sheet_name="FacilityMapping",
                 dropdowns=dropdowns_map,
                 allow_blank_map=allow_blank_map,
-                max_extra_rows= extra_append_rows
+                max_extra_rows= extra_append_rows,
+                first_row_by_header=locked_dropdown_rows,
             )
 
             # Add Validations (Regex + Unique) as comments/hints.
@@ -279,8 +364,17 @@ class FacilityTemplateService:
                     max_extra_rows=extra_append_rows
                 )
 
+            # New rows pick State, then District, then Block from the template's own blocks.
+            if boundary_names and extra_append_rows:
+                add_dependent_boundary_dropdowns(
+                    file_path=output_path,
+                    sheet_name="FacilityMapping",
+                    boundary_records=boundary_records,
+                    max_extra_rows=extra_append_rows,
+                    first_row=first_new_row,
+                )
+
             # Add Boundary Data Sheet
-            boundary_records = self._format_boundary_data(boundary_list)
             df_boundary = pd.DataFrame(boundary_records)
             boundary_writer = create_excel_data_writer(
                 output_path,
@@ -347,6 +441,7 @@ class FacilityTemplateService:
                                boundary_data: List[Boundary],
                                vendor_data: List[Dict]
                                ) -> None:
+        """`vendor_data` is the active vendor organisations (see `get_vendor_organisations`)."""
         try:
             create_empty_excel_file(output_path)
 
@@ -374,6 +469,13 @@ class FacilityTemplateService:
                     dropdown_options = [item.get("name") for item in mdms_values if item.get("name")]
                     if dropdown_options:
                         dropdowns_map[header_name] = dropdown_options
+
+            # The vendor column offers organisation names; a name shared by two organisations
+            # carries its code. Found by name, whatever the MDMS master currently calls it.
+            options = vendor_options(vendor_data)
+            vendor_column = find_vendor_column(output_list)
+            if vendor_column and options:
+                dropdowns_map[vendor_column] = [label for label, _, _ in options]
 
             df_facility = pd.DataFrame(columns=output_list)
             facility_writer = create_excel_data_writer(
@@ -411,12 +513,18 @@ class FacilityTemplateService:
                 boundary_records=boundary_records,
             )
 
-            df_vendor = pd.DataFrame(vendor_data)
+            df_vendor = pd.DataFrame(
+                [{"Vendor Code": code, "Vendor Name": name} for _, code, name in options],
+                columns=["Vendor Code", "Vendor Name"],
+            )
             vendor_writer = create_excel_data_writer(
                 output_path,
-                "VendorCodes"
+                VENDOR_SHEET_NAME
             )
             vendor_writer.write_data(df_vendor)
+
+            # Kept in the sheet (uploads read it, and existing rows carry it), but out of sight.
+            hide_columns_by_header(output_path, "FacilityIngestionTemplate", [FACILITY_ID_HEADER])
 
             remove_default_empty_sheet(output_path)
             logger.info(f"Successfully created template file at {output_path}")
@@ -459,10 +567,13 @@ class FacilityTemplateService:
                     logger.error(f"Error fetching boundary localizations: {e}", exc_info=True)
 
         def localized(raw_code: str) -> str:
+            # The value is a code here when the boundaries came from boundary-service, but a name
+            # when they came from the UI's boundary_data (pm sends names it already translated).
+            # A name has no Boundary_<name> entry, so a miss keeps the value rather than turning
+            # "Karnataka" into "Boundary_Karnataka".
             if not raw_code:
                 return ""
-            loc_key = f"Boundary_{raw_code}"
-            return localization_map.get(loc_key, loc_key)
+            return localization_map.get(f"Boundary_{raw_code}", raw_code)
 
         for boundary in boundary_data:
             boundary_records.append({
@@ -553,53 +664,7 @@ class FacilityTemplateService:
             logger.error(f"Error generating template file: {e}")
             raise
 
-    def get_all_vendor_codes(self, request_info : RequestInfo) -> List[Dict]:
-        """
-        Fetch all vendor codes from vendor service using the specified API format
-        Returns list of vendor records with code and name
-        """
-        url = f"{vendor_service_url}/vendor/organisation/v1/_search"
-
-        request_info_dict = request_info.model_dump(by_alias=True, exclude_none=True)
-
-        payload = {
-            "RequestInfo": request_info_dict,
-            "SearchCriteria": {
-                "tenantId": "in",
-                "createdFrom": 0
-            },
-            "Pagination": {
-                "limit": 10000,
-                "offset": 0
-            }
-        }
-
-        headers = {
-            "Content-Type": "application/json",
-        }
-
-        try:
-            response = requests.post(url, headers=headers, json=payload)
-            response.raise_for_status()
-            return self._parse_vendor_response(response.json())
-        except requests.exceptions.RequestException as e:
-            logger.error(f"Error fetching vendor codes: {str(e)}")
-            if hasattr(e, 'response') and e.response:
-                logger.error(f"Vendor service response: {e.response.text}")
-            return []
-        except Exception as e:
-            logger.error(f"Unexpected error fetching vendor codes: {str(e)}")
-            return []
-
-    def _parse_vendor_response(self, response_json: Dict) -> List[Dict]:
-        """Parse vendor API response into list of vendor records"""
-        vendors = []
-        if response_json and 'organisations' in response_json:
-            for vendor in response_json['organisations']:
-                vendors.append({
-                    "Vendor Id": vendor.get('id', ''),
-                    "Vendor Code": vendor.get('code', ''),
-                    "Vendor Name": vendor.get('name', ''),
-                    "Vendor Application Number": vendor.get('applicationNumber', ''),
-                })
-        return vendors
+    def get_vendor_organisations(self, request_info: RequestInfo) -> List[Dict]:
+        """The active vendor organisations for the template's vendor dropdown. Raises when the
+        vendor service can't be reached: a template with an empty dropdown is worse than none."""
+        return OrganizationServiceClient(vendor_service_url).fetch_vendor_organisations(request_info)

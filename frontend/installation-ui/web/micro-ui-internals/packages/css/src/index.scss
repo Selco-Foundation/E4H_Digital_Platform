@@ -904,6 +904,18 @@ input[type="number"] {
       margin-top: 40px;
     }
   }
+
+  /* District and Block filter as the user types, but the DIGIT MultiSelectDropdown keeps its
+     search box invisible under the "N Selected" label. While the menu is open, show it - and the
+     typed text - in its place, clear of the arrow; the label comes back when the menu closes. */
+  .digit-multiselectdropdown-master-active.searchable input[type="text"] {
+    opacity: 1;
+    z-index: 1;
+    min-width: 0;
+    width: calc(100% - 40px);
+    padding-left: 8px;
+    background: #fff;
+  }
 }
 
 .digit-toast-success {

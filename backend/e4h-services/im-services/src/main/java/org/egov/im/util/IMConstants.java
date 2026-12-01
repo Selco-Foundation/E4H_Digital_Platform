@@ -69,6 +69,14 @@ public class IMConstants {
 
     public static final String MDMS_SERVICEDEF_SEARCH = "$.MdmsRes.Incident.ServiceDefs[?(@.serviceCode=='{SERVICEDEF}')]";
 
+    // SEM 4.0 Ticket Reporting masters (module Incident)
+    public static final String MDMS_COMPONENT = "Component";
+    public static final String COMPONENT_CATEGORY_THEFT = "THEFT";
+    public static final String COMPONENT_CATEGORY_SUPPORT_REQUEST = "SUPPORT_REQUEST";
+    public static final String MDMS_COMPONENT_SEARCH = "$.MdmsRes.Incident.Component[?(@.code=='{CODE}')]";
+    // Facility user observations of a component: Incident.ServiceDefs entries of channel HF (SEM 4.0 Ticket Reporting)
+    public static final String MDMS_HF_SERVICEDEF_SEARCH = "$.MdmsRes.Incident.ServiceDefs[?(@.componentCode=='{COMPONENT}' && @.channel=='HF')]";
+
     public static final String MDMS_DEPARTMENT_SEARCH = "$.MdmsRes.RAINMAKER-im.ServiceDefs[?(@.serviceCode=='{SERVICEDEF}')].department";
 
     public static final String HRMS_DEPARTMENT_JSONPATH = "$.Employees.*.assignments.*.department";
@@ -136,6 +144,13 @@ public class IMConstants {
     public static final String OUT_OF_WARRANTY_ON_HOLD = "OUT_OF_WARRANTY_ON_HOLD";
 
     public static final String IM_WF_ON_HOLD = "ON_HOLD";
+
+    public static final String SYSTEM_FUNCTIONAL_FUNCTIONAL = "FUNCTIONAL";
+
+    public static final String SYSTEM_FUNCTIONAL_NON_FUNCTIONAL = "NON_FUNCTIONAL";
+
+    /** systemFunctional of a ticket while it sits in {@link #OUT_OF_WARRANTY_ON_HOLD}. */
+    public static final String SYSTEM_FUNCTIONAL_ON_HOLD = "ON_HOLD";
 
     public static final String ON_HOLD_REASON_FUND_UNAVAILABLE = "ON_HOLD_REASON_FUND_UNAVAILABLE";
 
@@ -240,6 +255,8 @@ public class IMConstants {
     public static final String USREVENTS_EVENT_POSTEDBY = "SYSTEM-im";
 
     public static final String IMAGE_DOCUMENT_TYPE = "PHOTO";
+    // Workflow document type of the FIR / complaint letter mandatory on a theft ticket
+    public static final String FIR_DOCUMENT_TYPE = "FIR";
 
     public static final String MDMS_DATA_JSONPATH = "$.MdmsRes.RAINMAKER-im.ServiceDefs";
 
@@ -309,12 +326,14 @@ public class IMConstants {
 
     /**
      * Roles whose work is pooled rather than owned: a ticket waiting on one of them is left with no
-     * assignee, exactly as a freshly raised ticket waiting on CRM is, so that every holder of the role
-     * with jurisdiction over the ticket's boundary sees it and can act on it.
+     * assignee, so that every holder of the role with jurisdiction over the ticket's boundary sees it
+     * and can act on it, and every one of them is sent the SMS for it. A holder may be posted at state,
+     * district or block level, so several of them can cover the same ticket.
      *
      * @see org.egov.im.service.WorkflowService#clearAssigneesForPooledState
      */
     public static final List<String> POOLED_ROLES = Collections.unmodifiableList(Arrays.asList(
+            ROLE_COMPLAINT_ASSESSOR,        // CRM - kept in step with the inbox's POOLED_ROLES
             ROLE_COMPLAINT_FACILITATOR_1,   // State SPOC
             ROLE_COMPLAINT_FACILITATOR_2)); // Tech POC
 

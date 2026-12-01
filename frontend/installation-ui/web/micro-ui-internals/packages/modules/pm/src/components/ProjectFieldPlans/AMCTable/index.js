@@ -84,11 +84,6 @@ const AMCTable = ({ t, projectId }) => {
         Cell: ({ row }) => GetCell(row.original["endDate"] ? formatDate(row.original["endDate"]) : ""),
       },
       {
-        id: "numberOfHealthFacilities",
-        Header: () => GetHead(t("NUMBER_OF_HEALTH_FACILITIES")),
-        Cell: ({ row }) => GetCell(row.original["healthFacilityNumber"]),
-      },
-      {
         id: "status",
         Header: () => GetHead(t("AMC_STATUS")),
         Cell: ({ row }) => GetCell(row.original["status"] ? t(`AMC_STATUS_${row.original["status"].toUpperCase()}`) : ""),

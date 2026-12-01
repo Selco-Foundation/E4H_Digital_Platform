@@ -1,14 +1,17 @@
 package org.egov.im.service;
 
 
+import org.apache.commons.lang.StringUtils;
 import org.egov.common.contract.request.RequestInfo;
 import org.egov.common.contract.request.User;
 
 import org.egov.im.config.IMConfiguration;
 import org.egov.im.producer.Producer;
 import org.egov.im.repository.IMRepository;
+import org.egov.im.util.HfServiceDefs;
 import org.egov.im.util.IMUtils;
 import org.egov.im.util.MDMSUtils;
+import org.egov.im.util.OnHoldSystemFunctional;
 import org.egov.im.validator.ServiceRequestValidator;
 import org.egov.im.web.models.*;
 import org.egov.im.web.models.workflow.ProcessInstance;
@@ -54,6 +57,8 @@ public class IMService {
 
     private SemAnalyticsService semAnalyticsService;
 
+    private DuplicateCheckService duplicateCheckService;
+
     @Value("#{'${workflow.ticket.open.statuses}'.split(',')}")
     private Set<String> openTicketStatuses;
 
@@ -70,7 +75,7 @@ public class IMService {
             IMConfiguration config, IMRepository repository, MDMSUtils mdmsUtils, IMUtils imUtils,
             LocalizationService localizationService, BoundaryService boundaryService,
             RmsStatusUpdateService rmsStatusUpdateService, RmsInactiveIncidentService rmsInactiveIncidentService,
-            SemAnalyticsService semAnalyticsService
+            SemAnalyticsService semAnalyticsService, DuplicateCheckService duplicateCheckService
     ) {
         this.enrichmentService = enrichmentService;
         this.userService = userService;
@@ -87,8 +92,50 @@ public class IMService {
         this.rmsStatusUpdateService = rmsStatusUpdateService;
         this.rmsInactiveIncidentService = rmsInactiveIncidentService;
         this.semAnalyticsService = semAnalyticsService;
+        this.duplicateCheckService = duplicateCheckService;
     }
 
+    /**
+     * Open tickets of a facility for a component, checked right after the reporter picks the
+     * component - none for a support request component.
+     */
+    public DuplicateCheckResponse checkDuplicates(DuplicateCheckRequest request) {
+        log.trace("IMService::checkDuplicates method invoked");
+        IncidentRequest mdmsRequest = IncidentRequest.builder()
+                .requestInfo(request.getRequestInfo())
+                .incident(Incident.builder().tenantId(request.getTenantId()).build())
+                .build();
+        Object mdmsData = mdmsUtils.mDMSCall(mdmsRequest);
+        boolean applicable = duplicateCheckService.isApplicable(request.getComponent(), mdmsData);
+        List<DuplicateTicket> duplicates = applicable
+                ? duplicateCheckService.toDuplicateTickets(duplicateCheckService.findOpenTickets(
+                        request.getTenantId(), request.getBoundaryCode(), request.getComponent()))
+                : Collections.emptyList();
+        return DuplicateCheckResponse.builder()
+                .duplicateCheckApplicable(applicable)
+                .duplicates(duplicates)
+                .build();
+    }
+
+
+    /**
+     * A facility user ticket (SEM 4.0 Ticket Reporting) sends a component and observations: its
+     * incidentType and incidentSubType are those of the observation of highest priority (menuPath and
+     * serviceCode of its Incident.ServiceDefs entry), whatever the payload says. Invalid observations
+     * are left to the validator.
+     */
+    private void applyPrimaryObservation(IncidentRequest request, Object mdmsData) {
+        Incident incident = request.getIncident();
+        if (StringUtils.isBlank(incident.getComponent())) {
+            return;
+        }
+        HfServiceDefs.primaryObservation(mdmsData, incident).ifPresent(entry -> {
+            incident.setIncidentType(String.valueOf(entry.get(HfServiceDefs.MENU_PATH)));
+            incident.setIncidentSubType(String.valueOf(entry.get(HfServiceDefs.SERVICE_CODE)));
+            log.info("Ticket type set from component {}: incidentType={} incidentSubType={}",
+                    incident.getComponent(), incident.getIncidentType(), incident.getIncidentSubType());
+        });
+    }
 
     /**
      * Creates a complaint in the system
@@ -101,6 +148,7 @@ public class IMService {
         String tenantId = request.getIncident().getTenantId();
         log.trace("Fetching MDMS data for create request");
         Object mdmsData = mdmsUtils.mDMSCall(request);
+        applyPrimaryObservation(request, mdmsData);
         log.trace("Validating create request");
         validator.validateCreate(request, mdmsData);
         log.trace("Fetching boundary from boundaryCode");
@@ -152,14 +200,22 @@ public class IMService {
 
         }
 
-        RequestSearchCriteria searchCriteria = RequestSearchCriteria.builder()
-                .tenantId(request.getIncident().getTenantId())
-                .boundaryCode(request.getIncident().getBoundaryCode())
-                .applicationStatus(openTicketStatuses)
-                .incidentType(new HashSet<>(Collections.singletonList(request.getIncident().getIncidentType())))
-                .incidentSubType(new HashSet<>(Collections.singletonList(request.getIncident().getIncidentSubType())))
-                .build();
-        List<IncidentWrapper> incidentWrappers = search(request.getRequestInfo(), searchCriteria);
+        // A ticket reported with a component is checked by facility + component (SEM 4.0 Ticket
+        // Reporting); any other ticket keeps the facility + incidentType + incidentSubType check.
+        boolean componentReported = StringUtils.isNotBlank(request.getIncident().getComponent());
+        List<IncidentWrapper> incidentWrappers = null;
+        if (componentReported) {
+            duplicateCheckService.checkOnCreate(request, mdmsData);
+        } else {
+            RequestSearchCriteria searchCriteria = RequestSearchCriteria.builder()
+                    .tenantId(request.getIncident().getTenantId())
+                    .boundaryCode(request.getIncident().getBoundaryCode())
+                    .applicationStatus(openTicketStatuses)
+                    .incidentType(new HashSet<>(Collections.singletonList(request.getIncident().getIncidentType())))
+                    .incidentSubType(new HashSet<>(Collections.singletonList(request.getIncident().getIncidentSubType())))
+                    .build();
+            incidentWrappers = search(request.getRequestInfo(), searchCriteria);
+        }
         Boundary boundary = boundaryService.fetchBoundaryFromBoundaryCode(request.getRequestInfo(), request.getIncident().getBoundaryCode(), request.getIncident().getTenantId());
         if (boundary == null) {
             log.error("Boundary data not found for code: {}", request.getIncident().getBoundaryCode());
@@ -169,9 +225,11 @@ public class IMService {
         enrichmentService.enrichCreateRequest(request, boundary);
         log.trace("Checking for potential duplicates");
 
-        boolean isDuplicate = incidentWrappers != null && !incidentWrappers.isEmpty();
-        request.getIncident().setPotentialDuplicate(isDuplicate);
-        log.debug("Potential duplicate check completed, isDuplicate={}", isDuplicate);
+        if (!componentReported) {
+            boolean isDuplicate = incidentWrappers != null && !incidentWrappers.isEmpty();
+            request.getIncident().setPotentialDuplicate(isDuplicate);
+        }
+        log.debug("Potential duplicate check completed, isDuplicate={}", request.getIncident().isPotentialDuplicate());
 
         String startingStatus = request.getIncident().getApplicationStatus();
         log.info("Updating workflow status for incident creation");
@@ -305,6 +363,17 @@ public class IMService {
         }
         log.trace("Enriching update request");
         enrichmentService.enrichUpdateRequest(request);
+        // Resolved before the transition, not after it: the indexer replaces the whole ticket document,
+        // so indexing without the boundary would strip Data.incident.boundary and drop the ticket out of
+        // every jurisdiction-scoped inbox. Better to refuse the update, as create does, than to commit a
+        // transition whose index write we already know is wrong.
+        Boundary boundary = boundaryService.fetchBoundaryFromBoundaryCode(
+                request.getRequestInfo(), request.getIncident().getBoundaryCode(), request.getIncident().getTenantId()
+        );
+        if (boundary == null) {
+            log.error("Boundary data not found for code: {}", request.getIncident().getBoundaryCode());
+            throw new CustomException("BOUNDARY_DATA_NOT_FOUND", "Boundary data not found for code " + request.getIncident().getBoundaryCode());
+        }
         String startingStatus = request.getIncident().getApplicationStatus();
         log.info("Updating workflow status for incident update");
         IncidentRequestWrapper wrapper = IncidentRequestWrapper.builder()
@@ -313,6 +382,11 @@ public class IMService {
                 .build();
         ProcessInstance updatedProcessInstance = workflowService.updateWorkflowStatus(wrapper, mdmsData);
         ProcessInstance trimmedUpdatedProcessInstance = imUtils.trimRolesFromProcessInstance(updatedProcessInstance);
+
+        // systemFunctional is ON_HOLD while the ticket is in OUT_OF_WARRANTY_ON_HOLD, restored once it leaves
+        if (updatedProcessInstance != null && updatedProcessInstance.getState() != null) {
+            OnHoldSystemFunctional.apply(request.getIncident(), updatedProcessInstance.getState().getApplicationStatus());
+        }
 
         // System uninstallation process
         // HCR cannot only create ticket for other issue type if uninstall ticket status is PENDINGRESOLUTION
@@ -357,10 +431,6 @@ public class IMService {
         log.trace("Publishing incident to update topic");
         producer.push(tenantId,config.getUpdateTopic(),wrapper.getIncidentRequest());
         wrapper.setProcessInstance(trimmedUpdatedProcessInstance);
-        log.trace("Fetching boundary for indexing");
-        Boundary boundary = boundaryService.fetchBoundaryFromBoundaryCode(
-                request.getRequestInfo(), request.getIncident().getBoundaryCode(), request.getIncident().getTenantId()
-        );
         log.trace("Enriching fields for indexing");
         enrichmentService.enrichFieldsForIndexing(wrapper, boundary);
         log.trace("Updating business service");
@@ -575,9 +645,15 @@ public class IMService {
 		wrapper.setProcessInstance(imUtils.trimRolesFromProcessInstance(currentProcessInstance));
 
 		log.trace("Enriching total SLA for reindex");
-		workflowService.enrichTotalSlaForResync(wrapper, currentProcessInstance);
+		workflowService.enrichTotalSlaForResync(wrapper, currentProcessInstance, mdmsData);
 
 		Boundary boundary = boundaryService.fetchBoundaryFromBoundaryCode(requestInfo, incident.getBoundaryCode(), tenantId);
+		if (boundary == null) {
+			// Publishing anyway would replace the indexed ticket with one that has no boundary - the
+			// opposite of what a reindex is for. Leave the current document in place.
+			log.error("Reindex skipped for incidentId={}: boundary data not found for code {}", incidentId, incident.getBoundaryCode());
+			throw new CustomException("BOUNDARY_DATA_NOT_FOUND", "Boundary data not found for code " + incident.getBoundaryCode());
+		}
 		log.trace("Enriching fields for indexing (reindex)");
 		enrichmentService.enrichFieldsForIndexing(wrapper, boundary);
 

@@ -192,6 +192,21 @@ public class ActivityQueryBuilder {
             preparedStmtList.add(userUuid);
         }
 
+        // The caller's own assignment under the requested roles, read from activity_assignments
+        // rather than activity_facility_users: the latter records that a user is on a facility but
+        // not as what, so a reviewer who supervises another activity of the same plan would get
+        // those rows too. This is the rule ReviewerActionGuard uses for canAct. A blank uuid binds
+        // as null, which matches no assignment, so an unidentified caller gets nothing.
+        if (!CollectionUtils.isEmpty(activityFacility.getAssignedRoles())) {
+            addClauseIfRequired(preparedStmtList, queryBuilder);
+            queryBuilder.append(" EXISTS (SELECT 1 FROM activity_assignments asg " +
+                    "WHERE asg.field_plan_id = fa.field_plan_id AND asg.activity_id = fa.activity_id " +
+                    "AND asg.assigned_to = ? AND COALESCE(asg.isdeleted, false) = false " +
+                    "AND asg.role ->> 'code' IN (").append(createQuery(activityFacility.getAssignedRoles())).append(")) ");
+            preparedStmtList.add(StringUtils.isBlank(userUuid) ? null : userUuid);
+            preparedStmtList.addAll(activityFacility.getAssignedRoles());
+        }
+
         if (lastChangedSince != null && lastChangedSince != 0) {
             addClauseIfRequired(preparedStmtList, queryBuilder);
             queryBuilder.append(" ( fa.last_modified_time >= ? )");
