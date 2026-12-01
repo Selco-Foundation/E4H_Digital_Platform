@@ -59,7 +59,7 @@ const resolveCascadeBoundary = (assignment) => {
 
 const UserForm = ({ t, createdUser = {}, onFormSubmit, wrapperStyle = {}, organizationType, organizationSubType, formToast, setFormToast, allowPasswordChange = false, focusPassword = false }) => {
 
-  // MH2-09 §4: Password + Confirm Password - always on create (blank = backend makes one), and on
+  // Password + Confirm Password - always on create (blank = backend makes one), and on
   // edit only where the caller may reset this user's password (utilities/orgAdminRoles.js).
   // focusPassword = opened from the row's "Reset password" action (§5): same form, fields focused.
   const showPasswordFields = !createdUser?.orgUserId || allowPasswordChange;
@@ -268,13 +268,13 @@ const UserForm = ({ t, createdUser = {}, onFormSubmit, wrapperStyle = {}, organi
               error: t("CORE_COMMON_REQUIRED"),
               optionsKey: "name",
               required: true,
-              // an ORG_ADMIN is not offered ORG_PLATFORM_ADMIN; everyone else sees the
-              // same list as before. Only the OPTIONS are filtered - `roleGroups` itself still
+              // ORG_PLATFORM_ADMIN is not offered (the API refuses it), except when editing a user who
+              // already has it. Only the OPTIONS are filtered - `roleGroups` itself still
               // drives the edit defaults and the jurisdiction role chips unchanged.
-              options: getAssignableRoleGroups(roleGroups, info?.roles),
+              options: getAssignableRoleGroups(roleGroups, info?.roles, createdUser?.roles),
             },
           },
-          // MH2-09 §4: optional password pair (never pre-filled - defaultValues has no password).
+          // optional password pair (never pre-filled - defaultValues has no password).
           ...(showPasswordFields
             ? getPasswordFieldsConfig({ t, isEdit: !!createdUser?.orgUserId, getValues: () => formAccessorsRef.current?.getValues?.() })
             : []),
@@ -407,7 +407,7 @@ const UserForm = ({ t, createdUser = {}, onFormSubmit, wrapperStyle = {}, organi
   ], [boundaryData])
 
   const handleFormSubmit = useCallback((formData) => {
-    // MH2-09 §4: the field validators already block this; checked again so a bad pair can never be sent.
+    // the field validators already block this; checked again so a bad pair can never be sent.
     const passwordError = showPasswordFields ? getPasswordPairError(formData?.[PASSWORD_FIELD], formData?.[CONFIRM_PASSWORD_FIELD]) : null;
     if (passwordError) {
       setFormToast({ key: "error", label: getOrgUserPasswordLabel(t, passwordError.key) });
