@@ -70,6 +70,8 @@ const UserForm = ({ t, createdUser = {}, onFormSubmit, wrapperStyle = {}, organi
   const formAccessorsRef = useRef(null); // FormComposerV2's { setValue, getValues } - the validators read the other field
   const formWrapperRef = useRef(null);
   const hasFocusedPasswordRef = useRef(false);
+  // the signed-in admin's roles - decide which role groups they may assign (getAssignableRoleGroups).
+  const currentUserRoles = Digit.UserService.getUser()?.info?.roles;
 
   const tenantId = Digit.ULBService.getCurrentTenantId();
   const [defaultValues, setDefaultValues] = useState({});
@@ -274,7 +276,7 @@ const UserForm = ({ t, createdUser = {}, onFormSubmit, wrapperStyle = {}, organi
               // ORG_PLATFORM_ADMIN is not offered (the API refuses it), except when editing a user who
               // already has it. Only the OPTIONS are filtered - `roleGroups` itself still
               // drives the edit defaults and the jurisdiction role chips unchanged.
-              options: getAssignableRoleGroups(roleGroups, info?.roles, createdUser?.roles),
+              options: getAssignableRoleGroups(roleGroups, currentUserRoles, createdUser?.roles),
             },
           },
           // optional password pair (never pre-filled - defaultValues has no password).
