@@ -1,5 +1,6 @@
 import React, {useEffect, useState} from 'react';
-import { Loader, Table, Toast, TextInput, MultiSelectDropdown } from "@egovernments/digit-ui-react-components";
+import { Loader, Table, Toast, TextInput, RemoveableTag } from "@egovernments/digit-ui-react-components";
+import CustomDropdown from "../../Custom/CustomDropdown";
 import useOrganizationUser from "../../../hooks/useOrganizationUser";
 import OrganizationUserAdminActions from "./OrganizationUserAdminActions";
 import CustomEditIcon from "../../Custom/CustomEditIcon";
@@ -84,6 +85,16 @@ const OrganizationUserTable = ({ t, organizationId, organizationType, organizati
   },[searchName, selectedRoleGroups]);
 
   const selectedRoleCodes = [...new Set(selectedRoleGroups.flatMap((group)=> group.roleCodes || []))];
+
+  const onRoleGroupSelect = (group) => {
+    if (group && selectedRoleGroups.every((selected) => selected.code !== group.code)) {
+      setSelectedRoleGroups([...selectedRoleGroups, group]);
+    }
+  };
+
+  const onRoleGroupRemove = (code) => {
+    setSelectedRoleGroups(selectedRoleGroups.filter((group) => group.code !== code));
+  };
 
   const { isLoading: organizationUserDataLoading, data: organizationUserData } = useOrganizationUser(
     {organizationIds: [organizationId],name:searchName,roles: selectedRoleCodes}, pageSize, pageOffset
@@ -415,15 +426,18 @@ const OrganizationUserTable = ({ t, organizationId, organizationType, organizati
         </div>
         <div style={{ flex: "1 1 240px" }}>
           <div className="filter-label">{t("ORG_USER_FILTER_ROLE")}</div>
-          <MultiSelectDropdown
-              options={roleGroups}
-              optionsKey={"name"}
-              selected={selectedRoleGroups}
-              onSelect={(e) => setSelectedRoleGroups((e || []).map((row) => (row && row[1] ? row[1] : null)).filter(Boolean))}
-              defaultLabel={t("ORG_USER_FILTER_ROLE_PLACEHOLDER")}
-              defaultUnit={t("ORG_ASSIGNMENT_ROLES_SELECTED")}
-              config={{ isDropdownWithChip: true }}
+          <CustomDropdown
+              t={t}
+              option={roleGroups.filter((group) => !selectedRoleGroups.some((selected) => selected.code === group.code))}
+              optionKey={"name"}
+              selected={{ name: "", code: "" }}
+              select={onRoleGroupSelect}
           />
+          <div className="tag-container" style={{marginTop:"-16px"}}>
+            {selectedRoleGroups.map((group) => (
+              <RemoveableTag key={group.code} text={group.name} onClick={() => onRoleGroupRemove(group.code)} />
+            ))}
+          </div>
         </div>
       </div>
       {renderOrganizationUsers()}
