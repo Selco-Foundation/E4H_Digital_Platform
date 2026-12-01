@@ -19,8 +19,7 @@ import {
 } from "../../../utilities/otpLogin";
 
 /*
- * Ported from micro-ui (core/src/pages/employee/Login/OtpLogin.js). The flow and the edge cases
- * are the same; only the look follows this app: every step is a FormComposerV2 card like the
+ * every step is a FormComposerV2 card like the
  * password form, and messages are Toasts like the rest of this login page.
  */
 

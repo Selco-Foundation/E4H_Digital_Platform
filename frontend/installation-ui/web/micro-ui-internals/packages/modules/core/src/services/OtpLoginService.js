@@ -3,8 +3,6 @@ import { filterPermittedAccounts, getInvalidRoles, normalizeAccounts, toTimerSec
 
 /**
  * The ONLY file that knows the backend contract for employee OTP login.
- *
- * Flow agreed with the backend team:
  *   1. POST /user/otp-login/v1/_send    { tenantId, mobileNumber }
  *        -> { resendAfterSeconds, otpValiditySeconds }
  *   2. POST /user/otp-login/v1/_verify  { tenantId, mobileNumber, otp }
@@ -26,10 +24,6 @@ const getStateTenantId = () => Digit.ULBService.getStateId();
 
 const SEND_OTP_URL = "/user/otp-login/v1/_send";
 const VERIFY_OTP_URL = "/user/otp-login/v1/_verify";
-
-/* ------------------------------------------------------------------ */
-/* Errors                                                              */
-/* ------------------------------------------------------------------ */
 
 /** Error carrying a localization key and an English fallback for the UI. */
 const createLoginError = (i18nKey, fallback, extra = {}) => {
@@ -81,9 +75,7 @@ const toLoginError = (err, defaultKey, defaultFallback) => {
   return createLoginError(digitError?.code || defaultKey, backendMessage || defaultFallback);
 };
 
-/* ------------------------------------------------------------------ */
-/* Response parsing                                                    */
-/* ------------------------------------------------------------------ */
+/* Response parsing*/
 
 const parseSendResponse = (data) => ({
   resendAfterSeconds: toTimerSeconds(data?.resendAfterSeconds),
@@ -120,7 +112,7 @@ const parseVerifyResponse = (data) => {
 
 /* ------------------------------------------------------------------ */
 /* API calls                                                           */
-/* ------------------------------------------------------------------ */
+
 
 /*
  * Request (the same helper UserAccessReportService uses) adds
@@ -176,10 +168,7 @@ const loginWithTicket = async (account, loginTicket) => {
   }
 };
 
-/* ------------------------------------------------------------------ */
-/* Public API                                                          */
-/* ------------------------------------------------------------------ */
-
+/* Public API*/
 // Same shape as UserAccessReportService: one object holding the API calls.
 export const OtpLoginService = {
   /** Step 1. Sends an OTP. Resolves with { resendAfterSeconds, otpValiditySeconds }. */
