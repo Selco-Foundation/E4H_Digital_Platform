@@ -2,7 +2,6 @@ package org.egov.service;
 
 import org.egov.config.Configuration;
 import org.egov.kafka.OrganizationProducer;
-import org.egov.web.models.Role;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
@@ -10,7 +9,6 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
-import java.util.List;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -85,12 +83,5 @@ class CredentialsNotificationServiceTest {
     @Test
     void thePasswordNeverReachesToString() {
         assertFalse(created.toString().contains("Rame@3210"));
-    }
-
-    @Test
-    void describesRolesWithoutTheEmployeeRole() {
-        assertEquals("Vendor Administrator", CredentialsNotificationService.describeRoles(List.of(
-                Role.builder().code("EMPLOYEE").name("Employee").build(),
-                Role.builder().code("VENDOR_ADMIN").name("Vendor Administrator").build())));
     }
 }

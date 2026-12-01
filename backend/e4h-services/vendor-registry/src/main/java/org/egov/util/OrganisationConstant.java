@@ -25,6 +25,8 @@ public class OrganisationConstant {
     public static final String MASTER_ORG_SUB_TYPE = "OrgSubType";
     public static final String MASTER_ORG_STATUS = "OrgStatus";
     public static final String MASTER_ORG_ROLES = "OrgRoles";
+    /** The role names the org screens show: each group names the role codes it stands for. */
+    public static final String MASTER_ORG_ROLE_GROUPS = "OrgRoleGroups";
     public static final String MASTER_ORG_FUNC_CLASS = "OrgFunctionClass";
     public static final String MASTER_ORG_TAX_IDENTIFIER = "OrgTaxIdentifier";
 
