@@ -3,7 +3,6 @@ package org.egov.service;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 import org.egov.common.contract.request.RequestInfo;
-import org.egov.common.contract.user.UserDetailResponse;
 import org.egov.common.models.core.URLParams;
 import org.egov.config.Configuration;
 import org.egov.kafka.OrganizationProducer;
@@ -15,7 +14,6 @@ import org.egov.util.OrganisationUtil;
 import org.egov.util.PasswordPolicy;
 import org.egov.util.PasswordScopeGuard;
 import org.egov.util.RoleDisplayNameResolver;
-import org.egov.util.UserUtil;
 import org.egov.validator.OrganisationServiceValidator;
 import org.egov.validator.OrganisationUserServiceValidator;
 import org.egov.web.models.*;
@@ -54,7 +52,6 @@ public class PocAdminService {
     private final OrganizationProducer producer;
     private final Configuration config;
     private final HRMSUtils hrmsUtils;
-    private final UserUtil userUtil;
     private final OrganisationUtil organisationUtil;
     private final CredentialsNotificationService credentialsNotificationService;
     private final PasswordScopeGuard passwordScopeGuard;
@@ -63,7 +60,7 @@ public class PocAdminService {
     @Autowired
     public PocAdminService(OrganisationUserServiceValidator userValidator, OrganisationUserEnrichmentService userEnrichment,
                            OrganisationUserRepository orgUserRepository, OrganizationProducer producer, Configuration config,
-                           HRMSUtils hrmsUtils, UserUtil userUtil, OrganisationUtil organisationUtil,
+                           HRMSUtils hrmsUtils, OrganisationUtil organisationUtil,
                            CredentialsNotificationService credentialsNotificationService,
                            PasswordScopeGuard passwordScopeGuard,
                            RoleDisplayNameResolver roleDisplayNameResolver) {
@@ -73,7 +70,6 @@ public class PocAdminService {
         this.producer = producer;
         this.config = config;
         this.hrmsUtils = hrmsUtils;
-        this.userUtil = userUtil;
         this.organisationUtil = organisationUtil;
         this.credentialsNotificationService = credentialsNotificationService;
         this.passwordScopeGuard = passwordScopeGuard;
@@ -146,8 +142,8 @@ public class PocAdminService {
     // ------------------------------------------------------------------------------------------
 
     /**
-     * Refuses an organisation whose PoC username, contact or email already belongs to a user,
-     * naming every field that clashed. Run before anything is written.
+     * Refuses an organisation whose PoC username or contact already belongs to a user, naming
+     * every field that clashed. The email need not be unique. Run before anything is written.
      */
     public void checkCreateConflicts(RequestInfo requestInfo, List<PocDetails> pocs) {
         Map<String, String> errors = new LinkedHashMap<>();
@@ -161,9 +157,6 @@ public class PocAdminService {
             }
             if (!CollectionUtils.isEmpty(hrmsUtils.getUserByPhoneNumber(wrap(requestInfo), poc.phone()))) {
                 errors.put("ORG_POC_PHONE_EXISTS", "A user with the PoC contact number already exists");
-            }
-            if (emailInUse(requestInfo, poc.email(), null)) {
-                errors.put("ORG_POC_EMAIL_EXISTS", "A user with the PoC email " + poc.email() + " already exists");
             }
         }
         if (!errors.isEmpty()) {
@@ -353,8 +346,8 @@ public class PocAdminService {
 
     /**
      * The existing user the new PoC details identify, or null when there is none. Username and
-     * contact number must not lead to two different people, and the email must not belong to
-     * someone else.
+     * contact number must not lead to two different people. The email is not checked: it need
+     * not be unique.
      */
     private Employee resolveTarget(RequestInfo requestInfo, PocDetails poc) {
         Employee byUserName = first(hrmsUtils.getUserByUsername(wrap(requestInfo), poc.userName()));
@@ -363,12 +356,7 @@ public class PocAdminService {
             throw new CustomException("ORG_POC_PHONE_EXISTS",
                     "The PoC contact number belongs to a different user than the PoC username " + poc.userName());
         }
-        Employee target = byUserName != null ? byUserName : byPhone;
-        String targetUuid = target != null && target.getUser() != null ? target.getUser().getUuid() : null;
-        if (emailInUse(requestInfo, poc.email(), targetUuid)) {
-            throw new CustomException("ORG_POC_EMAIL_EXISTS", "A user with the PoC email " + poc.email() + " already exists");
-        }
-        return target;
+        return byUserName != null ? byUserName : byPhone;
     }
 
     /**
@@ -537,18 +525,6 @@ public class PocAdminService {
                 .isActive(true)
                 .roles(new ArrayList<>(List.of(adminRole)))
                 .build();
-    }
-
-    /** True when an egov user other than `exceptUuid` has this email. */
-    private boolean emailInUse(RequestInfo requestInfo, String email, String exceptUuid) {
-        Map<String, Object> search = new HashMap<>();
-        search.put("RequestInfo", requestInfo);
-        search.put("tenantId", ROLE_TENANT);
-        search.put("emailId", email);
-        UserDetailResponse response = userUtil.userCall(search,
-                new StringBuilder(config.getUserHost() + config.getUserSearchEndpoint()));
-        return response != null && response.getUser() != null && response.getUser().stream()
-                .anyMatch(u -> exceptUuid == null || !exceptUuid.equals(u.getUuid()));
     }
 
     private String encrypt(String phone) {

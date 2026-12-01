@@ -2,14 +2,12 @@ package org.egov.service;
 
 import org.egov.common.contract.request.RequestInfo;
 import org.egov.common.contract.request.User;
-import org.egov.common.contract.user.UserDetailResponse;
 import org.egov.config.Configuration;
 import org.egov.kafka.OrganizationProducer;
 import org.egov.repository.OrganisationUserRepository;
 import org.egov.tracer.model.CustomException;
 import org.egov.util.HRMSUtils;
 import org.egov.util.OrganisationUtil;
-import org.egov.util.UserUtil;
 import org.egov.validator.OrganisationUserServiceValidator;
 import org.egov.web.models.*;
 import org.junit.jupiter.api.BeforeEach;
@@ -37,7 +35,6 @@ class PocAdminServiceTest {
     @Mock private OrganizationProducer producer;
     @Mock private Configuration config;
     @Mock private HRMSUtils hrmsUtils;
-    @Mock private UserUtil userUtil;
     @Mock private OrganisationUtil organisationUtil;
     @Mock private CredentialsNotificationService credentialsNotificationService;
     @Mock private org.egov.util.RoleDisplayNameResolver roleDisplayNameResolver;
@@ -55,7 +52,6 @@ class PocAdminServiceTest {
         lenient().when(config.getCreateOrgUserTopic()).thenReturn("save-org-user");
         lenient().when(config.getPocChangeAuditTopic()).thenReturn("save-org-poc-change-audit");
         lenient().when(organisationUtil.encryptMobileNumber(anyString())).thenAnswer(i -> "enc:" + i.getArgument(0));
-        lenient().when(userUtil.userCall(any(), any())).thenReturn(new UserDetailResponse());
     }
 
     private Organisation org(String type, String name, String phone, String email, String userName) {
@@ -90,15 +86,9 @@ class PocAdminServiceTest {
     }
 
     @Test
-    void createRefusesAPocWhoseEmailBelongsToAnotherUser() {
-        UserDetailResponse found = mock(UserDetailResponse.class);
-        when(found.getUser()).thenReturn(List.of(User.builder().uuid("someone").build()));
-        when(userUtil.userCall(any(), any())).thenReturn(found);
-
-        PocAdminService.PocDetails poc = PocAdminService.PocDetails.of(org("VENDOR", "Ramesh", "9876543210", "r@x.org", "ramesh"));
-        CustomException e = assertThrows(CustomException.class,
-                () -> service.checkCreateConflicts(requestInfo, List.of(poc)));
-        assertTrue(e.getErrors().containsKey("ORG_POC_EMAIL_EXISTS"));
+    void aPocEmailAlreadyUsedByAnotherUserIsAccepted() {
+        PocAdminService.PocDetails poc = PocAdminService.PocDetails.of(org("VENDOR", "Ramesh", "9876543210", "taken@x.org", "ramesh"));
+        assertDoesNotThrow(() -> service.checkCreateConflicts(requestInfo, List.of(poc)));
     }
 
     @Test
