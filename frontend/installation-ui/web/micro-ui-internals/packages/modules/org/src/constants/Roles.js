@@ -6,7 +6,7 @@
  * let the retired one through.
  */
 
-/** Manages every organisation.*/
+/** Manages every organisation. Unscoped by design - see the jurisdiction plan, §2.1. */
 export const ORG_PLATFORM_ADMIN = "ORG_PLATFORM_ADMIN";
 
 /** Manages the users of their own vendor organisation, within their own jurisdictions. */

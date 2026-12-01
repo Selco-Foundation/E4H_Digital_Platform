@@ -73,7 +73,8 @@ const OrganizationForm = ({ t, onSubmit, orgType, createdOrganization, formToast
     }
   }, [mdmsResponse]);
 
-  const formConfig = useMemo(() => [
+  const formConfig = useMemo(
+    () => [
       {
         key: "ORG_CREATE",
         body: [
@@ -85,8 +86,8 @@ const OrganizationForm = ({ t, onSubmit, orgType, createdOrganization, formToast
             type: "text",
             populators: {
               name: "orgName",
-              error: t("CORE_COMMON_REQUIRED")
-            }
+              error: t("CORE_COMMON_REQUIRED"),
+            },
           },
           {
             inline: true,
@@ -100,14 +101,14 @@ const OrganizationForm = ({ t, onSubmit, orgType, createdOrganization, formToast
               hideInForm: !createdOrganization?.id,
               options: organizationTypes,
               optionsKey: "name",
-              error: t("CORE_COMMON_REQUIRED")
-            }
+              error: t("CORE_COMMON_REQUIRED"),
+            },
           },
           {
             inline: true,
             label: "ORG_SUB_TYPE",
             isMandatory: !!organizationSubTypes?.length,
-            disable: (!organizationSubTypes?.length || createdOrganization?.id),
+            disable: !organizationSubTypes?.length || createdOrganization?.id,
             key: "orgSubType",
             type: "dropdown",
             populators: {
@@ -115,8 +116,8 @@ const OrganizationForm = ({ t, onSubmit, orgType, createdOrganization, formToast
               hideInForm: !createdOrganization?.id,
               options: organizationSubTypes,
               optionsKey: "name",
-              error: t("CORE_COMMON_REQUIRED")
-            }
+              error: t("CORE_COMMON_REQUIRED"),
+            },
           },
           {
             inline: true,
@@ -130,8 +131,8 @@ const OrganizationForm = ({ t, onSubmit, orgType, createdOrganization, formToast
               hideInForm: !createdOrganization?.id,
               options: organizationStatuses,
               optionsKey: "name",
-              error: t("CORE_COMMON_REQUIRED")
-            }
+              error: t("CORE_COMMON_REQUIRED"),
+            },
           },
           {
             inline: true,
@@ -141,8 +142,8 @@ const OrganizationForm = ({ t, onSubmit, orgType, createdOrganization, formToast
             isMandatory: true,
             populators: {
               name: "orgPocName",
-              error: t("CORE_COMMON_REQUIRED")
-            }
+              error: t("CORE_COMMON_REQUIRED"),
+            },
           },
           {
             inline: true,
@@ -153,8 +154,8 @@ const OrganizationForm = ({ t, onSubmit, orgType, createdOrganization, formToast
             populators: {
               name: "orgPocPhone",
               validation: { minlength: 10, maxlength: 10, pattern: { value: /^[0-9]\d{9}$/, message: "Enter a valid mobile number" } },
-              error: t("CORE_COMMON_REQUIRED")
-            }
+              error: t("CORE_COMMON_REQUIRED"),
+            },
           },
           {
             inline: true,
@@ -165,8 +166,8 @@ const OrganizationForm = ({ t, onSubmit, orgType, createdOrganization, formToast
             populators: {
               name: "orgPocEmail",
               validation: { pattern: { value: Digit.Utils.getPattern("Email"), message: t("CS_PROFILE_EMAIL_ERRORMSG") } },
-              error: t("CORE_COMMON_REQUIRED")
-            }
+              error: t("CORE_COMMON_REQUIRED"),
+            },
           },
           {
             inline: true,
@@ -176,8 +177,8 @@ const OrganizationForm = ({ t, onSubmit, orgType, createdOrganization, formToast
             isMandatory: true,
             populators: {
               name: "orgPocUsername",
-              error: t("CORE_COMMON_REQUIRED")
-            }
+              error: t("CORE_COMMON_REQUIRED"),
+            },
           },
           {
             inline: true,
@@ -185,15 +186,16 @@ const OrganizationForm = ({ t, onSubmit, orgType, createdOrganization, formToast
             key: "orgPocPassword",
             type: "password",
             isMandatory: false,
-            description : createdOrganization?.id ? t("ORG_POC_PASSWORD_HINT_EDIT") : t("ORG_POC_PASSWORD_HINT_CREATE"),
+            description: createdOrganization?.id ? t("ORG_POC_PASSWORD_HINT_EDIT") : t("ORG_POC_PASSWORD_HINT_CREATE"),
             populators: {
               name: "orgPocPassword",
+              customStyle: { alignItems: "flex-start" },
               validation: {
-                minLength: {value :7,message:t("ORG_POC_PASSWORD_MIN_LENGTH"),},
-                maxLength: {value:15,message:t("ORG_POC_PASSWORD_MAX_LENGTH"),},
-                pattern: {value: /^(?=.*\d)(?=.*[^A-Za-z0-9\s])(?=\S+$).*$/, message: t("ORG_POC_PASSWORD_PATTERN")},
-              }
-            }
+                minLength: { value: 7, message: t("ORG_POC_PASSWORD_MIN_LENGTH") },
+                maxLength: { value: 15, message: t("ORG_POC_PASSWORD_MAX_LENGTH") },
+                pattern: { value: /^(?=.*\d)(?=.*[^A-Za-z0-9\s])(?=\S+$).*$/, message: t("ORG_POC_PASSWORD_PATTERN") },
+              },
+            },
           },
           {
             inline: true,
@@ -204,11 +206,11 @@ const OrganizationForm = ({ t, onSubmit, orgType, createdOrganization, formToast
             populators: {
               name: "orgPocConfirmPassword",
               validation: {
-                customValidation : (value) =>
-                    (value||"") === (formAccessors.current?.getValues("orgPocPassword") || "") || t("CORE_COMMON_PROFILE_PASSWORD_MISMATCH"),
+                customValidation: (value) =>
+                  (value || "") === (formAccessors.current?.getValues("orgPocPassword") || "") || t("CORE_COMMON_PROFILE_PASSWORD_MISMATCH"),
               },
-            }
-          }
+            },
+          },
         ],
       },
     ],
