@@ -70,6 +70,8 @@ class UserCredentialsEmailServiceTest {
         }
         assertTrue(body.contains("Web users: please log in and set a new password when prompted."));
         assertFalse(body.contains("${"), "every placeholder is filled");
+        assertTrue(body.contains("src=\"https://selco-assets.s3.ap-south-1.amazonaws.com/logo.png\""),
+                "the logo is the web app's global-config asset, not an environment's filestore");
     }
 
     @Test
@@ -93,6 +95,13 @@ class UserCredentialsEmailServiceTest {
         created.setName("<b>Ramesh</b>");
         service.send(created);
         assertFalse(((String) sentEmail().get("body")).contains("<b>Ramesh"));
+    }
+
+    @Test
+    void aPasswordThatLooksLikeAPlaceholderArrivesUnchanged() {
+        created.setPassword("a1${NAME}$1");
+        service.send(created);
+        assertTrue(((String) sentEmail().get("body")).contains("a1${NAME}$1"));
     }
 
     @Test
