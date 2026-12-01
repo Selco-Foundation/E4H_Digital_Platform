@@ -22,6 +22,9 @@ public class ServiceConstants {
     /** The hierarchy level a facility sits at, as boundary-service spells it. */
     public static final String FACILITY_BOUNDARY_TYPE = "Facility";
 
+    /** The top of the hierarchy: a jurisdiction granted here covers every facility. */
+    public static final String COUNTRY_BOUNDARY_TYPE = "Country";
+
     public static final String URL_SHORTENING_ERROR_CODE = "URL_SHORTENING_ERROR";
     public static final String URL_SHORTENING_ERROR_MESSAGE = "Unable to shorten url: ";
 

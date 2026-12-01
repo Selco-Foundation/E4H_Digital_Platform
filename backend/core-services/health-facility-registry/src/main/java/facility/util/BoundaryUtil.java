@@ -166,10 +166,12 @@ public class BoundaryUtil {
     }
 
     /**
-     * Resolves boundary hierarchy (state / district / block) only for the given facility boundary codes
-     * by calling the boundary v2 API in batches, then parsing with the same mapping as the full-tree path.
-     * Use this for bulk facility responses instead of {@link #getBoundaryByCode()} when you already know
-     * which codes appear on {@code facility.boundary_code}.
+     * State, district and block for the given facility boundary codes only, from the boundary v2 API
+     * in batches - for a page of results, instead of {@link #getBoundaryByCode()}'s whole tree.
+     *
+     * Asked with their parents: on its own a facility code comes back as a bare Facility node, which
+     * the old state-first parsing read as nothing, so these rows carried no boundary at all. With
+     * parents the tree is rooted at the Country, so it is read by boundary type, not by depth.
      */
     public Map<String, Boundary> getBoundaryMapForFacilityCodes(Collection<String> boundaryCodes) {
         if (boundaryCodes == null || boundaryCodes.isEmpty()) {
@@ -189,8 +191,8 @@ public class BoundaryUtil {
             int end = Math.min(i + BOUNDARY_CODE_BATCH_SIZE, distinct.size());
             List<String> batch = distinct.subList(i, end);
             try {
-                String jsonString = getBoundaryData(batch);
-                merged.putAll(extractBlockToDistrictMapping(jsonString));
+                String jsonString = searchRelationships(batch, false, true);
+                merged.putAll(boundariesOfFacilities(jsonString));
             } catch (IOException e) {
                 log.error("Failed to parse boundary batch (size={}): {}", batch.size(), e.getMessage());
                 throw new CustomException("CONFIG_ERROR", "Error parsing boundary response: " + e.getMessage());
@@ -200,6 +202,43 @@ public class BoundaryUtil {
             }
         }
         return merged;
+    }
+
+    /**
+     * Every Facility node in a boundary tree, mapped to the State, District and Block above it.
+     * Levels are recognised by {@code boundaryType}, so the tree may be rooted at any level.
+     */
+    public static Map<String, Boundary> boundariesOfFacilities(String json) throws IOException {
+        if (json == null || json.trim().isEmpty()) {
+            throw new IllegalArgumentException("JSON input cannot be null or empty");
+        }
+        Map<String, Boundary> result = new HashMap<>();
+        for (JsonNode tenantBoundary : new ObjectMapper().readTree(json).path("TenantBoundary")) {
+            for (JsonNode boundary : tenantBoundary.path("boundary")) {
+                collectFacilityAncestry(boundary, null, null, null, result);
+            }
+        }
+        return result;
+    }
+
+    private static void collectFacilityAncestry(JsonNode node, String state, String district, String block,
+                                                Map<String, Boundary> result) {
+        String code = node.path("code").asText(null);
+        String type = node.path("boundaryType").asText("");
+        if (code != null) {
+            if ("State".equals(type)) {
+                state = code;
+            } else if ("District".equals(type)) {
+                district = code;
+            } else if ("Block".equals(type)) {
+                block = code;
+            } else if (FACILITY_BOUNDARY_TYPE.equals(type)) {
+                result.put(code, Boundary.builder().state(state).district(district).block(block).build());
+            }
+        }
+        for (JsonNode child : node.path("children")) {
+            collectFacilityAncestry(child, state, district, block, result);
+        }
     }
 
     public static Map<String, Boundary> extractBlockToDistrictMapping(String json) throws IOException {
