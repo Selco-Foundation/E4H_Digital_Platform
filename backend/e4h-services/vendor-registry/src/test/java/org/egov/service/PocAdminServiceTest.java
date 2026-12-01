@@ -40,6 +40,7 @@ class PocAdminServiceTest {
     @Mock private UserUtil userUtil;
     @Mock private OrganisationUtil organisationUtil;
     @Mock private CredentialsNotificationService credentialsNotificationService;
+    @Mock private org.egov.util.RoleDisplayNameResolver roleDisplayNameResolver;
     @Mock private org.egov.util.PasswordScopeGuard passwordScopeGuard;
 
     @InjectMocks

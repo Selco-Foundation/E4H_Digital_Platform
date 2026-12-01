@@ -14,6 +14,7 @@ import org.egov.util.OrganisationConstant;
 import org.egov.util.OrganisationUtil;
 import org.egov.util.PasswordPolicy;
 import org.egov.util.PasswordScopeGuard;
+import org.egov.util.RoleDisplayNameResolver;
 import org.egov.util.UserUtil;
 import org.egov.validator.OrganisationServiceValidator;
 import org.egov.validator.OrganisationUserServiceValidator;
@@ -57,13 +58,15 @@ public class PocAdminService {
     private final OrganisationUtil organisationUtil;
     private final CredentialsNotificationService credentialsNotificationService;
     private final PasswordScopeGuard passwordScopeGuard;
+    private final RoleDisplayNameResolver roleDisplayNameResolver;
 
     @Autowired
     public PocAdminService(OrganisationUserServiceValidator userValidator, OrganisationUserEnrichmentService userEnrichment,
                            OrganisationUserRepository orgUserRepository, OrganizationProducer producer, Configuration config,
                            HRMSUtils hrmsUtils, UserUtil userUtil, OrganisationUtil organisationUtil,
                            CredentialsNotificationService credentialsNotificationService,
-                           PasswordScopeGuard passwordScopeGuard) {
+                           PasswordScopeGuard passwordScopeGuard,
+                           RoleDisplayNameResolver roleDisplayNameResolver) {
         this.userValidator = userValidator;
         this.userEnrichment = userEnrichment;
         this.orgUserRepository = orgUserRepository;
@@ -74,6 +77,7 @@ public class PocAdminService {
         this.organisationUtil = organisationUtil;
         this.credentialsNotificationService = credentialsNotificationService;
         this.passwordScopeGuard = passwordScopeGuard;
+        this.roleDisplayNameResolver = roleDisplayNameResolver;
     }
 
     /**
@@ -109,15 +113,15 @@ public class PocAdminService {
         private final OrgUserRequest linkRequest;
         private final String password;
         private final boolean reset;
-        private final String organisationName;
+        private final Organisation organisation;
         private final PocAdmin result;
         private final User user;
 
-        Pending(OrgUserRequest linkRequest, String password, boolean reset, String organisationName, PocAdmin result, User user) {
+        Pending(OrgUserRequest linkRequest, String password, boolean reset, Organisation organisation, PocAdmin result, User user) {
             this.linkRequest = linkRequest;
             this.password = password;
             this.reset = reset;
-            this.organisationName = organisationName;
+            this.organisation = organisation;
             this.result = result;
             this.user = user;
         }
@@ -193,8 +197,11 @@ public class PocAdminService {
                 producer.push(config.getCreateOrgUserTopic(), p.linkRequest);
             }
             if (p.password != null) {
+                // The role as the org screens name it, not the backend code.
+                String role = roleDisplayNameResolver.describe(requestInfo, p.user.getRoles(),
+                        p.organisation.getOrgType(), p.organisation.getOrgSubType());
                 CredentialsNotificationService.Credentials credentials = new CredentialsNotificationService.Credentials(
-                        p.user.getEmailId(), p.user.getName(), p.organisationName, p.result.getRole(),
+                        p.user.getEmailId(), p.user.getName(), p.organisation.getName(), role,
                         p.user.getUserName(), p.password, p.reset);
                 p.result.setCredentialsEmailSent(credentialsNotificationService.send(credentials));
             }
@@ -234,7 +241,7 @@ public class PocAdminService {
                 .role(adminRole.getCode())
                 .created(true)
                 .build();
-        return new Pending(linkRequest, password, false, organisation.getName(), result, created);
+        return new Pending(linkRequest, password, false, organisation, result, created);
     }
 
     // ------------------------------------------------------------------------------------------
@@ -341,7 +348,7 @@ public class PocAdminService {
                 .role(adminRoleFor(incoming.getOrgType()).getCode())
                 .created(false)
                 .build();
-        return new PocChangeResult(new Pending(null, password, true, incoming.getName(), result, user), null);
+        return new PocChangeResult(new Pending(null, password, true, incoming, result, user), null);
     }
 
     /**
@@ -413,7 +420,7 @@ public class PocAdminService {
                 .role(adminRole.getCode())
                 .created(false)
                 .build();
-        return new Pending(linkRequest, password, true, organisation.getName(), result, settled);
+        return new Pending(linkRequest, password, true, organisation, result, settled);
     }
 
     private List<OrgUser> activeLinks(RequestInfo requestInfo, String userUuid) {
