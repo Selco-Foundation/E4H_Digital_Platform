@@ -43,6 +43,7 @@ public final class FacilityIndexPassthrough {
             "geo-point", "geoPoint",
             "total_tickets", "totalTickets",
             "open_tickets", "openTickets",
+            "on_hold_tickets", "onHoldTickets",
             "closed_tickets", "closedTickets",
             "solar_panel_status", "solarPanelStatus");
 
@@ -56,6 +57,7 @@ public final class FacilityIndexPassthrough {
             "facilityId",
             "totalTickets",
             "openTickets",
+            "onHoldTickets",
             "closedTickets",
             "solarPanelStatus",
             "nonFunctionalTimestamp",
