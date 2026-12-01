@@ -1,6 +1,7 @@
 import React from "react";
 import getRootReducer from "./redux/reducers";
-import { ORG_PLATFORM_ADMIN, VENDOR_ADMIN } from "./constants/Roles";
+import { ORG_PLATFORM_ADMIN } from "./constants/Roles";
+import { isSingleOrgAdmin } from "./utilities/orgAdminRoles";
 import EmployeeApp from "./App";
 import { Loader } from "@egovernments/digit-ui-react-components";
 import ORGCard from "./components/ORGCard";
@@ -22,9 +23,10 @@ const ORGModule = ({ stateCode, userType, tenants }) => {
   // Matched on code, not on name: two MDMS roles are both named "Vendor Administrator" -
   // VENDOR_ADMIN, which is current, and AMC_VENDOR_ADMIN, which is not. Matching the name
   // admitted the dead one as well.
-  const isVendorAdminUser = currentUserRoles.some((role) => role?.code === VENDOR_ADMIN);
+  // VENDOR_ADMIN or ORG_ADMIN - one shared check, see utilities/orgAdminRoles.js.
+  const isSingleOrgAdminUser = isSingleOrgAdmin(currentUserRoles);
 
-  if (!currentUserRoleCodes?.includes(ORG_PLATFORM_ADMIN) && !isVendorAdminUser) {
+  if (!currentUserRoleCodes?.includes(ORG_PLATFORM_ADMIN) && !isSingleOrgAdminUser) {
     return null;
   }
 

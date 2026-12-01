@@ -10,6 +10,17 @@ import UserModal from "./UserModal";
 import {VendorService} from "../../../services/Vendor";
 import CommonUtils from "../../../utilities/CommonUtils";
 
+import CustomKeyIcon from "../../Custom/CustomKeyIcon";
+import { getOrgUserPasswordLabel } from "./orgUserPasswordLabels";
+import { canManageOrgUser, canResetOrgUserPassword } from "../../../utilities/orgAdminRoles";
+import {
+  PASSWORD_OUT_OF_SCOPE_CODE,
+  getOrgUserErrorMessage,
+  getPasswordPayload,
+  getPasswordResultToast,
+  hasOrgUserErrorCode,
+} from "../../../utilities/orgUserPassword";
+
 const OrganizationUserTable = ({ t, organizationId, organizationType, organizationSubType }) => {
 
   const tenantId = Digit.ULBService.getCurrentTenantId();
@@ -26,12 +37,25 @@ const OrganizationUserTable = ({ t, organizationId, organizationType, organizati
   const [searchText, setSearchText] = useState("");
   const [searchName, setSearchName] = useState("");
   const [selectedRoleGroups, setSelectedRoleGroups] = useState([]);
+  // "Reset password" opens the same edit form as the pencil, with the password focused.
+  const [focusPasswordOnEdit, setFocusPasswordOnEdit] = useState(false);
+  const currentUserInfo = Digit.UserService.getUser()?.info;
+  // users whose password the API refused to set (PASSWORD_SET_OUT_OF_SCOPE). Their reset
+  // action and password fields stay hidden for the rest of this visit.
+  const [resetRefusedUserIds, setResetRefusedUserIds] = useState([]);
+  const canResetPassword = (targetUser) =>
+    canResetOrgUserPassword(currentUserInfo, targetUser) && !resetRefusedUserIds.includes(targetUser?.uuid);
+
+  // However the edit form closes, the next pencil click opens it normally again.
+  useEffect(() => {
+    if (!userToEdit) setFocusPasswordOnEdit(false);
+  }, [userToEdit]);
 
   useEffect(() => {
     if (toast) {
       setTimeout(() => {
         setToast(null);
-      }, 2500);
+      }, toast.duration || 2500); // an "email failed" toast stays longer (orgUserPassword.js)
     }
   }, [toast]);
 
@@ -179,6 +203,9 @@ const OrganizationUserTable = ({ t, organizationId, organizationType, organizati
     {
       Header: t("ORG_USER_ACTIONS"),
       Cell: ({ row }) => {
+        // an ORG_ADMIN gets no actions on a Platform Admin's row - ORG_PLATFORM_ADMIN is not
+        // in their role list, so saving the edit form would silently strip it. Others: unchanged.
+        if (!canManageOrgUser(currentUserInfo?.roles, row.original)) return GetCell("-");
         return (
           <div>
             <button
@@ -206,6 +233,26 @@ const OrganizationUserTable = ({ t, organizationId, organizationType, organizati
             >
               <CustomDustbinIcon colourFill={"#bc210a"} />
             </button>
+            {/* shown only when the role allows the reset - see canResetOrgUserPassword.
+                A shortcut, not a second form: it opens the edit form with the password focused. */}
+            {canResetPassword(row.original) && (
+              <button
+                type="button"
+                title={getOrgUserPasswordLabel(t, "ORG_RESET_PWD_ACTION")}
+                aria-label={getOrgUserPasswordLabel(t, "ORG_RESET_PWD_ACTION")}
+                style={{
+                  paddingTop: "3px",
+                  background: "none",
+                  marginLeft: "5px",
+                }}
+                onClick={() => {
+                  setFocusPasswordOnEdit(true);
+                  setUserToEdit(row.original);
+                }}
+              >
+                <CustomKeyIcon />
+              </button>
+            )}
           </div>
         );
       },
@@ -297,10 +344,13 @@ const OrganizationUserTable = ({ t, organizationId, organizationType, organizati
           emailId: userFormData.email,
           tenantId: Digit.ULBService.getCurrentTenantId(),
           roles: userFormData.roles.map(role => ({...role, tenantId: Digit.ULBService.getCurrentTenantId()})),
-          jurisdiction: formattedJurisdictions
+          jurisdiction: formattedJurisdictions,
+          // the reset IS this call - `user.password` only when one was typed (blank = unchanged).
+          ...getPasswordPayload(userFormData),
         }
       }
-      await VendorService.editOrganizationUser(organizationUser)
+      const passwordSent = !!organizationUser.user.password;
+      const response = await VendorService.editOrganizationUser(organizationUser)
 
       const delayForUserUpdateInSeconds = Math.min((formattedJurisdictions.length / 100) + 1, 5);
       await new Promise((resolve) =>
@@ -311,16 +361,23 @@ const OrganizationUserTable = ({ t, organizationId, organizationType, organizati
 
       setBlockUI(false);
       setUserToEdit(null);
-      setToast({
+      // after a password change, say whether the user was emailed (or that the mail failed).
+      setToast(getPasswordResultToast({ t, isCreate: false, passwordSent, response }) || {
         key: "success",
         label: t("ORGANIZATION_USER_UPDATION_SUCCESS"),
       })
     } catch (e) {
       console.error("Failed to create organization user", e);
       setBlockUI(false);
+      // a refused password -> hide this user's reset from now on (the open form drops its
+      // password fields, so the admin can still save the other edits).
+      if (hasOrgUserErrorCode(e, PASSWORD_OUT_OF_SCOPE_CODE) && createdUser?.uuid) {
+        setResetRefusedUserIds((ids) => (ids.includes(createdUser.uuid) ? ids : [...ids, createdUser.uuid]));
+      }
       setFormToast({
         key: "error",
-        label: CommonUtils.getApiErrorMessage(e) || t("ORGANIZATION_USER_UPDATION_FAILED"),
+        // known error codes get their own message; anything else as before.
+        label: getOrgUserErrorMessage(t, e) || CommonUtils.getApiErrorMessage(e) || t("ORGANIZATION_USER_UPDATION_FAILED"),
       });
     }
   }
@@ -384,6 +441,8 @@ const OrganizationUserTable = ({ t, organizationId, organizationType, organizati
           createdUser={userToEdit}
           formToast={formToast}
           setFormToast={setFormToast}
+          allowPasswordChange={canResetPassword(userToEdit)}
+          focusPassword={focusPasswordOnEdit}
         />
       )}
       {toast && (
