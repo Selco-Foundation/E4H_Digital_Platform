@@ -852,3 +852,29 @@ def hide_columns_by_header(file_path: str, sheet_name: str, headers: List[str]) 
         if _header_base_name(cell.value) in wanted:
             ws.column_dimensions[cell.column_letter].hidden = True
     wb.save(file_path)
+
+
+def lock_columns_by_header(file_path: str, sheet_name: str, headers: List[str]) -> None:
+    """Makes the columns whose header (matched as in `hide_columns_by_header`) is one of `headers`
+    read-only, and leaves the rest of the sheet editable.
+
+    The sheet is protected with every other column unlocked at the column level, so new rows can be
+    typed, pasted and picked from dropdowns as before. Column formatting stays protected, so a
+    hidden locked column can't be unhidden either. Headers stay locked.
+    """
+    wanted = {_header_base_name(header) for header in headers}
+    wb = load_workbook(file_path)
+    ws = wb[sheet_name]
+    for cell in ws[1]:
+        locked = _header_base_name(cell.value) in wanted
+        ws.column_dimensions[cell.column_letter].protection = Protection(locked=locked)
+        for row in range(2, ws.max_row + 1):
+            ws.cell(row=row, column=cell.column).protection = Protection(locked=locked)
+    ws.protection.sheet = True
+    ws.protection.selectLockedCells = False
+    ws.protection.selectUnlockedCells = False
+    ws.protection.insertRows = False
+    ws.protection.deleteRows = False
+    ws.protection.formatColumns = True
+    ws.protection.enable()
+    wb.save(file_path)
