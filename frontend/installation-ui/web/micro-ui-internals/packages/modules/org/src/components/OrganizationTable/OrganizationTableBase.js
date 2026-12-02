@@ -147,6 +147,7 @@ const OrganizationTableBase = ({ orgType }) => {
       : []),
     { Header: t("ORGANIZATION_POC_NAME"), Cell: ({ row }) => GetCell(row.original.pocName || "-") },
     { Header: t("ORGANIZATION_POC_PHONE"), Cell: ({ row }) => GetCell(row.original.pocPhone || "-") },
+    { Header: t("ORGANIZATION_POC_EMAIL"), Cell: ({ row }) => GetCell(row.original.pocEmail || "-") },
     { Header: t("ORGANIZATION_STATUS"), Cell: ({ row }) => <StatusBadge status={row.original.orgStatus} /> },
   ];
 
