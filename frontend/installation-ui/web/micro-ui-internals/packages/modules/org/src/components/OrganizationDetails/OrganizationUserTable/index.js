@@ -151,16 +151,13 @@ const OrganizationUserTable = ({ t, organizationId, organizationType, organizati
   const GetRoleList = (roles) => (
     <div style={{ display: "flex", flexWrap: "wrap", gap: "10px", alignItems: "center" }}>
       {roles?.map((role) => (
-        // Neutral: green, amber and red are kept for status.
         <span
           key={role}
           style={{
-            backgroundColor: "#EEEEEE",
-            color: "#0B0C0C",
-            borderRadius: "4px",
+            backgroundColor: "#F1FFF8",
+            color: "#00703C",
             width: "fit-content",
-            padding: "4px 10px",
-            fontSize: "14px",
+            padding: "5px 10px",
           }}
         >
           {role}
