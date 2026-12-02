@@ -737,21 +737,8 @@ const UserForm = ({ t, createdUser = {}, onFormSubmit, wrapperStyle = {}, organi
         ...wrapperStyle,
       }}
     >
-      {/* FormComposerV2 centres each label on its whole field block (`align-items: center`), so a
-          field with a hint under its input (Password) had its label pushed down beside the hint.
-          Baseline lines every label up with the text in its own input instead.
-          */}
-      <style>
-        {`
-          .org-user-form-fields .label-field-pair,
-          .org-user-form-fields .digit-label-field-pair {
-            align-items: baseline;
-          }
-          .org-user-form-fields .multi-select-dropdown-wrap {
-            margin-bottom: 24px;
-          }
-        `}
-      </style>
+      {/* Label alignment and Roles spacing for the user's own fields - styles in
+          packages/css/src/pages/employee/org/orguserform.scss */}
       <div className="org-user-form-fields">
       <FormComposerV2
         key={JSON.stringify(defaultValues)}
