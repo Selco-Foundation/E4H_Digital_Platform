@@ -3,6 +3,7 @@ import 'package:digit_ui_components/theme/digit_extended_theme.dart';
 import 'package:digit_ui_components/theme/spacers.dart';
 import 'package:digit_ui_components/widgets/powered_by_digit.dart';
 import 'package:digit_ui_components/widgets/scrollable_content.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -137,23 +138,30 @@ class _AssessmentWorkHomePageState extends State<AssessmentWorkHomePage> {
     await _loadCounts();
   }
 
-  Set<String?> _roleCodes(BuildContext context) {
-    return context.read<AuthBloc>().state.maybeWhen(
-          authenticated: (_, __, userRequest) =>
-              userRequest?.roles.map((role) => role.code).toSet() ?? const {},
-          orElse: () => const <String?>{},
-        );
-  }
+  Set<String?> _roleCodes(BuildContext context) =>
+      _roleCodesOf(context.read<AuthBloc>().state);
+
+  static Set<String?> _roleCodesOf(AuthState state) => state.maybeWhen(
+        authenticated: (_, __, userRequest) =>
+            userRequest?.roles.map((role) => role.code).toSet() ?? const {},
+        orElse: () => const <String?>{},
+      );
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final textTheme = theme.digitTextTheme(context);
-    final roleCodes = _roleCodes(context);
+    // Watched so the cards follow a live role update.
+    final roleCodes = _roleCodesOf(context.watch<AuthBloc>().state);
     final hasRemoteAssessment = roleCodes.contains(assessorRoleCode);
     final hasOnSiteAssessment = roleCodes.contains(fieldPocRoleCode);
 
-    return Scaffold(
+    return BlocListener<AuthBloc, AuthState>(
+      listenWhen: (previous, current) =>
+          !setEquals(_roleCodesOf(previous), _roleCodesOf(current)),
+      // Counts depend on which assessment phases the roles allow.
+      listener: (_, __) => _loadCounts(),
+      child: Scaffold(
       body: ScrollableContent(
         footer: const PoweredByDigit(version: ''),
         backgroundColor: theme.colorTheme.generic.background,
@@ -201,6 +209,7 @@ class _AssessmentWorkHomePageState extends State<AssessmentWorkHomePage> {
             ),
           ),
         ],
+      ),
       ),
     );
   }
