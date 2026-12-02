@@ -10,6 +10,7 @@ import {useQueryClient} from "react-query";
 import {OrganizationService} from "../../services/Organization";
 import CommonUtils from "../../utilities/CommonUtils";
 import OrganizationStatusBadge from "../../components/OrganizationStatusBadge";
+import Section from "../../components/OrganizationDetails/Section";
 
 const OrganizationDetails = () => {
 
@@ -178,12 +179,15 @@ const OrganizationDetails = () => {
             }}
           />
         </div>
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 560px), 1fr))", gap: "12px 40px" }}>
-          <InfoItem title={t("ORGANIZATION_POC_NAME")} value={organizationData?.orgPocName} />
-          <InfoItem title={t("ORGANIZATION_POC_USERNAME")} value={organizationData?.orgPocUsername} />
-          <InfoItem title={t("ORGANIZATION_POC_PHONE")} value={organizationData?.orgPocPhone} />
-          <InfoItem title={t("ORGANIZATION_POC_EMAIL")} value={organizationData?.orgPocEmail} />
-        </div>
+        {/* The PoC's fields under one heading, labelled like the users table's columns. */}
+        <Section title={t("ORG_POC_SECTION")}>
+          <div style={{ display: "grid", gridTemplateColumns: mobileView ? "minmax(0, 1fr)" : "repeat(2, minmax(0, 1fr))", gap: "12px 40px" }}>
+            <InfoItem title={t("ORG_USER_NAME")} value={organizationData?.orgPocName} />
+            <InfoItem title={t("ORG_USER_USERNAME")} value={organizationData?.orgPocUsername} />
+            <InfoItem title={t("ORG_USER_CONTACT")} value={organizationData?.orgPocPhone} />
+            <InfoItem title={t("ORG_USER_EMAIL")} value={organizationData?.orgPocEmail} />
+          </div>
+        </Section>
       </div>
       <div style={{ ...cardStyle, padding: "8px 0 20px" }}>
         <OrganizationUserTable t={t} organizationId={organizationId} organizationType={organizationData?.orgType} organizationSubType={organizationData?.orgSubType} />
