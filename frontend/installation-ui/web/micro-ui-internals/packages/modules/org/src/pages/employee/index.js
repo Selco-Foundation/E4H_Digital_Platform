@@ -29,7 +29,7 @@ const ORGApp = () => {
       show: true,
     },
     organizations: {
-      content: t("ORGANIZATIONS"),
+      content: t(navigator?.workingOrganization?.orgType === "PLATFORM" ? "ORG_PLATFORM_ORGANIZATIONS" : "ORG_VENDOR_ORGANIZATIONS"),
       internalLink: `/${window.contextPath}/employee/org/${navigator?.workingOrganization?.orgType === "PLATFORM" ? `platforms` : `vendors`}`,
       show: true,
     },
@@ -39,12 +39,12 @@ const ORGApp = () => {
       show: true,
     },
     vendorOrganizations: {
-      content: t("ORGANIZATIONS"),
+      content: t("ORG_VENDOR_ORGANIZATIONS"),
       internalLink: `/${window.contextPath}/employee/org/vendors`,
       show: true,
     },
     platformOrganizations: {
-      content: t("ORGANIZATIONS"),
+      content: t("ORG_PLATFORM_ORGANIZATIONS"),
       internalLink: `/${window.contextPath}/employee/org/platforms`,
       show: true,
     },

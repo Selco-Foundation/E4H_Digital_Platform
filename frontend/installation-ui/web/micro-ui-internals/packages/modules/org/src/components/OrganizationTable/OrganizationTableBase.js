@@ -19,11 +19,21 @@ const normalizeOrgFilter = (raw) => {
   if (searchText === undefined) searchText = pickSearchText(r.organizationSearchQuery);
   if (searchText === undefined) searchText = "";
   const trimmed = searchText.trim();
+  // A filter saved in the URL before the Status filter existed has no organizationFilter.
+  const orgStatus = (r.organizationFilter && typeof r.organizationFilter.orgStatus === "string" && r.organizationFilter.orgStatus) || "";
 
   return {
     organizationSearch: { searchText },
     organizationSearchQuery: trimmed ? { searchText: trimmed } : {},
+    organizationFilter: { orgStatus },
+    organizationFilterQuery: orgStatus ? { orgStatus } : {},
   };
+};
+
+const STATUS_BADGE_COLOURS = {
+  ACTIVE: { color: "#00703C", backgroundColor: "#E5F2EA" },
+  SUSPENDED: { color: "#8A5300", backgroundColor: "#FFF4E5" },
+  INACTIVE: { color: "#B91900", backgroundColor: "#FBEAE7" },
 };
 
 const OrganizationTableBase = ({ orgType }) => {
@@ -97,12 +107,38 @@ const OrganizationTableBase = ({ orgType }) => {
     </span>
   );
 
+  const StatusBadge = ({ status }) =>
+    status ? (
+      <span
+        style={{
+          display: "inline-block",
+          borderRadius: "4px",
+          padding: "4px 12px",
+          fontSize: "13px",
+          fontWeight: 500,
+          ...(STATUS_BADGE_COLOURS[status] || { color: "#505A5F", backgroundColor: "#EEEEEE" }),
+        }}
+      >
+        {t(`ORGANIZATION_STATUS_${status}`)}
+      </span>
+    ) : (
+      GetCell("-")
+    );
+
+  // The name is in the action colour: a row opens the organisation's details.
   const columns = [
-    { Header: t("ORG_NAME") || "Name", Cell: ({ row }) => GetCell(row.original.name ? row.original && row.original.name : "-") },
-    { Header: t("ORG_CODE") || "Code", Cell: ({ row }) => GetCell(row.original.code ? row.original.code : "-") },
-    { Header: t("ORGANIZATION_SUB_TYPE") || "Sub Type", Cell: ({ row }) => GetCell((row.original.orgSubType ? t(`ORGANIZATION_SUB_TYPE_${row.original.orgSubType}`) : "-")) },
-    { Header: t("ORGANIZATION_STATUS") || "Status", Cell: ({ row }) => GetCell(row.original.orgStatus ? t(`ORGANIZATION_STATUS_${row.original.orgStatus}`) : "-") },
-    { Header: t("ORG_POC_NAME") || "POC Name", Cell: ({ row }) => GetCell(row.original.pocName ? row.original.pocName : "-") },
+    {
+      Header: t("ORG_NAME"),
+      Cell: ({ row }) => (
+        <span className="cell-text" style={{ color: "#C84C0E", fontWeight: 500 }}>
+          {row.original.name || "-"}
+        </span>
+      ),
+    },
+    { Header: t("ORG_CODE"), Cell: ({ row }) => GetCell(row.original.code || "-") },
+    { Header: t("ORGANIZATION_POC_NAME"), Cell: ({ row }) => GetCell(row.original.pocName || "-") },
+    { Header: t("ORGANIZATION_POC_PHONE"), Cell: ({ row }) => GetCell(row.original.pocPhone || "-") },
+    { Header: t("ORGANIZATION_STATUS"), Cell: ({ row }) => <StatusBadge status={row.original.orgStatus} /> },
   ];
 
   const renderOrganizations = () => {
@@ -131,7 +167,7 @@ const OrganizationTableBase = ({ orgType }) => {
 
     if (!fetchedData || fetchedData.length === 0) {
       return (
-        <div style={{ display: "flex", justifyContent: "center", alignItems: "center", height: "70%" }}>
+        <div style={{ display: "flex", justifyContent: "center", alignItems: "center", minHeight: "200px" }}>
           <div style={{ fontSize: "20px", fontWeight: "bold" }}>
             {t("CS_NO_ORGANIZATIONS_FOUND")}
           </div>
@@ -140,15 +176,15 @@ const OrganizationTableBase = ({ orgType }) => {
     }
 
     return (
-      <div style={{ backgroundColor: "white", width: "100%" }}>
-        <div className={"admin-org-table-wrapper"} style={{ margin: "20px", overflow: "auto" }}>
+      <div style={{ width: "100%" }}>
+        <div className={"admin-org-table-wrapper"} style={{ overflow: "auto" }}>
           <Table
             t={t}
             data={fetchedData}
             columns={columns}
             customTableWrapperClassName={"admin-org-table"}
             getCellProps={() => ({
-              style: { maxWidth: "100%", padding: "17.24px 18px", fontSize: "15px" },
+              style: { maxWidth: "100%", padding: "17.24px 18px", fontSize: "15px", cursor: "pointer" },
             })}
             onNextPage={onNextPage}
             onPrevPage={onPrevPage}
@@ -195,12 +231,9 @@ const OrganizationTableBase = ({ orgType }) => {
         </div>
       </div>
 
-      <div style={{ width: "100%", display: "flex", gap: "15px", alignItems: "stretch" }}>
-        <div style={{ minWidth: "300px", display: "flex" }}>
-          <Filter t={t} type="desktop" projectQueryFilter={projectQueryFilter} onFilterChange={handleFilterChange} />
-        </div>
-
-        <div style={{ flex: 1, minWidth: "750px", backgroundColor: "white" }}>{renderOrganizations()}</div>
+      <div style={{ backgroundColor: "white", padding: "20px", display: "flex", flexDirection: "column", gap: "20px" }}>
+        <Filter t={t} projectQueryFilter={projectQueryFilter} onFilterChange={handleFilterChange} />
+        {renderOrganizations()}
       </div>
     </div>
   );
