@@ -173,6 +173,9 @@ const OrganizationDetails = () => {
       <div style={{padding: "20px"}}>
         <InfoItem title={t("ORGANIZATION_NAME")} value={organizationData?.name ? organizationData.name : "-"} />
         <InfoItem title={t("ORGANIZATION_TYPE")} value={organizationData?.orgType ? t(`ORGANIZATION_TYPE_${organizationData.orgType}`) : "-"} />
+        {organizationData?.orgType === "VENDOR" && (
+          <InfoItem title={t("ORGANIZATION_SUB_TYPE")} value={organizationData?.orgSubType ? t(`ORGANIZATION_SUB_TYPE_${organizationData.orgSubType}`) : "-"} />
+        )}
         <InfoItem title={t("ORGANIZATION_CODE")} value={organizationData?.code ? organizationData.code : "-"} />
         <InfoItem title={t("ORGANIZATION_STATUS")} value={organizationData?.orgStatus ? t(`ORGANIZATION_STATUS_${organizationData.orgStatus}`) : "-"} />
         <InfoItem title={t("ORGANIZATION_POC_NAME")} value={organizationData?.orgPocName ? organizationData?.orgPocName : "-"} />

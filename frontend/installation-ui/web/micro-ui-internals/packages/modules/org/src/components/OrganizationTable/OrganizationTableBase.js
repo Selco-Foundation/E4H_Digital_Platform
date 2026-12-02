@@ -136,6 +136,15 @@ const OrganizationTableBase = ({ orgType }) => {
       ),
     },
     { Header: t("ORG_CODE"), Cell: ({ row }) => GetCell(row.original.code || "-") },
+    // Only vendors have a sub-type; platform organisations carry none.
+    ...(orgType === "VENDOR"
+      ? [
+          {
+            Header: t("ORGANIZATION_SUB_TYPE"),
+            Cell: ({ row }) => GetCell(row.original.orgSubType ? t(`ORGANIZATION_SUB_TYPE_${row.original.orgSubType}`) : "-"),
+          },
+        ]
+      : []),
     { Header: t("ORGANIZATION_POC_NAME"), Cell: ({ row }) => GetCell(row.original.pocName || "-") },
     { Header: t("ORGANIZATION_POC_PHONE"), Cell: ({ row }) => GetCell(row.original.pocPhone || "-") },
     { Header: t("ORGANIZATION_STATUS"), Cell: ({ row }) => <StatusBadge status={row.original.orgStatus} /> },
