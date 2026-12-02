@@ -189,7 +189,7 @@ const OrganizationDetails = () => {
           </div>
         </Section>
       </div>
-      <div style={{ ...cardStyle, padding: "8px 0 20px" }}>
+      <div style={cardStyle}>
         <OrganizationUserTable t={t} organizationId={organizationId} organizationType={organizationData?.orgType} organizationSubType={organizationData?.orgSubType} />
       </div>
       {showEditModal && (

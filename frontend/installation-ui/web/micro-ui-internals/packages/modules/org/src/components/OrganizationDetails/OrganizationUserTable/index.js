@@ -273,7 +273,6 @@ const OrganizationUserTable = ({ t, organizationId, organizationType, organizati
         <div
           className={"health-facility-table-wrapper"}
           style={{
-            margin: "0px 20px",
             overflow: "auto",
           }}
         >
@@ -382,7 +381,7 @@ const OrganizationUserTable = ({ t, organizationId, organizationType, organizati
       )}
       <OrganizationUserAdminActions t={t} organizationId={organizationId} organizationType={organizationType} organizationSubType={organizationSubType} />
       {/* Sized and cleared like the organisation list's filters. */}
-      <div style={{ display: "flex", gap: "24px", alignItems: "flex-start", margin: "0px 20px 0px", flexWrap: "wrap" }}>
+      <div style={{ display: "flex", gap: "24px", alignItems: "flex-start", flexWrap: "wrap" }}>
         <div style={{ flex: "0 1 480px", minWidth: "240px" }}>
           <div className="filter-label">{t("ORG_USER_SEARCH_NAME")}</div>
           <TextInput
