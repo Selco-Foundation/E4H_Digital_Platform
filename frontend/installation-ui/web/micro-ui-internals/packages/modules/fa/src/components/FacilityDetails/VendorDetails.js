@@ -1,7 +1,7 @@
-import React, { useMemo, useState } from "react";
+import React, { Fragment, useMemo, useState } from "react";
 import { Button, Loader, PopUp } from "@egovernments/digit-ui-react-components";
 import Section from "./Section";
-import ConfirmChangesModal from "../ConfirmChangesModal";
+import ChangesReview from "../ChangesReview";
 import CustomCloseSvg from "../Custom/CustomCloseSvg";
 import useFacilityVendors from "../../hooks/useFacilityVendors";
 import useVendorOrganisations from "../../hooks/useVendorOrganisations";
@@ -24,8 +24,9 @@ const linkButtonStyle = {
  * Picks the facility's vendor organisations: a search box over a checkbox list. Organisation
  * names are free text, so they are shown as they are and never passed through t(); DIGIT's
  * MultiSelectDropdown translates its labels and searches by translated code, so it isn't used.
+ * `review`, when given, takes the picker's place in the same dialog; the selection is kept for Back.
  */
-const VendorPicker = ({ t, initial, onCancel, onSave }) => {
+const VendorPicker = ({ t, initial, onCancel, onSave, review }) => {
   const { isLoading, data: vendors } = useVendorOrganisations();
   const [search, setSearch] = useState("");
   const [selectedCodes, setSelectedCodes] = useState(() => new Set(initial.map((organisation) => organisation.code)));
@@ -53,7 +54,7 @@ const VendorPicker = ({ t, initial, onCancel, onSave }) => {
       <div
         role="dialog"
         aria-modal="true"
-        aria-label={t("FA_EDIT_VENDOR_DETAILS")}
+        aria-label={t(review ? "FA_CONFIRM_VENDOR_CHANGES" : "FA_EDIT_VENDOR_DETAILS")}
         style={{
           backgroundColor: "white",
           position: "fixed",
@@ -68,7 +69,7 @@ const VendorPicker = ({ t, initial, onCancel, onSave }) => {
       >
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: "12px" }}>
           <h2 style={{ margin: 0, fontSize: "24px", fontWeight: 700, fontFamily: "Roboto", color: "#0B0C0C" }}>
-            {t("FA_EDIT_VENDOR_DETAILS")}
+            {t(review ? "FA_CONFIRM_VENDOR_CHANGES" : "FA_EDIT_VENDOR_DETAILS")}
           </h2>
           <button
             type="button"
@@ -79,57 +80,61 @@ const VendorPicker = ({ t, initial, onCancel, onSave }) => {
             <CustomCloseSvg fill={"transparent"} />
           </button>
         </div>
-        <p style={{ margin: "0 0 16px", fontSize: "16px", color: "#505A5F" }}>{t("FA_EDIT_VENDOR_DETAILS_DESC")}</p>
-        <input
-          type="text"
-          className="employee-card-input"
-          aria-label={t("FA_SEARCH_VENDOR_ORGANISATIONS")}
-          placeholder={t("FA_SEARCH_VENDOR_ORGANISATIONS")}
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          style={{ width: "100%", margin: "0 0 8px" }}
-        />
-        <div style={{ fontSize: "14px", color: "#505A5F", marginBottom: "8px" }}>
-          {t("FA_VENDOR_ORGANISATIONS_SELECTED", { count: selectedCodes.size })}
-        </div>
-        <div style={{ maxHeight: "320px", overflow: "auto", border: "1px solid #D6D5D4", borderRadius: "4px" }}>
-          {isLoading ? (
-            <Loader />
-          ) : visible.length === 0 ? (
-            <div style={{ padding: "12px", color: "#505A5F" }}>{t("FA_NO_VENDOR_ORGANISATIONS_FOUND")}</div>
-          ) : (
-            visible.map((organisation) => (
-              <label
-                key={organisation.code}
-                style={{
-                  display: "flex",
-                  alignItems: "center",
-                  gap: "12px",
-                  padding: "10px 12px",
-                  cursor: "pointer",
-                  borderBottom: "1px solid #EEEEEE",
-                  backgroundColor: selectedCodes.has(organisation.code) ? "#FBEEE8" : "white",
-                }}
-              >
-                <input
-                  type="checkbox"
-                  checked={selectedCodes.has(organisation.code)}
-                  onChange={() => toggle(organisation.code)}
-                  style={{ width: "18px", height: "18px", accentColor: "#C84C0E" }}
-                />
-                <span>{organisation.name}</span>
-              </label>
-            ))
-          )}
-        </div>
-        <div style={{ display: "flex", justifyContent: "flex-end", gap: "16px", marginTop: "24px" }}>
-          <Button variation={"secondary"} label={t("CORE_COMMON_CANCEL")} onButtonClick={onCancel} />
-          <Button
-            variation={"primary"}
-            label={t("CORE_COMMON_SAVE")}
-            onButtonClick={() => onSave(options.filter((organisation) => selectedCodes.has(organisation.code)))}
-          />
-        </div>
+        {review || (
+          <Fragment>
+            <p style={{ margin: "0 0 16px", fontSize: "16px", color: "#505A5F" }}>{t("FA_EDIT_VENDOR_DETAILS_DESC")}</p>
+            <input
+              type="text"
+              className="employee-card-input"
+              aria-label={t("FA_SEARCH_VENDOR_ORGANISATIONS")}
+              placeholder={t("FA_SEARCH_VENDOR_ORGANISATIONS")}
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              style={{ width: "100%", margin: "0 0 8px" }}
+            />
+            <div style={{ fontSize: "14px", color: "#505A5F", marginBottom: "8px" }}>
+              {t("FA_VENDOR_ORGANISATIONS_SELECTED", { count: selectedCodes.size })}
+            </div>
+            <div style={{ maxHeight: "320px", overflow: "auto", border: "1px solid #D6D5D4", borderRadius: "4px" }}>
+              {isLoading ? (
+                <Loader />
+              ) : visible.length === 0 ? (
+                <div style={{ padding: "12px", color: "#505A5F" }}>{t("FA_NO_VENDOR_ORGANISATIONS_FOUND")}</div>
+              ) : (
+                visible.map((organisation) => (
+                  <label
+                    key={organisation.code}
+                    style={{
+                      display: "flex",
+                      alignItems: "center",
+                      gap: "12px",
+                      padding: "10px 12px",
+                      cursor: "pointer",
+                      borderBottom: "1px solid #EEEEEE",
+                      backgroundColor: selectedCodes.has(organisation.code) ? "#FBEEE8" : "white",
+                    }}
+                  >
+                    <input
+                      type="checkbox"
+                      checked={selectedCodes.has(organisation.code)}
+                      onChange={() => toggle(organisation.code)}
+                      style={{ width: "18px", height: "18px", accentColor: "#C84C0E" }}
+                    />
+                    <span>{organisation.name}</span>
+                  </label>
+                ))
+              )}
+            </div>
+            <div style={{ display: "flex", justifyContent: "flex-end", gap: "16px", marginTop: "24px" }}>
+              <Button variation={"secondary"} label={t("CORE_COMMON_CANCEL")} onButtonClick={onCancel} />
+              <Button
+                variation={"primary"}
+                label={t("CORE_COMMON_SAVE")}
+                onButtonClick={() => onSave(options.filter((organisation) => selectedCodes.has(organisation.code)))}
+              />
+            </div>
+          </Fragment>
+        )}
       </div>
     </PopUp>
   );
@@ -227,32 +232,43 @@ const VendorDetails = ({ t, facilityId, setToast }) => {
           )}
         </div>
       </div>
-      {editing && <VendorPicker t={t} initial={mapped} onCancel={() => setEditing(false)} onSave={review} />}
-      {pending && (
-        <ConfirmChangesModal
+      {editing && (
+        <VendorPicker
           t={t}
-          title={"FA_CONFIRM_VENDOR_CHANGES"}
-          confirmLabel={"FA_SAVE_CHANGES"}
-          warnings={[
-            ...(pending.removed.length ? [t("FA_WARN_VENDOR_REMOVED")] : []),
-            ...(pending.selected.length ? [] : [t("FA_WARN_FACILITY_UNMAPPED")]),
-          ]}
-          onConfirm={save}
-          onCancel={() => setPending(null)}
-        >
-          {pending.added.length > 0 && (
-            <div style={{ marginBottom: "12px" }}>
-              <strong>{t("FA_VENDORS_ADDED")}</strong>
-              <OrganisationList organisations={pending.added} />
-            </div>
-          )}
-          {pending.removed.length > 0 && (
-            <div>
-              <strong>{t("FA_VENDORS_REMOVED")}</strong>
-              <OrganisationList organisations={pending.removed} />
-            </div>
-          )}
-        </ConfirmChangesModal>
+          initial={mapped}
+          onCancel={() => {
+            setPending(null);
+            setEditing(false);
+          }}
+          onSave={review}
+          review={
+            pending && (
+              <ChangesReview
+                t={t}
+                confirmLabel={"FA_SAVE_CHANGES"}
+                warnings={[
+                  ...(pending.removed.length ? [t("FA_WARN_VENDOR_REMOVED")] : []),
+                  ...(pending.selected.length ? [] : [t("FA_WARN_FACILITY_UNMAPPED")]),
+                ]}
+                onConfirm={save}
+                onBack={() => setPending(null)}
+              >
+                {pending.added.length > 0 && (
+                  <div style={{ marginBottom: "12px" }}>
+                    <strong>{t("FA_VENDORS_ADDED")}</strong>
+                    <OrganisationList organisations={pending.added} />
+                  </div>
+                )}
+                {pending.removed.length > 0 && (
+                  <div>
+                    <strong>{t("FA_VENDORS_REMOVED")}</strong>
+                    <OrganisationList organisations={pending.removed} />
+                  </div>
+                )}
+              </ChangesReview>
+            )
+          }
+        />
       )}
     </Section>
   );
