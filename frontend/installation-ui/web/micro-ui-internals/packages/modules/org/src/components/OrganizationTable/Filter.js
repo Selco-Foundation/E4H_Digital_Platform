@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { TextInput } from "@egovernments/digit-ui-react-components";
+import { LinkLabel, TextInput } from "@egovernments/digit-ui-react-components";
 import CustomDropdown from "../Custom/CustomDropdown";
 
 /**
@@ -74,26 +74,17 @@ const Filter = ({ t, onFilterChange, projectQueryFilter }) => {
         />
       </div>
       {isFiltered && (
-        <button
-          type="button"
+        // LinkLabel at 18px, like the Clear on the pm, qc and amc search bars; the top margin
+        // lines it up with the controls under their labels.
+        <LinkLabel
+          style={{ fontSize: "18px", marginTop: "30px", minWidth: "fit-content" }}
           onClick={() => {
             setSearchText("");
             setOrgStatus("");
           }}
-          style={{
-            background: "none",
-            border: "none",
-            color: "#C84C0E",
-            fontWeight: 700,
-            fontSize: "16px",
-            cursor: "pointer",
-            padding: "8px 0",
-            marginTop: "24px",
-            whiteSpace: "nowrap",
-          }}
         >
           {t("CORE_COMMON_CLEAR")}
-        </button>
+        </LinkLabel>
       )}
     </div>
   );
