@@ -11,8 +11,6 @@ import UserModal from "./UserModal";
 import {VendorService} from "../../../services/Vendor";
 import CommonUtils from "../../../utilities/CommonUtils";
 
-import CustomKeyIcon from "../../Custom/CustomKeyIcon";
-import { getOrgUserPasswordLabel } from "./orgUserPasswordLabels";
 import { canManageOrgUser, canResetOrgUserPassword } from "../../../utilities/orgAdminRoles";
 import {
   PASSWORD_OUT_OF_SCOPE_CODE,
@@ -38,19 +36,13 @@ const OrganizationUserTable = ({ t, organizationId, organizationType, organizati
   const [searchText, setSearchText] = useState("");
   const [searchName, setSearchName] = useState("");
   const [selectedRoleGroups, setSelectedRoleGroups] = useState([]);
-  // "Reset password" opens the same edit form as the pencil, with the password focused.
-  const [focusPasswordOnEdit, setFocusPasswordOnEdit] = useState(false);
   const currentUserInfo = Digit.UserService.getUser()?.info;
-  // users whose password the API refused to set (PASSWORD_SET_OUT_OF_SCOPE). Their reset
-  // action and password fields stay hidden for the rest of this visit.
+  // users whose password the API refused to set (PASSWORD_SET_OUT_OF_SCOPE). The password
+  // fields of their edit form stay hidden for the rest of this visit.
   const [resetRefusedUserIds, setResetRefusedUserIds] = useState([]);
+  // Whether the edit form (pencil) shows Password + Confirm Password for this user.
   const canResetPassword = (targetUser) =>
     canResetOrgUserPassword(currentUserInfo, targetUser) && !resetRefusedUserIds.includes(targetUser?.uuid);
-
-  // However the edit form closes, the next pencil click opens it normally again.
-  useEffect(() => {
-    if (!userToEdit) setFocusPasswordOnEdit(false);
-  }, [userToEdit]);
 
   useEffect(() => {
     if (toast) {
@@ -244,26 +236,6 @@ const OrganizationUserTable = ({ t, organizationId, organizationType, organizati
             >
               <CustomDustbinIcon colourFill={"#bc210a"} />
             </button>
-            {/* shown only when the role allows the reset - see canResetOrgUserPassword.
-                A shortcut, not a second form: it opens the edit form with the password focused. */}
-            {canResetPassword(row.original) && (
-              <button
-                type="button"
-                title={getOrgUserPasswordLabel(t, "ORG_RESET_PWD_ACTION")}
-                aria-label={getOrgUserPasswordLabel(t, "ORG_RESET_PWD_ACTION")}
-                style={{
-                  paddingTop: "3px",
-                  background: "none",
-                  marginLeft: "5px",
-                }}
-                onClick={() => {
-                  setFocusPasswordOnEdit(true);
-                  setUserToEdit(row.original);
-                }}
-              >
-                <CustomKeyIcon />
-              </button>
-            )}
           </div>
         );
       },
@@ -456,7 +428,6 @@ const OrganizationUserTable = ({ t, organizationId, organizationType, organizati
           formToast={formToast}
           setFormToast={setFormToast}
           allowPasswordChange={canResetPassword(userToEdit)}
-          focusPassword={focusPasswordOnEdit}
         />
       )}
       {toast && (
