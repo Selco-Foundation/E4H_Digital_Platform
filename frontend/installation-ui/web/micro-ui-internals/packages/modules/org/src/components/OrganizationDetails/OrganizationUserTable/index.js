@@ -1,5 +1,5 @@
 import React, {useEffect, useState} from 'react';
-import { Loader, Table, Toast, TextInput, RemoveableTag } from "@egovernments/digit-ui-react-components";
+import { LinkLabel, Loader, Table, Toast, TextInput, RemoveableTag } from "@egovernments/digit-ui-react-components";
 import CustomDropdown from "../../Custom/CustomDropdown";
 import useOrganizationUser from "../../../hooks/useOrganizationUser";
 import OrganizationUserAdminActions from "./OrganizationUserAdminActions";
@@ -151,13 +151,16 @@ const OrganizationUserTable = ({ t, organizationId, organizationType, organizati
   const GetRoleList = (roles) => (
     <div style={{ display: "flex", flexWrap: "wrap", gap: "10px", alignItems: "center" }}>
       {roles?.map((role) => (
+        // Neutral: green, amber and red are kept for status.
         <span
           key={role}
           style={{
-            backgroundColor: "#F1FFF8",
-            color: "#00703C",
+            backgroundColor: "#EEEEEE",
+            color: "#0B0C0C",
+            borderRadius: "4px",
             width: "fit-content",
-            padding: "5px 10px",
+            padding: "4px 10px",
+            fontSize: "14px",
           }}
         >
           {role}
@@ -218,12 +221,16 @@ const OrganizationUserTable = ({ t, organizationId, organizationType, organizati
                 backgroundColor: "white",
                 marginRight: "5px",
               }}
+              title={t("EDIT_USER")}
+              aria-label={t("EDIT_USER")}
               onClick={() => setUserToEdit(row.original)}
             >
               <CustomEditIcon width={"18"} height={"18"} viewBox={"0 0 20 20"} />
             </button>
             <button
               type="button"
+              title={t("ORG_DELETE_USER_ACTION")}
+              aria-label={t("ORG_DELETE_USER_ACTION")}
               style={{
                 background: "none"
               }}
@@ -387,8 +394,9 @@ const OrganizationUserTable = ({ t, organizationId, organizationType, organizati
         </div>
       )}
       <OrganizationUserAdminActions t={t} organizationId={organizationId} organizationType={organizationType} organizationSubType={organizationSubType} />
-      <div style={{ display: "flex", gap: "16px", alignItems: "flex-start", margin: "0px 20px 0px", flexWrap: "wrap" }}>
-        <div style={{ flex: "1 1 240px" }}>
+      {/* Sized and cleared like the organisation list's filters. */}
+      <div style={{ display: "flex", gap: "24px", alignItems: "flex-start", margin: "0px 20px 0px", flexWrap: "wrap" }}>
+        <div style={{ flex: "0 1 480px", minWidth: "240px" }}>
           <div className="filter-label">{t("ORG_USER_SEARCH_NAME")}</div>
           <TextInput
               value={searchText}
@@ -396,7 +404,7 @@ const OrganizationUserTable = ({ t, organizationId, organizationType, organizati
               placeholder={t("ORG_USER_SEARCH_NAME_PLACEHOLDER")}
           />
         </div>
-        <div style={{ flex: "1 1 240px" }}>
+        <div style={{ flex: "0 1 280px", minWidth: "200px" }}>
           <div className="filter-label">{t("ORG_USER_FILTER_ROLE")}</div>
           <CustomDropdown
               t={t}
@@ -411,6 +419,17 @@ const OrganizationUserTable = ({ t, organizationId, organizationType, organizati
             ))}
           </div>
         </div>
+        {(!!searchText.trim() || selectedRoleGroups.length > 0) && (
+          <LinkLabel
+            style={{ fontSize: "18px", marginTop: "30px", minWidth: "fit-content" }}
+            onClick={() => {
+              setSearchText("");
+              setSelectedRoleGroups([]);
+            }}
+          >
+            {t("CORE_COMMON_CLEAR")}
+          </LinkLabel>
+        )}
       </div>
       {renderOrganizationUsers()}
       {!!alert && (

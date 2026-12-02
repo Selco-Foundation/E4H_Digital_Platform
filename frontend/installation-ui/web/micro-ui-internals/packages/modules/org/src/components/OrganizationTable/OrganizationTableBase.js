@@ -6,6 +6,7 @@ import { useTranslation } from "react-i18next";
 import Filter from "./Filter";
 import OrganizationAdminActions from "./OrganizationAdminActions";
 import useOrganizations from "../../hooks/useOrganization";
+import OrganizationStatusBadge from "../OrganizationStatusBadge";
 
 const pickSearchText = (obj) => {
   if (!obj) return undefined;
@@ -28,12 +29,6 @@ const normalizeOrgFilter = (raw) => {
     organizationFilter: { orgStatus },
     organizationFilterQuery: orgStatus ? { orgStatus } : {},
   };
-};
-
-const STATUS_BADGE_COLOURS = {
-  ACTIVE: { color: "#00703C", backgroundColor: "#E5F2EA" },
-  SUSPENDED: { color: "#8A5300", backgroundColor: "#FFF4E5" },
-  INACTIVE: { color: "#B91900", backgroundColor: "#FBEAE7" },
 };
 
 const OrganizationTableBase = ({ orgType }) => {
@@ -107,24 +102,6 @@ const OrganizationTableBase = ({ orgType }) => {
     </span>
   );
 
-  const StatusBadge = ({ status }) =>
-    status ? (
-      <span
-        style={{
-          display: "inline-block",
-          borderRadius: "4px",
-          padding: "4px 12px",
-          fontSize: "13px",
-          fontWeight: 500,
-          ...(STATUS_BADGE_COLOURS[status] || { color: "#505A5F", backgroundColor: "#EEEEEE" }),
-        }}
-      >
-        {t(`ORGANIZATION_STATUS_${status}`)}
-      </span>
-    ) : (
-      GetCell("-")
-    );
-
   // The name is in the action colour: a row opens the organisation's details.
   const columns = [
     {
@@ -148,7 +125,7 @@ const OrganizationTableBase = ({ orgType }) => {
     { Header: t("ORGANIZATION_POC_NAME"), Cell: ({ row }) => GetCell(row.original.pocName || "-") },
     { Header: t("ORGANIZATION_POC_PHONE"), Cell: ({ row }) => GetCell(row.original.pocPhone || "-") },
     { Header: t("ORGANIZATION_POC_EMAIL"), Cell: ({ row }) => GetCell(row.original.pocEmail || "-") },
-    { Header: t("ORGANIZATION_STATUS"), Cell: ({ row }) => <StatusBadge status={row.original.orgStatus} /> },
+    { Header: t("ORGANIZATION_STATUS"), Cell: ({ row }) => <OrganizationStatusBadge t={t} status={row.original.orgStatus} /> },
   ];
 
   const renderOrganizations = () => {
