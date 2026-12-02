@@ -47,6 +47,8 @@ class PocAdminServiceTest {
 
     @BeforeEach
     void setUp() {
+        lenient().when(roleDisplayNameResolver.resolve(any(), any(), any(), any())).thenReturn(
+                new org.egov.util.RoleDisplayNameResolver.RoleSummary("Vendor Admin", List.of("E4H Management Hub")));
         lenient().when(config.getUserHost()).thenReturn("http://user");
         lenient().when(config.getUserSearchEndpoint()).thenReturn("/user/_search");
         lenient().when(config.getCreateOrgUserTopic()).thenReturn("save-org-user");

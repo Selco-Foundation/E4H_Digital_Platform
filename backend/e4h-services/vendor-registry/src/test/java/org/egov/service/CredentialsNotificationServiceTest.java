@@ -9,6 +9,7 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import java.util.List;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -26,7 +27,8 @@ class CredentialsNotificationServiceTest {
     private CredentialsNotificationService service;
 
     private final CredentialsNotificationService.Credentials created = new CredentialsNotificationService.Credentials(
-            "r@x.org", "Ramesh", "Sunrise Solar", "Vendor Administrator", "ramesh", "Rame@3210", false);
+            "r@x.org", "Ramesh", "Sunrise Solar", "Vendor Administrator",
+            List.of("E4H Management Hub", "Field Assist Application"), "ramesh", "Rame@3210", false);
 
     @Test
     void publishesTheEventImServicesAnalyticsReads() {
@@ -43,6 +45,7 @@ class CredentialsNotificationServiceTest {
                 "name", "Ramesh",
                 "organisationName", "Sunrise Solar",
                 "role", "Vendor Administrator",
+                "platforms", List.of("E4H Management Hub", "Field Assist Application"),
                 "userName", "ramesh",
                 "password", "Rame@3210"), sent.getValue());
     }
@@ -54,7 +57,7 @@ class CredentialsNotificationServiceTest {
         when(config.getCredentialsNotificationTopic()).thenReturn("topic");
 
         service.send(new CredentialsNotificationService.Credentials(
-                "r@x.org", "Ramesh", null, null, "ramesh", "newpass1!", true));
+                "r@x.org", "Ramesh", null, null, List.of("E4H Management Hub"), "ramesh", "newpass1!", true));
 
         ArgumentCaptor<Object> sent = ArgumentCaptor.forClass(Object.class);
         verify(producer).push(eq("topic"), sent.capture());
@@ -76,7 +79,7 @@ class CredentialsNotificationServiceTest {
         assertFalse(service.send(created));
         when(config.getIsCredentialsNotificationEnabled()).thenReturn(true);
         assertFalse(service.send(new CredentialsNotificationService.Credentials(
-                " ", "R", null, null, "ramesh", "Rame@3210", false)));
+                " ", "R", null, null, List.of("E4H Management Hub"), "ramesh", "Rame@3210", false)));
         verifyNoInteractions(producer);
     }
 

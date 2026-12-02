@@ -51,6 +51,7 @@ class VendorOrganisationServiceTest {
 
     @Mock private ServiceRequestRepository serviceRequestRepository;
     @Mock private HRMSUtils hrmsUtils;
+    @Mock private IncidentStatusDao incidentStatusDao;
 
     private VendorOrganisationService service;
 
@@ -64,7 +65,7 @@ class VendorOrganisationServiceTest {
         configs.setVendorHost("http://vendor");
         configs.setVendorOrganisationSearchPath("/vendor/organisation/v1/_search");
         configs.setVendorOrganisationUserSearchPath("/vendor/organisation/v1/user/_search");
-        service = new VendorOrganisationService(serviceRequestRepository, configs, hrmsUtils, new ObjectMapper());
+        service = new VendorOrganisationService(serviceRequestRepository, configs, hrmsUtils, new ObjectMapper(), incidentStatusDao);
 
         organisation("X", "ORG-X", "Xylem Solar");
         organisation("Y", "ORG-Y", "Yellow Power");
@@ -218,6 +219,25 @@ class VendorOrganisationServiceTest {
                 () -> service.setMappedOrganisations(BOUNDARY, List.of(), "in", REQUEST_INFO));
 
         assertEquals(VendorOrganisationService.ERR_LAST_JURISDICTION, e.getCode());
+        verify(hrmsUtils, never()).updateHRMSUser(any());
+    }
+
+    @Test
+    void aRemovalFromAUserWithOpenTicketsOnTheFacilityIsRefusedBeforeAnyWrite() {
+        organisationOfUser.put("y-busy", "ORG-Y");
+        organisationOfUser.put("y-idle", "ORG-Y");
+        when(hrmsUtils.getEmployeesByBoundaryCode(any(), eq(BOUNDARY))).thenReturn(List.of(
+                employee("y-busy", true, BOUNDARY, "India_Karnataka"),
+                employee("y-idle", true, BOUNDARY, "India_Karnataka")));
+        when(incidentStatusDao.openIncidentCountsByMappedVendor(eq(BOUNDARY), anyCollection()))
+                .thenReturn(Map.of("y-busy", 2L));
+
+        CustomException e = assertThrows(CustomException.class,
+                () -> service.setMappedOrganisations(BOUNDARY, List.of(), "in", REQUEST_INFO));
+
+        assertEquals(VendorOrganisationService.ERR_OPEN_TICKETS, e.getCode());
+        assertTrue(e.getMessage().contains("y-busy (2)"), e.getMessage());
+        assertFalse(e.getMessage().contains("y-idle"), e.getMessage());
         verify(hrmsUtils, never()).updateHRMSUser(any());
     }
 
