@@ -117,13 +117,13 @@ public class OrganisationUserService {
     private void sendCredentials(OrgUserRequest request, String password, boolean reset) {
         User user = request.getUser();
         Organisation organisation = organisation(request);
-        // The role as the org screens name it, not the backend code.
-        String role = roleDisplayNameResolver.describe(request.getRequestInfo(), user.getRoles(),
+        // The role as the org screens name it, not the backend code, and where those roles log in.
+        RoleDisplayNameResolver.RoleSummary roles = roleDisplayNameResolver.resolve(request.getRequestInfo(), user.getRoles(),
                 organisation != null ? organisation.getOrgType() : null,
                 organisation != null ? organisation.getOrgSubType() : null);
         CredentialsNotificationService.Credentials credentials = new CredentialsNotificationService.Credentials(
                 user.getEmailId(), user.getName(), organisation != null ? organisation.getName() : null,
-                role, user.getUserName(), password, reset);
+                roles.roles(), roles.platforms(), user.getUserName(), password, reset);
         request.setCredentialsEmailSent(credentialsNotificationService.send(credentials));
     }
 

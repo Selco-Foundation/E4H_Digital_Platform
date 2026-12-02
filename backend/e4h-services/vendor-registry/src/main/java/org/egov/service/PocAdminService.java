@@ -190,11 +190,11 @@ public class PocAdminService {
                 producer.push(config.getCreateOrgUserTopic(), p.linkRequest);
             }
             if (p.password != null) {
-                // The role as the org screens name it, not the backend code.
-                String role = roleDisplayNameResolver.describe(requestInfo, p.user.getRoles(),
+                // The role as the org screens name it, not the backend code, and where it logs in.
+                RoleDisplayNameResolver.RoleSummary roles = roleDisplayNameResolver.resolve(requestInfo, p.user.getRoles(),
                         p.organisation.getOrgType(), p.organisation.getOrgSubType());
                 CredentialsNotificationService.Credentials credentials = new CredentialsNotificationService.Credentials(
-                        p.user.getEmailId(), p.user.getName(), p.organisation.getName(), role,
+                        p.user.getEmailId(), p.user.getName(), p.organisation.getName(), roles.roles(), roles.platforms(),
                         p.user.getUserName(), p.password, p.reset);
                 p.result.setCredentialsEmailSent(credentialsNotificationService.send(credentials));
             }
