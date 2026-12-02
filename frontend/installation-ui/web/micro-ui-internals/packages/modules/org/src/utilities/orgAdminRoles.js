@@ -55,7 +55,7 @@ export const canManageOrgUser = (callerRoles, targetUser) =>
   !(isScopedOrgAdmin(callerRoles) && isPlatformAdmin(targetUser?.roles));
 
 /**
- * Whether to offer "Reset password" on a row :
+ * Whether the edit form offers Password + Confirm Password for this user (an admin reset) :
  *   ORG_PLATFORM_ADMIN -> anyone
  *   ORG_ADMIN          -> their own org's users, never an ORG_PLATFORM_ADMIN
  *   VENDOR_ADMIN       -> their own org's users, never an ORG_PLATFORM_ADMIN 

@@ -61,15 +61,13 @@ const resolveCascadeBoundary = (assignment) => {
   return level ? { boundary: assignment[level.key].code, boundaryType: level.type } : null;
 };
 
-const UserForm = ({ t, createdUser = {}, onFormSubmit, wrapperStyle = {}, organizationType, organizationSubType, formToast, setFormToast, allowPasswordChange = false, focusPassword = false }) => {
+const UserForm = ({ t, createdUser = {}, onFormSubmit, wrapperStyle = {}, organizationType, organizationSubType, formToast, setFormToast, allowPasswordChange = false }) => {
 
   // Password + Confirm Password - always on create (blank = backend makes one), and on
   // edit only where the caller may reset this user's password (utilities/orgAdminRoles.js).
-  // focusPassword = opened from the row's "Reset password" action: same form, fields focused.
   const showPasswordFields = !createdUser?.orgUserId || allowPasswordChange;
   const formAccessorsRef = useRef(null); // FormComposerV2's { setValue, getValues } - the validators read the other field
   const formWrapperRef = useRef(null);
-  const hasFocusedPasswordRef = useRef(false);
   // the signed-in admin's roles - decide which role groups they may assign (getAssignableRoleGroups).
   const currentUserRoles = Digit.UserService.getUser()?.info?.roles;
 
@@ -290,23 +288,14 @@ const UserForm = ({ t, createdUser = {}, onFormSubmit, wrapperStyle = {}, organi
   );
 
   /**
-   * After every render (FormComposerV2 remounts when the edit defaults arrive):
-   *  - mark the password boxes autocomplete="new-password", so the browser does not fill in the
-   *    ADMIN's own saved password - FormComposerV2 has no prop for it;
-   *  - when opened from "Reset password", focus the Password box once the user's values are in.
+   * After every render (FormComposerV2 remounts when the edit defaults arrive): mark the password
+   * boxes autocomplete="new-password", so the browser does not fill in the ADMIN's own saved
+   * password - FormComposerV2 has no prop for it.
    */
   useEffect(() => {
     const wrapper = formWrapperRef.current;
     if (!wrapper) return; // still loading
     wrapper.querySelectorAll('input[type="password"]').forEach((input) => input.setAttribute("autocomplete", "new-password"));
-
-    if (!focusPassword || !showPasswordFields || hasFocusedPasswordRef.current) return;
-    if (createdUser?.orgUserId && !Object.keys(defaultValues || {}).length) return; // wait for the remount with the user's values
-    const input = wrapper.querySelector(`input[name="${PASSWORD_FIELD}"]`) || wrapper.querySelector('input[type="password"]');
-    if (!input) return;
-    hasFocusedPasswordRef.current = true;
-    if (typeof input.scrollIntoView === "function") input.scrollIntoView({ block: "center" });
-    input.focus();
   });
 
   const assignmentsConfig = useCallback((disable) => [
@@ -748,6 +737,9 @@ const UserForm = ({ t, createdUser = {}, onFormSubmit, wrapperStyle = {}, organi
         ...wrapperStyle,
       }}
     >
+      {/* Label alignment and Roles spacing for the user's own fields - styles in
+          packages/css/src/pages/employee/org/orguserform.scss */}
+      <div className="org-user-form-fields">
       <FormComposerV2
         key={JSON.stringify(defaultValues)}
         defaultValues={defaultValues}
@@ -765,6 +757,7 @@ const UserForm = ({ t, createdUser = {}, onFormSubmit, wrapperStyle = {}, organi
         submitInForm={false}
         actionClassName={"reverse-actionbar-fixed"}
       />
+      </div>
       {formToast && (
         <Toast
           error={formToast.key === "error"}
