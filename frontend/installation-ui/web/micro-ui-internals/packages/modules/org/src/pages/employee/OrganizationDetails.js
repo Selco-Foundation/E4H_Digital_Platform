@@ -150,7 +150,6 @@ const OrganizationDetails = () => {
                 {[
                   organizationData?.code,
                   organizationData?.orgType && t(`ORGANIZATION_TYPE_${organizationData.orgType}`),
-                  organizationData?.orgType === "VENDOR" && organizationData?.orgSubType && t(`ORGANIZATION_SUB_TYPE_${organizationData.orgSubType}`),
                 ]
                   .filter(Boolean)
                   .join(" · ")}
