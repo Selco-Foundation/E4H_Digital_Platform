@@ -4,7 +4,7 @@ import CustomDropdown from "../Custom/CustomDropdown";
 
 /**
  * The organisation list's filters, as one row above the table: a name-or-code search and a
- * Status dropdown, with Clear All while either is set. Owns the UI selection and reports it with
+ * Status dropdown, with Clear while either is set. Owns the UI selection and reports it with
  * the backend query through one onFilterChange call; the search is debounced.
  */
 const Filter = ({ t, onFilterChange, projectQueryFilter }) => {
@@ -28,7 +28,7 @@ const Filter = ({ t, onFilterChange, projectQueryFilter }) => {
   // table's Status column.
   const statusOptions = useMemo(
     () => [
-      { code: "", name: t("ORG_STATUS_ALL") },
+      { code: "", name: t("CORE_COMMON_ALL") },
       ...statusCodes.map((code) => ({ code, name: t(`ORGANIZATION_STATUS_${code}`) })),
     ],
     [statusCodes, t]
@@ -92,7 +92,7 @@ const Filter = ({ t, onFilterChange, projectQueryFilter }) => {
             whiteSpace: "nowrap",
           }}
         >
-          {t("ES_COMMON_CLEAR_ALL")}
+          {t("CORE_COMMON_CLEAR")}
         </button>
       )}
     </div>
