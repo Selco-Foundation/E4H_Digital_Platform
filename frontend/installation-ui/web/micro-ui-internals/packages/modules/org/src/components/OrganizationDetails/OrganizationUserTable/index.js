@@ -1,6 +1,6 @@
 import React, {useEffect, useState} from 'react';
-import { LinkLabel, Loader, Table, Toast, TextInput, RemoveableTag } from "@egovernments/digit-ui-react-components";
-import CustomDropdown from "../../Custom/CustomDropdown";
+import { LinkLabel, Loader, Table, Toast, TextInput } from "@egovernments/digit-ui-react-components";
+import { MultiSelectDropdown } from "@egovernments/digit-ui-components";
 import useOrganizationUser from "../../../hooks/useOrganizationUser";
 import OrganizationUserAdminActions from "./OrganizationUserAdminActions";
 import CustomEditIcon from "../../Custom/CustomEditIcon";
@@ -77,16 +77,6 @@ const OrganizationUserTable = ({ t, organizationId, organizationType, organizati
   },[searchName, selectedRoleGroups]);
 
   const selectedRoleCodes = [...new Set(selectedRoleGroups.flatMap((group)=> group.roleCodes || []))];
-
-  const onRoleGroupSelect = (group) => {
-    if (group && selectedRoleGroups.every((selected) => selected.code !== group.code)) {
-      setSelectedRoleGroups([...selectedRoleGroups, group]);
-    }
-  };
-
-  const onRoleGroupRemove = (code) => {
-    setSelectedRoleGroups(selectedRoleGroups.filter((group) => group.code !== code));
-  };
 
   const { isLoading: organizationUserDataLoading, data: organizationUserData } = useOrganizationUser(
     {organizationIds: [organizationId],name:searchName,roles: selectedRoleCodes}, pageSize, pageOffset
@@ -403,17 +393,21 @@ const OrganizationUserTable = ({ t, organizationId, organizationType, organizati
         </div>
         <div style={{ flex: "0 1 280px", minWidth: "200px" }}>
           <div className="filter-label">{t("ORG_USER_FILTER_ROLE")}</div>
-          <CustomDropdown
+          {/* Checkboxes in the menu and a count in the field, so picking roles never pushes the
+              table down; the tooltip names them. digit-ui-components' MultiSelectDropdown, read on
+              close as in pm and fa: updating state on every tick re-renders it while it is open.
+              (react-components' version has no onClose.) */}
+          <div className={"employee-select-wrap"} title={selectedRoleGroups.map((group) => group.name).join(", ")}>
+            <MultiSelectDropdown
+              options={roleGroups}
+              optionsKey={"name"}
+              selected={selectedRoleGroups}
+              onSelect={() => {}}
+              onClose={(rows) => setSelectedRoleGroups((rows || []).map((row) => (row?.[1] ? row[1] : null)).filter(Boolean))}
+              // Shown only while nothing is ticked; the component shows its own "N Selected" otherwise.
+              defaultLabel={t("CORE_COMMON_ALL")}
               t={t}
-              option={roleGroups.filter((group) => !selectedRoleGroups.some((selected) => selected.code === group.code))}
-              optionKey={"name"}
-              selected={{ name: "", code: "" }}
-              select={onRoleGroupSelect}
-          />
-          <div className="tag-container" style={{marginTop:"-16px"}}>
-            {selectedRoleGroups.map((group) => (
-              <RemoveableTag key={group.code} text={group.name} onClick={() => onRoleGroupRemove(group.code)} />
-            ))}
+            />
           </div>
         </div>
         {(!!searchText.trim() || selectedRoleGroups.length > 0) && (
