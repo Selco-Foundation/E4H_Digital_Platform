@@ -12,7 +12,8 @@ from app.schemas.vendor_ingestion_shema_response import IngestionSchemaResponse
 from app.utils.convertor import convert_json_to_boundary, format_facility_data_for_template
 from app.utils.excel_utils import add_dropdowns_to_excel, lock_excel_columns, add_validations_to_excel, \
     lock_prefilled_rows_in_excel, add_non_blank_validations_to_file, autofit_columns, \
-    add_facility_category_conditional_validations, add_dependent_boundary_dropdowns, hide_columns_by_header
+    add_facility_category_conditional_validations, add_dependent_boundary_dropdowns, hide_columns_by_header, \
+    lock_columns_by_header
 from app.utils.file_utils import create_empty_excel_file, create_excel_data_writer, remove_default_empty_sheet
 from app.utils.localization_service_client import LocalizationServiceClient
 from app.utils.organization_service_client import OrganizationServiceClient
@@ -525,6 +526,8 @@ class FacilityTemplateService:
 
             # Kept in the sheet (uploads read it, and existing rows carry it), but out of sight.
             hide_columns_by_header(output_path, "FacilityIngestionTemplate", [FACILITY_ID_HEADER])
+            # Filled in by create; a row carrying one is treated as already added, so it isn't typed.
+            lock_columns_by_header(output_path, "FacilityIngestionTemplate", [FACILITY_ID_HEADER])
 
             remove_default_empty_sheet(output_path)
             logger.info(f"Successfully created template file at {output_path}")

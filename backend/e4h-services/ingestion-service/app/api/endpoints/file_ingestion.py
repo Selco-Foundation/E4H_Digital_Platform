@@ -42,7 +42,8 @@ from app.core.logging import AppLogger
 from app.decorators.rbac_validator import get_authorized_request_info, get_caller_scope
 from app.utils.caller_scope import CallerScope, UNRESTRICTED
 from app.ingest.excel_data_writer import ExcelDataWriter
-from app.ingest.facility_error_file import reset_status_columns, keep_failed_rows_only, clear_status_columns
+from app.ingest.facility_error_file import reset_status_columns, write_row_statuses, clear_status_columns, \
+    already_added, write_facility_ids
 from app.ingest.facility_vendor import ComplaintResolverCheck, VendorResolver, find_vendor_column
 from app.processor.factory.boundary_data_processor_factory import BoundaryDataProcessorFactory
 from app.processor.factory.vendor_data_processor_factory import VendorDataProcessorFactory
@@ -203,14 +204,18 @@ def _outside_jurisdiction_error(row) -> str:
             f"Block '{str(row.get('Block (Mandatory)', '') or '').strip()}' is outside your jurisdiction")
 
 
-def _fail_rows_outside_jurisdiction(df: pd.DataFrame, caller_scope: CallerScope) -> None:
-    """Fails each row whose resolved boundary lies outside the caller's jurisdiction.
+def _fail_rows_outside_jurisdiction(df: pd.DataFrame, caller_scope: CallerScope,
+                                    skip: Optional[pd.Series] = None) -> None:
+    """Fails each row whose resolved boundary lies outside the caller's jurisdiction, except the
+    rows in `skip`.
 
     The boundary code is cleared, as for a code the boundary service does not know, so the row is
     not validated further against a place the caller may not use."""
     if caller_scope.unrestricted:
         return
     for index, row in df.iterrows():
+        if skip is not None and skip[index]:
+            continue
         code = _boundary_code_of(row)
         if code and not caller_scope.allows(code):
             df.at[index, 'Boundary Code (Mandatory)'] = ''
@@ -226,8 +231,11 @@ def _bulk_create_facilities_for_ingestion(
         facility_schema: List[Dict],
         are_facilities_onm_ready: bool,
         caller_scope: CallerScope = UNRESTRICTED,
+        skip: Optional[pd.Series] = None,
 ) -> None:
-    """Validate rows and bulk-create facilities in chunks.
+    """Validate rows and bulk-create facilities in chunks, except the rows in `skip`.
+
+    Each created facility's id is written into its row's Facility Id.
 
     Each row's vendor cell is resolved to an organisation code here and sent as the facility's
     vendor_code; facility-service maps it to the vendor's Complaint Resolver and stamps the label.
@@ -236,7 +244,10 @@ def _bulk_create_facilities_for_ingestion(
     pending_creates: List[tuple] = []
     vendor_column = find_vendor_column(df.columns)
 
-    rows_to_process = df[df['status'] != 'success']
+    to_process = df['status'] != 'success'
+    if skip is not None:
+        to_process &= ~skip
+    rows_to_process = df[to_process]
     # HFR ID / NIN ID / PoC Username duplicates (within the file, among existing facilities and
     # HRMS usernames), so each offending row fails on its own instead of failing its whole chunk.
     identifier_conflicts = collect_identifier_conflicts(
@@ -331,10 +342,11 @@ def _bulk_create_facilities_for_ingestion(
                     df.at[index, 'status'] = 'failed'
                     df.at[index, 'error'] = f'Exception during create: {str(exc)}'
                     continue
-                _apply_facility_create_response(df, [index], single_resp)
+                _apply_facility_create_response(df, [index], single_resp, sent_facilities=[facility])
             continue
 
-        _apply_facility_create_response(df, creation_meta, create_resp, error_message)
+        _apply_facility_create_response(df, creation_meta, create_resp, error_message,
+                                        sent_facilities=bulk_payload["facilities"])
 
 
 # Lowercased fragment of the facility-service error returned when the JSON body cannot be parsed
@@ -372,16 +384,58 @@ def _bulk_create_error_message(create_resp) -> Optional[str]:
     return f'{create_resp.status_code}: {create_resp.text}'
 
 
+def _normalized_name(name) -> str:
+    """A facility name as facility-service stores it: trimmed, inner spaces collapsed."""
+    return ' '.join(str(name or '').split())
+
+
+def _created_facility_ids(sent: List[Dict], created) -> List[Optional[str]]:
+    """The id facility-service gave each sent facility, in the order sent; None where unknown.
+
+    Matched on name and block, which facility-service keeps unique. The response lists the
+    facilities in the order sent, which settles names repeated within one request.
+    """
+    if not isinstance(created, list):
+        return [None] * len(sent)
+
+    def key(name, block):
+        return _normalized_name(name), str(block or '').strip()
+
+    def created_key(facility):
+        facility_id = str(facility.get('facility_id') or '')
+        boundary = str(facility.get('boundaryCode') or '')
+        suffix = f'_{facility_id}'
+        block = boundary[:-len(suffix)] if facility_id and boundary.endswith(suffix) else ''
+        return key(facility.get('facility_name'), block)
+
+    sent_keys = [key(f.get('facility_name'), f.get('blockBoundaryCode')) for f in sent]
+    created_keys = [created_key(f) for f in created if isinstance(f, dict)]
+    if len(created_keys) == len(sent) and created_keys == sent_keys:
+        return [f.get('facility_id') for f in created]
+    by_key: Dict[tuple, List[str]] = {}
+    for facility, facility_key in zip(created, created_keys):
+        by_key.setdefault(facility_key, []).append(facility.get('facility_id'))
+    return [by_key[k].pop(0) if by_key.get(k) else None for k in sent_keys]
+
+
 def _apply_facility_create_response(
         df: pd.DataFrame,
         row_indexes: List[int],
         create_resp,
         error_message: Optional[str] = None,
+        sent_facilities: Optional[List[Dict]] = None,
 ) -> None:
     if create_resp.status_code in (200, 201):
-        for row_idx in row_indexes:
+        try:
+            created = create_resp.json()
+        except Exception:
+            created = None
+        facility_ids = _created_facility_ids(sent_facilities or [{}] * len(row_indexes), created)
+        for row_idx, facility_id in zip(row_indexes, facility_ids):
             df.at[row_idx, 'status'] = 'success'
             df.at[row_idx, 'error'] = ''
+            if facility_id and 'Facility Id' in df.columns:
+                df.at[row_idx, 'Facility Id'] = facility_id
         return
     if error_message is None:
         error_message = _bulk_create_error_message(create_resp)
@@ -594,18 +648,20 @@ async def validate_facilities_excel_sheet(
         if 'Facility Id' not in df.columns:
             raise HTTPException(status_code=400, detail=f"Facility Column in '{facility_sheet_name}' not found")
 
-        # A re-uploaded error file is a new batch: its old status/error are ignored.
-        df = reset_status_columns(df)
+        # Rows with a Facility Id were added in an earlier pass: they are not validated again,
+        # and keep the status and note they came with. Every other row is judged afresh.
+        added = already_added(df)
+        df = reset_status_columns(df, keep=added)
 
         # Resolve boundary codes from State/District/Block via localization
-        df = resolve_boundary_codes_for_dataframe(
+        df = resolve_new_row_boundary_codes(
             df, localization_service_url,
             boundary_code_column='Boundary Code (Mandatory)',
             logger=logger,
         )
 
         # ----------------- Verify resolved codes via Boundary Service ----------------- #
-        boundary_codes = df['Boundary Code (Mandatory)']
+        boundary_codes = df.loc[~added, 'Boundary Code (Mandatory)']
         resolved_codes = (
             boundary_codes[boundary_codes.notna()].astype(str).str.strip()
             .loc[lambda codes: codes != ''].unique().tolist()
@@ -634,6 +690,8 @@ async def validate_facilities_excel_sheet(
             if missing_codes:
                 logger.warning(f"Boundary codes not found in boundary service: {missing_codes}")
                 for index, row in df.iterrows():
+                    if added[index]:
+                        continue
                     raw_code = row.get('Boundary Code (Mandatory)')
                     code = '' if pd.isna(raw_code) else str(raw_code).strip()
                     if code in missing_codes:
@@ -645,7 +703,7 @@ async def validate_facilities_excel_sheet(
                         df.at[index, 'error'] = f"Boundary code for State '{state_val}' District '{district_val}' Block '{block_val}' not found"
 
         # ----------------- Keep to the caller's jurisdiction ----------------- #
-        _fail_rows_outside_jurisdiction(df, caller_scope)
+        _fail_rows_outside_jurisdiction(df, caller_scope, skip=added)
 
         # ----------------- Run Validation ----------------- #
         validation_errors = facility_validation(
@@ -682,6 +740,8 @@ async def validate_facilities_excel_sheet(
         # Mark rows based on validation results, preserving earlier boundary errors
         error_count = 0
         for i, errs in enumerate(validation_errors):
+            if added[i]:
+                continue
             existing_status = str(df.at[i, 'status']).strip().upper() if pd.notna(df.at[i, 'status']) else ''
             existing_error = str(df.at[i, 'error']).strip() if pd.notna(df.at[i, 'error']) else ''
 
@@ -697,17 +757,17 @@ async def validate_facilities_excel_sheet(
                 df.at[i, 'status'] = 'PASSED'
                 df.at[i, 'error'] = ''
 
-        # ----------------- Error file, or a clean file for the create stage ----------------- #
+        # ----------------- Every row, with its outcome when it has errors ----------------- #
         # Edited in place, so dropdowns, the hidden Facility Id column and the other sheets survive.
+        # Rows already added are not touched.
+        new_rows = [i for i in range(len(df)) if not added[i]]
         if error_count:
-            failures = {
-                i: str(df.at[i, 'error'])
-                for i in range(len(df))
-                if str(df.at[i, 'status']).strip().upper() == 'FAILED'
-            }
-            keep_failed_rows_only(wb, facility_sheet_name, len(df), failures, failed_status='FAILED')
+            write_row_statuses(wb, facility_sheet_name, {
+                i: (str(df.at[i, 'status']), str(df.at[i, 'error']))
+                for i in new_rows
+            })
         else:
-            clear_status_columns(wb, facility_sheet_name)
+            clear_status_columns(wb, facility_sheet_name, rows=new_rows)
 
         # ----------------- Save to new temp file ----------------- #
         timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
@@ -770,13 +830,17 @@ async def upload_facilities_excel_sheet(
         df = clean_excel_text_cells(df)
         df = normalize_excel_integer_columns(df, force_columns=FACILITY_IDENTIFIER_COLUMNS)
 
-        # Every upload is a new batch: statuses carried in the file are ignored.
-        df = reset_status_columns(df)
+        # Rows with a Facility Id were added in an earlier pass: they are not sent again, and keep
+        # the status and note they came with. Statuses on every other row are ignored.
+        added = already_added(df)
+        df = reset_status_columns(df, keep=added)
         df['status'] = df['status'].fillna('').astype(str)
         df['error'] = df['error'].fillna('').astype(str)
+        if 'Facility Id' in df.columns:
+            df['Facility Id'] = df['Facility Id'].astype(object)
 
         # Resolve boundary codes from State/District/Block via localization
-        df = resolve_boundary_codes_for_dataframe(
+        df = resolve_new_row_boundary_codes(
             df, localization_service_url,
             boundary_code_column='Boundary Code (Mandatory)',
             logger=logger,
@@ -798,16 +862,27 @@ async def upload_facilities_excel_sheet(
                 facility_schema=facility_schema,
                 are_facilities_onm_ready=are_facilities_onm_ready,
                 caller_scope=caller_scope,
+                skip=added,
             )
 
-        # The uploaded workbook, edited in place: only the rows that failed, each with its reason.
-        failures = {
-            i: str(df.at[i, 'error'])
+        # The uploaded workbook, edited in place: every row. Each row sent now gets its outcome,
+        # and the new facility's id when it was created; rows already added are left as they are.
+        statuses = {
+            i: ('success', '') if str(df.at[i, 'status']).strip().lower() == 'success'
+            else ('failed', str(df.at[i, 'error']))
             for i in range(len(df))
-            if str(df.at[i, 'status']).strip().lower() != 'success'
+            if not added[i]
+        }
+        failures = [i for i, (status, _) in statuses.items() if status == 'failed']
+        now_added = already_added(df)
+        created_ids = {
+            i: str(df.at[i, 'Facility Id'])
+            for i, (status, _) in statuses.items()
+            if status == 'success' and now_added[i]
         }
         wb = load_workbook(facility_file_path)
-        keep_failed_rows_only(wb, facility_sheet_name, len(df), failures, failed_status='failed')
+        write_row_statuses(wb, facility_sheet_name, statuses)
+        write_facility_ids(wb, facility_sheet_name, created_ids)
         wb.save(output_file_path)
 
         response = FileResponse(
