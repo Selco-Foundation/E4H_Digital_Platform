@@ -9,6 +9,8 @@ import OrganizationModal from "../../components/OrganizationModal";
 import {useQueryClient} from "react-query";
 import {OrganizationService} from "../../services/Organization";
 import CommonUtils from "../../utilities/CommonUtils";
+import OrganizationStatusBadge from "../../components/OrganizationStatusBadge";
+import Section from "../../components/OrganizationDetails/Section";
 
 const OrganizationDetails = () => {
 
@@ -55,24 +57,13 @@ const OrganizationDetails = () => {
   }, [organizationData]);
 
   const InfoItem = ({ title, value }) => (
-    <div
-      style={{
-        display: "flex",
-        marginBottom: "10px",
-        gap: "15px",
-      }}
-    >
-      <div
-        style={{
-          fontWeight: "bold",
-          width: "50%",
-        }}
-      >
-        {title}
-      </div>
-      <div>{value || t("CORE_COMMON_NOT_APPLICABLE")}</div>
+    <div style={{ display: "grid", gridTemplateColumns: "160px minmax(0, 1fr)", gap: "15px" }}>
+      <div style={{ fontWeight: "bold" }}>{title}</div>
+      <div style={{ overflowWrap: "anywhere" }}>{value || t("CORE_COMMON_NOT_APPLICABLE")}</div>
     </div>
   );
+
+  const cardStyle = { backgroundColor: "white", padding: "20px" };
 
   const handleOrganizationEdit = useCallback(async (formData) => {
     try {
@@ -118,7 +109,7 @@ const OrganizationDetails = () => {
   }
 
   return (
-    <div style={{ marginTop: "20px", padding: "16px", overflow: "auto", backgroundColor: "white" }}>
+    <div style={{ marginTop: "20px", padding: "0px 10px", display: "flex", flexDirection: "column", gap: "16px" }}>
       {blockUI && (
         <div
           style={{
@@ -138,50 +129,69 @@ const OrganizationDetails = () => {
           <Loader />
         </div>
       )}
-      <div style={{ display: "flex", justifyContent: "space-between", padding: "20px" }}>
-        <h1
-          style={{
-            fontSize: "40px",
-            fontWeight: "bold",
-            fontFamily: "Roboto Condensed",
-            margin: "0",
-            color: "#0B0C0C",
-          }}
-        >
-          {organizationData?.applicationNumber} {t("DETAILS")}
-        </h1>
-        <Button
-          variation="secondary"
-          label={t("CORE_COMMON_EDIT")}
-          onButtonClick={() => setShowEditModal(true)}
-          style={{
-            backgroundColor: "white",
-            border: "1px solid #d35400",
-            color: "#d35400",
-            padding: "8px 20px",
-            cursor: "pointer",
-            fontWeight: "bold",
-            fontSize: "16px",
-            display: "flex",
-            justifyContent: "center",
-            alignItems: "center",
-            gap: "5px",
-            height: "40px",
-          }}
-        />
+      {/* The organisation's name heads the page; code, type and status sit under it. */}
+      <div style={cardStyle}>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: "16px", marginBottom: "24px" }}>
+          <div style={{ minWidth: 0 }}>
+            <h1
+              style={{
+                fontSize: "40px",
+                fontWeight: "bold",
+                fontFamily: "Roboto Condensed",
+                margin: "0 0 8px",
+                color: "#0B0C0C",
+                overflowWrap: "anywhere",
+              }}
+            >
+              {organizationData?.name || organizationData?.applicationNumber}
+            </h1>
+            <div style={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: "8px 12px", color: "#505A5F", fontSize: "16px" }}>
+              <span>
+                {[
+                  organizationData?.code,
+                  organizationData?.orgType && t(`ORGANIZATION_TYPE_${organizationData.orgType}`),
+                  organizationData?.orgType === "VENDOR" && organizationData?.orgSubType && t(`ORGANIZATION_SUB_TYPE_${organizationData.orgSubType}`),
+                ]
+                  .filter(Boolean)
+                  .join(" · ")}
+              </span>
+              <OrganizationStatusBadge t={t} status={organizationData?.orgStatus} />
+            </div>
+          </div>
+          <Button
+            variation="secondary"
+            label={t("CORE_COMMON_EDIT")}
+            onButtonClick={() => setShowEditModal(true)}
+            style={{
+              backgroundColor: "white",
+              border: "1px solid #d35400",
+              color: "#d35400",
+              padding: "8px 20px",
+              cursor: "pointer",
+              fontWeight: "bold",
+              fontSize: "16px",
+              display: "flex",
+              justifyContent: "center",
+              alignItems: "center",
+              gap: "5px",
+              height: "40px",
+              flexShrink: 0,
+            }}
+          />
+        </div>
+        {/* The PoC's fields under one heading, labelled like the users table's columns. */}
+        <Section title={t("ORG_POC_SECTION")}>
+          <div style={{ display: "grid", gridTemplateColumns: mobileView ? "minmax(0, 1fr)" : "repeat(2, minmax(0, 1fr))", gap: "12px 40px" }}>
+            <InfoItem title={t("ORG_USER_NAME")} value={organizationData?.orgPocName} />
+            <InfoItem title={t("ORG_USER_USERNAME")} value={organizationData?.orgPocUsername} />
+            <InfoItem title={t("ORG_USER_CONTACT")} value={organizationData?.orgPocPhone} />
+            <InfoItem title={t("ORG_USER_EMAIL")} value={organizationData?.orgPocEmail} />
+          </div>
+        </Section>
       </div>
-      <div style={{padding: "20px"}}>
-        <InfoItem title={t("ORGANIZATION_NAME")} value={organizationData?.name ? organizationData.name : "-"} />
-        <InfoItem title={t("ORGANIZATION_TYPE")} value={organizationData?.orgType ? t(`ORGANIZATION_TYPE_${organizationData.orgType}`) : "-"} />
-        <InfoItem title={t("ORGANIZATION_SUB_TYPE")} value={organizationData?.orgSubType ? t(`ORGANIZATION_SUB_TYPE_${organizationData.orgSubType}`) : "-"} />
-        <InfoItem title={t("ORGANIZATION_CODE")} value={organizationData?.code ? organizationData.code : "-"} />
-        <InfoItem title={t("ORGANIZATION_STATUS")} value={organizationData?.orgStatus ? t(`ORGANIZATION_STATUS_${organizationData.orgStatus}`) : "-"} />
-        <InfoItem title={t("ORGANIZATION_POC_NAME")} value={organizationData?.orgPocName ? organizationData?.orgPocName : "-"} />
-        <InfoItem title={t("ORGANIZATION_POC_PHONE")} value={organizationData?.orgPocPhone ? organizationData.orgPocPhone : "-"} />
-        <InfoItem title={t("ORGANIZATION_POC_EMAIL")} value={organizationData?.orgPocEmail ? organizationData.orgPocEmail : "-"} />
-        <InfoItem title={t("ORGANIZATION_POC_USERNAME")} value={organizationData?.orgPocUsername ? organizationData.orgPocUsername : "-"} />
+      <div style={cardStyle}>
+        <OrganizationUserTable t={t} organizationId={organizationId} organizationType={organizationData?.orgType} organizationSubType={organizationData?.orgSubType} />
       </div>
-      <OrganizationUserTable t={t} organizationId={organizationId} organizationType={organizationData?.orgType} organizationSubType={organizationData?.orgSubType} />
       {showEditModal && (
         <OrganizationModal
           t={t}

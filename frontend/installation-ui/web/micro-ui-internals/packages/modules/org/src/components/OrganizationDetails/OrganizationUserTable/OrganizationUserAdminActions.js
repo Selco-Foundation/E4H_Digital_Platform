@@ -103,8 +103,9 @@ const OrganizationUserAdminActions = ({ t, organizationId, organizationType, org
           <Loader />
         </div>
       )}
-      <div style={{ display: "flex", justifyContent: "space-between", margin: "0px 20px" }}>
-        <h1 style={{ fontSize: "24px", fontWeight: "bold" }}>{t("ORG_USER_LIST")}</h1>
+      {/* The card around it supplies the padding, as the details card does for its Edit button. */}
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "16px", marginBottom: "16px" }}>
+        <h1 style={{ fontSize: "24px", fontWeight: "bold", margin: 0 }}>{t("ORG_USER_LIST")}</h1>
         <button
           id={"orgAddUserBtn"}
           style={{
