@@ -86,7 +86,10 @@ export const getPasswordFieldsConfig = ({ t, isEdit, getValues }) => {
       label: label("ORG_USER_PASSWORD"),
       isMandatory: false,
       key: PASSWORD_FIELD,
-      type: "password",
+      // A password box with the show/hide eye (components/FormComposer/PasswordInput.js).
+      type: "component",
+      component: "ORGPasswordInput",
+      customProps: { name: PASSWORD_FIELD, validate: validateField(PASSWORD_FIELD) },
       description: `${label(isEdit ? "ORG_USER_PWD_HINT_EDIT" : "ORG_USER_PWD_HINT_CREATE")} ${label("ORG_USER_PWD_RULES")}`,
       populators: {
         name: PASSWORD_FIELD,
@@ -98,7 +101,9 @@ export const getPasswordFieldsConfig = ({ t, isEdit, getValues }) => {
       label: label("ORG_USER_CONFIRM_PASSWORD"),
       isMandatory: false,
       key: CONFIRM_PASSWORD_FIELD,
-      type: "password",
+      type: "component",
+      component: "ORGPasswordInput",
+      customProps: { name: CONFIRM_PASSWORD_FIELD, validate: validateField(CONFIRM_PASSWORD_FIELD) },
       populators: {
         name: CONFIRM_PASSWORD_FIELD,
         validation: { customValidation: validateField(CONFIRM_PASSWORD_FIELD) },
