@@ -2,21 +2,15 @@ import type { ReactNode } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { renderHook, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { tenantId, useAuthStore, useJurisdictionStore } from "@/shared";
-import { useImAssetTypes, useImInboxData, useImInboxSummary } from "./use-im-inbox-data";
-import type { InboxItem } from "../types/inbox";
+import { useAuthStore, useJurisdictionStore } from "@/shared";
+import { useImInboxData, useImInboxSummary } from "./use-im-inbox-data";
 
 vi.mock("../services/inbox", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../services/inbox")>();
   return { ...actual, searchInbox: vi.fn() };
 });
-vi.mock("../services/mdms", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("../services/mdms")>();
-  return { ...actual, fetchAssetTypes: vi.fn() };
-});
 
 import { searchInbox } from "../services/inbox";
-import { fetchAssetTypes } from "../services/mdms";
 
 function createWrapper() {
   const queryClient = new QueryClient({
@@ -29,30 +23,11 @@ function createWrapper() {
 }
 
 const resolverUser = { uuid: "user-1", roles: [{ code: "COMPLAINT_RESOLVER" }] };
-const pocUser = { uuid: "user-2", roles: [{ code: "LIVELIHOOD_POC" }] };
+const crmUser = { uuid: "user-2", roles: [{ code: "COMPLAINT_ASSESSOR" }] };
 const noAccessUser = { uuid: "user-3", roles: [{ code: "OTHER" }] };
-
-function inboxItem(overrides: Partial<InboxItem> = {}): InboxItem {
-  return {
-    businessObject: {
-      incident: {
-        incidentId: "inc-1",
-        incidentType: "SOLAR",
-        applicationStatus: "PENDING_FOR_RESOLUTION",
-        tenantId: "tenant-1",
-        boundaryCode: "B1",
-        reporter: { name: "John" },
-      },
-      slaRemaining: 3_600_000,
-    },
-    ProcessInstance: { assignes: [{ uuid: "user-1", name: "Agent" }] },
-    ...overrides,
-  };
-}
 
 beforeEach(() => {
   vi.mocked(searchInbox).mockReset();
-  vi.mocked(fetchAssetTypes).mockReset();
   useJurisdictionStore.setState({ boundaries: null });
 });
 
@@ -119,7 +94,7 @@ describe("useImInboxSummary", () => {
   });
 
   it("omits the assignee scope and uses the jurisdiction store's boundaries for a non-assignee-scoped role", async () => {
-    useAuthStore.setState({ accessToken: "token-1", employeeTenantId: "tenant-1", user: pocUser });
+    useAuthStore.setState({ accessToken: "token-1", employeeTenantId: "tenant-1", user: crmUser });
     useJurisdictionStore.setState({ boundaries: { district: ["D1"] } });
     vi.mocked(searchInbox).mockResolvedValue({ items: [], totalCount: 0, statusMap: [] });
     const { wrapper } = createWrapper();
@@ -133,13 +108,16 @@ describe("useImInboxSummary", () => {
       { district: ["D1"] },
       { limit: 10, offset: 0, services: ["LivelihoodIncident"], sortOrder: "DESC" },
       "token-1",
-      pocUser,
+      crmUser,
     );
     expect(result.current.data).toMatchObject({ totalCount: 0, resolvedCount: 0 });
   });
 });
 
 describe("useImInboxData", () => {
+  const SLA_MS_PER_DAY = 8 * 60 * 60 * 1000;
+  const complainant = { uuid: "user-4", roles: [{ code: "EMPLOYEE" }, { code: "COMPLAINANT" }] };
+
   it.each([
     ["missing accessToken", { accessToken: null, employeeTenantId: "tenant-1", user: resolverUser }],
     ["missing employeeTenantId", { accessToken: "token-1", employeeTenantId: null, user: resolverUser }],
@@ -155,176 +133,118 @@ describe("useImInboxData", () => {
     expect(searchInbox).not.toHaveBeenCalled();
   });
 
-  it("flattens the pgr/wf filter queries onto the search params and maps the response to inbox rows", async () => {
+  it("searches E4H Incident tickets without a jurisdiction and maps the response to rows", async () => {
     useAuthStore.setState({ accessToken: "token-1", employeeTenantId: "tenant-1", user: resolverUser });
     vi.mocked(searchInbox).mockResolvedValue({
-      items: [inboxItem()],
+      items: [
+        {
+          businessObject: {
+            incident: {
+              incidentId: "KA-1",
+              incidentType: "Battery",
+              incidentSubType: "NotCharging",
+              applicationStatus: "PENDINGRESOLUTION",
+              tenantId: "ka",
+              boundary: { facilityCode: "FAC_1" },
+            },
+            slaRemaining: 2 * SLA_MS_PER_DAY,
+            currentOwner: "Selco Solar",
+          },
+          ProcessInstance: { assignes: [{ uuid: "user-1" }] },
+        },
+      ],
       totalCount: 1,
-      statusMap: [{ statusid: "PENDING_FOR_RESOLUTION", count: 1 }],
+      statusMap: [{ statusid: "PENDINGRESOLUTION", count: 1 }],
     });
     const { wrapper } = createWrapper();
 
-    const searchParams = {
-      limit: 5,
-      offset: 10,
-      nearingSLA: true,
-      filters: {
-        pgrQuery: { facility: "FAC1" },
-        wfQuery: { assignee: "user-1" },
-      },
-    };
-
-    const { result } = renderHook(() => useImInboxData(searchParams), { wrapper });
+    const { result } = renderHook(
+      () =>
+        useImInboxData({
+          limit: 5,
+          offset: 10,
+          nearingSLA: true,
+          applicationNumber: "KA-1",
+          filters: { pgrQuery: { applicationStatus: "PENDINGRESOLUTION" } },
+        }),
+      { wrapper },
+    );
 
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
 
     expect(searchInbox).toHaveBeenCalledWith(
       "tenant-1",
-      { country: ["-"] },
+      undefined,
       {
         limit: 5,
         offset: 10,
-        services: ["LivelihoodIncident"],
-        sortOrder: "DESC",
-        facility: "FAC1",
-        assignee: "user-1",
         nearingSLA: true,
+        services: ["Incident"],
+        sortOrder: "DESC",
+        applicationStatus: "PENDINGRESOLUTION",
+        applicationNumber: "KA-1",
       },
       "token-1",
       resolverUser,
-      false,
+      true,
     );
     expect(result.current.data).toEqual({
       total: 1,
-      statusArray: [{ statusid: "PENDING_FOR_RESOLUTION", count: 1 }],
+      statusArray: [{ statusid: "PENDINGRESOLUTION", count: 1 }],
       combinedRes: [
         {
-          incidentId: "inc-1",
-          incidentType: "SOLAR",
-          assetLabel: "BOUNDARY_B1",
-          status: "PENDING_FOR_RESOLUTION",
-          taskOwner: "Agent",
-          sla: "1",
-          slaUrgent: true,
-          endUser: "John",
-          tenantId: "tenant-1",
+          incidentId: "KA-1",
+          incidentType: "Battery",
+          incidentSubType: "NotCharging",
+          status: "PENDINGRESOLUTION",
+          facility: "Boundary_FAC_1",
+          taskOwner: "Selco Solar",
+          sla: "2",
+          tenantId: "ka",
           potentialDuplicate: false,
         },
       ],
     });
   });
 
-  it("turns a POC's My Tickets uuid into assignedToMe and drops the assignee", async () => {
-    useAuthStore.setState({ accessToken: "token-1", employeeTenantId: "tenant-1", user: pocUser });
-    vi.mocked(searchInbox).mockResolvedValue({ items: [], totalCount: 0 });
-    const { wrapper } = createWrapper();
-
-    const searchParams = { limit: 10, offset: 0, filters: { wfQuery: { assignee: "user-2" } } };
-    const { result } = renderHook(() => useImInboxData(searchParams), { wrapper });
-
-    await waitFor(() => expect(result.current.isSuccess).toBe(true));
-
-    expect(searchInbox).toHaveBeenCalledWith(
-      "tenant-1",
-      { country: ["-"] },
-      {
-        limit: 10,
-        offset: 0,
-        nearingSLA: undefined,
-        services: ["LivelihoodIncident"],
-        sortOrder: "DESC",
-        assignee: undefined,
-      },
-      "token-1",
-      pocUser,
-      true,
-    );
-  });
-
-  it("does not send assignedToMe for a POC viewing All Tickets", async () => {
-    useAuthStore.setState({ accessToken: "token-1", employeeTenantId: "tenant-1", user: pocUser });
+  it("opens on all tickets for a complainant-only user", async () => {
+    useAuthStore.setState({ accessToken: "token-1", employeeTenantId: "tenant-1", user: complainant });
     vi.mocked(searchInbox).mockResolvedValue({ items: [], totalCount: 0 });
     const { wrapper } = createWrapper();
 
     const { result } = renderHook(() => useImInboxData({ limit: 10, offset: 0 }), { wrapper });
 
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
-
     expect(vi.mocked(searchInbox).mock.calls[0][5]).toBe(false);
   });
 
-  it("keeps an assignee other than the POC's own uuid and does not send assignedToMe", async () => {
-    useAuthStore.setState({ accessToken: "token-1", employeeTenantId: "tenant-1", user: pocUser });
-    vi.mocked(searchInbox).mockResolvedValue({ items: [], totalCount: 0 });
-    const { wrapper } = createWrapper();
-
-    const searchParams = { limit: 10, offset: 0, filters: { wfQuery: { assignee: "someone-else" } } };
-    const { result } = renderHook(() => useImInboxData(searchParams), { wrapper });
-
-    await waitFor(() => expect(result.current.isSuccess).toBe(true));
-
-    const [, , filters, , , assignedToMe] = vi.mocked(searchInbox).mock.calls[0];
-    expect(filters.assignee).toBe("someone-else");
-    expect(assignedToMe).toBe(false);
-  });
-
-  // flattenInboxFilters (utils/inbox-filters.ts) computes its `defaults.limit`/
-  // `defaults.offset` with a `?? 10`/`?? 0` fallback, but then unconditionally
-  // overwrites them again with the raw `searchParams.limit`/`searchParams.offset`
-  // afterwards — so omitting limit/offset from searchParams actually sends
-  // `undefined` through to searchInbox, not the 10/0 default. Asserting the
-  // real (buggy) behavior here; see final report.
-  it("sends limit/offset/nearingSLA as undefined when the caller omits them, not the computed 10/0 default", async () => {
+  it("follows the tab the user picked over the role default", async () => {
     useAuthStore.setState({ accessToken: "token-1", employeeTenantId: "tenant-1", user: resolverUser });
     vi.mocked(searchInbox).mockResolvedValue({ items: [], totalCount: 0 });
     const { wrapper } = createWrapper();
 
-    const { result } = renderHook(() => useImInboxData({}), { wrapper });
-
-    await waitFor(() => expect(result.current.isSuccess).toBe(true));
-
-    expect(searchInbox).toHaveBeenCalledWith(
-      "tenant-1",
-      { country: ["-"] },
-      {
-        limit: undefined,
-        offset: undefined,
-        nearingSLA: undefined,
-        services: ["LivelihoodIncident"],
-        sortOrder: "DESC",
-      },
-      "token-1",
-      resolverUser,
-      false,
+    const { result } = renderHook(
+      () => useImInboxData({ limit: 10, offset: 0, filters: { wfFilters: { assignedToMe: false } } }),
+      { wrapper },
     );
-  });
-});
-
-describe("useImAssetTypes", () => {
-  it("does not call fetchAssetTypes when accessToken is missing", async () => {
-    useAuthStore.setState({ accessToken: null, employeeTenantId: null, user: null });
-    const { wrapper } = createWrapper();
-
-    const { result } = renderHook(() => useImAssetTypes(), { wrapper });
-
-    await waitFor(() => expect(result.current.isPending).toBe(true));
-    expect(result.current.fetchStatus).toBe("idle");
-    expect(fetchAssetTypes).not.toHaveBeenCalled();
-  });
-
-  it("fetches asset types keyed by the state-level tenantId once an accessToken is present", async () => {
-    useAuthStore.setState({ accessToken: "token-1", employeeTenantId: "tenant-1", user: resolverUser });
-    vi.mocked(fetchAssetTypes).mockResolvedValue([{ code: "PANEL", name: "PANEL" }]);
-    const { wrapper, queryClient } = createWrapper();
-
-    const { result } = renderHook(() => useImAssetTypes(), { wrapper });
 
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(vi.mocked(searchInbox).mock.calls[0][5]).toBe(false);
+  });
 
-    expect(fetchAssetTypes).toHaveBeenCalledWith("token-1", resolverUser);
-    expect(result.current.data).toEqual([{ code: "PANEL", name: "PANEL" }]);
-    expect(
-      queryClient.getQueryData(["im-asset-types", tenantId()]),
-    ).toEqual([{ code: "PANEL", name: "PANEL" }]);
+  it("never sends an assignee alongside assigned-to-me", async () => {
+    useAuthStore.setState({ accessToken: "token-1", employeeTenantId: "tenant-1", user: resolverUser });
+    vi.mocked(searchInbox).mockResolvedValue({ items: [], totalCount: 0 });
+    const { wrapper } = createWrapper();
+
+    const { result } = renderHook(
+      () => useImInboxData({ limit: 10, offset: 0, filters: { wfQuery: { assignee: "someone" } } }),
+      { wrapper },
+    );
+
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    const [, , filters, , , assignedToMe] = vi.mocked(searchInbox).mock.calls[0];
+    expect(assignedToMe).toBe(true);
+    expect(filters.assignee).toBeUndefined();
   });
 });

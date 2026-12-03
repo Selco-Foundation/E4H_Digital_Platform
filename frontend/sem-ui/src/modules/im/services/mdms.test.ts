@@ -1,6 +1,6 @@
 import { describe, expect, it, vi, beforeEach } from "vitest";
 import { fetchMdmsMasters, tenantId } from "@/shared";
-import { fetchAssetTypes, fetchServiceDefsForMenuPath } from "./mdms";
+import { fetchServiceDefsForMenuPath } from "./mdms";
 
 vi.mock("@/shared", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/shared")>();
@@ -9,54 +9,6 @@ vi.mock("@/shared", async (importOriginal) => {
     fetchMdmsMasters: vi.fn(),
     tenantId: vi.fn(() => "state-1"),
   };
-});
-
-describe("fetchAssetTypes", () => {
-  beforeEach(() => {
-    vi.mocked(fetchMdmsMasters).mockReset();
-    vi.mocked(tenantId).mockReset().mockReturnValue("state-1");
-  });
-
-  it("fetches the ItemCode master for the livelihood module", async () => {
-    vi.mocked(fetchMdmsMasters).mockResolvedValue({ ItemCode: [] });
-
-    await fetchAssetTypes("token-1", { uuid: "u1" });
-
-    expect(fetchMdmsMasters).toHaveBeenCalledWith(
-      "state-1",
-      "livelihood",
-      ["ItemCode"],
-      "token-1",
-      { uuid: "u1" },
-    );
-  });
-
-  it("returns the deduped, sorted set of active categories as {code, name} options", async () => {
-    vi.mocked(fetchMdmsMasters).mockResolvedValue({
-      ItemCode: [
-        { code: "1", category: "Solar", active: true },
-        { code: "2", category: "Solar", active: true },
-        { code: "3", category: "Battery", active: true },
-        { code: "4", category: "Inactive", active: false },
-        { code: "5", active: true },
-      ],
-    });
-
-    const result = await fetchAssetTypes("token-1", null);
-
-    expect(result).toEqual([
-      { code: "Battery", name: "Battery" },
-      { code: "Solar", name: "Solar" },
-    ]);
-  });
-
-  it("returns an empty array when the master is missing", async () => {
-    vi.mocked(fetchMdmsMasters).mockResolvedValue({});
-
-    const result = await fetchAssetTypes("token-1", null);
-
-    expect(result).toEqual([]);
-  });
 });
 
 describe("fetchServiceDefsForMenuPath", () => {

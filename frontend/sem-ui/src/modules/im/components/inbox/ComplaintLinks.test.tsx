@@ -29,11 +29,11 @@ describe("ComplaintLinks", () => {
     expect(link).toHaveAttribute("href", "/livelihood-ui/employee/im/incident/create");
   });
 
-  it("shows a New Ticket link for a LIVELIHOOD_POC user too", () => {
-    useAuthStore.setState({ user: { roles: [{ code: "LIVELIHOOD_POC" }] } });
+  it("shows no New Ticket link for a COMPLAINT_ASSESSOR, who cannot raise tickets", () => {
+    useAuthStore.setState({ user: { roles: [{ code: "COMPLAINT_ASSESSOR" }] } });
     render(<ComplaintLinks />);
 
-    expect(screen.getByRole("link", { name: "New Ticket" })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "New Ticket" })).not.toBeInTheDocument();
   });
 
   it("shows no links for a user without incident-create access", () => {

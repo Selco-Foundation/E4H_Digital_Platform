@@ -1,8 +1,14 @@
+import { ROLES_WITH_OWN_INBOX_WORK } from "../constants/inbox";
+
+/** E4H IM roles, as in micro-ui's `Digit.Utils.pgrAccess`. */
 export const IM_ROLES = [
   "COMPLAINT_RESOLVER",
-  "LIVELIHOOD_POC",
+  "COMPLAINT_ASSESSOR",
   "COMPLAINANT",
-  "LIVELIHOOD_VENDOR",
+  "COMPLAINT_CLOSER",
+  "COMPLAINT",
+  "COMPLAINT_FACILITATOR_1",
+  "COMPLAINT_FACILITATOR_2",
   "VIEWER",
 ] as const;
 
@@ -28,7 +34,8 @@ export function isEndUser(roles: Array<{ code?: string }> | undefined): boolean 
   );
 }
 
-const INCIDENT_CREATE_ROLES = ["COMPLAINANT", "LIVELIHOOD_POC"] as const;
+// In E4H only the complainant raises tickets (micro-ui ComplaintLinks: accessTo COMPLAINANT).
+const INCIDENT_CREATE_ROLES = ["COMPLAINANT"] as const;
 
 export function canCreateIncident(roles: Array<{ code?: string }> | undefined): boolean {
   return INCIDENT_CREATE_ROLES.some((role) => hasRole(roles, role));
@@ -40,10 +47,7 @@ export function isAssigneeScopedUser(
   return hasRole(roles, "LIVELIHOOD_VENDOR") || hasRole(roles, "COMPLAINT_RESOLVER");
 }
 
-/**
- * Program POC tickets carry no assignee, so "My Tickets" cannot match the user's uuid. These users
- * ask the inbox for `assignedToMe` instead and the backend returns the tickets their role can act on.
- */
-export function usesAssignedToMe(roles: Array<{ code?: string }> | undefined): boolean {
-  return hasRole(roles, "LIVELIHOOD_POC") && !isAssigneeScopedUser(roles);
+/** Whether the inbox opens on the "Assigned to me" tab for this user. */
+export function defaultsToAssignedToMe(roles: Array<{ code?: string }> | undefined): boolean {
+  return ROLES_WITH_OWN_INBOX_WORK.some((role) => hasRole(roles, role));
 }

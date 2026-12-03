@@ -2,6 +2,8 @@ export interface ImInboxFilters {
   pgrQuery?: Record<string, string>;
   wfQuery?: Record<string, string>;
   wfFilters?: {
+    /** "Assigned to me" tab. Unset means the role's default (see defaultsToAssignedToMe). */
+    assignedToMe?: boolean;
     assignee?: Array<{ code: string }>;
     wfStatus?: Array<{ code: string }>;
   };
@@ -20,6 +22,8 @@ export interface ImInboxSearchParams {
   limit?: number;
   offset?: number;
   nearingSLA?: boolean;
+  /** Ticket number typed into the inbox search. */
+  applicationNumber?: string;
 }
 
 export interface InboxIncidentReporter {
@@ -48,6 +52,8 @@ export interface InboxItem {
     incident?: InboxIncident;
     slaRemaining?: number;
     totalSlaRemaining?: number;
+    /** Display name of whoever holds the ticket now, filled in by the inbox service. */
+    currentOwner?: string;
     /** Vendor organisation of the current assignee, added by the inbox service (Livelihood). */
     assigneeOrgName?: string;
     /** True when the inbox could not look up the assignee's vendor organisation. */
@@ -73,12 +79,13 @@ export interface InboxSearchResponse {
 export interface InboxRow {
   incidentId: string;
   incidentType: string;
-  assetLabel: string;
+  incidentSubType: string;
   status: string;
+  /** Localisation key of the facility (`Boundary_<facilityCode>`), or "-". */
+  facility: string;
   taskOwner: string;
+  /** Days left as a number string, SLA_OVERDUE_MARKER, or "-" when no SLA applies to this user. */
   sla: string;
-  slaUrgent: boolean;
-  endUser: string;
   tenantId: string;
   potentialDuplicate: boolean;
 }

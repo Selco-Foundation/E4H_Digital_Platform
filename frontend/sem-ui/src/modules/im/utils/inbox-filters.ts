@@ -142,38 +142,6 @@ export function buildIncidentInboxFilters(
   };
 }
 
-export function buildFilterQueryFromState(filters: {
-  pgrfilters?: Record<string, Array<{ code: string }>>;
-  wfFilters?: Record<string, Array<{ code: string }>>;
-}): { pgrQuery: Record<string, string>; wfQuery: Record<string, string> } {
-  const pgrQuery: Record<string, string> = {};
-  const wfQuery: Record<string, string> = {};
-
-  for (const property of Object.keys(filters.pgrfilters ?? {})) {
-    const values = filters.pgrfilters?.[property];
-    if (!Array.isArray(values)) {
-      continue;
-    }
-    const params = values.map((item) => item.code).join(",");
-    if (params) {
-      pgrQuery[property] = params;
-    }
-  }
-
-  for (const property of Object.keys(filters.wfFilters ?? {})) {
-    const values = filters.wfFilters?.[property];
-    if (!Array.isArray(values)) {
-      continue;
-    }
-    const params = values.map((item) => item.code).join(",");
-    if (params) {
-      wfQuery[property] = params;
-    }
-  }
-
-  return { pgrQuery, wfQuery };
-}
-
 export function flattenInboxFilters(
   searchParams: {
     filters?: {

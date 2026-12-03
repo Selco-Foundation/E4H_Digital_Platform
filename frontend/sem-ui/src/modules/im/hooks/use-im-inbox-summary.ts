@@ -1,1 +1,1 @@
-export { useImInboxData, useImInboxSummary, useImAssetTypes } from "./use-im-inbox-data";
+export { useImInboxData, useImInboxSummary } from "./use-im-inbox-data";

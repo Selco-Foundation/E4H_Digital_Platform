@@ -1,0 +1,68 @@
+/**
+ * E4H inbox constants, ported from micro-ui so the sem-ui inbox behaves the same:
+ * - business service: libraries/src/hooks/pgr/useInboxData.js
+ * - status groups:    modules/im/src/components/inbox/Filter.js (orderedStatuses)
+ * - SLA rules:        libraries/src/hooks/pgr/useInboxData.js (combineResponses)
+ * - default view:     modules/im/src/constants/Inbox.js
+ */
+
+/** Workflow business service and inbox module of E4H tickets. */
+export const INCIDENT_BUSINESS_SERVICE = "Incident";
+
+/**
+ * Roles with work of their own in the inbox. Decides only whether the "Assigned to me" tab is the
+ * default; what "assigned to me" means per role is decided by the backend.
+ */
+export const ROLES_WITH_OWN_INBOX_WORK = [
+  "COMPLAINT_FACILITATOR_1", // State SPOC
+  "COMPLAINT_FACILITATOR_2", // Tech POC
+  "COMPLAINT_ASSESSOR", // CRM
+  "COMPLAINT_RESOLVER", // vendor
+] as const;
+
+/** Status filter options, in display order. One option can cover several workflow statuses. */
+export const INBOX_STATUS_GROUPS: ReadonlyArray<{ code: string; statuses: readonly string[] }> = [
+  {
+    code: "PENDINGFORASSIGNMENT",
+    statuses: ["PENDINGFORASSIGNMENT", "PENDINGFORASSIGNMENT_THEFT", "PENDINGFORASSIGNMENT_RMS_DEVICE"],
+  },
+  {
+    code: "PENDINGRESOLUTION",
+    statuses: ["PENDINGRESOLUTION", "PENDING_REVISION", "RMS_DEVICE_PENDINGRESOLUTION"],
+  },
+  { code: "RESOLVED", statuses: ["RESOLVED"] },
+  { code: "CLOSEDAFTERRESOLUTION", statuses: ["CLOSEDAFTERRESOLUTION"] },
+  { code: "REJECTED", statuses: ["REJECTED"] },
+  { code: "CLOSEDAFTERREJECTION", statuses: ["CLOSEDAFTERREJECTION"] },
+  { code: "PENDING_ASSIGNMENT_SPARE_PART_NEEDED", statuses: ["PENDING_ASSIGNMENT_SPARE_PART_NEEDED"] },
+  { code: "PENDING_ASSIGNMENT_OUT_OF_WARRANTY", statuses: ["PENDING_ASSIGNMENT_OUT_OF_WARRANTY"] },
+  { code: "OUT_OF_WARRANTY_ON_HOLD", statuses: ["OUT_OF_WARRANTY_ON_HOLD"] },
+  { code: "PENDING_RESOLUTION_SPARE_PART_NEEDED", statuses: ["PENDING_RESOLUTION_SPARE_PART_NEEDED"] },
+  { code: "PENDING_RESOLUTION_OUT_OF_WARRANTY", statuses: ["PENDING_RESOLUTION_OUT_OF_WARRANTY"] },
+  {
+    code: "OUT_OF_WARRANTY_PENDING_TECH_POC",
+    statuses: ["OUT_OF_WARRANTY_PENDING_TECH_POC", "OUT_OF_WARRANTY_PENDING_TECH_POC_ROUND_2"],
+  },
+];
+
+/** Statuses with no running SLA clock (closed, or on hold): the SLA column shows "-". */
+export const NO_SLA_STATUSES = [
+  "RESOLVED",
+  "CLOSEDAFTERRESOLUTION",
+  "REJECTED",
+  "CLOSEDAFTERREJECTION",
+  "OUT_OF_WARRANTY_ON_HOLD",
+] as const;
+
+/** For an unassigned ticket, the role whose SLA it is in each status. */
+export const UNASSIGNED_STATUS_ROLE: Record<string, string> = {
+  PENDINGFORASSIGNMENT: "COMPLAINT_ASSESSOR",
+  PENDINGFORASSIGNMENT_THEFT: "COMPLAINT_ASSESSOR",
+  PENDINGFORASSIGNMENT_RMS_DEVICE: "COMPLAINT_ASSESSOR",
+  RMS_DEVICE_PENDING_TECH_POC: "COMPLAINT_FACILITATOR_2",
+  PENDING_ASSIGNMENT_OUT_OF_WARRANTY: "COMPLAINT_FACILITATOR_1",
+  OUT_OF_WARRANTY_PENDING_TECH_POC: "COMPLAINT_FACILITATOR_2",
+  OUT_OF_WARRANTY_PENDING_TECH_POC_ROUND_2: "COMPLAINT_FACILITATOR_2",
+  OUT_OF_SCOPE: "COMPLAINT_FACILITATOR_1",
+  PENDING_ASSIGNMENT_SPARE_PART_NEEDED: "COMPLAINT_FACILITATOR_2",
+};

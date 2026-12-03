@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import {
-  buildFilterQueryFromState,
   buildIncidentInboxFilters,
   flattenInboxFilters,
   type IncidentFilterInput,
@@ -135,40 +134,6 @@ describe("buildIncidentInboxFilters", () => {
     expect(result.sortBy).toBe("createdTime");
     expect(result.sortOrder).toBe("DESC");
     expect(result.applicationNumber).toBe("APP-1");
-  });
-});
-
-describe("buildFilterQueryFromState", () => {
-  it("joins each pgrfilters property's codes into a comma-separated query string", () => {
-    const result = buildFilterQueryFromState({
-      pgrfilters: {
-        assetType: [{ code: "SOLAR" }, { code: "WIND" }],
-      },
-    });
-    expect(result.pgrQuery).toEqual({ assetType: "SOLAR,WIND" });
-  });
-
-  it("joins each wfFilters property's codes into a comma-separated query string", () => {
-    const result = buildFilterQueryFromState({
-      wfFilters: { assignee: [{ code: "user-1" }, { code: "user-2" }] },
-    });
-    expect(result.wfQuery).toEqual({ assignee: "user-1,user-2" });
-  });
-
-  it("omits a property whose values array is empty", () => {
-    const result = buildFilterQueryFromState({ pgrfilters: { assetType: [] } });
-    expect(result.pgrQuery).toEqual({});
-  });
-
-  it("skips a property whose value is not an array", () => {
-    const result = buildFilterQueryFromState({
-      pgrfilters: { assetType: "not-an-array" as unknown as Array<{ code: string }> },
-    });
-    expect(result.pgrQuery).toEqual({});
-  });
-
-  it("returns empty queries when no filters are given", () => {
-    expect(buildFilterQueryFromState({})).toEqual({ pgrQuery: {}, wfQuery: {} });
   });
 });
 

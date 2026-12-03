@@ -1,12 +1,6 @@
 import type { AuthUser } from "@/shared";
-import {
-  BLANK_SLA_STATUSES,
-  OWNER_UNAVAILABLE_MARKER,
-  POC_OWNED_STATUSES,
-  PROGRAM_POC_OWNER_MARKER,
-  ROLE_STATUS_MAPPING,
-  SLA_OVERDUE_MARKER,
-} from "../constants/workflow";
+import { NO_SLA_STATUSES, UNASSIGNED_STATUS_ROLE } from "../constants/inbox";
+import { SLA_OVERDUE_MARKER } from "../constants/workflow";
 import type {
   InboxIncident,
   InboxItem,
@@ -15,41 +9,38 @@ import type {
   InboxStatusMapEntry,
 } from "../types/inbox";
 
+/** The SLA clock counts working days of 8 hours. */
 const SLA_MS_PER_DAY = 8 * 60 * 60 * 1000;
 
-function toSlaDays(remainingMs: number): string | number {
-  return remainingMs < 0 ? SLA_OVERDUE_MARKER : Math.ceil(remainingMs / SLA_MS_PER_DAY);
+function toDays(remainingMs: number | undefined): string {
+  return remainingMs === undefined ? "-" : `${Math.ceil(remainingMs / SLA_MS_PER_DAY)}`;
 }
 
-function resolveSlaValue(
+/** Same rules as micro-ui's useInboxData: each user sees only the SLA that is theirs to meet. */
+function resolveSla(
   { businessObject, ProcessInstance }: InboxItem,
   incident: InboxIncident,
   currentUserUuid: string | undefined,
-  currentUserRoles: string[] | undefined,
-  isEndUser: boolean | undefined,
-): string | number {
-  if ((BLANK_SLA_STATUSES as readonly string[]).includes(incident.applicationStatus)) {
+  currentUserRoles: string[],
+  isEndUser: boolean,
+): string {
+  if ((NO_SLA_STATUSES as readonly string[]).includes(incident.applicationStatus)) {
     return "-";
   }
   if (isEndUser) {
-    return toSlaDays(businessObject?.totalSlaRemaining ?? 0);
+    const total = businessObject?.totalSlaRemaining;
+    return total !== undefined && total < 0 ? SLA_OVERDUE_MARKER : toDays(total);
   }
 
   const assigneeUuid = ProcessInstance?.assignes?.[0]?.uuid;
-  const isAssigneeOrPoc =
-    assigneeUuid && (currentUserUuid === assigneeUuid || currentUserRoles?.includes("LIVELIHOOD_POC"));
-  if (isAssigneeOrPoc) {
-    return toSlaDays(businessObject?.slaRemaining ?? 0);
+  if (assigneeUuid) {
+    return assigneeUuid === currentUserUuid ? toDays(businessObject?.slaRemaining) : "-";
   }
 
-  if (!assigneeUuid) {
-    const requiredRoles = ROLE_STATUS_MAPPING[incident.applicationStatus];
-    if (requiredRoles?.some((role) => currentUserRoles?.includes(role))) {
-      return toSlaDays(businessObject?.slaRemaining ?? 0);
-    }
-  }
-
-  return "-";
+  const owningRole = UNASSIGNED_STATUS_ROLE[incident.applicationStatus];
+  return owningRole && currentUserRoles.includes(owningRole)
+    ? toDays(businessObject?.slaRemaining)
+    : "-";
 }
 
 export function combineInboxResponses(
@@ -57,39 +48,32 @@ export function combineInboxResponses(
   currentUser: AuthUser | null | undefined,
 ): InboxRow[] {
   const currentUserUuid = currentUser?.uuid;
-  const currentUserRoles = currentUser?.roles?.map((role) => role.code).filter(Boolean) as string[];
-  const isEndUser = currentUserRoles?.every(
-    (role) => role === "EMPLOYEE" || role === "COMPLAINANT",
-  );
+  const currentUserRoles = (currentUser?.roles ?? [])
+    .map((role) => role.code)
+    .filter((code): code is string => Boolean(code));
+  const isEndUser = currentUserRoles.every((role) => role === "EMPLOYEE" || role === "COMPLAINANT");
+  const isCrmUser = currentUserRoles.includes("COMPLAINT_ASSESSOR");
 
   return items.map((item) => {
-    const { businessObject, ProcessInstance } = item;
-    const incident = businessObject?.incident ?? {
+    const incident = item.businessObject?.incident ?? {
       incidentId: "",
       incidentType: "",
       applicationStatus: "",
       tenantId: "",
     };
-    const assignee = ProcessInstance?.assignes?.[0];
-    const slaValue = resolveSlaValue(item, incident, currentUserUuid, currentUserRoles, isEndUser);
+    const facilityCode = incident.boundary?.facilityCode;
 
     return {
       incidentId: incident.incidentId,
-      incidentType: incident.incidentType,
-      assetLabel: incident.boundaryCode ? `BOUNDARY_${incident.boundaryCode}` : "-",
+      incidentType: incident.incidentType ?? "",
+      incidentSubType: incident.incidentSubType ?? "",
       status: incident.applicationStatus,
-      taskOwner: (POC_OWNED_STATUSES as readonly string[]).includes(incident.applicationStatus)
-        ? PROGRAM_POC_OWNER_MARKER
-        : businessObject?.assigneeOrgName ||
-          (businessObject?.assigneeOrgUnavailable ? OWNER_UNAVAILABLE_MARKER : assignee?.name) ||
-          "-",
-      sla: `${slaValue}`,
-      slaUrgent: slaValue === SLA_OVERDUE_MARKER || (typeof slaValue === "number" && slaValue <= 1),
-      endUser: incident.reporter?.name || "-",
+      facility: facilityCode ? `Boundary_${facilityCode}` : "-",
+      taskOwner: item.businessObject?.currentOwner || "-",
+      sla: resolveSla(item, incident, currentUserUuid, currentUserRoles, isEndUser),
       tenantId: incident.tenantId,
-      potentialDuplicate:
-        (currentUserRoles?.includes("LIVELIHOOD_POC") && !!incident.isPotentialDuplicate) ??
-        false,
+      // Only CRM acts on duplicates, so only CRM sees the badge.
+      potentialDuplicate: isCrmUser && Boolean(incident.isPotentialDuplicate),
     };
   });
 }

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   canCreateIncident,
+  defaultsToAssignedToMe,
   hasImAccess,
   hasRole,
   IM_ROLES,
@@ -9,14 +10,34 @@ import {
 } from "./access";
 
 describe("IM_ROLES", () => {
-  it("contains exactly the expected IM role codes", () => {
+  it("contains exactly the E4H IM role codes", () => {
     expect(IM_ROLES).toEqual([
       "COMPLAINT_RESOLVER",
-      "LIVELIHOOD_POC",
+      "COMPLAINT_ASSESSOR",
       "COMPLAINANT",
-      "LIVELIHOOD_VENDOR",
+      "COMPLAINT_CLOSER",
+      "COMPLAINT",
+      "COMPLAINT_FACILITATOR_1",
+      "COMPLAINT_FACILITATOR_2",
       "VIEWER",
     ]);
+  });
+});
+
+describe("defaultsToAssignedToMe", () => {
+  it.each(["COMPLAINT_FACILITATOR_1", "COMPLAINT_FACILITATOR_2", "COMPLAINT_ASSESSOR", "COMPLAINT_RESOLVER"])(
+    "returns true for %s",
+    (code) => {
+      expect(defaultsToAssignedToMe([{ code: "EMPLOYEE" }, { code }])).toBe(true);
+    },
+  );
+
+  it("returns false for a complainant-only user", () => {
+    expect(defaultsToAssignedToMe([{ code: "EMPLOYEE" }, { code: "COMPLAINANT" }])).toBe(false);
+  });
+
+  it("returns false when roles is undefined", () => {
+    expect(defaultsToAssignedToMe(undefined)).toBe(false);
   });
 });
 
@@ -44,7 +65,7 @@ describe("hasRole", () => {
 
 describe("hasImAccess", () => {
   it("returns true when a role matches an IM role code", () => {
-    expect(hasImAccess([{ code: "LIVELIHOOD_POC" }])).toBe(true);
+    expect(hasImAccess([{ code: "COMPLAINT_ASSESSOR" }])).toBe(true);
   });
 
   it("returns true when only one of several roles matches", () => {
@@ -91,11 +112,8 @@ describe("canCreateIncident", () => {
     expect(canCreateIncident([{ code: "COMPLAINANT" }])).toBe(true);
   });
 
-  it("returns true for a LIVELIHOOD_POC", () => {
-    expect(canCreateIncident([{ code: "LIVELIHOOD_POC" }])).toBe(true);
-  });
-
   it("returns false for a role outside the allowed set", () => {
+    expect(canCreateIncident([{ code: "COMPLAINT_ASSESSOR" }])).toBe(false);
     expect(canCreateIncident([{ code: "VIEWER" }])).toBe(false);
   });
 

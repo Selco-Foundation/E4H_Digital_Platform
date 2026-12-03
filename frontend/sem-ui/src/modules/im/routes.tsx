@@ -15,6 +15,8 @@ export interface InboxRouteSearch {
   pageOffset: number;
   pageSize: number;
   nearing?: string;
+  /** Ticket number typed into the inbox search box. */
+  search?: string;
 }
 
 function toFiniteNumber(value: unknown, fallback: number): number {
@@ -99,6 +101,11 @@ export function createImRoutes(rootRoute: AnyRoute, employeeLayoutRoute: AnyRout
         search.nearing === undefined || search.nearing === null
           ? undefined
           : String(search.nearing),
+      // The router JSON-parses search values, so a purely numeric query arrives as a number.
+      search:
+        search.search === undefined || search.search === null || search.search === ""
+          ? undefined
+          : String(search.search),
     }),
     component: InboxPage,
   });

@@ -25,7 +25,6 @@ import { useEndUserAssets } from "../hooks/use-end-user-assets";
 const endUser = { roles: [{ code: "COMPLAINANT" }] };
 const nonEndUserWithAccess = { roles: [{ code: "COMPLAINT_RESOLVER" }] };
 const noAccessUser = { roles: [{ code: "OTHER" }] };
-const pocUser = { roles: [{ code: "LIVELIHOOD_POC" }] };
 
 afterEach(() => {
   useAuthStore.setState({ user: null });
@@ -96,7 +95,7 @@ describe("ImOverviewActions", () => {
   });
 
   it("renders a raise-ticket link when the user can create an incident", () => {
-    useAuthStore.setState({ user: pocUser });
+    useAuthStore.setState({ user: endUser });
 
     render(<ImOverviewActions />);
 
