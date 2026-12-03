@@ -23,6 +23,7 @@ mixin _$AuthEvent {
         login,
     required TResult Function() logout,
     required TResult Function() attemptLoad,
+    required TResult Function(UserRequest userRequest) userUpdated,
   }) =>
       throw _privateConstructorUsedError;
   @optionalTypeArgs
@@ -32,6 +33,7 @@ mixin _$AuthEvent {
         login,
     TResult? Function()? logout,
     TResult? Function()? attemptLoad,
+    TResult? Function(UserRequest userRequest)? userUpdated,
   }) =>
       throw _privateConstructorUsedError;
   @optionalTypeArgs
@@ -41,6 +43,7 @@ mixin _$AuthEvent {
         login,
     TResult Function()? logout,
     TResult Function()? attemptLoad,
+    TResult Function(UserRequest userRequest)? userUpdated,
     required TResult orElse(),
   }) =>
       throw _privateConstructorUsedError;
@@ -49,6 +52,7 @@ mixin _$AuthEvent {
     required TResult Function(_AuthLoginEvent value) login,
     required TResult Function(_AuthLogoutEvent value) logout,
     required TResult Function(AuthLoadEvent value) attemptLoad,
+    required TResult Function(_AuthUserUpdatedEvent value) userUpdated,
   }) =>
       throw _privateConstructorUsedError;
   @optionalTypeArgs
@@ -56,6 +60,7 @@ mixin _$AuthEvent {
     TResult? Function(_AuthLoginEvent value)? login,
     TResult? Function(_AuthLogoutEvent value)? logout,
     TResult? Function(AuthLoadEvent value)? attemptLoad,
+    TResult? Function(_AuthUserUpdatedEvent value)? userUpdated,
   }) =>
       throw _privateConstructorUsedError;
   @optionalTypeArgs
@@ -63,6 +68,7 @@ mixin _$AuthEvent {
     TResult Function(_AuthLoginEvent value)? login,
     TResult Function(_AuthLogoutEvent value)? logout,
     TResult Function(AuthLoadEvent value)? attemptLoad,
+    TResult Function(_AuthUserUpdatedEvent value)? userUpdated,
     required TResult orElse(),
   }) =>
       throw _privateConstructorUsedError;
@@ -189,6 +195,7 @@ class _$AuthLoginEventImpl implements _AuthLoginEvent {
         login,
     required TResult Function() logout,
     required TResult Function() attemptLoad,
+    required TResult Function(UserRequest userRequest) userUpdated,
   }) {
     return login(username, password, actionMap);
   }
@@ -201,6 +208,7 @@ class _$AuthLoginEventImpl implements _AuthLoginEvent {
         login,
     TResult? Function()? logout,
     TResult? Function()? attemptLoad,
+    TResult? Function(UserRequest userRequest)? userUpdated,
   }) {
     return login?.call(username, password, actionMap);
   }
@@ -213,6 +221,7 @@ class _$AuthLoginEventImpl implements _AuthLoginEvent {
         login,
     TResult Function()? logout,
     TResult Function()? attemptLoad,
+    TResult Function(UserRequest userRequest)? userUpdated,
     required TResult orElse(),
   }) {
     if (login != null) {
@@ -227,6 +236,7 @@ class _$AuthLoginEventImpl implements _AuthLoginEvent {
     required TResult Function(_AuthLoginEvent value) login,
     required TResult Function(_AuthLogoutEvent value) logout,
     required TResult Function(AuthLoadEvent value) attemptLoad,
+    required TResult Function(_AuthUserUpdatedEvent value) userUpdated,
   }) {
     return login(this);
   }
@@ -237,6 +247,7 @@ class _$AuthLoginEventImpl implements _AuthLoginEvent {
     TResult? Function(_AuthLoginEvent value)? login,
     TResult? Function(_AuthLogoutEvent value)? logout,
     TResult? Function(AuthLoadEvent value)? attemptLoad,
+    TResult? Function(_AuthUserUpdatedEvent value)? userUpdated,
   }) {
     return login?.call(this);
   }
@@ -247,6 +258,7 @@ class _$AuthLoginEventImpl implements _AuthLoginEvent {
     TResult Function(_AuthLoginEvent value)? login,
     TResult Function(_AuthLogoutEvent value)? logout,
     TResult Function(AuthLoadEvent value)? attemptLoad,
+    TResult Function(_AuthUserUpdatedEvent value)? userUpdated,
     required TResult orElse(),
   }) {
     if (login != null) {
@@ -314,6 +326,7 @@ class _$AuthLogoutEventImpl implements _AuthLogoutEvent {
         login,
     required TResult Function() logout,
     required TResult Function() attemptLoad,
+    required TResult Function(UserRequest userRequest) userUpdated,
   }) {
     return logout();
   }
@@ -326,6 +339,7 @@ class _$AuthLogoutEventImpl implements _AuthLogoutEvent {
         login,
     TResult? Function()? logout,
     TResult? Function()? attemptLoad,
+    TResult? Function(UserRequest userRequest)? userUpdated,
   }) {
     return logout?.call();
   }
@@ -338,6 +352,7 @@ class _$AuthLogoutEventImpl implements _AuthLogoutEvent {
         login,
     TResult Function()? logout,
     TResult Function()? attemptLoad,
+    TResult Function(UserRequest userRequest)? userUpdated,
     required TResult orElse(),
   }) {
     if (logout != null) {
@@ -352,6 +367,7 @@ class _$AuthLogoutEventImpl implements _AuthLogoutEvent {
     required TResult Function(_AuthLoginEvent value) login,
     required TResult Function(_AuthLogoutEvent value) logout,
     required TResult Function(AuthLoadEvent value) attemptLoad,
+    required TResult Function(_AuthUserUpdatedEvent value) userUpdated,
   }) {
     return logout(this);
   }
@@ -362,6 +378,7 @@ class _$AuthLogoutEventImpl implements _AuthLogoutEvent {
     TResult? Function(_AuthLoginEvent value)? login,
     TResult? Function(_AuthLogoutEvent value)? logout,
     TResult? Function(AuthLoadEvent value)? attemptLoad,
+    TResult? Function(_AuthUserUpdatedEvent value)? userUpdated,
   }) {
     return logout?.call(this);
   }
@@ -372,6 +389,7 @@ class _$AuthLogoutEventImpl implements _AuthLogoutEvent {
     TResult Function(_AuthLoginEvent value)? login,
     TResult Function(_AuthLogoutEvent value)? logout,
     TResult Function(AuthLoadEvent value)? attemptLoad,
+    TResult Function(_AuthUserUpdatedEvent value)? userUpdated,
     required TResult orElse(),
   }) {
     if (logout != null) {
@@ -428,6 +446,7 @@ class _$AuthLoadEventImpl implements AuthLoadEvent {
         login,
     required TResult Function() logout,
     required TResult Function() attemptLoad,
+    required TResult Function(UserRequest userRequest) userUpdated,
   }) {
     return attemptLoad();
   }
@@ -440,6 +459,7 @@ class _$AuthLoadEventImpl implements AuthLoadEvent {
         login,
     TResult? Function()? logout,
     TResult? Function()? attemptLoad,
+    TResult? Function(UserRequest userRequest)? userUpdated,
   }) {
     return attemptLoad?.call();
   }
@@ -452,6 +472,7 @@ class _$AuthLoadEventImpl implements AuthLoadEvent {
         login,
     TResult Function()? logout,
     TResult Function()? attemptLoad,
+    TResult Function(UserRequest userRequest)? userUpdated,
     required TResult orElse(),
   }) {
     if (attemptLoad != null) {
@@ -466,6 +487,7 @@ class _$AuthLoadEventImpl implements AuthLoadEvent {
     required TResult Function(_AuthLoginEvent value) login,
     required TResult Function(_AuthLogoutEvent value) logout,
     required TResult Function(AuthLoadEvent value) attemptLoad,
+    required TResult Function(_AuthUserUpdatedEvent value) userUpdated,
   }) {
     return attemptLoad(this);
   }
@@ -476,6 +498,7 @@ class _$AuthLoadEventImpl implements AuthLoadEvent {
     TResult? Function(_AuthLoginEvent value)? login,
     TResult? Function(_AuthLogoutEvent value)? logout,
     TResult? Function(AuthLoadEvent value)? attemptLoad,
+    TResult? Function(_AuthUserUpdatedEvent value)? userUpdated,
   }) {
     return attemptLoad?.call(this);
   }
@@ -486,6 +509,7 @@ class _$AuthLoadEventImpl implements AuthLoadEvent {
     TResult Function(_AuthLoginEvent value)? login,
     TResult Function(_AuthLogoutEvent value)? logout,
     TResult Function(AuthLoadEvent value)? attemptLoad,
+    TResult Function(_AuthUserUpdatedEvent value)? userUpdated,
     required TResult orElse(),
   }) {
     if (attemptLoad != null) {
@@ -497,6 +521,171 @@ class _$AuthLoadEventImpl implements AuthLoadEvent {
 
 abstract class AuthLoadEvent implements AuthEvent {
   const factory AuthLoadEvent() = _$AuthLoadEventImpl;
+}
+
+/// @nodoc
+abstract class _$$AuthUserUpdatedEventImplCopyWith<$Res> {
+  factory _$$AuthUserUpdatedEventImplCopyWith(_$AuthUserUpdatedEventImpl value,
+          $Res Function(_$AuthUserUpdatedEventImpl) then) =
+      __$$AuthUserUpdatedEventImplCopyWithImpl<$Res>;
+  @useResult
+  $Res call({UserRequest userRequest});
+
+  $UserRequestCopyWith<$Res> get userRequest;
+}
+
+/// @nodoc
+class __$$AuthUserUpdatedEventImplCopyWithImpl<$Res>
+    extends _$AuthEventCopyWithImpl<$Res, _$AuthUserUpdatedEventImpl>
+    implements _$$AuthUserUpdatedEventImplCopyWith<$Res> {
+  __$$AuthUserUpdatedEventImplCopyWithImpl(_$AuthUserUpdatedEventImpl _value,
+      $Res Function(_$AuthUserUpdatedEventImpl) _then)
+      : super(_value, _then);
+
+  @pragma('vm:prefer-inline')
+  @override
+  $Res call({
+    Object? userRequest = null,
+  }) {
+    return _then(_$AuthUserUpdatedEventImpl(
+      null == userRequest
+          ? _value.userRequest
+          : userRequest // ignore: cast_nullable_to_non_nullable
+              as UserRequest,
+    ));
+  }
+
+  @override
+  @pragma('vm:prefer-inline')
+  $UserRequestCopyWith<$Res> get userRequest {
+    return $UserRequestCopyWith<$Res>(_value.userRequest, (value) {
+      return _then(_value.copyWith(userRequest: value));
+    });
+  }
+}
+
+/// @nodoc
+
+class _$AuthUserUpdatedEventImpl implements _AuthUserUpdatedEvent {
+  const _$AuthUserUpdatedEventImpl(this.userRequest);
+
+  @override
+  final UserRequest userRequest;
+
+  @override
+  String toString() {
+    return 'AuthEvent.userUpdated(userRequest: $userRequest)';
+  }
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other.runtimeType == runtimeType &&
+            other is _$AuthUserUpdatedEventImpl &&
+            (identical(other.userRequest, userRequest) ||
+                other.userRequest == userRequest));
+  }
+
+  @override
+  int get hashCode => Object.hash(runtimeType, userRequest);
+
+  @JsonKey(ignore: true)
+  @override
+  @pragma('vm:prefer-inline')
+  _$$AuthUserUpdatedEventImplCopyWith<_$AuthUserUpdatedEventImpl>
+      get copyWith =>
+          __$$AuthUserUpdatedEventImplCopyWithImpl<_$AuthUserUpdatedEventImpl>(
+              this, _$identity);
+
+  @override
+  @optionalTypeArgs
+  TResult when<TResult extends Object?>({
+    required TResult Function(String? username, String? password,
+            Map<DataModelType, Map<ApiOperation, String>>? actionMap)
+        login,
+    required TResult Function() logout,
+    required TResult Function() attemptLoad,
+    required TResult Function(UserRequest userRequest) userUpdated,
+  }) {
+    return userUpdated(userRequest);
+  }
+
+  @override
+  @optionalTypeArgs
+  TResult? whenOrNull<TResult extends Object?>({
+    TResult? Function(String? username, String? password,
+            Map<DataModelType, Map<ApiOperation, String>>? actionMap)?
+        login,
+    TResult? Function()? logout,
+    TResult? Function()? attemptLoad,
+    TResult? Function(UserRequest userRequest)? userUpdated,
+  }) {
+    return userUpdated?.call(userRequest);
+  }
+
+  @override
+  @optionalTypeArgs
+  TResult maybeWhen<TResult extends Object?>({
+    TResult Function(String? username, String? password,
+            Map<DataModelType, Map<ApiOperation, String>>? actionMap)?
+        login,
+    TResult Function()? logout,
+    TResult Function()? attemptLoad,
+    TResult Function(UserRequest userRequest)? userUpdated,
+    required TResult orElse(),
+  }) {
+    if (userUpdated != null) {
+      return userUpdated(userRequest);
+    }
+    return orElse();
+  }
+
+  @override
+  @optionalTypeArgs
+  TResult map<TResult extends Object?>({
+    required TResult Function(_AuthLoginEvent value) login,
+    required TResult Function(_AuthLogoutEvent value) logout,
+    required TResult Function(AuthLoadEvent value) attemptLoad,
+    required TResult Function(_AuthUserUpdatedEvent value) userUpdated,
+  }) {
+    return userUpdated(this);
+  }
+
+  @override
+  @optionalTypeArgs
+  TResult? mapOrNull<TResult extends Object?>({
+    TResult? Function(_AuthLoginEvent value)? login,
+    TResult? Function(_AuthLogoutEvent value)? logout,
+    TResult? Function(AuthLoadEvent value)? attemptLoad,
+    TResult? Function(_AuthUserUpdatedEvent value)? userUpdated,
+  }) {
+    return userUpdated?.call(this);
+  }
+
+  @override
+  @optionalTypeArgs
+  TResult maybeMap<TResult extends Object?>({
+    TResult Function(_AuthLoginEvent value)? login,
+    TResult Function(_AuthLogoutEvent value)? logout,
+    TResult Function(AuthLoadEvent value)? attemptLoad,
+    TResult Function(_AuthUserUpdatedEvent value)? userUpdated,
+    required TResult orElse(),
+  }) {
+    if (userUpdated != null) {
+      return userUpdated(this);
+    }
+    return orElse();
+  }
+}
+
+abstract class _AuthUserUpdatedEvent implements AuthEvent {
+  const factory _AuthUserUpdatedEvent(final UserRequest userRequest) =
+      _$AuthUserUpdatedEventImpl;
+
+  UserRequest get userRequest;
+  @JsonKey(ignore: true)
+  _$$AuthUserUpdatedEventImplCopyWith<_$AuthUserUpdatedEventImpl>
+      get copyWith => throw _privateConstructorUsedError;
 }
 
 /// @nodoc

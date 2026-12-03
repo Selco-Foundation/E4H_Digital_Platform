@@ -28,6 +28,46 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     on<_AuthLoginEvent>(_onLogin);
     on<_AuthLogoutEvent>(_onLogout);
     on<AuthLoadEvent>(_onLoad);
+    on<_AuthUserUpdatedEvent>(_onUserUpdated);
+  }
+
+  Future<void> _storeRoleActions(UserRequest user) async {
+    const actionMaster = 'actions-test';
+    final actionsWrapper = await authRepository.searchRoleActions({
+      "roleCodes": user.roles.map((e) => e.code).toList(),
+      "tenantId": envConfig.variables.tenantId,
+      "actionMaster": actionMaster,
+      "enabled": true,
+    });
+
+    await SecureStore().setRoleActions(actionsWrapper);
+  }
+
+  /// The backend changed the user's roles and a token refresh brought the new
+  /// user. Emits straight to `authenticated` (no `loading` in between) so
+  /// screens, the navigation stack and form blocs stay as they are.
+  Future<void> _onUserUpdated(
+      _AuthUserUpdatedEvent event, Emitter<AuthState> emit) async {
+    final current = state.mapOrNull(authenticated: (s) => s);
+    if (current == null) return;
+
+    final accessInfo = await SecureStore().getAccessInfo();
+    // A logout or new login may have happened while storage was being read.
+    if (state != current) return;
+
+    _userRequest = event.userRequest;
+    _accesstoken = accessInfo?.access_token ?? current.accesstoken;
+    _refreshtoken = accessInfo?.refresh_token ?? current.refreshtoken ?? '';
+    emit(AuthState.authenticated(
+        accesstoken: _accesstoken,
+        refreshtoken: _refreshtoken,
+        userRequest: _userRequest));
+
+    try {
+      await _storeRoleActions(_userRequest);
+    } catch (e) {
+      AppLogger.instance.info(e, title: 'Action Wrapper error');
+    }
   }
 
   FutureOr<void> _onLogin(
@@ -71,15 +111,7 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
           refreshtoken: _refreshtoken,
           userRequest: _userRequest));
       try {
-        const String _ACTION_MASTER = 'actions-test';
-        final actionsWrapper = await authRepository.searchRoleActions({
-          "roleCodes": response.userRequest?.roles.map((e) => e.code).toList(),
-          "tenantId": envConfig.variables.tenantId,
-          "actionMaster": _ACTION_MASTER,
-          "enabled": true,
-        });
-
-        await secureStore.setRoleActions(actionsWrapper);
+        await _storeRoleActions(_userRequest);
 
         secureStore.setSelectedIndividual(_userRequest.userName);
       } catch (e) {
@@ -170,6 +202,8 @@ class AuthEvent with _$AuthEvent {
       _AuthLoginEvent;
   const factory AuthEvent.logout() = _AuthLogoutEvent;
   const factory AuthEvent.attemptLoad() = AuthLoadEvent;
+  const factory AuthEvent.userUpdated(UserRequest userRequest) =
+      _AuthUserUpdatedEvent;
 }
 
 @freezed
