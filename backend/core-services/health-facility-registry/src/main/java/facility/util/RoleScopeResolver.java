@@ -16,6 +16,8 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 
+import static facility.config.ServiceConstants.COUNTRY_BOUNDARY_TYPE;
+
 /**
  * Decides what the caller may see, per the role they say they are acting as.
  *
@@ -148,6 +150,14 @@ public class RoleScopeResolver {
                     "hrms=" + grants.status());
         }
 
+        // A Country-level grant covers every facility, so it is checked before any expansion.
+        for (Jurisdiction grant : grants.grants()) {
+            if (appliesTo(grant, actingRoles) && COUNTRY_BOUNDARY_TYPE.equalsIgnoreCase(trimmed(grant.getBoundaryType()))) {
+                return settle(mode, FacilityScope.Decision.UNSCOPED_COUNTRY_GRANT, actingRole, null,
+                        COUNTRY_BOUNDARY_TYPE + ':' + grant.getBoundary());
+            }
+        }
+
         Set<String> ceiling = new LinkedHashSet<>();
         StringBuilder summary = new StringBuilder();
         for (Jurisdiction grant : grants.grants()) {
@@ -179,6 +189,14 @@ public class RoleScopeResolver {
      */
     private FacilityScope settle(ScopeMode mode, FacilityScope.Decision decision, String actingRole, Set<String> ceiling, String summary) {
         Set<String> resolved = ceiling == null ? java.util.Collections.emptySet() : ceiling;
+        // Unscoped in every mode. Warn mode's usual result carries a would-be ceiling, and an empty
+        // one would count every row returned as one that enforcement would deny.
+        if (decision == FacilityScope.Decision.UNSCOPED_COUNTRY_GRANT) {
+            if (mode == ScopeMode.WARN) {
+                AUDIT.info("would_be_decision={} acting_role={} ceiling_size=all grants={}", decision, actingRole, summary);
+            }
+            return FacilityScope.unscoped(decision);
+        }
         if (mode == ScopeMode.WARN) {
             AUDIT.info("would_be_decision={} acting_role={} ceiling_size={} grants={}",
                     decision, actingRole, resolved.size(), summary);
@@ -228,6 +246,10 @@ public class RoleScopeResolver {
             }
         }
         return roles;
+    }
+
+    private static String trimmed(String value) {
+        return value == null ? null : value.trim();
     }
 
     private Set<String> expand(Jurisdiction grant) throws Exception {

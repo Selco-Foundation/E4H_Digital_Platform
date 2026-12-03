@@ -4,15 +4,12 @@ import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 import org.egov.config.Configuration;
 import org.egov.kafka.OrganizationProducer;
-import org.egov.web.models.Role;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
-import java.util.stream.Collectors;
 
 /**
  * Asks for a user's login details to be emailed, for every path that creates a user or resets
@@ -41,9 +38,13 @@ public class CredentialsNotificationService {
         this.config = config;
     }
 
-    /** What the email needs to say. `organisationName` and `role` may be blank. */
+    /**
+     * What the email needs to say. `organisationName` and `role` may be blank. `platforms` are the
+     * distinct places the user's roles log in to ("E4H Management Hub", "Field Assist
+     * Application", "Saura-eMitra"); the email lists them all.
+     */
     public record Credentials(String email, String name, String organisationName, String role,
-                              String userName, String password, boolean reset) {
+                              List<String> platforms, String userName, String password, boolean reset) {
         @Override
         public String toString() {
             return "Credentials[userName=" + userName + "]";
@@ -85,24 +86,9 @@ public class CredentialsNotificationService {
         event.put("name", credentials.name());
         event.put("organisationName", credentials.organisationName());
         event.put("role", credentials.role());
+        event.put("platforms", credentials.platforms());
         event.put("userName", credentials.userName());
         event.put("password", credentials.password());
         return event;
-    }
-
-    /**
-     * The roles to name in the email: every role but the EMPLOYEE role every org user is given,
-     * by display name where there is one.
-     */
-    public static String describeRoles(List<Role> roles) {
-        if (roles == null) {
-            return null;
-        }
-        return roles.stream()
-                .filter(Objects::nonNull)
-                .filter(r -> !"EMPLOYEE".equalsIgnoreCase(r.getCode()))
-                .map(r -> StringUtils.defaultIfBlank(r.getName(), r.getCode()))
-                .distinct()
-                .collect(Collectors.joining(", "));
     }
 }

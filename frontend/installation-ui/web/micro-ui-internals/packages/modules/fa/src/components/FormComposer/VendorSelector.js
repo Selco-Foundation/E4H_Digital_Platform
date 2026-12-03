@@ -30,7 +30,6 @@ const VendorSelector = ({ data = {}, setValue, props }) => {
       selected={selected}
       select={setSelected}
       optionKey={"name"}
-      placeholder={t(isLoading ? "FA_LOADING_VENDOR_ORGANISATIONS" : "FA_SELECT_VENDOR_ORGANISATION")}
       optionsCardStyle={{ zIndex: 10000000, maxHeight: "300px" }}
     />
   );

@@ -30,7 +30,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class QueryBuilderUtilBulkScopeTest {
 
     private static final List<String> ONM_ROLES = Collections.singletonList("FACILITY_ADMIN");
-    private static final String CEILING_CLAUSE = "AND fac.boundary_code = ANY (?::text[])";
+    private static final String CEILING_CLAUSE = "AND fac.boundary_code IN (SELECT unnest(?::text[]))";
 
     private static RequestInfo caller(String... roleCodes) {
         RequestInfo requestInfo = new RequestInfo();

@@ -12,6 +12,7 @@ import org.egov.repository.OrganisationUserRepository;
 import org.egov.tracer.model.CustomException;
 import org.egov.util.HRMSUtils;
 import org.egov.util.OrgAdminScopeResolver;
+import org.egov.util.RoleDisplayNameResolver;
 
 import static org.egov.util.OrganisationConstant.ORG_PLATFORM_ADMIN_ROLE_CODE;
 import org.egov.validator.OrganisationUserServiceValidator;
@@ -52,8 +53,11 @@ public class OrganisationUserService {
 
     private final OrganisationRepository organisationRepository;
 
+    private final RoleDisplayNameResolver roleDisplayNameResolver;
+
     @Autowired
-    public OrganisationUserService(OrganisationUserServiceValidator validator, OrganisationUserRepository userRepository, OrganisationUserEnrichmentService organisationEnrichmentService, OrganizationProducer organizationProducer, Configuration configuration, NotificationService notificationService, HRMSUtils hrmsUtils, ObjectMapper mapper, OrgAdminScopeResolver orgAdminScopeResolver, CredentialsNotificationService credentialsNotificationService, OrganisationRepository organisationRepository) {
+    public OrganisationUserService(OrganisationUserServiceValidator validator, OrganisationUserRepository userRepository, OrganisationUserEnrichmentService organisationEnrichmentService, OrganizationProducer organizationProducer, Configuration configuration, NotificationService notificationService, HRMSUtils hrmsUtils, ObjectMapper mapper, OrgAdminScopeResolver orgAdminScopeResolver, CredentialsNotificationService credentialsNotificationService, OrganisationRepository organisationRepository,
+                                   RoleDisplayNameResolver roleDisplayNameResolver) {
         this.validator = validator;
         this.userRepository = userRepository;
         this.organisationEnrichmentService = organisationEnrichmentService;
@@ -65,6 +69,7 @@ public class OrganisationUserService {
         this.orgAdminScopeResolver = orgAdminScopeResolver;
         this.credentialsNotificationService = credentialsNotificationService;
         this.organisationRepository = organisationRepository;
+        this.roleDisplayNameResolver = roleDisplayNameResolver;
     }
 
 
@@ -111,15 +116,19 @@ public class OrganisationUserService {
      */
     private void sendCredentials(OrgUserRequest request, String password, boolean reset) {
         User user = request.getUser();
+        Organisation organisation = organisation(request);
+        // The role as the org screens name it, not the backend code, and where those roles log in.
+        RoleDisplayNameResolver.RoleSummary roles = roleDisplayNameResolver.resolve(request.getRequestInfo(), user.getRoles(),
+                organisation != null ? organisation.getOrgType() : null,
+                organisation != null ? organisation.getOrgSubType() : null);
         CredentialsNotificationService.Credentials credentials = new CredentialsNotificationService.Credentials(
-                user.getEmailId(), user.getName(), organisationName(request),
-                CredentialsNotificationService.describeRoles(user.getRoles()),
-                user.getUserName(), password, reset);
+                user.getEmailId(), user.getName(), organisation != null ? organisation.getName() : null,
+                roles.roles(), roles.platforms(), user.getUserName(), password, reset);
         request.setCredentialsEmailSent(credentialsNotificationService.send(credentials));
     }
 
-    /** The organisation's name for the email; blank rather than a failure if it cannot be read. */
-    private String organisationName(OrgUserRequest request) {
+    /** The user's organisation for the email; null rather than a failure if it cannot be read. */
+    private Organisation organisation(OrgUserRequest request) {
         try {
             OrgSearchCriteria criteria = OrgSearchCriteria.builder()
                     .ids(List.of(request.getOrganizationId()))
@@ -127,7 +136,7 @@ public class OrganisationUserService {
                     .build();
             List<Organisation> organisations = organisationRepository.getOrganisations(
                     OrgSearchRequest.builder().requestInfo(request.getRequestInfo()).searchCriteria(criteria).build());
-            return organisations == null || organisations.isEmpty() ? null : organisations.get(0).getName();
+            return organisations == null || organisations.isEmpty() ? null : organisations.get(0);
         } catch (Exception e) {
             log.warn("Could not read organisation {} for the credentials email", request.getOrganizationId(), e);
             return null;

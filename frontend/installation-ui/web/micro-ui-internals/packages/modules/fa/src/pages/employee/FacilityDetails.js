@@ -14,7 +14,7 @@ import AssetTable from "../../components/FacilityDetails/AssetTable";
 import AMCTable from "../../components/FacilityDetails/AMCTable";
 import { FacilityService } from "../../services/Facility";
 import CommonUtils from "../../utilities/CommonUtils";
-import ConfirmChangesModal from "../../components/ConfirmChangesModal";
+import ChangesReview from "../../components/ChangesReview";
 import VendorDetails from "../../components/FacilityDetails/VendorDetails";
 import { apiErrorText, duplicateIdentifierFields, facilityEditChanges } from "../../utilities/FacilityEdit";
 
@@ -122,8 +122,8 @@ const FacilityDetails = () => {
 
   /**
    * Save from the Edit form. A change to an identifier (the PoC's login) or to District/Block
-   * goes through one confirmation first; anything else saves straight away. Either way it is one
-   * update call.
+   * goes through a review step in the same dialog first; anything else saves straight away.
+   * Either way it is one update call.
    */
   const handleFacilityUpdate = (formData) => {
     const edit = facilityEditChanges(createdFacility, formData);
@@ -317,60 +317,63 @@ const FacilityDetails = () => {
       {showEditFacilityModal && (
         <FacilityModal
           t={t}
-          title={"EDIT_FACILITY"}
+          title={pendingEdit ? "FA_CONFIRM_FACILITY_CHANGES" : "EDIT_FACILITY"}
           createdFacility={createdFacility}
           onSubmit={handleFacilityUpdate}
           onClose={() => {
             setShowEditFacilityModal(false);
+            setPendingEdit(null);
             setFieldErrors({});
           }}
           formToast={formToast}
           setFormToast={setFormToast}
           fieldErrors={fieldErrors}
+          review={
+            pendingEdit && (
+              <ChangesReview
+                t={t}
+                description={"FA_CONFIRM_FACILITY_CHANGES_DESC"}
+                confirmLabel={"FA_SAVE_CHANGES"}
+                style={{ padding: "16px 30px 24px" }}
+                warnings={[
+                  ...(pendingEdit.edit.loginChange
+                    ? [
+                        pendingEdit.edit.loginChange.to
+                          ? t("FA_WARN_POC_LOGIN_CHANGES", { from: pendingEdit.edit.loginChange.from || "-", to: pendingEdit.edit.loginChange.to, interpolation: { escapeValue: false } })
+                          : t("FA_WARN_POC_LOGIN_REMOVED"),
+                      ]
+                    : []),
+                  ...(pendingEdit.edit.blockBoundaryCode ? [t("FA_WARN_FACILITY_MOVES")] : []),
+                ]}
+                onConfirm={() => saveFacility(pendingEdit.formData, pendingEdit.edit)}
+                onBack={() => setPendingEdit(null)}
+              >
+                <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "15px" }}>
+                  <thead>
+                    <tr style={{ textAlign: "left", borderBottom: "1px solid #D6D5D4" }}>
+                      <th style={{ padding: "8px 8px 8px 0" }}>{t("FA_FIELD")}</th>
+                      <th style={{ padding: "8px" }}>{t("FA_CURRENT_VALUE")}</th>
+                      <th style={{ padding: "8px 0 8px 8px" }}>{t("FA_NEW_VALUE")}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {pendingEdit.edit.changes.map((change) => (
+                      <tr key={change.key} style={{ borderBottom: "1px solid #EEEEEE" }}>
+                        <td style={{ padding: "8px 8px 8px 0", fontWeight: 700 }}>{t(change.labelKey)}</td>
+                        <td style={{ padding: "8px", wordBreak: "break-word" }}>
+                          {change.from ? (change.translate ? t(change.from) : change.from) : t("CORE_COMMON_NOT_APPLICABLE")}
+                        </td>
+                        <td style={{ padding: "8px 0 8px 8px", wordBreak: "break-word" }}>
+                          {change.to ? (change.translate ? t(change.to) : change.to) : t("FA_VALUE_CLEARED")}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </ChangesReview>
+            )
+          }
         />
-      )}
-      {pendingEdit && (
-        <ConfirmChangesModal
-          t={t}
-          title={"FA_CONFIRM_FACILITY_CHANGES"}
-          description={"FA_CONFIRM_FACILITY_CHANGES_DESC"}
-          confirmLabel={"FA_SAVE_CHANGES"}
-          warnings={[
-            ...(pendingEdit.edit.loginChange
-              ? [
-                  pendingEdit.edit.loginChange.to
-                    ? t("FA_WARN_POC_LOGIN_CHANGES", { from: pendingEdit.edit.loginChange.from || "-", to: pendingEdit.edit.loginChange.to, interpolation: { escapeValue: false } })
-                    : t("FA_WARN_POC_LOGIN_REMOVED"),
-                ]
-              : []),
-            ...(pendingEdit.edit.blockBoundaryCode ? [t("FA_WARN_FACILITY_MOVES")] : []),
-          ]}
-          onConfirm={() => saveFacility(pendingEdit.formData, pendingEdit.edit)}
-          onCancel={() => setPendingEdit(null)}
-        >
-          <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "15px" }}>
-            <thead>
-              <tr style={{ textAlign: "left", borderBottom: "1px solid #D6D5D4" }}>
-                <th style={{ padding: "8px 8px 8px 0" }}>{t("FA_FIELD")}</th>
-                <th style={{ padding: "8px" }}>{t("FA_CURRENT_VALUE")}</th>
-                <th style={{ padding: "8px 0 8px 8px" }}>{t("FA_NEW_VALUE")}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {pendingEdit.edit.changes.map((change) => (
-                <tr key={change.key} style={{ borderBottom: "1px solid #EEEEEE" }}>
-                  <td style={{ padding: "8px 8px 8px 0", fontWeight: 700 }}>{t(change.labelKey)}</td>
-                  <td style={{ padding: "8px", wordBreak: "break-word" }}>
-                    {change.from ? (change.translate ? t(change.from) : change.from) : t("CORE_COMMON_NOT_APPLICABLE")}
-                  </td>
-                  <td style={{ padding: "8px 0 8px 8px", wordBreak: "break-word" }}>
-                    {change.to ? (change.translate ? t(change.to) : change.to) : t("FA_VALUE_CLEARED")}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </ConfirmChangesModal>
       )}
       <Tab
         activeLink={activeTab}

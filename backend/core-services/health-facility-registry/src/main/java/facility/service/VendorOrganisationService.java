@@ -53,11 +53,13 @@ public class VendorOrganisationService {
     static final String ERR_NO_RESOLVER = "VENDOR_ORGANISATION_HAS_NO_COMPLAINT_RESOLVER";
     static final String ERR_LAST_JURISDICTION = "VENDOR_USER_LAST_JURISDICTION";
     static final String ERR_HRMS_FAILED = "VENDOR_MAPPING_HRMS_FAILED";
+    static final String ERR_OPEN_TICKETS = "VENDOR_USER_HAS_OPEN_TICKETS";
 
     private final ServiceRequestRepository serviceRequestRepository;
     private final Configuration configs;
     private final HRMSUtils hrmsUtils;
     private final ObjectMapper objectMapper;
+    private final IncidentStatusDao incidentStatusDao;
 
     /** An organisation and the resolver its facilities are mapped to. */
     public record ResolvedVendor(VendorOrganisation organisation, Employee resolver) {
@@ -199,6 +201,7 @@ public class VendorOrganisationService {
                 .flatMap(code -> current.get(code).holders().stream())
                 .toList();
         checkUnmappable(toUnmap, boundaryCode);
+        checkNoOpenTickets(toUnmap, boundaryCode);
 
         for (Employee holder : toUnmap) {
             unmap(holder, boundaryCode, requestInfo);
@@ -262,6 +265,26 @@ public class VendorOrganisationService {
             throw new CustomException(ERR_LAST_JURISDICTION, "Vendor user " + String.join(", ", stranded)
                     + " holds no other active jurisdiction, and HRMS requires at least one. Give them "
                     + "another jurisdiction before removing this facility.");
+        }
+    }
+
+    /**
+     * Refuses, before any write, a removal that would take the facility from a user who still holds
+     * open tickets on it: they could no longer see or act on them.
+     */
+    private void checkNoOpenTickets(List<Employee> holders, String boundaryCode) {
+        Map<String, Employee> byUuid = new LinkedHashMap<>();
+        holders.stream().filter(holder -> holder.getUuid() != null)
+                .forEach(holder -> byUuid.putIfAbsent(holder.getUuid(), holder));
+        Map<String, Long> openCounts = incidentStatusDao.openIncidentCountsByMappedVendor(boundaryCode, byUuid.keySet());
+        List<String> busy = byUuid.entrySet().stream()
+                .filter(entry -> openCounts.getOrDefault(entry.getKey(), 0L) > 0)
+                .map(entry -> entry.getValue().getCode() + " (" + openCounts.get(entry.getKey()) + ")")
+                .toList();
+        if (!busy.isEmpty()) {
+            throw new CustomException(ERR_OPEN_TICKETS, "Vendor user " + String.join(", ", busy)
+                    + " still has open tickets on this facility. Resolve or reassign them before "
+                    + "removing the vendor organisation.");
         }
     }
 

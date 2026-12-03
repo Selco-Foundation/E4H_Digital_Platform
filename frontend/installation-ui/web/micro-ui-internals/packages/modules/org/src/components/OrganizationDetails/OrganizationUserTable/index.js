@@ -1,5 +1,6 @@
 import React, {useEffect, useState} from 'react';
-import { Loader, Table, Toast, TextInput, MultiSelectDropdown } from "@egovernments/digit-ui-react-components";
+import { LinkLabel, Loader, Table, Toast, TextInput } from "@egovernments/digit-ui-react-components";
+import { MultiSelectDropdown } from "@egovernments/digit-ui-components";
 import useOrganizationUser from "../../../hooks/useOrganizationUser";
 import OrganizationUserAdminActions from "./OrganizationUserAdminActions";
 import CustomEditIcon from "../../Custom/CustomEditIcon";
@@ -10,7 +11,16 @@ import UserModal from "./UserModal";
 import {VendorService} from "../../../services/Vendor";
 import CommonUtils from "../../../utilities/CommonUtils";
 
-const OrganizationUserTable = ({ t, organizationId, organizationType, organizationSubType }) => {
+import { canManageOrgUser, canResetOrgUserPassword } from "../../../utilities/orgAdminRoles";
+import {
+  PASSWORD_OUT_OF_SCOPE_CODE,
+  getOrgUserErrorMessage,
+  getPasswordPayload,
+  getPasswordResultToast,
+  hasOrgUserErrorCode,
+} from "../../../utilities/orgUserPassword";
+
+const OrganizationUserTable = ({ t, organizationId, organizationType, organizationSubType, orgStatus }) => {
 
   const tenantId = Digit.ULBService.getCurrentTenantId();
   const [fetchedData, setFetchedData] = useState([]);
@@ -26,12 +36,19 @@ const OrganizationUserTable = ({ t, organizationId, organizationType, organizati
   const [searchText, setSearchText] = useState("");
   const [searchName, setSearchName] = useState("");
   const [selectedRoleGroups, setSelectedRoleGroups] = useState([]);
+  const currentUserInfo = Digit.UserService.getUser()?.info;
+  // users whose password the API refused to set (PASSWORD_SET_OUT_OF_SCOPE). The password
+  // fields of their edit form stay hidden for the rest of this visit.
+  const [resetRefusedUserIds, setResetRefusedUserIds] = useState([]);
+  // Whether the edit form (pencil) shows Password + Confirm Password for this user.
+  const canResetPassword = (targetUser) =>
+    canResetOrgUserPassword(currentUserInfo, targetUser) && !resetRefusedUserIds.includes(targetUser?.uuid);
 
   useEffect(() => {
     if (toast) {
       setTimeout(() => {
         setToast(null);
-      }, 2500);
+      }, toast.duration || 2500); // an "email failed" toast stays longer (orgUserPassword.js)
     }
   }, [toast]);
 
@@ -179,6 +196,9 @@ const OrganizationUserTable = ({ t, organizationId, organizationType, organizati
     {
       Header: t("ORG_USER_ACTIONS"),
       Cell: ({ row }) => {
+        // an ORG_ADMIN gets no actions on a Platform Admin's row - ORG_PLATFORM_ADMIN is not
+        // in their role list, so saving the edit form would silently strip it. Others: unchanged.
+        if (!canManageOrgUser(currentUserInfo?.roles, row.original)) return GetCell("-");
         return (
           <div>
             <button
@@ -188,12 +208,16 @@ const OrganizationUserTable = ({ t, organizationId, organizationType, organizati
                 backgroundColor: "white",
                 marginRight: "5px",
               }}
+              title={t("EDIT_USER")}
+              aria-label={t("EDIT_USER")}
               onClick={() => setUserToEdit(row.original)}
             >
               <CustomEditIcon width={"18"} height={"18"} viewBox={"0 0 20 20"} />
             </button>
             <button
               type="button"
+              title={t("ORG_DELETE_USER_ACTION")}
+              aria-label={t("ORG_DELETE_USER_ACTION")}
               style={{
                 background: "none"
               }}
@@ -249,7 +273,6 @@ const OrganizationUserTable = ({ t, organizationId, organizationType, organizati
         <div
           className={"health-facility-table-wrapper"}
           style={{
-            margin: "0px 20px",
             overflow: "auto",
           }}
         >
@@ -297,10 +320,13 @@ const OrganizationUserTable = ({ t, organizationId, organizationType, organizati
           emailId: userFormData.email,
           tenantId: Digit.ULBService.getCurrentTenantId(),
           roles: userFormData.roles.map(role => ({...role, tenantId: Digit.ULBService.getCurrentTenantId()})),
-          jurisdiction: formattedJurisdictions
+          jurisdiction: formattedJurisdictions,
+          // the reset IS this call - `user.password` only when one was typed (blank = unchanged).
+          ...getPasswordPayload(userFormData),
         }
       }
-      await VendorService.editOrganizationUser(organizationUser)
+      const passwordSent = !!organizationUser.user.password;
+      const response = await VendorService.editOrganizationUser(organizationUser)
 
       const delayForUserUpdateInSeconds = Math.min((formattedJurisdictions.length / 100) + 1, 5);
       await new Promise((resolve) =>
@@ -311,16 +337,23 @@ const OrganizationUserTable = ({ t, organizationId, organizationType, organizati
 
       setBlockUI(false);
       setUserToEdit(null);
-      setToast({
+      // after a password change, say whether the user was emailed (or that the mail failed).
+      setToast(getPasswordResultToast({ t, isCreate: false, passwordSent, response }) || {
         key: "success",
         label: t("ORGANIZATION_USER_UPDATION_SUCCESS"),
       })
     } catch (e) {
       console.error("Failed to create organization user", e);
       setBlockUI(false);
+      // a refused password -> hide this user's reset from now on (the open form drops its
+      // password fields, so the admin can still save the other edits).
+      if (hasOrgUserErrorCode(e, PASSWORD_OUT_OF_SCOPE_CODE) && createdUser?.uuid) {
+        setResetRefusedUserIds((ids) => (ids.includes(createdUser.uuid) ? ids : [...ids, createdUser.uuid]));
+      }
       setFormToast({
         key: "error",
-        label: CommonUtils.getApiErrorMessage(e) || t("ORGANIZATION_USER_UPDATION_FAILED"),
+        // known error codes get their own message; anything else as before.
+        label: getOrgUserErrorMessage(t, e) || CommonUtils.getApiErrorMessage(e) || t("ORGANIZATION_USER_UPDATION_FAILED"),
       });
     }
   }
@@ -346,9 +379,10 @@ const OrganizationUserTable = ({ t, organizationId, organizationType, organizati
           <Loader />
         </div>
       )}
-      <OrganizationUserAdminActions t={t} organizationId={organizationId} organizationType={organizationType} organizationSubType={organizationSubType} />
-      <div style={{ display: "flex", gap: "16px", alignItems: "flex-start", margin: "0px 20px 0px", flexWrap: "wrap" }}>
-        <div style={{ flex: "1 1 240px" }}>
+      <OrganizationUserAdminActions t={t} organizationId={organizationId} organizationType={organizationType} organizationSubType={organizationSubType} orgStatus={orgStatus} />
+      {/* Sized and cleared like the organisation list's filters. */}
+      <div style={{ display: "flex", gap: "24px", alignItems: "flex-start", flexWrap: "wrap" }}>
+        <div style={{ flex: "0 1 480px", minWidth: "240px" }}>
           <div className="filter-label">{t("ORG_USER_SEARCH_NAME")}</div>
           <TextInput
               value={searchText}
@@ -356,18 +390,36 @@ const OrganizationUserTable = ({ t, organizationId, organizationType, organizati
               placeholder={t("ORG_USER_SEARCH_NAME_PLACEHOLDER")}
           />
         </div>
-        <div style={{ flex: "1 1 240px" }}>
+        <div style={{ flex: "0 1 280px", minWidth: "200px" }}>
           <div className="filter-label">{t("ORG_USER_FILTER_ROLE")}</div>
-          <MultiSelectDropdown
+          {/* Checkboxes in the menu and a count in the field, so picking roles never pushes the
+              table down; the tooltip names them. digit-ui-components' MultiSelectDropdown, read on
+              close as in pm and fa: updating state on every tick re-renders it while it is open.
+              (react-components' version has no onClose.) */}
+          <div className={"employee-select-wrap"} title={selectedRoleGroups.map((group) => group.name).join(", ")}>
+            <MultiSelectDropdown
               options={roleGroups}
               optionsKey={"name"}
               selected={selectedRoleGroups}
-              onSelect={(e) => setSelectedRoleGroups((e || []).map((row) => (row && row[1] ? row[1] : null)).filter(Boolean))}
-              defaultLabel={t("ORG_USER_FILTER_ROLE_PLACEHOLDER")}
-              defaultUnit={t("ORG_ASSIGNMENT_ROLES_SELECTED")}
-              config={{ isDropdownWithChip: true }}
-          />
+              onSelect={() => {}}
+              onClose={(rows) => setSelectedRoleGroups((rows || []).map((row) => (row?.[1] ? row[1] : null)).filter(Boolean))}
+              // Shown only while nothing is ticked; the component shows its own "N Selected" otherwise.
+              defaultLabel={t("CORE_COMMON_ALL")}
+              t={t}
+            />
+          </div>
         </div>
+        {(!!searchText.trim() || selectedRoleGroups.length > 0) && (
+          <LinkLabel
+            style={{ fontSize: "18px", marginTop: "30px", minWidth: "fit-content" }}
+            onClick={() => {
+              setSearchText("");
+              setSelectedRoleGroups([]);
+            }}
+          >
+            {t("CORE_COMMON_CLEAR")}
+          </LinkLabel>
+        )}
       </div>
       {renderOrganizationUsers()}
       {!!alert && (
@@ -384,6 +436,7 @@ const OrganizationUserTable = ({ t, organizationId, organizationType, organizati
           createdUser={userToEdit}
           formToast={formToast}
           setFormToast={setFormToast}
+          allowPasswordChange={canResetPassword(userToEdit)}
         />
       )}
       {toast && (
