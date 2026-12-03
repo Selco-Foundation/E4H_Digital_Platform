@@ -202,9 +202,16 @@ public class OrganisationUserServiceValidator {
     public static void requireActiveForNewUsers(Organisation organisation) {
         ApplicationStatus status = organisation.getOrgStatus();
         if (status != null && status != ApplicationStatus.ACTIVE) {
-            log.error("Refused to add a user to organisation {} with status {}", organisation.getId(), status);
+            log.error("Refused to add a user to organisation {} with status {}", sanitizeForLog(organisation.getId()), status);
             throw new CustomException(ERR_ORG_NOT_ACTIVE, "Users cannot be added to an organisation that is not active");
         }
+    }
+
+    private static String sanitizeForLog(String value) {
+        if (value == null) {
+            return null;
+        }
+        return value.replace('\n', '_').replace('\r', '_');
     }
 
     /**
