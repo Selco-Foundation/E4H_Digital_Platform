@@ -1,7 +1,7 @@
 import React, {useEffect, useMemo, useRef, useState} from "react";
 import { FormComposerV2, Loader, Toast } from "@egovernments/digit-ui-react-components";
 
-const OrganizationForm = ({ t, onSubmit, orgType, createdOrganization, formToast, setFormToast }) => {
+const OrganizationForm = ({ t, onSubmit, orgType, createdOrganization, formToast, setFormToast, canChangeStatus = true }) => {
 
   const tenantId = Digit.ULBService.getCurrentTenantId();
   const [defaultValues, setDefaultValues] = useState({});
@@ -100,7 +100,7 @@ const OrganizationForm = ({ t, onSubmit, orgType, createdOrganization, formToast
             inline: true,
             label: "ORG_STATUS",
             isMandatory: true,
-            disable: !createdOrganization?.id,
+            disable: !createdOrganization?.id || !canChangeStatus,
             key: "orgStatus",
             type: "dropdown",
             populators: {
@@ -191,7 +191,7 @@ const OrganizationForm = ({ t, onSubmit, orgType, createdOrganization, formToast
         ],
       },
     ],
-    [t, orgType, createdOrganization, mdmsResponse]
+    [t, orgType, createdOrganization, mdmsResponse, canChangeStatus]
   );
 
   if (mdmsLoading) {
