@@ -1455,12 +1455,9 @@ public class FacilityService {
      * @return List of facilities matching the filter
      */
     public List<Facility> bulkSearchFacilities(FacilityBulkSearchRequest request, FacilityScope scope, Map<String, Set<String>> levelFilters) {
-        log.trace("Entering bulkSearchFacilities method");
-        List<Facility> facilityList = loadBulkFacilitiesWithAddressJoin(request, scope, levelFilters);
-        Map<String, Boundary> listBlock = boundaryUtil.getBoundaryByCode();
-        enrichFacilitiesWithBoundaries(facilityList, listBlock);
-        log.trace("Exiting bulkSearchFacilities method");
-        return facilityList;
+        // Labels only the rows returned. Fetching the whole boundary tree on every call, to label
+        // a page of ten, was the heaviest part of the request.
+        return bulkSearchFacilitiesWithAddressAndBoundary(request, scope, levelFilters);
     }
 
     /**
@@ -1529,17 +1526,12 @@ public class FacilityService {
         log.info("Bulk Search Query: {}", query);
         log.info("Bulk Search Params count: {}", allParams.size());
         List<Facility> facilityList = jdbcTemplate.query(query.toString(), facilityRowMapperV2, allParams.toArray());
-        for (Facility facility : facilityList) {
-            if (facility.getFacilityPocPhone() != null && !facility.getFacilityPocPhone().isEmpty()) {
-                try {
-                    String decryptedMobileNumber = decryptMobileNumber(facility.getFacilityPocPhone());
-                    if (decryptedMobileNumber != null && !decryptedMobileNumber.isBlank()) {
-                        facility.setFacilityPocPhone(decryptedMobileNumber);
-                    }
-                } catch (Exception e) {
-                    log.trace("Decrypt POC phone skipped for facility {}", facility.getFacilityId());
-                }
-            }
+        // One egov-enc-service call for the page, not one per facility.
+        List<String> phones = pocPhoneCipher.decryptAll(facilityList.stream()
+                .map(Facility::getFacilityPocPhone)
+                .collect(Collectors.toList()));
+        for (int i = 0; i < facilityList.size(); i++) {
+            facilityList.get(i).setFacilityPocPhone(phones.get(i));
         }
         return facilityList;
     }

@@ -64,7 +64,7 @@ class QueryBuilderUtilSearchTextTest {
 
         String where = build("phc", scope).getWhereClause();
 
-        assertTrue(where.indexOf(GROUP) < where.indexOf("AND fac.boundary_code = ANY (?::text[])"),
+        assertTrue(where.indexOf(GROUP) < where.indexOf("AND fac.boundary_code IN (SELECT unnest(?::text[]))"),
                 "the search group and the ceiling are separate ANDed conditions: " + where);
     }
 }

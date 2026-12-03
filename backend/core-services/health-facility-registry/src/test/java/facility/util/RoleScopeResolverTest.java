@@ -337,4 +337,42 @@ class RoleScopeResolverTest {
         assertEquals(FacilityScope.Decision.DENY_MISSING_ACTING_ROLE,
                 resolver().resolve(caller(UUID, null, FA), " , , ").decision());
     }
+
+    @Test
+    @DisplayName("a Country-level grant leaves the search unscoped without expanding anything")
+    void aCountryGrantIsUnscopedWithoutExpansion() throws Exception {
+        hrmsReturns(grant("India", "Country", true));
+
+        FacilityScope scope = resolver().resolve(caller(UUID, null, FA), FA);
+
+        assertEquals(FacilityScope.Decision.UNSCOPED_COUNTRY_GRANT, scope.decision());
+        assertTrue(!scope.isApplied() && !scope.isDeny(), "nothing to apply, and not a refusal");
+        assertEquals("applied", scope.headerValue());
+        verify(boundaryUtil, never()).expandToFacilityCodes(anyString(), anyString());
+    }
+
+    @Test
+    @DisplayName("a Country grant held for another role does not unscope this one")
+    void aCountryGrantForAnotherRoleIsIgnored() throws Exception {
+        hrmsReturns(grant("India", "Country", true, "PROJECT_MANAGER"),
+                grant("India_Karnataka", "State", true, FA));
+        boundaryExpands("India_Karnataka", "State", "F1", "F2");
+
+        FacilityScope scope = resolver().resolve(caller(UUID, null, FA, "PROJECT_MANAGER"), FA);
+
+        assertEquals(FacilityScope.Decision.SCOPED, scope.decision());
+        assertEquals(new LinkedHashSet<>(Arrays.asList("F1", "F2")), scope.ceiling());
+    }
+
+    @Test
+    @DisplayName("in warn mode a Country grant is still plain unscoped, not an empty would-be ceiling")
+    void aCountryGrantInWarnModeIsNotAnEmptyCeiling() throws Exception {
+        configs.setJurisdictionScopeMode("warn");
+        hrmsReturns(grant("India", "Country", true));
+
+        FacilityScope scope = resolver().resolve(caller(UUID, null, FA), FA);
+
+        assertEquals(FacilityScope.Decision.UNSCOPED_COUNTRY_GRANT, scope.decision());
+        verify(boundaryUtil, never()).expandToFacilityCodes(anyString(), anyString());
+    }
 }

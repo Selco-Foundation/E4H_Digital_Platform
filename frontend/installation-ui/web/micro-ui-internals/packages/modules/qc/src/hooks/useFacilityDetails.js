@@ -1,4 +1,5 @@
 import {useQuery, useQueryClient} from "react-query";
+import { REVIEWER_ROLE } from "../constants/Roles";
 import { QCService } from "../services/QC";
 import { ActivityService } from "../services/Activity";
 import { isRectificationSite } from "../components/Custom/RectificationBadge";
@@ -65,6 +66,7 @@ const emptyDocumentAggregation = {
   installationReportDocuments: [],
   installationCompletionCertificate: [],
   assetHandoverDocument: [],
+  warrantyCard: [],
 };
 
 const isReportDocument = (documentType) => {
@@ -89,6 +91,10 @@ const shouldLoadDocument = (documentType, section) => {
     return isReportDocument(type);
   }
 
+  if (selectedSection === "WARRANTY_CARD") {
+    return type === "WARRANTY_CARD";
+  }
+
   if (selectedSection.includes("INSTALLATION_IMAGE")) {
     return type.includes("INSTALLATION_IMAGE") && selectedSection === `INSTALLATION_IMAGE_${type.split("-")[1]}`;
   }
@@ -108,6 +114,7 @@ export const getAssetAggregation = async (workflow, section) => {
     installationReportDocuments: [],
     installationCompletionCertificate: [],
     assetHandoverDocument: [],
+    warrantyCard: [],
   };
   const installationImages = [];
   const workflowDocuments = [];
@@ -206,6 +213,15 @@ export const getAssetAggregation = async (workflow, section) => {
             ...fileDetails,
           }
         ];
+      } else if (documentType.toUpperCase() === "WARRANTY_CARD") {
+        documentRequired = true;
+        documentAggregation.warrantyCard = [
+          ...documentAggregation.warrantyCard,
+          {
+            fileUrl,
+            ...fileDetails,
+          }
+        ];
       }
 
       if (documentRequired) workflowDocuments.push(document);
@@ -230,7 +246,7 @@ const fetchFacilityDetails = async (filter, limit, offset) => {
   const assignedVendorName =
     facility?.additionalDetails?.mappedVendorName ||
     activityFacilityData?.facility?.additionalDetails?.mappedVendorName;
-  const auditTrail = generateAuditTrail(activityFacilityData.workflow, activityFacilityData.transactions);
+  const auditTrail = generateAuditTrail(activityFacilityData?.workflow, activityFacilityData?.transactions);
   const solarSolutionDesignType = additionalDetails.solarSolutionDesignType;
   const totalSystemCapacity = additionalDetails.totalSystemCapacity;
 
@@ -269,6 +285,7 @@ const useFacilityDetails = (facilityAssignmentId) => {
     ActivityFacility: {
       tenantId: Digit.ULBService.getCurrentTenantId(),
       ids: [facilityAssignmentId],
+      assignedRoles: [REVIEWER_ROLE],
     }
   }
 

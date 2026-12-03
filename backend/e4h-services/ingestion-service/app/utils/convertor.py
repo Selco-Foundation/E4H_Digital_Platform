@@ -1233,3 +1233,38 @@ def resolve_boundary_codes_for_dataframe(
             df.at[index, boundary_code_column] = boundary_code
 
     return df
+
+
+def resolve_new_row_boundary_codes(
+    df: "pd.DataFrame",
+    localization_service_url: str,
+    boundary_code_column: str = "Boundary Code (Mandatory)",
+    logger=None,
+) -> "pd.DataFrame":
+    """resolve_boundary_codes_for_dataframe for the rows that add a facility (no Facility Id).
+
+    Rows of existing facilities are left alone: they are never created, and failing one because
+    its block's name no longer resolves would hold up the whole upload. `df` must already have
+    its status and error columns. A sheet still carrying Boundary Code (a template downloaded
+    before State/District/Block) keeps its codes, since filled codes are not re-resolved.
+    """
+    if boundary_code_column not in df.columns:
+        df[boundary_code_column] = ''
+    df[boundary_code_column] = df[boundary_code_column].astype(object)
+    if df.empty:
+        return df
+    facility_ids = df["Facility Id"] if "Facility Id" in df.columns else pd.Series('', index=df.index)
+    new_rows = facility_ids.isna() | (facility_ids.astype(str).str.strip() == '')
+    # A spare template row left empty adds nothing, so it has no block to name.
+    content = df.drop(columns=[c for c in (boundary_code_column, 'status', 'error') if c in df.columns])
+    new_rows &= content.apply(
+        lambda row: any(str(value).strip() for value in row if not pd.isna(value)), axis=1
+    ).astype(bool)
+    if not new_rows.any():
+        return df
+    resolved = resolve_boundary_codes_for_dataframe(
+        df.loc[new_rows].copy(), localization_service_url, boundary_code_column, logger
+    )
+    for column in (boundary_code_column, 'status', 'error'):
+        df.loc[new_rows, column] = resolved[column]
+    return df

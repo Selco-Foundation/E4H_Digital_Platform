@@ -24,6 +24,12 @@ public final class FacilityScope {
         UNSCOPED_WARN,
         /** A ceiling was resolved and must be applied. */
         SCOPED,
+        /**
+         * The acting role holds a Country-level grant, which covers every facility. Nothing to apply,
+         * so no ceiling is built: expanding the country to every facility code cost a boundary-tree
+         * walk and a list of every facility in each query, to restrict nothing.
+         */
+        UNSCOPED_COUNTRY_GRANT,
         /** Human caller, no acting role declared. */
         DENY_MISSING_ACTING_ROLE,
         /** A role was declared that the caller does not hold. One unheld role in the list is enough. */
@@ -105,6 +111,10 @@ public final class FacilityScope {
     public String headerValue() {
         if (decision == Decision.UNSCOPED_WARN) {
             return "warn";
+        }
+        // The caller's jurisdiction was checked; it just covers everything.
+        if (decision == Decision.UNSCOPED_COUNTRY_GRANT) {
+            return "applied";
         }
         return isApplied() || isEmptyResultDenial() ? "applied" : "unscoped";
     }

@@ -4,6 +4,7 @@ import { Toast, Loader } from "@egovernments/digit-ui-react-components";
 import {VendorService} from "../../../services/Vendor";
 import {useQueryClient} from "react-query";
 import CommonUtils from "../../../utilities/CommonUtils";
+import { getOrgUserErrorMessage, getPasswordPayload, getPasswordResultToast } from "../../../utilities/orgUserPassword";
 
 const OrganizationUserAdminActions = ({ t, organizationId, organizationType, organizationSubType }) => {
 
@@ -18,7 +19,7 @@ const OrganizationUserAdminActions = ({ t, organizationId, organizationType, org
     if (toast) {
       setTimeout(() => {
         setToast(null);
-      }, 2500);
+      }, toast.duration || 2500); // an "email failed" toast stays longer (orgUserPassword.js)
     }
   }, [toast]);
 
@@ -49,10 +50,12 @@ const OrganizationUserAdminActions = ({ t, organizationId, organizationType, org
           emailId: userFormData.email,
           tenantId: Digit.ULBService.getCurrentTenantId(),
           roles: userFormData.roles.map(role => ({...role, tenantId: Digit.ULBService.getCurrentTenantId()})),
-          jurisdiction: jurisdictions
+          jurisdiction: jurisdictions,
+          // optional - left out when blank, and the backend makes one and emails it.
+          ...getPasswordPayload(userFormData),
         }
       }
-      await VendorService.createOrganizationUser(organizationUser);
+      const response = await VendorService.createOrganizationUser(organizationUser);
 
       const delayForUserUpdateInSeconds = Math.min((jurisdictions.length / 100) + 1, 5);
       await new Promise((resolve) =>
@@ -63,7 +66,8 @@ const OrganizationUserAdminActions = ({ t, organizationId, organizationType, org
 
       setBlockUI(false);
       setShowUserModal(false);
-      setToast({
+      // says so when the backend reports the login-details email went out or failed.
+      setToast(getPasswordResultToast({ t, isCreate: true, response }) || {
         key: "success",
         label: t("ORGANIZATION_USER_CREATION_SUCCESS"),
       })
@@ -72,7 +76,8 @@ const OrganizationUserAdminActions = ({ t, organizationId, organizationType, org
       setBlockUI(false);
       setFormToast({
         key: "error",
-        label: CommonUtils.getApiErrorMessage(e) || t("ORGANIZATION_USER_CREATION_FAILED"),
+        // known error codes get their own message; anything else as before.
+        label: getOrgUserErrorMessage(t, e) || CommonUtils.getApiErrorMessage(e) || t("ORGANIZATION_USER_CREATION_FAILED"),
       });
     }
   }
@@ -98,8 +103,9 @@ const OrganizationUserAdminActions = ({ t, organizationId, organizationType, org
           <Loader />
         </div>
       )}
-      <div style={{ display: "flex", justifyContent: "space-between", margin: "0px 20px" }}>
-        <h1 style={{ fontSize: "24px", fontWeight: "bold" }}>{t("ORG_USER_LIST")}</h1>
+      {/* The card around it supplies the padding, as the details card does for its Edit button. */}
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "16px", marginBottom: "16px" }}>
+        <h1 style={{ fontSize: "24px", fontWeight: "bold", margin: 0 }}>{t("ORG_USER_LIST")}</h1>
         <button
           id={"orgAddUserBtn"}
           style={{

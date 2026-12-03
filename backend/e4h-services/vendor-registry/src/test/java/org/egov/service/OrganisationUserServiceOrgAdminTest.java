@@ -49,6 +49,7 @@ class OrganisationUserServiceOrgAdminTest {
     @Mock private HRMSUtils hrmsUtils;
     @Mock private OrgAdminScopeResolver orgAdminScopeResolver;
     @Mock private CredentialsNotificationService credentialsNotificationService;
+    @Mock private org.egov.util.RoleDisplayNameResolver roleDisplayNameResolver;
     @Mock private OrganisationRepository organisationRepository;
 
     private OrganisationUserService service;
@@ -57,7 +58,7 @@ class OrganisationUserServiceOrgAdminTest {
     void setUp() {
         service = new OrganisationUserService(validator, userRepository, enrichmentService, producer, configuration,
                 notificationService, hrmsUtils, new ObjectMapper(), orgAdminScopeResolver,
-                credentialsNotificationService, organisationRepository);
+                credentialsNotificationService, organisationRepository, roleDisplayNameResolver);
         when(orgAdminScopeResolver.resolve(any())).thenReturn(new OrgAdminScopeResolver.OrgScope(OWN_ORG));
         when(userRepository.getOrgUserLink(ROW)).thenReturn(Optional.of(new OrgUserLink(OWN_ORG, TARGET)));
     }
