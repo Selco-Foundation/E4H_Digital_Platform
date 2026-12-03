@@ -30,9 +30,6 @@ const OrganizationForm = ({ t, onSubmit, orgType, createdOrganization, formToast
     "Organisation",
     [
       {
-        name: "OrgType",
-      },
-      {
         name: "OrgSubType",
       },
       {
@@ -45,15 +42,12 @@ const OrganizationForm = ({ t, onSubmit, orgType, createdOrganization, formToast
     }
   );
 
-  const organizationTypes = mdmsResponse?.Organisation?.OrgType || [];
   const organizationSubTypes = (mdmsResponse?.Organisation?.OrgSubType || []).filter((orgSubType) => orgSubType.orgType === orgType);
   const organizationStatuses = mdmsResponse?.Organisation?.OrgStatus || [];
 
   useEffect(() => {
     if (createdOrganization?.id) {
       setDefaultValues({
-        orgType: organizationTypes.find((organizationType) => organizationType.code === orgType),
-        orgSubType: organizationSubTypes.find((organizationSubType) => organizationSubType.code === createdOrganization.orgSubType),
         orgName: createdOrganization.name,
         orgCode: createdOrganization.code,
         orgStatus: organizationStatuses.find((organizationStatus) => organizationStatus.code === createdOrganization.orgStatus),
@@ -64,7 +58,6 @@ const OrganizationForm = ({ t, onSubmit, orgType, createdOrganization, formToast
       })
     } else {
       setDefaultValues({
-        orgType: organizationTypes.find((organizationType) => organizationType.code === orgType),
         ...(orgType === "VENDOR"
           ? { orgSubType: organizationSubTypes.find((organizationSubType) => organizationSubType.code === "INSTALLATION_VENDOR") }
           : {}),
@@ -89,31 +82,15 @@ const OrganizationForm = ({ t, onSubmit, orgType, createdOrganization, formToast
               error: t("CORE_COMMON_REQUIRED"),
             },
           },
-          {
-            inline: true,
-            label: "ORG_TYPE",
-            isMandatory: true,
-            disable: true,
-            key: "orgType",
-            type: "dropdown",
-            populators: {
-              name: "orgType",
-              hideInForm: !createdOrganization?.id,
-              options: organizationTypes,
-              optionsKey: "name",
-              error: t("CORE_COMMON_REQUIRED"),
-            },
-          },
+          // Never shown. Create sends the vendor default from here; edit keeps the organisation's own type and sub type.
           {
             inline: true,
             label: "ORG_SUB_TYPE",
-            isMandatory: !!organizationSubTypes?.length,
-            disable: !organizationSubTypes?.length || createdOrganization?.id,
             key: "orgSubType",
             type: "dropdown",
             populators: {
               name: "orgSubType",
-              hideInForm: !createdOrganization?.id,
+              hideInForm: true,
               options: organizationSubTypes,
               optionsKey: "name",
               error: t("CORE_COMMON_REQUIRED"),
