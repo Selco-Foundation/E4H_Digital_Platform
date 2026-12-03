@@ -577,7 +577,9 @@ class _OverallAssetSummaryPageState extends State<OverallAssetSummaryPage> {
                                   future: AssetSubmissionEligibilityRepository(
                                     context.read<ActivityFacilityBloc>().isar,
                                   ).hasReadyAssets(_currentProjectId ?? '',
-                                      allowZeroAssets: _isRectification),
+                                      allowZeroAssets: _isRectification,
+                                      assetsOptional: resolvedUserType ==
+                                          USER_TYPES.FIELD_STAFF.name),
                                   builder: (context, readiness) {
                                     final isDisabled = readiness.data != true;
                                     return reportState.maybeWhen(

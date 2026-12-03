@@ -670,7 +670,11 @@ class InstallationReportCard extends StatelessWidget {
                 future: AssetSubmissionEligibilityRepository(
                   context.read<ActivityFacilityBloc>().isar,
                 ).hasReadyAssets(projectId ?? '',
-                    allowZeroAssets: isRectification),
+                    allowZeroAssets: isRectification,
+                    assetsOptional: context.read<UserTypeBloc>().state.maybeWhen(
+                          staff: () => true,
+                          orElse: () => false,
+                        )),
                 builder: (context, readiness) => DigitButton(
                   mainAxisSize: MainAxisSize.max,
                   label: context

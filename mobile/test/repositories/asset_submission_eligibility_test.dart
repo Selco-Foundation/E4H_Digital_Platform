@@ -132,4 +132,14 @@ void main() {
     expect(
         await repo.hasReadyAssets('facility', allowZeroAssets: true), isTrue);
   });
+  test('field staff may submit with no or partial assets', () async {
+    final store = AssetStore();
+    final repo = AssetSubmissionEligibilityRepository(store);
+    expect(await repo.hasReadyAssets('facility', assetsOptional: true), isTrue);
+    store.counts.addAll([count('battery'), count('panel')]);
+    store.assets.add(asset('battery'));
+    expect(await repo.hasReadyAssets('facility', assetsOptional: true), isTrue);
+    expect(await repo.hasReadyAssets('facility'), isFalse);
+    expect(await repo.hasReadyAssets('', assetsOptional: true), isFalse);
+  });
 }

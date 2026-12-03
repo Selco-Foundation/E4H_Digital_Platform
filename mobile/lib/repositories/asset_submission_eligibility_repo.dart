@@ -12,9 +12,11 @@ class AssetSubmissionEligibilityRepository {
   /// Regular sites require a positive count and a saved asset for every type.
   /// [allowZeroAssets] preserves rectification eligibility: no declared assets
   /// or at least one type with a positive count and a saved asset.
+  /// [assetsOptional] (field staff) skips the asset requirement entirely.
   Future<bool> hasReadyAssets(String activityFacilityId,
-      {bool allowZeroAssets = false}) async {
+      {bool allowZeroAssets = false, bool assetsOptional = false}) async {
     if (activityFacilityId.isEmpty) return false;
+    if (assetsOptional) return true;
     final counts = await isar.cacheAssetCounts
         .where()
         .activityFacilityIdEqualTo(activityFacilityId)

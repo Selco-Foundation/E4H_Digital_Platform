@@ -1081,7 +1081,8 @@ Future<void> _performSubmissionForActivityFacility({
         workflowRow?.activityFacility.additionalDetails?.isRectification ==
             true;
     if (!await eligibility.hasReadyAssets(activityFacilityId,
-        allowZeroAssets: isRectification)) {
+        allowZeroAssets: isRectification,
+        assetsOptional: userType == USER_TYPES.FIELD_STAFF.name)) {
       throw Exception(ErrorKeys.completedAssetRequired);
     }
     final assetsByType =
