@@ -2,9 +2,7 @@ import 'dart:async';
 
 import 'package:digit_ui_components/digit_components.dart';
 import 'package:digit_ui_components/theme/digit_extended_theme.dart';
-import 'package:digit_ui_components/widgets/atoms/pop_up_card.dart';
 import 'package:digit_ui_components/widgets/molecules/digit_card.dart';
-import 'package:digit_ui_components/widgets/molecules/show_pop_up.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -90,27 +88,6 @@ class _InboxAssetSummaryPageState extends State<InboxAssetSummaryPage> {
       _loadProjectSystem();
       _loadInitialCompletion();
     });
-  }
-
-  Future<void> _sendBackReport(BuildContext popupCtx) async {
-    Navigator.of(popupCtx).pop();
-
-    final activityFacilityId = _currentProjectId;
-    if (activityFacilityId == null) {
-      context.showSnackBar(
-        SnackBar(
-            content: Text(
-                context.translate(i18.inboxAssetSummary.noProjectSelected))),
-      );
-      return;
-    }
-
-    context.read<SendBackBloc>().add(
-          SendBackEvent.submit(
-            activityFacilityId: activityFacilityId,
-            userType: userType,
-          ),
-        );
   }
 
   Future<void> _loadInitialCompletion() async {
@@ -273,14 +250,6 @@ class _InboxAssetSummaryPageState extends State<InboxAssetSummaryPage> {
                         listener: (context, projectBomState) {},
                         child: BlocBuilder<InboxTypeBloc, InboxTypeState>(
                           builder: (context, inboxState) {
-                            final sendBackProgress =
-                                context.watch<SendBackBloc>().state.maybeWhen(
-                                      inProgress: (progress) => progress,
-                                      failure: (progress) => progress,
-                                      orElse: () => null,
-                                    );
-                            final sendingBack =
-                                sendBackProgress?.isActive ?? false;
                             return ScrollableContent(
                               enableFixedDigitButton: true,
                               backgroundColor:
@@ -307,86 +276,6 @@ class _InboxAssetSummaryPageState extends State<InboxAssetSummaryPage> {
                                         context.router
                                             .push(const AssetCountRoute());
                                       },
-                                    ),
-                                    DigitButton(
-                                      mainAxisSize: MainAxisSize.max,
-                                      label: sendingBack
-                                          ? context.translate(
-                                              i18.inboxAssetSummary.sendingBack)
-                                          : context.translate(
-                                              i18.inboxAssetSummary.sendBack),
-                                      type: DigitButtonType.secondary,
-                                      size: DigitButtonSize.large,
-                                      onPressed: sendingBack
-                                          ? () {}
-                                          : () => showCustomPopup(
-                                                context: context,
-                                                builder: (ctx) => Popup(
-                                                  onCrossTap: () =>
-                                                      Navigator.of(ctx).pop(),
-                                                  title: context.translate(i18
-                                                      .inboxAssetSummary
-                                                      .sendBackReportConfirmationTitle),
-                                                  description: context.translate(i18
-                                                      .inboxAssetSummary
-                                                      .sendBackReportConfirmationDescription),
-                                                  type: PopUpType.simple,
-                                                  actionAlignment:
-                                                      MainAxisAlignment.center,
-                                                  actions: [],
-                                                  additionalWidgets: [
-                                                    Row(
-                                                      children: [
-                                                        Expanded(
-                                                          flex: 1,
-                                                          child: DigitButton(
-                                                            label: context
-                                                                .translate(i18
-                                                                    .inboxAssetSummary
-                                                                    .close),
-                                                            onPressed: () {
-                                                              Navigator.of(ctx)
-                                                                  .pop();
-                                                            },
-                                                            type:
-                                                                DigitButtonType
-                                                                    .secondary,
-                                                            size:
-                                                                DigitButtonSize
-                                                                    .large,
-                                                            mainAxisSize:
-                                                                MainAxisSize
-                                                                    .min,
-                                                          ),
-                                                        ),
-                                                        const SizedBox(
-                                                            width: spacer5),
-                                                        Expanded(
-                                                          flex: 1,
-                                                          child: DigitButton(
-                                                            label: context
-                                                                .translate(i18
-                                                                    .inboxAssetSummary
-                                                                    .sendBack),
-                                                            onPressed: () =>
-                                                                _sendBackReport(
-                                                                    ctx),
-                                                            type:
-                                                                DigitButtonType
-                                                                    .primary,
-                                                            size:
-                                                                DigitButtonSize
-                                                                    .large,
-                                                            mainAxisSize:
-                                                                MainAxisSize
-                                                                    .min,
-                                                          ),
-                                                        ),
-                                                      ],
-                                                    ),
-                                                  ],
-                                                ),
-                                              ),
                                     ),
                                   ],
                                 ),
