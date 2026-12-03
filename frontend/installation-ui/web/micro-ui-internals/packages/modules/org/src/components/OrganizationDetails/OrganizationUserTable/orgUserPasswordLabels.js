@@ -41,6 +41,8 @@ const ORG_USER_PASSWORD_LABELS = {
   ORG_USER_ERR_PWD_DERIVATION: "A password could not be made from the mobile number. Enter a password for the user.",
   ORG_USER_ERR_USER_OUT_OF_SCOPE:
     "A user with this mobile number already exists and does not work in any jurisdiction you administer.",
+  // Also the hint on the disabled Add User button.
+  ORG_USER_ERR_ORG_NOT_ACTIVE: "Users can't be added while the organisation is inactive or suspended.",
 };
 
 /** The uploaded translation when it exists, otherwise the English fallback - never a raw key. */

@@ -40,6 +40,7 @@ const ORG_USER_ERROR_LABELS = {
   USER_RECORD_MASKED: "ORG_USER_ERR_RECORD_MASKED",
   PWD_DERIVATION_FAILED: "ORG_USER_ERR_PWD_DERIVATION",
   USER_OUT_OF_SCOPE: "ORG_USER_ERR_USER_OUT_OF_SCOPE",
+  ORG_NOT_ACTIVE: "ORG_USER_ERR_ORG_NOT_ACTIVE",
 };
 // -------------------------------------------------------------------------------------------------
 
