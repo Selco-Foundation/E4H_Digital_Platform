@@ -112,3 +112,7 @@ Services depend on other DIGIT services and on Postgres and Kafka; some also nee
 
 - Never read `target/`, `*.jar`, or `.docx`/`.xlsx`/`.png` files in `docs/`. Don't scan across services; go straight to the service directory and grep.
 - Before using a Java/Spring API, check that service's `pom.xml` (legacy services are Java 8 / `javax.*`).
+
+## Starting a ticket
+
+Before changing code for a backend ticket, run the `duplicate-check` skill, then `backend-ticket`. After the code change, run `unit-test`.
