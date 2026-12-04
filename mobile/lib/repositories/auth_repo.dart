@@ -98,6 +98,7 @@ class AuthRepository {
 
   Future<void> logout() async {
     AuthTokenInterceptor.invalidateSession();
+    final generation = AuthTokenInterceptor.sessionGeneration;
     final secureStore = SecureStore();
     try {
       final accessToken = await secureStore.getAccessToken();
@@ -120,9 +121,13 @@ class AuthRepository {
             : error.runtimeType.toString(),
       );
     } finally {
+    // A new login (which bumps the generation) may have completed while the
+    // logout request was in flight; don't wipe its credentials.
+    if (generation == AuthTokenInterceptor.sessionGeneration) {
       await secureStore.deleteAccessToken();
       await secureStore.deleteAccessInfo();
       await secureStore.deleteSelectedIndividual();
+    }
     }
   }
 

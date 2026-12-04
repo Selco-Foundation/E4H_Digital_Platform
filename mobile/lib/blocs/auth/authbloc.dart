@@ -131,8 +131,10 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
 
   FutureOr<void> _onLogout(
       _AuthLogoutEvent event, Emitter<AuthState> emit) async {
-    await authRepository.logout();
+    // Emit first: the server logout call can be slow on field networks, and
+    // LoginPage auto-navigates home while the state is still authenticated.
     emit(const AuthState.unauthenticated());
+    await authRepository.logout();
   }
 
   Future<void> _onLoad(AuthLoadEvent event, Emitter<AuthState> emit) async {
