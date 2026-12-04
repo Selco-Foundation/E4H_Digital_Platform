@@ -1,5 +1,3 @@
-import type { LivelihoodAsset, LivelihoodFacility } from "./facility-asset";
-
 export interface SelectOption {
   code: string;
   name: string;
@@ -23,13 +21,6 @@ export interface UploadedMediaEntry {
   fileStoreId: string;
   masterFileStoreId?: string;
   kind: "image" | "video" | "fir";
-}
-
-export interface CreateIncidentFormValues {
-  endUser: LivelihoodFacility | null;
-  asset: LivelihoodAsset | null;
-  complaintType: SelectOption | null;
-  comments: string;
 }
 
 export interface CreateIncidentResponse {

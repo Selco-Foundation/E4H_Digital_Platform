@@ -96,10 +96,3 @@ export interface InboxDataResult {
   statusArray: InboxStatusMapEntry[];
 }
 
-export interface ComplaintTypeOption {
-  key: string;
-  name: string;
-  menuPath?: string;
-  serviceCode?: string;
-}
-

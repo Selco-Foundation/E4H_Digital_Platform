@@ -1,0 +1,60 @@
+/**
+ * Raise a Ticket rules, ported from micro-ui so sem-ui raises E4H tickets the same way:
+ * - modules/im/src/pages/employee/CreateComplaint/index.js
+ * - libraries/src/services/elements/Complaint.js (create payload)
+ */
+
+/** Open ticket statuses the duplicate check looks for (micro-ui handleDuplicateCheck). */
+export const OPEN_TICKET_STATUSES = [
+  "PENDINGFORASSIGNMENT",
+  "PENDINGFORASSIGNMENT_RMS_DEVICE",
+  "PENDINGFORASSIGNMENT_THEFT",
+  "RMS_DEVICE_PENDING_TECH_POC",
+  "PENDINGRESOLUTION",
+  "OUT_OF_SCOPE",
+  "OUT_OF_WARRANTY_PENDING_TECH_POC",
+  "PENDING_REVISION",
+  "OUT_OF_WARRANTY_PENDING_TECH_POC_ROUND_2",
+  "PENDING_ASSIGNMENT_SPARE_PART_NEEDED",
+  "PENDING_ASSIGNMENT_OUT_OF_WARRANTY",
+  "OUT_OF_WARRANTY_ON_HOLD",
+  "PENDING_RESOLUTION_OUT_OF_SCOPE",
+  "PENDING_RESOLUTION_SPARE_PART_NEEDED",
+  "PENDING_RESOLUTION_OUT_OF_WARRANTY",
+] as const;
+
+/** A facility with this status can only raise a Reinstall ticket. */
+export const UNINSTALLED_FACILITY_STATUS = "UNINSTALLED";
+
+/**
+ * Components whose observation and "is it working" answer are fixed, keyed by the upper-cased
+ * component code.
+ */
+export const INSTALLATION_COMPONENTS: Record<string, { observation: string; systemFunctional: string }> = {
+  UNINSTALL: { observation: "UninstallSolarSystem", systemFunctional: "FUNCTIONAL" },
+  REINSTALL: { observation: "ReinstallSolarSystem", systemFunctional: "NON_FUNCTIONAL" },
+};
+
+export const REINSTALL_COMPONENT = "Reinstall";
+
+/** The component that needs an FIR / police letter before it can be submitted. */
+export const THEFT_COMPONENT = "THEFT";
+
+/** Workflow action by upper-cased component code; anything else is APPLY. */
+export const CREATE_WORKFLOW_ACTIONS: Record<string, string> = {
+  THEFT: "APPLY_THEFT",
+  "RMS DEVICE": "APPLY_RMS_DEVICE",
+};
+
+export const MAX_COMMENT_LENGTH = 256;
+
+const MB = 1024 * 1024;
+
+/** Upload limits per kind (micro-ui specificFileConstraint). */
+export const UPLOAD_LIMITS = {
+  image: { maxFiles: 5, maxBytes: 10 * MB, accept: ".png,.jpg,.jpeg,image/*", pattern: /(jpg|jpeg|png|image)$/i },
+  video: { maxFiles: 2, maxBytes: 50 * MB, accept: ".mp4,.avi,.mov,.wmv,video/*", pattern: /(mp4|mov|avi|wmv|video)$/i },
+  fir: { maxFiles: 5, maxBytes: 5 * MB, accept: ".pdf,.jpg,.jpeg,.png,image/*", pattern: /(pdf|jpg|jpeg|png|image)$/i },
+} as const;
+
+export type UploadKind = keyof typeof UPLOAD_LIMITS;
