@@ -1,6 +1,8 @@
 import React, {useEffect, useMemo, useRef, useState} from "react";
 import { FormComposerV2, Loader, Toast } from "@egovernments/digit-ui-react-components";
 import { PASSWORD_ROW_STYLE } from "../FormComposer/PasswordInput";
+import { CONFIRM_PASSWORD_FIELD, PASSWORD_FIELD, getPasswordPairError } from "../../utilities/orgUserPassword";
+import { getOrgUserPasswordLabel } from "../OrganizationDetails/OrganizationUserTable/orgUserPasswordLabels";
 
 const OrganizationForm = ({ t, onSubmit, orgType, createdOrganization, formToast, setFormToast, canChangeStatus = true }) => {
 
@@ -26,23 +28,21 @@ const OrganizationForm = ({ t, onSubmit, orgType, createdOrganization, formToast
     return () => window.removeEventListener("resize", handleResize);
   }, []);
 
-  // The PoC password pair's rules (egov-user's policy), shared by the fields and the submit check.
-  const validatePocPassword = (value) => {
-    if (!value) return true;
-    if (value.length < 7) return t("ORG_POC_PASSWORD_MIN_LENGTH");
-    if (value.length > 15) return t("ORG_POC_PASSWORD_MAX_LENGTH");
-    if (!/^(?=.*\d)(?=.*[^A-Za-z0-9\s])(?=\S+$).*$/.test(value)) return t("ORG_POC_PASSWORD_PATTERN");
-    return true;
+  // The PoC password pair follows the org user form's rules and wording (utilities/orgUserPassword.js).
+  // Each field reports only the error that belongs to it, so a message never shows under the wrong box.
+  const pocPasswordPairError = (field, password, confirmPassword) => {
+    const error = getPasswordPairError(password, confirmPassword);
+    return error && error.field === field ? getOrgUserPasswordLabel(t, error.key) : true;
   };
-  const validatePocConfirmPassword = (value, password = formAccessors.current?.getValues("orgPocPassword")) =>
-    (value || "") === (password || "") || t("CORE_COMMON_PROFILE_PASSWORD_MISMATCH");
+  const currentValue = (name) => formAccessors.current?.getValues(name);
+  const validatePocPassword = (value) => pocPasswordPairError(PASSWORD_FIELD, value, currentValue("orgPocConfirmPassword"));
+  const validatePocConfirmPassword = (value) => pocPasswordPairError(CONFIRM_PASSWORD_FIELD, currentValue("orgPocPassword"), value);
 
   const handleSubmit = (data) => {
     // The fields report errors as they are left; checked again so a bad pair is never sent.
-    const passwordError = [validatePocPassword(data.orgPocPassword), validatePocConfirmPassword(data.orgPocConfirmPassword, data.orgPocPassword)]
-      .find((result) => result !== true);
+    const passwordError = getPasswordPairError(data.orgPocPassword, data.orgPocConfirmPassword);
     if (passwordError) {
-      setFormToast({ key: "error", label: passwordError });
+      setFormToast({ key: "error", label: getOrgUserPasswordLabel(t, passwordError.key) });
       return;
     }
     onSubmit({ ...defaultValues, ...data });
@@ -188,7 +188,8 @@ const OrganizationForm = ({ t, onSubmit, orgType, createdOrganization, formToast
             component: "ORGPasswordInput",
             customProps: {
               name: "orgPocPassword",
-              hint: createdOrganization?.id ? t("ORG_POC_PASSWORD_HINT_EDIT") : t("ORG_POC_PASSWORD_HINT_CREATE"),
+              // The user form's hints: a blank PoC password is derived and emailed exactly as a user's is.
+              hint: `${getOrgUserPasswordLabel(t, createdOrganization?.id ? "ORG_USER_PWD_HINT_EDIT" : "ORG_USER_PWD_HINT_CREATE")} ${getOrgUserPasswordLabel(t, "ORG_USER_PWD_RULES")}`,
               validate: validatePocPassword,
             },
             isMandatory: false,
@@ -203,7 +204,7 @@ const OrganizationForm = ({ t, onSubmit, orgType, createdOrganization, formToast
             key: "orgPocConfirmPassword",
             type: "component",
             component: "ORGPasswordInput",
-            customProps: { name: "orgPocConfirmPassword", validate: (value) => validatePocConfirmPassword(value) },
+            customProps: { name: "orgPocConfirmPassword", validate: validatePocConfirmPassword },
             isMandatory: false,
             populators: {
               name: "orgPocConfirmPassword",
