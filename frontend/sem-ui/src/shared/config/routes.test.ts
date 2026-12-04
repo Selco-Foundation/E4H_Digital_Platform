@@ -4,7 +4,6 @@ import {
   employeeForgotPasswordPath,
   employeeHomePath,
   employeeLoginPath,
-  employeeProfileChangePasswordPath,
   employeeProfilePath,
 } from "./routes";
 
@@ -19,7 +18,6 @@ describe("employee route paths", () => {
     expect(employeeForgotPasswordPath()).toBe("/sem-ui/employee/user/forgot-password");
     expect(employeeChangePasswordPath()).toBe("/sem-ui/employee/user/change-password");
     expect(employeeProfilePath()).toBe("/sem-ui/employee/profile");
-    expect(employeeProfileChangePasswordPath()).toBe("/sem-ui/employee/profile/change-password");
   });
 
   it("pick up a configured CONTEXT_PATH", () => {

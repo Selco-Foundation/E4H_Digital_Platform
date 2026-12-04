@@ -114,7 +114,7 @@ export function ChangePasswordSection() {
       </h2>
 
       <Form {...form}>
-        <form onSubmit={form.handleSubmit(onSubmit)} >
+        <form onSubmit={form.handleSubmit(onSubmit)} className="flex flex-col gap-6">
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <PasswordFormField
               control={form.control}
@@ -138,7 +138,7 @@ export function ChangePasswordSection() {
             />
           </div>
 
-          <div className="mt-auto flex justify-end gap-4">
+          <div className="flex justify-end gap-4">
             <Button
               type="button"
               size="sm"

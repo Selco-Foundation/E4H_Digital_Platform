@@ -7,7 +7,6 @@ import { ChangePasswordPage } from "./pages/employee/ChangePasswordPage";
 import { ForgotPasswordPage } from "./pages/employee/ForgotPasswordPage";
 import { HomePage } from "./pages/employee/HomePage";
 import { LoginPage } from "./pages/employee/LoginPage";
-import { ProfileChangePasswordPage } from "./pages/employee/ProfileChangePasswordPage";
 import { ProfilePage } from "./pages/employee/ProfilePage";
 
 // AppShell's own conditional logic (sidebar, nav, logout) is covered in
@@ -29,7 +28,6 @@ const [
   employeeLayoutRouteFromArray,
   employeeHomeRoute,
   employeeProfileRoute,
-  employeeProfileChangePasswordRoute,
 ] = routes;
 
 const basePath = "sem-ui";
@@ -38,9 +36,8 @@ const employeeLoginPath = `/${basePath}${CORE_ROUTES.employeeLogin}`;
 const employeeForgotPasswordPath = `/${basePath}${CORE_ROUTES.employeeForgotPassword}`;
 const employeeChangePasswordPath = `/${basePath}${CORE_ROUTES.employeeChangePassword}`;
 const employeeProfilePath = `/${basePath}${CORE_ROUTES.employeeProfile}`;
-const employeeProfileChangePasswordPath = `/${basePath}${CORE_ROUTES.employeeProfileChangePassword}`;
 
-// The routes array's inferred element type is a union across all nine route
+// The routes array's inferred element type is a union across all eight route
 // variants, so TS won't narrow `.options.path` per-element without a cast.
 function pathOf(route: (typeof routes)[number]): string | undefined {
   return (route.options as { path?: string }).path;
@@ -74,7 +71,6 @@ describe("createCoreRoutes", () => {
     expect(pathOf(employeeChangePasswordRoute)).toBe(employeeChangePasswordPath);
     expect(pathOf(employeeHomeRoute)).toBe(employeeHomePath);
     expect(pathOf(employeeProfileRoute)).toBe(employeeProfilePath);
-    expect(pathOf(employeeProfileChangePasswordRoute)).toBe(employeeProfileChangePasswordPath);
   });
 
   it("returns an empty navItems list and exposes employeeLayoutRoute — core owns the shell, not a nav surface, by design", () => {
@@ -255,12 +251,6 @@ describe("createCoreRoutes", () => {
   describe("employeeProfileRoute", () => {
     it("assigns ProfilePage as its component", () => {
       expect(employeeProfileRoute.options.component).toBe(ProfilePage);
-    });
-  });
-
-  describe("employeeProfileChangePasswordRoute", () => {
-    it("assigns ProfileChangePasswordPage as its component", () => {
-      expect(employeeProfileChangePasswordRoute.options.component).toBe(ProfileChangePasswordPage);
     });
   });
 });
