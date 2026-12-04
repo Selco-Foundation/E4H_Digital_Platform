@@ -1,5 +1,6 @@
 import React, {useEffect, useMemo, useRef, useState} from "react";
 import { FormComposerV2, Loader, Toast } from "@egovernments/digit-ui-react-components";
+import { PASSWORD_ROW_STYLE } from "../FormComposer/PasswordInput";
 
 const OrganizationForm = ({ t, onSubmit, orgType, createdOrganization, formToast, setFormToast, canChangeStatus = true }) => {
 
@@ -185,12 +186,15 @@ const OrganizationForm = ({ t, onSubmit, orgType, createdOrganization, formToast
             key: "orgPocPassword",
             type: "component",
             component: "ORGPasswordInput",
-            customProps: { name: "orgPocPassword", validate: validatePocPassword },
+            customProps: {
+              name: "orgPocPassword",
+              hint: createdOrganization?.id ? t("ORG_POC_PASSWORD_HINT_EDIT") : t("ORG_POC_PASSWORD_HINT_CREATE"),
+              validate: validatePocPassword,
+            },
             isMandatory: false,
-            description: createdOrganization?.id ? t("ORG_POC_PASSWORD_HINT_EDIT") : t("ORG_POC_PASSWORD_HINT_CREATE"),
             populators: {
               name: "orgPocPassword",
-              customStyle: { alignItems: "flex-start" },
+              customStyle: PASSWORD_ROW_STYLE,
             },
           },
           {
@@ -203,6 +207,7 @@ const OrganizationForm = ({ t, onSubmit, orgType, createdOrganization, formToast
             isMandatory: false,
             populators: {
               name: "orgPocConfirmPassword",
+              customStyle: PASSWORD_ROW_STYLE,
             },
           },
         ],

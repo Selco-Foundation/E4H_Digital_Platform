@@ -8,38 +8,46 @@ import { TextInput } from "@egovernments/digit-ui-components";
  * the login screen's comes from digit-ui-components' TextInput, used here as a custom field.
  * Never pre-filled: it starts empty and only reports what is typed.
  *
+ * It draws its own hint and error (box, hint, error, in that order) so the organisation form and the
+ * user form look the same. Don't also give the field a `description`, or the hint shows twice. The
+ * error is kept here rather than in the form's errors, which the composer would draw a second time.
+ * Pair the field with PASSWORD_ROW_STYLE so its label sits level with the box.
+ *
  * customProps:
  *   name     - the form field it fills
+ *   hint     - text under the box (optional)
  *   validate - (value) => true | message. Run when the box is left, then on every change while a
  *              message shows. The forms check the pair again on submit, so a bad value is never sent.
  */
-const PasswordInput = ({ setValue, setError, clearErrors, props }) => {
-  const { name, validate } = props;
+
+/** `populators.customStyle` for a password row: the label at the top, level with the box. */
+export const PASSWORD_ROW_STYLE = { alignItems: "flex-start" };
+
+const hintStyle = { margin: "4px 0 0", fontSize: "14px", lineHeight: "20px", color: "#505A5F" };
+const errorStyle = { margin: "4px 0 0", fontSize: "14px", lineHeight: "20px", color: "#D4351C" };
+
+const PasswordInput = ({ setValue, props }) => {
+  const { name, hint, validate } = props;
   const [value, setLocalValue] = useState("");
-  const [showsError, setShowsError] = useState(false);
+  const [error, setError] = useState(null);
 
   const check = (next) => {
     const result = typeof validate === "function" ? validate(next) : true;
-    if (result === true) {
-      clearErrors(name);
-      setShowsError(false);
-    } else {
-      setError(name, { type: "manual", message: result });
-      setShowsError(true);
-    }
+    setError(result === true ? null : result);
   };
 
   const onChange = (event) => {
     const next = event.target.value;
     setLocalValue(next);
     setValue(name, next);
-    if (showsError) check(next);
+    if (error) check(next);
   };
 
-  // The 24px below matches the composer's own inputs: the field's hint text is pulled up by that much.
   return (
-    <div style={{ marginBottom: "24px" }}>
+    <div style={{ width: "100%", marginBottom: "24px" }}>
       <TextInput type="password" name={name} value={value} onChange={onChange} onBlur={() => check(value)} />
+      {hint ? <p style={hintStyle}>{hint}</p> : null}
+      {error ? <p style={errorStyle}>{error}</p> : null}
     </div>
   );
 };
