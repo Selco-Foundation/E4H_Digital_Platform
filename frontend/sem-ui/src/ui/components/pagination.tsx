@@ -1,6 +1,6 @@
 import { translateOr, useTranslate } from "@/shared";
 import { cn } from "@/ui/lib/utils";
-import { ArrowLeft, ArrowRight, ChevronDown } from "lucide-react";
+import { ArrowLeftIcon, ArrowRightIcon, ChevronDownIcon } from "./icons";
 
 const PAGE_SIZE_OPTIONS = [10, 20, 50];
 
@@ -73,7 +73,7 @@ export function Pagination({
               </option>
             ))}
           </select>
-          <ChevronDown className="pointer-events-none absolute top-1/2 right-2 size-3.5 -translate-y-1/2 text-muted-foreground" />
+          <ChevronDownIcon className="pointer-events-none absolute top-1/2 right-2 size-3.5 -translate-y-1/2 text-muted-foreground" />
         </div>
       </div>
       {showPageNavigation ? (
@@ -84,7 +84,7 @@ export function Pagination({
             onClick={onPrevPage}
             className="inline-flex h-8 shrink-0 cursor-pointer items-center gap-2 rounded-lg px-3 py-1 text-base font-medium text-ink-950 transition-colors disabled:pointer-events-none disabled:opacity-40"
           >
-            <ArrowLeft className="size-6" strokeWidth={1.5} />
+            <ArrowLeftIcon className="size-6" strokeWidth={1.5} />
             {translateOr(t, "CS_COMMON_PREVIOUS", "Previous")}
           </button>
 
@@ -118,7 +118,7 @@ export function Pagination({
             className="inline-flex h-8 shrink-0 cursor-pointer items-center gap-2 rounded-lg px-3 py-1 text-base font-medium text-ink-950 transition-colors disabled:pointer-events-none disabled:opacity-40"
           >
             {translateOr(t, "CS_COMMON_NEXT", "Next")}
-            <ArrowRight className="size-6" strokeWidth={1.5} />
+            <ArrowRightIcon className="size-6" strokeWidth={1.5} />
           </button>
         </div>
       ) : null}

@@ -222,7 +222,7 @@
   --info: #eef6fe;
   --info-foreground: #047bbd;
   --warning: color-mix(in srgb, #f79009 12%, white);
-  --warning-foreground: #b54708;
+  --warning-foreground: #f79009; /* Warning_100 — spec color wins over its contrast rule */
   --success: color-mix(in srgb, #079455 12%, white);
   --success-foreground: #079455;
   --chip-success: color-mix(in srgb, #079455 10%, white);

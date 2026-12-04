@@ -4,7 +4,7 @@ import { cn } from "@/ui/lib/utils";
 import { Input } from "@/ui/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/ui/components/ui/popover";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/ui/components/ui/tooltip";
-import { ChevronDown, Info, Search } from "lucide-react";
+import { ChevronDownIcon, InfoIcon, SearchIcon } from "./icons";
 
 export interface SearchableSelectOption {
   code: string;
@@ -126,7 +126,7 @@ export function SearchableSelect<TOption extends SearchableSelectOption>({
             )}
           >
             <span className="truncate">{selectedOption ? selectedOption.name : resolvedPlaceholder}</span>
-            <ChevronDown className="size-4 shrink-0 text-muted-foreground" />
+            <ChevronDownIcon className="size-4 shrink-0 text-muted-foreground" />
           </button>
         </PopoverTrigger>
         <PopoverContent
@@ -135,7 +135,7 @@ export function SearchableSelect<TOption extends SearchableSelectOption>({
           onOpenAutoFocus={(event) => event.preventDefault()}
         >
           <div className="relative mb-2">
-            <Search className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground" />
+            <SearchIcon className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground" />
             <Input
               autoFocus
               value={query}
@@ -175,7 +175,7 @@ export function SearchableSelect<TOption extends SearchableSelectOption>({
         <Tooltip>
           <TooltipTrigger asChild>
             <button type="button" id={errorId} aria-label={error} className="absolute top-1/2 left-full ml-1.5 -translate-y-1/2 text-destructive">
-              <Info className="size-4" />
+              <InfoIcon className="size-4" />
             </button>
           </TooltipTrigger>
           <TooltipContent>{error}</TooltipContent>
@@ -183,7 +183,7 @@ export function SearchableSelect<TOption extends SearchableSelectOption>({
       ) : null}
       {error && !errorAsTooltip ? (
         <p id={errorId} className="flex items-center gap-1 text-xs text-destructive">
-          <Info className="size-3.5 shrink-0" />
+          <InfoIcon className="size-3.5 shrink-0" />
           <span className="min-w-0 wrap-anywhere">{error}</span>
         </p>
       ) : null}

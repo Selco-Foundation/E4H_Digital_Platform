@@ -1,6 +1,14 @@
 import { translateOr, useTranslate } from "@/shared";
-import { FormControl, FormField, FormItem, FormLabel, FormMessage, Input } from "@/ui";
-import { Eye, EyeOff } from "lucide-react";
+import {
+  FormControl,
+  FormField,
+  FormItem,
+  FormLabel,
+  FormMessage,
+  Input,
+  EyeIcon,
+  EyeOffIcon,
+} from "@/ui";
 import { useState, type ReactNode } from "react";
 import type { Control, FieldPath, FieldValues } from "react-hook-form";
 
@@ -59,7 +67,7 @@ export function PasswordFormField<TFieldValues extends FieldValues>({
                 }
                 className="absolute inset-y-0 right-3 flex cursor-pointer items-center text-ink-400 disabled:cursor-not-allowed disabled:opacity-50"
               >
-                {showPassword ? <EyeOff className="size-5" /> : <Eye className="size-5" />}
+                {showPassword ? <EyeOffIcon className="size-5" /> : <EyeIcon className="size-5" />}
               </button>
             </div>
           </FormControl>

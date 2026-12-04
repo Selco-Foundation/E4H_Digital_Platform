@@ -44,9 +44,11 @@ import {
   SidebarSeparator,
   cn,
   toast,
+  HomeIcon,
+  LogOutIcon,
+  MenuIcon,
 } from "@/ui";
 import { Link, Outlet, useNavigate, useRouterState } from "@tanstack/react-router";
-import { Home, LogOut, Menu } from "lucide-react";
 import { useState } from "react";
 
 function isNavItemActive(item: NavItem, pathname: string, homePath: string): boolean {
@@ -82,7 +84,7 @@ export function AppShell() {
       label: "Overview",
       labelKey: "CORE_COMMON_OVERVIEW",
       to: homePath,
-      icon: Home,
+      icon: HomeIcon,
     },
     ...navItems,
   ];
@@ -157,7 +159,7 @@ export function AppShell() {
             className="w-full justify-center gap-2 text-foreground md:justify-start"
             onClick={() => setConfirmOpen(true)}
           >
-            <LogOut />
+            <LogOutIcon />
             <span className="hidden md:inline">
               {translateOr(t, "CORE_COMMON_LOGOUT_DIALOGUE_HEADER", "Sign out")}
             </span>
@@ -176,13 +178,13 @@ export function AppShell() {
                   aria-label={translateOr(t, "CORE_NAV_OPEN_MENU", "Open menu")}
                   className="text-current hover:bg-white/10 hover:text-current"
                 >
-                  <Menu className="size-5" />
+                  <MenuIcon className="size-5" />
                 </Button>
               </SheetTrigger>
               <SheetContent
                 side="left"
                 showCloseButton={false}
-                className="w-[280px] border-none bg-[#134738] p-0 text-white"
+                className="w-[280px] border-none bg-sidebar p-0 text-white"
               >
                 <SheetTitle className="sr-only">
                   {translateOr(t, "CORE_APP_TITLE", "Setu")}
@@ -216,7 +218,7 @@ export function AppShell() {
                             className={cn(
                               "flex items-center gap-2 rounded-lg px-3 py-2 text-sm",
                               isActive
-                                ? "bg-white font-semibold text-[#134738]"
+                                ? "bg-white font-semibold text-sidebar-accent-foreground"
                                 : "font-medium text-white",
                             )}
                           >
@@ -253,7 +255,7 @@ export function AppShell() {
                         setConfirmOpen(true);
                       }}
                     >
-                      <LogOut className="size-4" />
+                      <LogOutIcon className="size-4" />
                       <span>
                         {translateOr(t, "CORE_COMMON_LOGOUT_DIALOGUE_HEADER", "Sign out")}
                       </span>

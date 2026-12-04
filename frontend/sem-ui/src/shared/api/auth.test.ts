@@ -46,6 +46,24 @@ describe("loginUser", () => {
   });
 });
 
+describe("loginUser with loginMethod", () => {
+  beforeEach(() => {
+    vi.mocked(apiClient.post).mockReset();
+    vi.mocked(getConfigString).mockReset();
+  });
+
+  it("appends loginMethod as a form field when given", async () => {
+    vi.mocked(getConfigString).mockReturnValue("token");
+    vi.mocked(apiClient.post).mockResolvedValue({ data: { access_token: "tok-2" } });
+
+    await loginUser({ username: "u1", password: "ticket", tenantId: "t1", loginMethod: "OTP" });
+
+    const body = vi.mocked(apiClient.post).mock.calls[0][1] as URLSearchParams;
+    expect(body.get("loginMethod")).toBe("OTP");
+    expect(body.get("password")).toBe("ticket");
+  });
+});
+
 describe("sendPasswordResetOtp", () => {
   beforeEach(() => {
     vi.mocked(apiClient.post).mockReset();

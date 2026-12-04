@@ -1,6 +1,5 @@
 import { translateOr, useTranslate, type LoginBannerImage } from "@/shared";
-import { cn } from "@/ui";
-import { ChevronLeft, ChevronRight, ImageIcon } from "lucide-react";
+import { cn, ChevronLeftIcon, ChevronRightIcon, ImageIcon } from "@/ui";
 import { useEffect, useState } from "react";
 
 interface LoginCarouselProps {
@@ -111,7 +110,7 @@ export function LoginCarousel({ slides }: LoginCarouselProps) {
             onClick={goToPrevious}
             className="flex size-9 cursor-pointer items-center justify-center text-ink-950 transition-colors hover:text-primary"
           >
-            <ChevronLeft className="size-6" strokeWidth={2} />
+            <ChevronLeftIcon className="size-6" strokeWidth={2} />
           </button>
 
           <div className="flex items-center gap-3">
@@ -139,7 +138,7 @@ export function LoginCarousel({ slides }: LoginCarouselProps) {
             onClick={goToNext}
             className="flex size-9 cursor-pointer items-center justify-center text-ink-950 transition-colors hover:text-primary"
           >
-            <ChevronRight className="size-6" strokeWidth={2} />
+            <ChevronRightIcon className="size-6" strokeWidth={2} />
           </button>
         </div>
       )}

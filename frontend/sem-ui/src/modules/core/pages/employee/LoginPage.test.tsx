@@ -35,6 +35,27 @@ vi.mock("@/shared", async (importOriginal) => {
   };
 });
 
+vi.mock("../../components/MobileOtpLogin", () => ({
+  MobileOtpLogin: ({
+    onAuthenticated,
+  }: {
+    onAuthenticated: (response: unknown) => Promise<void>;
+  }) => (
+    <button
+      type="button"
+      onClick={() =>
+        void onAuthenticated({
+          access_token: "otp-access-token",
+          refresh_token: "otp-refresh-token",
+          UserRequest: { uuid: "u2", userName: "otp-user", tenantId: "tenant-2", roles: [] },
+        })
+      }
+    >
+      mock otp login
+    </button>
+  ),
+}));
+
 vi.mock("@/ui", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/ui")>();
   return {
@@ -59,6 +80,11 @@ import { LoginPage } from "./LoginPage";
 
 function renderPage() {
   return render(<LoginPage />);
+}
+
+// The "Username" tab labels its tab panel too, so query the textbox by role.
+function getUsernameInput() {
+  return screen.getByRole("textbox", { name: /^Username/ });
 }
 
 // PasswordFormField wraps its <input> in a "show/hide" <div> inside
@@ -87,6 +113,7 @@ beforeEach(() => {
   vi.mocked(filterRolesForEmployeeTenant).mockImplementation((user: unknown) => user as never);
   useAuthStore.setState(initialAuthState, true);
   useJurisdictionStore.setState(initialJurisdictionState, true);
+  window.globalConfigs = { getConfig: () => undefined };
 });
 
 afterEach(() => {
@@ -99,7 +126,7 @@ describe("LoginPage", () => {
     renderPage();
 
     expect(screen.getByRole("heading", { name: "Welcome" })).toBeInTheDocument();
-    expect(screen.getByLabelText(/^Username/)).toBeInTheDocument();
+    expect(getUsernameInput()).toBeInTheDocument();
     expect(getPasswordInput()).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Log in" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Forgot Password?" })).toBeInTheDocument();
@@ -123,12 +150,12 @@ describe("LoginPage", () => {
       renderPage();
 
       expect(screen.getByText("Reading QR code details...")).toBeInTheDocument();
-      expect(screen.getByLabelText(/^Username/)).toBeDisabled();
+      expect(getUsernameInput()).toBeDisabled();
 
       await vi.waitFor(() =>
         expect(screen.queryByText("Reading QR code details...")).not.toBeInTheDocument(),
       );
-      expect(screen.getByLabelText(/^Username/)).toHaveValue("qr-user");
+      expect(getUsernameInput()).toHaveValue("qr-user");
       expect(resolveQrLogin).toHaveBeenCalledWith({
         tenantId: "qr-tenant",
         facilityId: "qr-facility",
@@ -172,7 +199,7 @@ describe("LoginPage", () => {
       mockSuccessfulLogin();
       renderPage();
 
-      await user.type(screen.getByLabelText(/^Username/), "  jo  ");
+      await user.type(getUsernameInput(), "  jo  ");
       await user.type(getPasswordInput(), "  secret  ");
       await user.click(screen.getByRole("button", { name: "Log in" }));
 
@@ -195,7 +222,7 @@ describe("LoginPage", () => {
       mockSuccessfulLogin();
       renderPage();
 
-      await user.type(screen.getByLabelText(/^Username/), "jo");
+      await user.type(getUsernameInput(), "jo");
       await user.type(getPasswordInput(), "secret");
       await user.click(screen.getByRole("button", { name: "Log in" }));
 
@@ -210,7 +237,7 @@ describe("LoginPage", () => {
       mockSuccessfulLogin();
       renderPage();
 
-      await user.type(screen.getByLabelText(/^Username/), "jo");
+      await user.type(getUsernameInput(), "jo");
       await user.type(getPasswordInput(), "secret");
       await user.click(screen.getByRole("button", { name: "Log in" }));
 
@@ -229,7 +256,7 @@ describe("LoginPage", () => {
       });
       renderPage();
 
-      await user.type(screen.getByLabelText(/^Username/), "jo");
+      await user.type(getUsernameInput(), "jo");
       await user.type(getPasswordInput(), "wrong");
       await user.click(screen.getByRole("button", { name: "Log in" }));
 
@@ -245,7 +272,7 @@ describe("LoginPage", () => {
       vi.mocked(loginUser).mockRejectedValue(new Error("network down"));
       renderPage();
 
-      await user.type(screen.getByLabelText(/^Username/), "jo");
+      await user.type(getUsernameInput(), "jo");
       await user.type(getPasswordInput(), "wrong");
       await user.click(screen.getByRole("button", { name: "Log in" }));
 
@@ -266,7 +293,7 @@ describe("LoginPage", () => {
       );
       renderPage();
 
-      await user.type(screen.getByLabelText(/^Username/), "jo");
+      await user.type(getUsernameInput(), "jo");
       await user.type(getPasswordInput(), "secret");
       await user.click(screen.getByRole("button", { name: "Log in" }));
 
@@ -277,6 +304,47 @@ describe("LoginPage", () => {
         UserRequest: { uuid: "u1", tenantId: "tenant-1", roles: [] },
       });
       await vi.waitFor(() => expect(toast.success).toHaveBeenCalled());
+    });
+  });
+  describe("mobile number tab", () => {
+    it("shows Username and Mobile number tabs, with the username form active by default", () => {
+      renderPage();
+
+      expect(screen.getByRole("tab", { name: "Username" })).toHaveAttribute("aria-selected", "true");
+      expect(screen.getByRole("tab", { name: "Mobile number" })).toHaveAttribute(
+        "aria-selected",
+        "false",
+      );
+      expect(getUsernameInput()).toBeInTheDocument();
+    });
+
+    it("hides the tabs when EMPLOYEE_OTP_LOGIN_ENABLED is false", () => {
+      window.globalConfigs = {
+        getConfig: (key: string) => (key === "EMPLOYEE_OTP_LOGIN_ENABLED" ? false : undefined),
+      };
+      renderPage();
+
+      expect(screen.queryByRole("tab")).not.toBeInTheDocument();
+      expect(getUsernameInput()).toBeInTheDocument();
+    });
+
+    it("runs the shared post-login steps when OTP login authenticates", async () => {
+      const user = userEvent.setup();
+      vi.mocked(hydrateEmployeeJurisdictions).mockResolvedValue({
+        hrmsUser: { code: "otp-user" } as never,
+        boundaries: { district: "D2" } as never,
+      });
+      renderPage();
+
+      await user.click(screen.getByRole("tab", { name: "Mobile number" }));
+      await user.click(screen.getByRole("button", { name: "mock otp login" }));
+
+      await vi.waitFor(() => expect(toast.success).toHaveBeenCalledWith("Signed in successfully"));
+      expect(loginUser).not.toHaveBeenCalled();
+      expect(useAuthStore.getState().accessToken).toBe("otp-access-token");
+      expect(useAuthStore.getState().employeeTenantId).toBe("tenant-2");
+      expect(useJurisdictionStore.getState().boundaries).toEqual({ district: "D2" });
+      expect(mockNavigate).toHaveBeenCalledWith({ to: employeeHomePath() });
     });
   });
 });

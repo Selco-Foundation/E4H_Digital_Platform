@@ -1,5 +1,5 @@
 import { useId, useMemo, useState } from "react";
-import { ChevronDown, Info, Lock, Search, X } from "lucide-react";
+import { ChevronDownIcon, InfoIcon, LockIcon, SearchIcon, XIcon } from "./icons";
 import { translateOr, useTranslate } from "@/shared";
 import { cn } from "../lib/utils";
 import { Checkbox } from "./ui/checkbox";
@@ -166,7 +166,7 @@ export function MultiSelect<TOption extends MultiSelectOption>({
                   aria-label={`${translateOr(t, "ES_COMMON_REMOVE", "Remove")} ${option.name}`}
                   className="rounded-full hover:bg-black/10"
                 >
-                  <X className="size-3" />
+                  <XIcon className="size-3" />
                 </button>
               )}
             </span>
@@ -207,7 +207,7 @@ export function MultiSelect<TOption extends MultiSelectOption>({
                   })
                 : resolvedPlaceholder}
             </span>
-            <ChevronDown className="size-4 shrink-0 text-muted-foreground" />
+            <ChevronDownIcon className="size-4 shrink-0 text-muted-foreground" />
           </button>
         </PopoverTrigger>
         <PopoverContent
@@ -216,7 +216,7 @@ export function MultiSelect<TOption extends MultiSelectOption>({
           onOpenAutoFocus={(event) => event.preventDefault()}
         >
           <div className="relative mb-2">
-            <Search className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground" />
+            <SearchIcon className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground" />
             <Input
               autoFocus
               value={query}
@@ -261,7 +261,7 @@ export function MultiSelect<TOption extends MultiSelectOption>({
                     className="pointer-events-none"
                   />
                   <span className="truncate">{option.name}</span>
-                  {isLocked(option.code) ? <Lock className="ml-auto size-3 shrink-0 text-muted-foreground" /> : null}
+                  {isLocked(option.code) ? <LockIcon className="ml-auto size-3 shrink-0 text-muted-foreground" /> : null}
                 </button>
               ))
             )}
@@ -270,7 +270,7 @@ export function MultiSelect<TOption extends MultiSelectOption>({
       </Popover>
       {error ? (
         <p id={errorId} className="flex items-center gap-1 text-xs text-destructive">
-          <Info className="size-3.5 shrink-0" />
+          <InfoIcon className="size-3.5 shrink-0" />
           <span className="min-w-0 wrap-anywhere">{error}</span>
         </p>
       ) : null}
@@ -284,7 +284,7 @@ export function LockedMark({ reason }: Readonly<{ reason?: string }>) {
   return (
     <Tooltip>
       <TooltipTrigger type="button" aria-label={reason} className="inline-flex rounded-full text-muted-foreground">
-        <Lock className="size-3" />
+        <LockIcon className="size-3" />
       </TooltipTrigger>
       {/* Grows sideways rather than down: a place used by many plans lists them all, and the
           default balanced wrapping would stack that into a tall, narrow column. */}

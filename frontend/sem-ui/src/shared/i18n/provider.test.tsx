@@ -71,7 +71,7 @@ describe("I18nProvider", () => {
       </I18nProvider>,
     );
 
-    await waitFor(() => expect(mockInitI18n).toHaveBeenCalledWith({ tenantId: "livelihood" }));
+    await waitFor(() => expect(mockInitI18n).toHaveBeenCalledWith({ tenantId: "in" }));
   });
 
   it("re-initializes when the employee tenant changes", async () => {

@@ -32,7 +32,7 @@ const [
   employeeProfileChangePasswordRoute,
 ] = routes;
 
-const basePath = "livelihood-ui";
+const basePath = "sem-ui";
 const employeeHomePath = `/${basePath}${CORE_ROUTES.employeeHome}`;
 const employeeLoginPath = `/${basePath}${CORE_ROUTES.employeeLogin}`;
 const employeeForgotPasswordPath = `/${basePath}${CORE_ROUTES.employeeForgotPassword}`;

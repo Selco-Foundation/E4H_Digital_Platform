@@ -8,6 +8,7 @@ import {
   resolveQrLogin,
   tenantId,
   translateOr,
+  type LoginResponse,
   useAuthStore,
   useJurisdictionStore,
   useTranslate,
@@ -21,16 +22,22 @@ import {
   FormLabel,
   FormMessage,
   Input,
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
   toast,
+  Loader2Icon,
 } from "@/ui";
 import { Link, useNavigate, useSearch } from "@tanstack/react-router";
-import { Loader2 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { AuthLayout } from "../../components/AuthLayout";
+import { MobileOtpLogin } from "../../components/MobileOtpLogin";
 import { PasswordFormField } from "../../components/PasswordFormField";
 import type { LoginRouteSearch } from "../../routes";
+import { isOtpLoginEnabled } from "../../utils/otp-login";
 
 function createLoginSchema(t: (key: string) => string) {
   return z.object({
@@ -112,6 +119,32 @@ export function LoginPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // Post-login steps shared by password and mobile OTP login.
+  const completeLogin = async (response: LoginResponse) => {
+    const userInfo = response.UserRequest;
+    if (!userInfo?.tenantId) {
+      throw new Error("Could not resolve employee tenant");
+    }
+
+    const scopedUser = filterRolesForEmployeeTenant(userInfo, userInfo.tenantId);
+
+    const jurisdictionData = await hydrateEmployeeJurisdictions(
+      scopedUser,
+      response.access_token,
+    );
+
+    setSession({
+      accessToken: response.access_token,
+      refreshToken: response.refresh_token,
+      user: scopedUser,
+      employeeTenantId: userInfo.tenantId,
+    });
+    setJurisdictionData(jurisdictionData);
+
+    toast.success(translateOr(t, "CORE_LOGIN_SUCCESS_TOAST", "Signed in successfully"));
+    await navigate({ to: resolveRedirectPath(from) });
+  };
+
   const onSubmit = async (values: LoginFormValues) => {
     setIsSubmitting(true);
 
@@ -122,28 +155,7 @@ export function LoginPage() {
         tenantId: tenantId(),
       });
 
-      const userInfo = response.UserRequest;
-      if (!userInfo?.tenantId) {
-        throw new Error("Could not resolve employee tenant");
-      }
-
-      const scopedUser = filterRolesForEmployeeTenant(userInfo, userInfo.tenantId);
-
-      const jurisdictionData = await hydrateEmployeeJurisdictions(
-        scopedUser,
-        response.access_token,
-      );
-
-      setSession({
-        accessToken: response.access_token,
-        refreshToken: response.refresh_token,
-        user: scopedUser,
-        employeeTenantId: userInfo.tenantId,
-      });
-      setJurisdictionData(jurisdictionData);
-
-      toast.success(translateOr(t, "CORE_LOGIN_SUCCESS_TOAST", "Signed in successfully"));
-      await navigate({ to: resolveRedirectPath(from) });
+      await completeLogin(response);
     } catch (error) {
       const message =
         extractOAuthErrorDescription(error) ??
@@ -157,6 +169,70 @@ export function LoginPage() {
     }
   };
 
+  const otpLoginEnabled = isOtpLoginEnabled();
+
+  const passwordForm = (
+    <Form {...form}>
+      <form onSubmit={form.handleSubmit(onSubmit)} className="flex w-full flex-col gap-5">
+        <div className="flex flex-col gap-4">
+          <FormField
+            control={form.control}
+            name="username"
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel className="text-sm leading-[21px] font-medium text-ink-950">
+                  {translateOr(t, "CORE_LOGIN_USERNAME_LABEL", "Username")}{" "}
+                  <span className="text-destructive">*</span>
+                </FormLabel>
+                <FormControl>
+                  <Input
+                    autoComplete="username"
+                    disabled={isResolvingQr}
+                    placeholder={translateOr(
+                      t,
+                      "CORE_LOGIN_USERNAME_PLACEHOLDER",
+                      "Enter your username",
+                    )}
+                    className="h-9 rounded border-ink-300 px-3 py-2 text-sm leading-[21px] text-ink-950 placeholder:text-ink-400"
+                    {...field}
+                  />
+                </FormControl>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
+          <PasswordFormField
+            control={form.control}
+            name="password"
+            disabled={isResolvingQr}
+            label={translateOr(t, "CORE_LOGIN_PASSWORD_LABEL", "Password")}
+            placeholder={translateOr(t, "CORE_LOGIN_PASSWORD_PLACEHOLDER", "Enter your password")}
+            autoComplete="current-password"
+            headerExtra={
+              <Link
+                to={employeeForgotPasswordPath()}
+                className="text-sm leading-[21px] font-medium text-primary hover:underline"
+              >
+                {translateOr(t, "CORE_LOGIN_FORGOT_PASSWORD", "Forgot Password?")}
+              </Link>
+            }
+          />
+        </div>
+
+        <Button
+          type="submit"
+          size="lg"
+          disabled={isSubmitting || isResolvingQr}
+          className="w-full"
+        >
+          {isSubmitting
+            ? translateOr(t, "CORE_LOGIN_BUTTON_LOADING", "Logging in...")
+            : translateOr(t, "CORE_LOGIN_BUTTON", "Log in")}
+        </Button>
+      </form>
+    </Form>
+  );
+
   return (
     <AuthLayout
       title={translateOr(t, "CORE_LOGIN_WELCOME_TITLE", "Welcome")}
@@ -165,70 +241,35 @@ export function LoginPage() {
 
       {isResolvingQr ? (
         <div className="flex items-center gap-2 rounded border border-ink-300 bg-card px-3 py-2 text-sm text-ink-600">
-          <Loader2 className="size-4 shrink-0 animate-spin" />
+          <Loader2Icon className="size-4 shrink-0 animate-spin" />
           {translateOr(t, "CORE_QR_LOGIN_RESOLVING", "Reading QR code details...")}
         </div>
       ) : null}
 
-      <Form {...form}>
-        <form onSubmit={form.handleSubmit(onSubmit)} className="flex w-full flex-col gap-5">
-          <div className="flex flex-col gap-4">
-            <FormField
-              control={form.control}
-              name="username"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel className="text-sm leading-[21px] font-medium text-ink-950">
-                    {translateOr(t, "CORE_LOGIN_USERNAME_LABEL", "Username")}{" "}
-                    <span className="text-destructive">*</span>
-                  </FormLabel>
-                  <FormControl>
-                    <Input
-                      autoComplete="username"
-                      disabled={isResolvingQr}
-                      placeholder={translateOr(
-                        t,
-                        "CORE_LOGIN_USERNAME_PLACEHOLDER",
-                        "Enter your username",
-                      )}
-                      className="h-9 rounded border-ink-300 px-3 py-2 text-sm leading-[21px] text-ink-950 placeholder:text-ink-400"
-                      {...field}
-                    />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-            <PasswordFormField
-              control={form.control}
-              name="password"
-              disabled={isResolvingQr}
-              label={translateOr(t, "CORE_LOGIN_PASSWORD_LABEL", "Password")}
-              placeholder={translateOr(t, "CORE_LOGIN_PASSWORD_PLACEHOLDER", "Enter your password")}
-              autoComplete="current-password"
-              headerExtra={
-                <Link
-                  to={employeeForgotPasswordPath()}
-                  className="text-sm leading-[21px] font-medium text-primary hover:underline"
-                >
-                  {translateOr(t, "CORE_LOGIN_FORGOT_PASSWORD", "Forgot Password?")}
-                </Link>
-              }
-            />
-          </div>
-
-          <Button
-            type="submit"
-            size="lg"
-            disabled={isSubmitting || isResolvingQr}
-            className="w-full"
-          >
-            {isSubmitting
-              ? translateOr(t, "CORE_LOGIN_BUTTON_LOADING", "Logging in...")
-              : translateOr(t, "CORE_LOGIN_BUTTON", "Log in")}
-          </Button>
-        </form>
-      </Form>
+      {otpLoginEnabled ? (
+        <Tabs defaultValue="username" className="w-full gap-5">
+          <TabsList variant="line" className="w-full gap-0 border-b border-ink-200 p-0">
+            <TabsTrigger
+              value="username"
+              className="text-ink-400 after:bg-primary data-[state=active]:text-primary"
+            >
+              {translateOr(t, "CORE_LOGIN_TAB_USERNAME", "Username")}
+            </TabsTrigger>
+            <TabsTrigger
+              value="mobile"
+              className="text-ink-400 after:bg-primary data-[state=active]:text-primary"
+            >
+              {translateOr(t, "CORE_LOGIN_TAB_MOBILE", "Mobile number")}
+            </TabsTrigger>
+          </TabsList>
+          <TabsContent value="username">{passwordForm}</TabsContent>
+          <TabsContent value="mobile">
+            <MobileOtpLogin onAuthenticated={completeLogin} />
+          </TabsContent>
+        </Tabs>
+      ) : (
+        passwordForm
+      )}
     </AuthLayout>
   );
 }

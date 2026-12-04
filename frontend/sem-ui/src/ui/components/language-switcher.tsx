@@ -1,6 +1,6 @@
 import { setLocale, translateOr, useLanguages, useLocaleStore, useTranslate } from "@/shared";
 import { useState } from "react";
-import { ChevronDown, Languages } from "lucide-react";
+import { ChevronDownIcon, LanguagesIcon } from "./icons";
 import { Button } from "./ui/button";
 import {
   DropdownMenu,
@@ -53,13 +53,13 @@ export function LanguageSwitcher({ compact = false }: LanguageSwitcherProps = {}
             aria-label={current?.nativeLabel ?? translateOr(t, "CORE_LANGUAGE_FALLBACK", "Language")}
             className="text-current hover:bg-white/10 hover:text-current"
           >
-            <Languages className="size-5" />
+            <LanguagesIcon className="size-5" />
           </Button>
         ) : (
           <Button variant="outline" size="sm" disabled={isSwitching} className="gap-1">
-            <Languages className="size-4 opacity-60" />
+            <LanguagesIcon className="size-4 opacity-60" />
             <span className="hidden lg:inline">{current?.nativeLabel ?? translateOr(t, "CORE_LANGUAGE_FALLBACK", "Language")}</span>
-            <ChevronDown className="size-4 opacity-60" />
+            <ChevronDownIcon className="size-4 opacity-60" />
           </Button>
         )}
       </DropdownMenuTrigger>

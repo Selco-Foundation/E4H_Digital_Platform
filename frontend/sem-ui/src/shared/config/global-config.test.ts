@@ -47,9 +47,9 @@ describe("contextPath", () => {
     expect(contextPath()).toBe("custom-path");
   });
 
-  it("falls back to livelihood-ui when unset", () => {
+  it("falls back to sem-ui when unset", () => {
     window.globalConfigs = { getConfig: () => undefined };
-    expect(contextPath()).toBe("livelihood-ui");
+    expect(contextPath()).toBe("sem-ui");
   });
 });
 
@@ -66,7 +66,7 @@ describe("tenantId", () => {
 
   it("falls back to the vite env value (VITE_STATE_LEVEL_TENANT_ID) when unconfigured and no envFallback is given", () => {
     window.globalConfigs = { getConfig: () => undefined };
-    expect(tenantId()).toBe("livelihood");
+    expect(tenantId()).toBe("in");
   });
 });
 

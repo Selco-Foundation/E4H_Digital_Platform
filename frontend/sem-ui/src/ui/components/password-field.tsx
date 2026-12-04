@@ -1,6 +1,6 @@
 import { translateOr, useTranslate } from "@/shared";
 import { Input } from "@/ui/components/ui/input";
-import { Eye, EyeOff, Info } from "lucide-react";
+import { EyeIcon, EyeOffIcon, InfoIcon } from "./icons";
 import { useState } from "react";
 
 interface PasswordFieldProps {
@@ -44,12 +44,12 @@ export function PasswordField({ label, value, required, error, hint, placeholder
           }
           className="absolute inset-y-0 right-3 flex cursor-pointer items-center text-ink-400"
         >
-          {visible ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
+          {visible ? <EyeOffIcon className="size-4" /> : <EyeIcon className="size-4" />}
         </button>
       </div>
       {error ? (
         <p className="flex items-center gap-1 text-xs text-destructive">
-          <Info className="size-3.5 shrink-0" />
+          <InfoIcon className="size-3.5 shrink-0" />
           <span className="min-w-0 wrap-anywhere">{error}</span>
         </p>
       ) : hint ? (

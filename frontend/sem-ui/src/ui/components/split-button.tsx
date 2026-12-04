@@ -1,5 +1,5 @@
 import * as React from "react"
-import { ChevronDown } from "lucide-react"
+import { ChevronDownIcon } from "./icons";
 
 import { cn } from "@/ui/lib/utils"
 
@@ -105,7 +105,7 @@ function SplitButton({
         aria-haspopup="menu"
         aria-expanded={triggerAriaExpanded}
       >
-        <ChevronDown
+        <ChevronDownIcon
           className={cn("size-5 transition-transform", triggerAriaExpanded && "rotate-180")}
         />
       </button>

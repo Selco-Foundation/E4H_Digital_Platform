@@ -69,7 +69,7 @@ function renderAppShell() {
   );
 }
 
-const HOME_PATH = "/livelihood-ui/employee";
+const HOME_PATH = "/sem-ui/employee";
 
 beforeEach(() => {
   vi.clearAllMocks();

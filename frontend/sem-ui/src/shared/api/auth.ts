@@ -6,6 +6,8 @@ export interface LoginPayload {
   username: string;
   password: string;
   tenantId: string;
+  /** "OTP" when `password` is a login ticket from /user/otp-login/v1/_verify. */
+  loginMethod?: "OTP";
 }
 
 export interface LoginResponse {
@@ -30,6 +32,9 @@ export async function loginUser(payload: LoginPayload): Promise<LoginResponse> {
   body.append("userType", "EMPLOYEE");
   body.append("scope", "read");
   body.append("grant_type", "password");
+  if (payload.loginMethod) {
+    body.append("loginMethod", payload.loginMethod);
+  }
 
   const response = await apiClient.post<LoginResponse>("/user/oauth/token", body, {
     headers: {

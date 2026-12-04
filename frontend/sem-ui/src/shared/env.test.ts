@@ -6,10 +6,10 @@ import { getViteEnv } from "./env";
 // process.env mutation made from a different test file/module.
 describe("getViteEnv", () => {
   it("returns the configured VITE_STATE_LEVEL_TENANT_ID value", () => {
-    expect(getViteEnv("VITE_STATE_LEVEL_TENANT_ID")).toBe("livelihood");
+    expect(getViteEnv("VITE_STATE_LEVEL_TENANT_ID")).toBe("in");
   });
 
   it("prefers the real env value over a given fallback when the env value is set", () => {
-    expect(getViteEnv("VITE_STATE_LEVEL_TENANT_ID", "fallback-tenant")).toBe("livelihood");
+    expect(getViteEnv("VITE_STATE_LEVEL_TENANT_ID", "fallback-tenant")).toBe("in");
   });
 });

@@ -1,4 +1,4 @@
-import { X } from "lucide-react";
+import { XIcon } from "./icons";
 
 import { translateOr, useTranslate } from "@/shared";
 import { LockedMark } from "./multi-select";
@@ -46,7 +46,7 @@ export function SelectedGroup({
                   aria-label={`${translateOr(t, "ES_PM_REMOVE", "Remove")} ${item.name}`}
                   className="rounded-full hover:bg-black/10"
                 >
-                  <X className="size-3" />
+                  <XIcon className="size-3" />
                 </button>
               ) : null}
             </span>

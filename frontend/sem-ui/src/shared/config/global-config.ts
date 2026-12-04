@@ -10,13 +10,13 @@ export function getConfigString(key: string, fallback = ""): string {
 }
 
 export function contextPath(): string {
-  return getConfigString("CONTEXT_PATH", "livelihood-ui");
+  return getConfigString("CONTEXT_PATH", "sem-ui");
 }
 
 export function tenantId(envFallback?: string): string {
   return getConfigString(
     "STATE_LEVEL_TENANT_ID",
-    envFallback ?? getViteEnv("VITE_STATE_LEVEL_TENANT_ID", "livelihood"),
+    envFallback ?? getViteEnv("VITE_STATE_LEVEL_TENANT_ID", "in"),
   );
 }
 
