@@ -23,12 +23,10 @@ export function HomePage() {
             ? translateOr(t, "ES_PM_MANAGE_PROJECTS", "Manage Projects")
             : undefined
         }
-        actions={
-          actions.length > 0
-            ? actions.map(({ Component, moduleId }) => <Component key={moduleId} />)
-            : null
-        }
       />
+      {actions.map(({ Component, moduleId }) => (
+        <Component key={moduleId} />
+      ))}
       {kpis.length > 0 ? (
         <div className="flex gap-3 lg:flex-wrap lg:gap-4">
           {kpis.map(({ Component, moduleId }) => (

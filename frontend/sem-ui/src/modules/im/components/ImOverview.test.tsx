@@ -68,13 +68,13 @@ describe("ImKpis", () => {
     expect(links[1]).toHaveAttribute("href", "/livelihood-ui/employee/im/inbox?nearing=1");
   });
 
-  it("shows a dash placeholder for both stats while loading", () => {
+  it("shows a dash placeholder for all stats while loading", () => {
     useAuthStore.setState({ user: endUser });
     vi.mocked(useImInboxSummary).mockReturnValue({ data: undefined, isLoading: true } as never);
 
     render(<ImKpis />);
 
-    expect(screen.getAllByText("-")).toHaveLength(2);
+    expect(screen.getAllByText("-")).toHaveLength(3);
   });
 });
 
