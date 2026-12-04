@@ -1,5 +1,8 @@
 import React, {useEffect, useMemo, useRef, useState} from "react";
 import { FormComposerV2, Loader, Toast } from "@egovernments/digit-ui-react-components";
+import { PASSWORD_ROW_STYLE } from "../FormComposer/PasswordInput";
+import { CONFIRM_PASSWORD_FIELD, PASSWORD_FIELD, getPasswordPairError } from "../../utilities/orgUserPassword";
+import { getOrgUserPasswordLabel } from "../OrganizationDetails/OrganizationUserTable/orgUserPasswordLabels";
 
 const OrganizationForm = ({ t, onSubmit, orgType, createdOrganization, formToast, setFormToast, canChangeStatus = true }) => {
 
@@ -24,6 +27,26 @@ const OrganizationForm = ({ t, onSubmit, orgType, createdOrganization, formToast
 
     return () => window.removeEventListener("resize", handleResize);
   }, []);
+
+  // The PoC password pair follows the org user form's rules and wording (utilities/orgUserPassword.js).
+  // Each field reports only the error that belongs to it, so a message never shows under the wrong box.
+  const pocPasswordPairError = (field, password, confirmPassword) => {
+    const error = getPasswordPairError(password, confirmPassword);
+    return error && error.field === field ? getOrgUserPasswordLabel(t, error.key) : true;
+  };
+  const currentValue = (name) => formAccessors.current?.getValues(name);
+  const validatePocPassword = (value) => pocPasswordPairError(PASSWORD_FIELD, value, currentValue("orgPocConfirmPassword"));
+  const validatePocConfirmPassword = (value) => pocPasswordPairError(CONFIRM_PASSWORD_FIELD, currentValue("orgPocPassword"), value);
+
+  const handleSubmit = (data) => {
+    // The fields report errors as they are left; checked again so a bad pair is never sent.
+    const passwordError = getPasswordPairError(data.orgPocPassword, data.orgPocConfirmPassword);
+    if (passwordError) {
+      setFormToast({ key: "error", label: getOrgUserPasswordLabel(t, passwordError.key) });
+      return;
+    }
+    onSubmit({ ...defaultValues, ...data });
+  };
 
   const { data: mdmsResponse, isLoading: mdmsLoading } = Digit.Hooks.useCustomMDMS(
     tenantId,
@@ -161,31 +184,31 @@ const OrganizationForm = ({ t, onSubmit, orgType, createdOrganization, formToast
             inline: true,
             label: "ORG_POC_PASSWORD",
             key: "orgPocPassword",
-            type: "password",
+            type: "component",
+            component: "ORGPasswordInput",
+            customProps: {
+              name: "orgPocPassword",
+              // The user form's hints: a blank PoC password is derived and emailed exactly as a user's is.
+              hint: `${getOrgUserPasswordLabel(t, createdOrganization?.id ? "ORG_USER_PWD_HINT_EDIT" : "ORG_USER_PWD_HINT_CREATE")} ${getOrgUserPasswordLabel(t, "ORG_USER_PWD_RULES")}`,
+              validate: validatePocPassword,
+            },
             isMandatory: false,
-            description: createdOrganization?.id ? t("ORG_POC_PASSWORD_HINT_EDIT") : t("ORG_POC_PASSWORD_HINT_CREATE"),
             populators: {
               name: "orgPocPassword",
-              customStyle: { alignItems: "flex-start" },
-              validation: {
-                minLength: { value: 7, message: t("ORG_POC_PASSWORD_MIN_LENGTH") },
-                maxLength: { value: 15, message: t("ORG_POC_PASSWORD_MAX_LENGTH") },
-                pattern: { value: /^(?=.*\d)(?=.*[^A-Za-z0-9\s])(?=\S+$).*$/, message: t("ORG_POC_PASSWORD_PATTERN") },
-              },
+              customStyle: PASSWORD_ROW_STYLE,
             },
           },
           {
             inline: true,
             label: "ORG_POC_CONFIRM_PASSWORD",
             key: "orgPocConfirmPassword",
-            type: "password",
+            type: "component",
+            component: "ORGPasswordInput",
+            customProps: { name: "orgPocConfirmPassword", validate: validatePocConfirmPassword },
             isMandatory: false,
             populators: {
               name: "orgPocConfirmPassword",
-              validation: {
-                customValidation: (value) =>
-                  (value || "") === (formAccessors.current?.getValues("orgPocPassword") || "") || t("CORE_COMMON_PROFILE_PASSWORD_MISMATCH"),
-              },
+              customStyle: PASSWORD_ROW_STYLE,
             },
           },
         ],
@@ -226,7 +249,7 @@ const OrganizationForm = ({ t, onSubmit, orgType, createdOrganization, formToast
         config={formConfig}
         defaultValues={defaultValues}
         submitInForm={false}
-        onSubmit={(data) => onSubmit({ ...defaultValues, ...data })}
+        onSubmit={handleSubmit}
         getFormAccessors={(accessors) =>(formAccessors.current = accessors)}
         actionClassName={"reverse-actionbar-absolute"}
         cardStyle={{ boxShadow: "none" }}

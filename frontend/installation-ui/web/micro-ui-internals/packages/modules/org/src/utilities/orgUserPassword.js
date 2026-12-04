@@ -1,5 +1,6 @@
 import { isValidPassword } from "./passwordPolicy";
 import { getOrgUserPasswordLabel } from "../components/OrganizationDetails/OrganizationUserTable/orgUserPasswordLabels";
+import { PASSWORD_ROW_STYLE } from "../components/FormComposer/PasswordInput";
 
 /**
  * the optional Password + Confirm Password on the org user form.
@@ -86,10 +87,17 @@ export const getPasswordFieldsConfig = ({ t, isEdit, getValues }) => {
       label: label("ORG_USER_PASSWORD"),
       isMandatory: false,
       key: PASSWORD_FIELD,
-      type: "password",
-      description: `${label(isEdit ? "ORG_USER_PWD_HINT_EDIT" : "ORG_USER_PWD_HINT_CREATE")} ${label("ORG_USER_PWD_RULES")}`,
+      // A password box with the show/hide eye (components/FormComposer/PasswordInput.js).
+      type: "component",
+      component: "ORGPasswordInput",
+      customProps: {
+        name: PASSWORD_FIELD,
+        hint: `${label(isEdit ? "ORG_USER_PWD_HINT_EDIT" : "ORG_USER_PWD_HINT_CREATE")} ${label("ORG_USER_PWD_RULES")}`,
+        validate: validateField(PASSWORD_FIELD),
+      },
       populators: {
         name: PASSWORD_FIELD,
+        customStyle: PASSWORD_ROW_STYLE,
         validation: { customValidation: validateField(PASSWORD_FIELD) },
       },
     },
@@ -98,9 +106,12 @@ export const getPasswordFieldsConfig = ({ t, isEdit, getValues }) => {
       label: label("ORG_USER_CONFIRM_PASSWORD"),
       isMandatory: false,
       key: CONFIRM_PASSWORD_FIELD,
-      type: "password",
+      type: "component",
+      component: "ORGPasswordInput",
+      customProps: { name: CONFIRM_PASSWORD_FIELD, validate: validateField(CONFIRM_PASSWORD_FIELD) },
       populators: {
         name: CONFIRM_PASSWORD_FIELD,
+        customStyle: PASSWORD_ROW_STYLE,
         validation: { customValidation: validateField(CONFIRM_PASSWORD_FIELD) },
       },
     },
