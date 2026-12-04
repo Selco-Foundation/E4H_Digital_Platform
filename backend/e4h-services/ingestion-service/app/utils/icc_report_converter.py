@@ -714,10 +714,28 @@ def extract_section_rows(template, header_text):
     return rows
 
 
+UOM_HEADER = "uom"
+QUANTITY_HEADERS = ("quantity", "qty", "qty.")
+
+
 def extract_bom_entries(rows):
+    """(label, per-column placeholder keys) for each item row of a section's BOM tables.
+
+    The report's UoM column is left out: the uploaded Excel has no input cell for it (its UoM
+    column is computed and not in Data_Ingestion_Map), and the columns are aligned with the
+    Excel cells by position, so keeping it would shift Quantity onto the wrong key. Each table's
+    header row says where its UoM column is, if it has one.
+    """
     entries = []
+    uom_col = None
     for row in rows:
         texts = [cell_text(c).strip() for c in row]
+        lowered = [t.lower() for t in texts]
+        if any(t in QUANTITY_HEADERS for t in lowered):
+            uom_col = lowered.index(UOM_HEADER) if UOM_HEADER in lowered else None
+            continue
+        if uom_col is not None and uom_col < len(texts):
+            texts = texts[:uom_col] + texts[uom_col + 1:]
         if len(texts) < 3 or not SERIAL_RE.match(texts[0]):
             continue
         label = texts[1]
