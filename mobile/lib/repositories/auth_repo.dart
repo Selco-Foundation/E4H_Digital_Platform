@@ -27,9 +27,7 @@ class AuthRepository {
     final formData = body.toJson();
 
     final authClient = Dio(configuredApiOptions());
-    authClient.interceptors.addAll([
-      NetworkErrorNormalizerInterceptor(),
-    ]);
+    authClient.interceptors.addAll([NetworkErrorNormalizerInterceptor()]);
 
     final headers = <String, String>{
       "content-type": 'application/x-www-form-urlencoded',
@@ -38,8 +36,11 @@ class AuthRepository {
     };
 
     try {
-      final response = await authClient.post('user/oauth/token',
-          data: formData, options: Options(headers: headers));
+      final response = await authClient.post(
+        'user/oauth/token',
+        data: formData,
+        options: Options(headers: headers),
+      );
       final responseBody = ResponseModel.fromJson(response.data);
       authClient.close();
 
@@ -56,15 +57,8 @@ class AuthRepository {
       final client = DioClient().dio;
       await client.post(
         path,
-        data: {
-          'User': user.toJson(),
-          'application': 'FIELD_ASSIST',
-        },
-        options: Options(
-          extra: const {
-            suppressSessionExpiryExtraKey: true,
-          },
-        ),
+        data: {'User': user.toJson(), 'application': 'FIELD_ASSIST'},
+        options: Options(extra: const {suppressSessionExpiryExtraKey: true}),
       );
     } catch (error, stackTrace) {
       AppLogger.instance.error(
@@ -90,14 +84,12 @@ class AuthRepository {
       return const AppNetworkException(LoginErrorCode.serverError);
     }
 
-    return AppNetworkException(
-      LoginErrorCode.unknown,
-      rawMessage: err.message,
-    );
+    return AppNetworkException(LoginErrorCode.unknown, rawMessage: err.message);
   }
 
   Future<void> logout() async {
     AuthTokenInterceptor.invalidateSession();
+    final generation = AuthTokenInterceptor.sessionGeneration;
     final secureStore = SecureStore();
     try {
       final accessToken = await secureStore.getAccessToken();
@@ -106,23 +98,30 @@ class AuthRepository {
           'user/_logout',
           queryParameters: {'tenantId': envConfig.variables.tenantId},
           data: {'access_token': accessToken},
-          options: Options(extra: const {
-            suppressSessionExpiryExtraKey: true,
-            suppressBodyLoggingExtraKey: true,
-          }),
+          options: Options(
+            extra: const {
+              suppressSessionExpiryExtraKey: true,
+              suppressBodyLoggingExtraKey: true,
+            },
+          ),
         );
       }
     } catch (error) {
       AppLogger.instance.error(
         title: 'Logout request failed',
-        message: error is DioException
-            ? 'HTTP ${error.response?.statusCode}, ${error.type.name}'
-            : error.runtimeType.toString(),
+        message:
+            error is DioException
+                ? 'HTTP ${error.response?.statusCode}, ${error.type.name}'
+                : error.runtimeType.toString(),
       );
     } finally {
-      await secureStore.deleteAccessToken();
-      await secureStore.deleteAccessInfo();
-      await secureStore.deleteSelectedIndividual();
+      // A new login (which bumps the generation) may have completed while the
+      // logout request was in flight; don't wipe its credentials.
+      if (generation == AuthTokenInterceptor.sessionGeneration) {
+        await secureStore.deleteAccessToken();
+        await secureStore.deleteAccessInfo();
+        await secureStore.deleteSelectedIndividual();
+      }
     }
   }
 
@@ -147,8 +146,11 @@ class AuthRepository {
       "authorization": "Basic ZWdvdi11c2VyLWNsaWVudDo=",
     };
 
-    final resp = await dio.post('user/oauth/token',
-        data: form, options: Options(headers: headers));
+    final resp = await dio.post(
+      'user/oauth/token',
+      data: form,
+      options: Options(headers: headers),
+    );
     final body = ResponseModel.fromJson(resp.data);
 
     final currentInfo = await secureStore.getAccessInfo();
@@ -179,8 +181,10 @@ class AuthRepository {
   Future<RequestInfoModel> resetPassword(Map<String, dynamic> body) async {
     final dio = DioClient().dio;
     try {
-      final response =
-          await dio.post('user/password/nologin/_update', data: body);
+      final response = await dio.post(
+        'user/password/nologin/_update',
+        data: body,
+      );
       final responseBody = RequestInfoModel.fromJson(response.data);
 
       return responseBody;

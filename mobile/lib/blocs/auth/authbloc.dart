@@ -31,19 +31,23 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
   }
 
   FutureOr<void> _onLogin(
-      _AuthLoginEvent event, Emitter<AuthState> emit) async {
+    _AuthLoginEvent event,
+    Emitter<AuthState> emit,
+  ) async {
     ResponseModel response;
     final secureStore = SecureStore();
     emit(const AuthState.loading());
     try {
-      response = await authRepository.validateLogin(LoginModel(
-        username: event.username,
-        password: event.password,
-        tenantId: envConfig.variables.tenantId,
-        grant_type: 'password',
-        userType: 'EMPLOYEE',
-        scope: 'read',
-      ));
+      response = await authRepository.validateLogin(
+        LoginModel(
+          username: event.username,
+          password: event.password,
+          tenantId: envConfig.variables.tenantId,
+          grant_type: 'password',
+          userType: 'EMPLOYEE',
+          scope: 'read',
+        ),
+      );
 
       _accesstoken = response.access_token;
       _refreshtoken = response.refresh_token ?? '';
@@ -56,20 +60,26 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
       AuthTokenInterceptor.resetLogoutGuard();
       await Future.wait([
         secureStore.setAccessToken(_accesstoken),
-        secureStore.setAccessInfo(ResponseModel(
+        secureStore.setAccessInfo(
+          ResponseModel(
             access_token: _accesstoken,
             token_type: response.token_type,
             refresh_token: _refreshtoken,
             scope: response.scope,
-            userRequest: _userRequest)),
+            userRequest: _userRequest,
+          ),
+        ),
       ]);
 
       await authRepository.reportLogin(_userRequest);
 
-      emit(AuthState.authenticated(
+      emit(
+        AuthState.authenticated(
           accesstoken: _accesstoken,
           refreshtoken: _refreshtoken,
-          userRequest: _userRequest));
+          userRequest: _userRequest,
+        ),
+      );
       try {
         const String _ACTION_MASTER = 'actions-test';
         final actionsWrapper = await authRepository.searchRoleActions({
@@ -130,9 +140,13 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
   }
 
   FutureOr<void> _onLogout(
-      _AuthLogoutEvent event, Emitter<AuthState> emit) async {
-    await authRepository.logout();
+    _AuthLogoutEvent event,
+    Emitter<AuthState> emit,
+  ) async {
+    // Emit first: the server logout call can be slow on field networks, and
+    // LoginPage auto-navigates home while the state is still authenticated.
     emit(const AuthState.unauthenticated());
+    await authRepository.logout();
   }
 
   Future<void> _onLoad(AuthLoadEvent event, Emitter<AuthState> emit) async {
@@ -151,10 +165,13 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
       _refreshtoken = accessInfo.refresh_token!;
       _userRequest = accessInfo.userRequest!;
 
-      emit(AuthState.authenticated(
+      emit(
+        AuthState.authenticated(
           accesstoken: _accesstoken,
           refreshtoken: _refreshtoken,
-          userRequest: _userRequest));
+          userRequest: _userRequest,
+        ),
+      );
     } else {
       emit(const AuthState.unauthenticated());
     }
@@ -163,11 +180,11 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
 
 @freezed
 class AuthEvent with _$AuthEvent {
-  const factory AuthEvent.login(
-          {String? username,
-          String? password,
-          Map<DataModelType, Map<ApiOperation, String>>? actionMap}) =
-      _AuthLoginEvent;
+  const factory AuthEvent.login({
+    String? username,
+    String? password,
+    Map<DataModelType, Map<ApiOperation, String>>? actionMap,
+  }) = _AuthLoginEvent;
   const factory AuthEvent.logout() = _AuthLogoutEvent;
   const factory AuthEvent.attemptLoad() = AuthLoadEvent;
 }
