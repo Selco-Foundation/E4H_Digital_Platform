@@ -8,6 +8,13 @@ export interface EmployeeProfile extends Record<string, unknown> {
   name?: string;
   mobileNumber?: string;
   emailId?: string;
+  /**
+   * Stored as a fileStoreId, but `_search` and `_update` return it resolved to a
+   * comma-separated URL list (original,large,medium,small). On update, a value
+   * containing "http" keeps the stored photo; anything else (fileStoreId or null)
+   * replaces it.
+   */
+  photo?: string | null;
   tenantId?: string;
   type?: string;
   roles?: Array<{ code?: string; name?: string; tenantId?: string }>;

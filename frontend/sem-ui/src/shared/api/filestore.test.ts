@@ -1,6 +1,6 @@
 import { describe, expect, it, vi, beforeEach } from "vitest";
 import { apiClient } from "./client";
-import { fetchFileUrls } from "./filestore";
+import { fetchFileUrls, uploadFile } from "./filestore";
 
 vi.mock("./client", () => ({
   apiClient: { post: vi.fn(), get: vi.fn() },
@@ -63,5 +63,27 @@ describe("fetchFileUrls", () => {
     const result = await fetchFileUrls(["fs1"], "tenant-1", "token-1");
 
     expect(result).toEqual({ fileStoreIds: [] });
+  });
+});
+
+describe("uploadFile", () => {
+  beforeEach(() => {
+    vi.mocked(apiClient.post).mockReset();
+  });
+
+  it("posts the file, tenant and module as multipart and returns the response verbatim", async () => {
+    const raw = { files: [{ fileStoreId: "fs-1", tenantId: "tenant-1" }] };
+    vi.mocked(apiClient.post).mockResolvedValue({ data: raw });
+    const file = new File(["x"], "me.png", { type: "image/png" });
+
+    const result = await uploadFile(file, "tenant-1", "employee-profile");
+
+    const [url, body, config] = vi.mocked(apiClient.post).mock.calls[0];
+    expect(url).toBe("/filestore/v1/files");
+    expect((body as FormData).get("file")).toMatchObject({ name: "me.png", type: "image/png" });
+    expect((body as FormData).get("tenantId")).toBe("tenant-1");
+    expect((body as FormData).get("module")).toBe("employee-profile");
+    expect(config).toEqual({ headers: { "Content-Type": "multipart/form-data" } });
+    expect(result).toBe(raw);
   });
 });

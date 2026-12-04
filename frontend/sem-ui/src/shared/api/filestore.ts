@@ -47,3 +47,27 @@ export async function fetchFileUrls(
     fileStoreIds: (data.fileStoreIds ?? []).map((entry) => ({ ...entry, url: firstUrl(entry.url) })),
   };
 }
+
+export interface FileStoreUploadResponse {
+  files?: Array<{ fileStoreId?: string; tenantId?: string }>;
+}
+
+/**
+ * POST /filestore/v1/files (multipart) -> { files: [{ fileStoreId, tenantId }] }, returned as-is.
+ * `module` tags the file in egov-filestore (e.g. "employee-profile").
+ */
+export async function uploadFile(
+  file: File,
+  tenantId: string,
+  module: string,
+): Promise<FileStoreUploadResponse> {
+  const formData = new FormData();
+  formData.append("file", file, file.name);
+  formData.append("tenantId", tenantId);
+  formData.append("module", module);
+
+  const { data } = await apiClient.post<FileStoreUploadResponse>("/filestore/v1/files", formData, {
+    headers: { "Content-Type": "multipart/form-data" },
+  });
+  return data;
+}

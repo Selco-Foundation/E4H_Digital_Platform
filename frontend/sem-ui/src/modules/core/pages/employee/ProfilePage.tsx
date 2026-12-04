@@ -1,6 +1,5 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import {
-  employeeProfileChangePasswordPath,
   extractApiErrorMessage,
   searchCurrentUser,
   translateOr,
@@ -20,11 +19,16 @@ import {
   Input,
   TopBar,
   toast,
+  UserIcon,
 } from "@/ui";
-import { Link } from "@tanstack/react-router";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
+import { ChangePasswordSection } from "../../components/ChangePasswordSection";
+import { MobileChangeRequestDialog } from "../../components/MobileChangeRequestDialog";
+import { ProfilePhotoField } from "../../components/ProfilePhotoField";
+import { canRequestMobileChange } from "../../utils/mobile-change-request";
+import { profilePhotoUrl } from "../../utils/profile-photo";
 
 function createProfileSchema(t: (key: string) => string) {
   return z
@@ -53,6 +57,30 @@ export function ProfilePage() {
   const [profile, setProfile] = useState<EmployeeProfile | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isMobileChangeOpen, setIsMobileChangeOpen] = useState(false);
+  // Value sent as `photo` on save: the URL string from _search keeps the stored photo,
+  // a new fileStoreId replaces it, null deletes it (see EmployeeProfile.photo).
+  const [photo, setPhoto] = useState<string | null>(null);
+  // Local object URL for a just-uploaded photo, until the saved profile returns its real URL.
+  const [photoPreview, setPhotoPreview] = useState<string | undefined>();
+  const photoPreviewRef = useRef<string | undefined>(undefined);
+
+  const replacePhotoPreview = (next: string | undefined) => {
+    if (photoPreviewRef.current) {
+      URL.revokeObjectURL(photoPreviewRef.current);
+    }
+    photoPreviewRef.current = next;
+    setPhotoPreview(next);
+  };
+
+  useEffect(
+    () => () => {
+      if (photoPreviewRef.current) {
+        URL.revokeObjectURL(photoPreviewRef.current);
+      }
+    },
+    [],
+  );
   const profileSchema = useMemo(() => createProfileSchema(t), [t]);
 
   const form = useForm<ProfileFormValues>({
@@ -80,6 +108,7 @@ export function ProfilePage() {
         }
 
         setProfile(result);
+        setPhoto(result?.photo ?? null);
         form.reset({
           name: result?.name ?? "",
           email: result?.emailId ?? "",
@@ -111,13 +140,12 @@ export function ProfilePage() {
     setIsSubmitting(true);
 
     try {
-      const { photo: _photo, ...profileWithoutPhoto } = profile;
-
-      await updateUserProfile(
+      const updated = await updateUserProfile(
         {
-          ...profileWithoutPhoto,
+          ...profile,
           name: values.name.trim(),
           emailId: values.email?.trim() || undefined,
+          photo,
         },
         employeeTenantId,
         accessToken,
@@ -126,6 +154,13 @@ export function ProfilePage() {
 
       if (user) {
         setUser({ ...user, name: values.name.trim() });
+      }
+
+      const savedPhoto = updated ? (updated.photo ?? null) : photo;
+      setProfile({ ...profile, name: values.name.trim(), photo: savedPhoto });
+      setPhoto(savedPhoto);
+      if (profilePhotoUrl(savedPhoto)) {
+        replacePhotoPreview(undefined);
       }
 
       form.reset(values);
@@ -137,7 +172,10 @@ export function ProfilePage() {
     }
   };
 
-  const hasProfileChanges = Boolean(form.formState.dirtyFields.name || form.formState.dirtyFields.email);
+  const hasPhotoChange = photo !== (profile?.photo ?? null);
+  const hasProfileChanges = Boolean(
+    form.formState.dirtyFields.name || form.formState.dirtyFields.email || hasPhotoChange,
+  );
 
   if (isLoading) {
     return (
@@ -151,10 +189,29 @@ export function ProfilePage() {
     <div className="space-y-6">
       <TopBar title={translateOr(t, "CORE_PROFILE_TITLE", "Profile")} />
 
-      <section className="sem-card max-w-2xl space-y-6 p-6">
+      <section className="sem-card space-y-6 p-6">
+        <h2 className="flex items-center gap-3 text-base font-semibold text-ink-950">
+          <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-accent text-primary">
+            <UserIcon className="size-5" aria-hidden="true" />
+          </span>
+          {translateOr(t, "CORE_PROFILE_PERSONAL_DETAILS", "Personal Details")}
+        </h2>
         <Form {...form}>
           <form onSubmit={form.handleSubmit(onSubmit)} className="flex flex-col gap-6">
-            <div className="flex flex-col gap-4">
+            <ProfilePhotoField
+              imageUrl={photoPreview ?? profilePhotoUrl(photo)}
+              disabled={isSubmitting}
+              onUploaded={(fileStoreId, file) => {
+                replacePhotoPreview(URL.createObjectURL(file));
+                setPhoto(fileStoreId);
+              }}
+              onDelete={() => {
+                replacePhotoPreview(undefined);
+                setPhoto(null);
+              }}
+            />
+
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <FormField
                 control={form.control}
                 name="name"
@@ -210,28 +267,47 @@ export function ProfilePage() {
                   </FormItem>
                 )}
               />
+
+              {canRequestMobileChange(user) ? (
+                <div className="flex items-end justify-end">
+                  <Button
+                    type="button"
+                    variant="link"
+                    size="sm"
+                    onClick={() => setIsMobileChangeOpen(true)}
+                  >
+                    {translateOr(
+                      t,
+                      "MOBILE_CHANGE_REQUEST_LINK",
+                      "Request to change mobile number",
+                    )}
+                  </Button>
+                </div>
+              ) : null}
             </div>
-
-            <Link
-              to={employeeProfileChangePasswordPath()}
-              className="self-start text-sm font-medium text-destructive hover:underline"
-            >
-              {translateOr(t, "CORE_PROFILE_CHANGE_PASSWORD", "Change Password")}
-            </Link>
-
-            <Button
-              type="submit"
-              size="sm"
-              disabled={isSubmitting || !hasProfileChanges}
-              className="w-fit"
-            >
-              {isSubmitting
-                ? translateOr(t, "CORE_PROFILE_SAVE_LOADING", "Saving...")
-                : translateOr(t, "CORE_PROFILE_SAVE", "Save")}
-            </Button>
+            <div className="flex justify-end gap-4">
+              <Button
+                type="submit"
+                size="sm"
+                disabled={isSubmitting || !hasProfileChanges}
+                className="w-fit"
+              >
+                {isSubmitting
+                  ? translateOr(t, "CORE_PROFILE_SAVE_LOADING", "Saving...")
+                  : translateOr(t, "CORE_PROFILE_SAVE", "Save")}
+              </Button>
+            </div>
           </form>
         </Form>
       </section>
+
+      <ChangePasswordSection />
+
+      <MobileChangeRequestDialog
+        open={isMobileChangeOpen}
+        onOpenChange={setIsMobileChangeOpen}
+        currentMobileNumber={profile?.mobileNumber}
+      />
     </div>
   );
 }

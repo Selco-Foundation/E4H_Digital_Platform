@@ -1,21 +1,16 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@tanstack/react-router", () => ({
-  Link: ({
-    to,
-    children,
-    ...rest
-  }: {
-    to: string;
-    children: React.ReactNode;
-  }) => (
-    <a href={to} {...rest}>
-      {children}
-    </a>
-  ),
+  useNavigate: () => vi.fn(),
+}));
+
+const mockPhotoUploadMutate = vi.fn();
+
+vi.mock("../../hooks/use-profile-photo-upload", () => ({
+  useProfilePhotoUpload: () => ({ mutate: mockPhotoUploadMutate, isPending: false }),
 }));
 
 vi.mock("@/shared", async (importOriginal) => {
@@ -37,7 +32,6 @@ vi.mock("@/ui", async (importOriginal) => {
 });
 
 import {
-  employeeProfileChangePasswordPath,
   extractApiErrorMessage,
   searchCurrentUser,
   updateUserProfile,
@@ -59,6 +53,11 @@ function renderPage() {
 }
 
 beforeEach(() => {
+  mockPhotoUploadMutate.mockReset();
+  URL.createObjectURL ??= vi.fn();
+  URL.revokeObjectURL ??= vi.fn();
+  vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:preview");
+  vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => {});
   vi.mocked(searchCurrentUser).mockReset();
   vi.mocked(updateUserProfile).mockReset();
   vi.mocked(extractApiErrorMessage).mockReset();
@@ -176,6 +175,7 @@ describe("ProfilePage", () => {
         name: "Jane Smith",
         mobileNumber: "9876543210",
         emailId: "jane@example.com",
+        photo: "photo-id",
       },
       "tenant-1",
       "token-1",
@@ -208,14 +208,95 @@ describe("ProfilePage", () => {
     expect(vi.mocked(toast.error).mock.calls.at(-1)).toHaveLength(1);
   });
 
-  it("links to the change-password page", async () => {
+  it("uploads a new photo, enables Save, and saves the new fileStoreId", async () => {
+    const user = userEvent.setup();
+    mockPhotoUploadMutate.mockImplementation((_vars, options) => options.onSuccess("fs-new"));
+    vi.mocked(searchCurrentUser).mockResolvedValue({
+      uuid: "u1",
+      name: "Jane Doe",
+      photo: "https://fs/old.png,https://fs/old-small.png",
+    });
+    vi.mocked(updateUserProfile).mockResolvedValue({
+      uuid: "u1",
+      name: "Jane Doe",
+      photo: "https://fs/new.png,https://fs/new-small.png",
+    });
+    renderPage();
+    await vi.waitFor(() => expect(screen.queryByText("Loading...")).not.toBeInTheDocument());
+
+    expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
+    fireEvent.change(screen.getByTestId("profile-photo-input"), {
+      target: { files: [new File(["x"], "me.png", { type: "image/png" })] },
+    });
+    await user.click(screen.getByRole("button", { name: "Save" }));
+
+    await vi.waitFor(() =>
+      expect(updateUserProfile).toHaveBeenCalledWith(
+        expect.objectContaining({ photo: "fs-new" }),
+        "tenant-1",
+        "token-1",
+        authedUser,
+      ),
+    );
+    await vi.waitFor(() => expect(screen.getByRole("button", { name: "Save" })).toBeDisabled());
+  });
+
+  it("deletes the photo, enables Save, and saves photo as null", async () => {
+    const user = userEvent.setup();
+    vi.mocked(searchCurrentUser).mockResolvedValue({
+      uuid: "u1",
+      name: "Jane Doe",
+      photo: "https://fs/old.png",
+    });
+    vi.mocked(updateUserProfile).mockResolvedValue({ uuid: "u1", name: "Jane Doe", photo: null });
+    renderPage();
+    await vi.waitFor(() => expect(screen.queryByText("Loading...")).not.toBeInTheDocument());
+
+    await user.click(screen.getByRole("button", { name: "Delete" }));
+    await user.click(screen.getByRole("button", { name: "Save" }));
+
+    await vi.waitFor(() =>
+      expect(updateUserProfile).toHaveBeenCalledWith(
+        expect.objectContaining({ photo: null }),
+        "tenant-1",
+        "token-1",
+        authedUser,
+      ),
+    );
+  });
+
+  it("shows 'Request to change mobile number' only to COMPLAINANT users and opens the dialog", async () => {
+    const user = userEvent.setup();
+    vi.mocked(searchCurrentUser).mockResolvedValue({ uuid: "u1", name: "Jane Doe" });
+    useAuthStore.setState({ user: { ...authedUser, roles: [{ code: "COMPLAINANT" }] } });
+    renderPage();
+    await vi.waitFor(() => expect(screen.queryByText("Loading...")).not.toBeInTheDocument());
+
+    await user.click(screen.getByRole("button", { name: "Request to change mobile number" }));
+
+    expect(
+      screen.getByRole("dialog", { name: "Request to change mobile number" }),
+    ).toBeInTheDocument();
+  });
+
+  it("hides 'Request to change mobile number' from users without the COMPLAINANT role", async () => {
     vi.mocked(searchCurrentUser).mockResolvedValue({ uuid: "u1", name: "Jane Doe" });
     renderPage();
     await vi.waitFor(() => expect(screen.queryByText("Loading...")).not.toBeInTheDocument());
 
-    expect(screen.getByRole("link", { name: "Change Password" })).toHaveAttribute(
-      "href",
-      employeeProfileChangePasswordPath(),
-    );
+    expect(
+      screen.queryByRole("button", { name: "Request to change mobile number" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("shows the change-password form inline instead of linking to a separate page", async () => {
+    vi.mocked(searchCurrentUser).mockResolvedValue({ uuid: "u1", name: "Jane Doe" });
+    renderPage();
+    await vi.waitFor(() => expect(screen.queryByText("Loading...")).not.toBeInTheDocument());
+
+    expect(screen.getByRole("heading", { name: "Password" })).toBeInTheDocument();
+    expect(document.querySelector('input[name="currentPassword"]')).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Change Password" })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Change Password" })).not.toBeInTheDocument();
   });
 });

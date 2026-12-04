@@ -45,6 +45,8 @@ export {
 export { fetchFacilities, type FacilitySummary } from "./api/facility";
 export {
   fetchFileUrls,
+  uploadFile,
+  type FileStoreUploadResponse,
   type FileStoreUrlEntry,
   type FileStoreUrlResponse,
 } from "./api/filestore";
