@@ -5,6 +5,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.extern.slf4j.Slf4j;
 import org.egov.common.contract.response.ResponseInfo;
 import org.egov.im.service.IMService;
+import org.egov.im.service.RmsDeduplicationService;
 import org.egov.im.service.TheftNotificationService;
 import org.egov.im.util.IMConstants;
 import org.egov.im.util.ResponseInfoFactory;
@@ -35,13 +36,17 @@ public class RequestsApiController{
 
     private TheftNotificationService theftNotificationService;
 
+    private RmsDeduplicationService rmsDeduplicationService;
+
     @Autowired
     public RequestsApiController(ObjectMapper objectMapper, IMService imService, ResponseInfoFactory responseInfoFactory,
-                                 TheftNotificationService theftNotificationService) {
+                                 TheftNotificationService theftNotificationService,
+                                 RmsDeduplicationService rmsDeduplicationService) {
         this.objectMapper = objectMapper;
         this.imService = imService;
         this.responseInfoFactory = responseInfoFactory;
         this.theftNotificationService = theftNotificationService;
+        this.rmsDeduplicationService = rmsDeduplicationService;
     }
 
 
@@ -138,6 +143,17 @@ public class RequestsApiController{
         CountResponse response = CountResponse.builder().responseInfo(responseInfo).count(count).build();
         return new ResponseEntity<>(response, HttpStatus.OK);
 
+    }
+
+    /**
+     * Tells RMS whether an alert would duplicate a ticket already open at the facility, using the
+     * RMSDeduplicationCategory configured on each MDMS ServiceDef.
+     */
+    @RequestMapping(value="/request/rms/_deduplicate", method = RequestMethod.POST)
+    public ResponseEntity<RmsDeduplicationResponse> rmsDeduplicatePost(@Valid @RequestBody RmsDeduplicationRequest request) {
+        RmsDeduplicationResponse response = rmsDeduplicationService.check(request);
+        response.setResponseInfo(responseInfoFactory.createResponseInfoFromRequestInfo(request.getRequestInfo(), true));
+        return new ResponseEntity<>(response, HttpStatus.OK);
     }
 
     /**
