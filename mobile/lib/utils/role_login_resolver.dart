@@ -87,7 +87,10 @@ class RoleLoginResolver {
     return resolveRoleCodes(roles.map((role) => role.code));
   }
 
-  static RoleLoginResolution resolveRoleCodes(Iterable<String?> roleCodes) {
+  /// Modules these role codes open, in role-selection order. Empty when the
+  /// user has none of this app's roles.
+  static List<RoleSelectionOption> availableModules(
+      Iterable<String?> roleCodes) {
     final codes = roleCodes.whereType<String>().toSet();
     final hasAmc = codes.contains(amcFieldStaffRoleCode);
     final hasPartA = codes.contains(installationReportPartAEditorRoleCode);
@@ -95,18 +98,16 @@ class RoleLoginResolver {
     final hasAssessment =
         codes.contains(assessorRoleCode) || codes.contains(fieldPocRoleCode);
 
-    final moduleOptions = <RoleSelectionOption>[];
-    if (hasPartA || hasPartB) {
-      moduleOptions.add(
+    return [
+      if (hasPartA || hasPartB)
         hasPartB ? RoleSelectionOption.supervisor : RoleSelectionOption.staff,
-      );
-    }
-    if (hasAmc) {
-      moduleOptions.add(RoleSelectionOption.amc);
-    }
-    if (hasAssessment) {
-      moduleOptions.add(RoleSelectionOption.assessment);
-    }
+      if (hasAmc) RoleSelectionOption.amc,
+      if (hasAssessment) RoleSelectionOption.assessment,
+    ];
+  }
+
+  static RoleLoginResolution resolveRoleCodes(Iterable<String?> roleCodes) {
+    final moduleOptions = availableModules(roleCodes);
 
     if (moduleOptions.length > 1) {
       return RoleLoginResolution.selection(moduleOptions);

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:dio/dio.dart';
@@ -22,6 +23,10 @@ class MissingRefreshCredentials implements Exception {
 class AuthRepository {
   final Dio? _refreshClient;
   AuthRepository({Dio? refreshClient}) : _refreshClient = refreshClient;
+
+  /// Called after a token refresh has been saved. Set by the UI isolate only;
+  /// the background service leaves it null.
+  static Future<void> Function()? onTokensRefreshed;
 
   Future<ResponseModel> validateLogin(LoginModel body) async {
     final formData = body.toJson();
@@ -165,6 +170,17 @@ class AuthRepository {
       secureStore.setAccessToken(body.access_token),
       secureStore.setAccessInfo(body),
     ]);
+
+    // The refresh response carries the user's roles. The backend revokes the
+    // access token when it changes a user's roles, so this is where the app
+    // learns about the change. Not awaited: the interceptor replays the
+    // original request right away.
+    final onRefreshed = onTokensRefreshed;
+    if (onRefreshed != null) {
+      unawaited(onRefreshed().catchError((Object error) {
+        AppLogger.instance.info(error, title: 'Role sync after refresh failed');
+      }));
+    }
 
     return body.access_token;
   }
