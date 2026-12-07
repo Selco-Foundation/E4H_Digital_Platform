@@ -7,6 +7,14 @@ const mutate = vi.fn();
 const reset = vi.fn();
 let canSubmit = true;
 
+vi.mock("@tanstack/react-router", () => ({
+  Link: ({ to, children, ...rest }: { to: string; children: React.ReactNode }) => (
+    <a href={to} {...rest}>
+      {children}
+    </a>
+  ),
+}));
+
 vi.mock("../hooks/use-create-mobile-change-request", () => ({
   useCreateMobileChangeRequest: () => ({ mutate, reset, isPending: false, canSubmit }),
 }));
@@ -103,7 +111,7 @@ describe("MobileChangeRequestDialog", () => {
     expect(mutate).not.toHaveBeenCalled();
   });
 
-  it("submits the request, shows a success toast and closes", async () => {
+  it("submits the request and shows the Request Submitted view with the new number", async () => {
     const user = userEvent.setup();
     mutate.mockImplementation((_number, options) => options.onSuccess());
     renderDialog();
@@ -111,11 +119,20 @@ describe("MobileChangeRequestDialog", () => {
     await user.type(getNumberInput(), "9123456789");
     await user.click(screen.getByRole("button", { name: "Submit" }));
 
-    await vi.waitFor(() =>
-      expect(toast.success).toHaveBeenCalledWith("Request submitted. A CRM will review it."),
-    );
     expect(mutate).toHaveBeenCalledWith("9123456789", expect.any(Object));
-    expect(onOpenChange).toHaveBeenCalledWith(false);
+    expect(
+      await screen.findByRole("dialog", { name: "Request Submitted" }),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Mobile number +91 91234 56789")).toBeInTheDocument();
+    expect(
+      screen.getByText("Your request to update mobile number has been sent to CRM."),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Go to home" })).toHaveAttribute(
+      "href",
+      "/sem-ui/employee",
+    );
+    expect(toast.success).not.toHaveBeenCalled();
+    expect(onOpenChange).not.toHaveBeenCalled();
   });
 
   it("shows the backend reason in an error toast and stays open", async () => {

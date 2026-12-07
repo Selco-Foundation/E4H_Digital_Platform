@@ -94,6 +94,12 @@ Only these size/weight pairs exist; don't invent others.
   | `text-h7` | `text-xl leading-[30px] font-semibold` |
   | `text-h6` | `text-2xl leading-9 font-semibold` |
 
+- **`cn()` keeps shadcn's shadow next to the shadow tokens.** It reads `shadow-default` /
+  `shadow-active` / `shadow-floating` as shadow colors, so `cn("shadow-lg", "shadow-floating")` keeps
+  both and the result depends on CSS order. On components that go through `cn` (e.g. `DialogContent`),
+  write `shadow-(--shadow-floating)` (same token, merged correctly) and `border-0` where the spec
+  surface has no border.
+
 - **Stock Tailwind sizes break the 1.5× rule.** `text-xs` (12/16), `text-sm` (14/20), `text-xl` (20/28),
   `text-2xl` (24/32) and `text-3xl` (30/36) have line heights under 1.5×. Use the tokens. If you must use a
   stock size, set the line height explicitly, as in the table above.

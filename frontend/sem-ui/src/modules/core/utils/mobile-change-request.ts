@@ -22,6 +22,11 @@ export function sanitizeNewMobileInput(raw: string): string {
   return raw.replace(/\D/g, "").slice(0, 10);
 }
 
+/** "8956452476" → "89564 52476", the grouping the design shows after +91. */
+export function formatMobileNumber(number: string): string {
+  return number.length === 10 ? `${number.slice(0, 5)} ${number.slice(5)}` : number;
+}
+
 /** Client-side check for fast feedback only; the backend re-validates. */
 export function createMobileChangeSchema(t: (key: string) => string, currentMobileNumber?: string) {
   return z.object({
@@ -101,4 +106,76 @@ export function mobileChangeErrorMessage(error: unknown, t: (key: string) => str
     ?.data?.Errors?.[0]?.code;
   const [key, fallback] = (code && ERROR_MESSAGES[code]) || GENERIC_ERROR;
   return translateOr(t, key, fallback);
+}
+
+/** Mirrors the backend's MobileChangeRequestStatus. Only PENDING can still change. */
+export const MOBILE_CHANGE_STATUS = {
+  PENDING: "PENDING",
+  APPROVED: "APPROVED",
+  REJECTED: "REJECTED",
+  CANCELLED: "CANCELLED",
+} as const;
+
+/** How long the "number was updated" note stays on the profile after approval (micro-ui's value). */
+export const APPROVED_NOTE_DAYS = 2;
+
+export interface MobileChangeRequestView {
+  id?: string;
+  currentMobileNumber?: string;
+  newMobileNumber?: string;
+  status?: string;
+  /** The CRM's remark, e.g. the rejection reason. */
+  comment?: string;
+  /** Epoch millis when the CRM (or the user) closed it. */
+  actionTime?: number;
+  /** Epoch millis when it was raised. */
+  createdTime?: number;
+  isPending: boolean;
+}
+
+interface RawMobileChangeRequest {
+  id?: string;
+  currentMobileNumber?: string;
+  newMobileNumber?: string;
+  status?: string;
+  comment?: string;
+  actionTime?: number;
+  auditDetails?: { createdDate?: number };
+}
+
+/** micro-ui's normalizeMobileChangeRequest, limited to the fields the profile uses. */
+export function toMobileChangeRequestView(request: RawMobileChangeRequest): MobileChangeRequestView {
+  return {
+    id: request.id,
+    currentMobileNumber: request.currentMobileNumber,
+    newMobileNumber: request.newMobileNumber,
+    status: request.status,
+    comment: request.comment,
+    actionTime: request.actionTime,
+    createdTime: request.auditDetails?.createdDate,
+    isPending: request.status === MOBILE_CHANGE_STATUS.PENDING,
+  };
+}
+
+/** The requests in a _search/_create/_cancel response, newest first as the backend sends them. */
+export function toMobileChangeRequestViews(response: unknown): MobileChangeRequestView[] {
+  const requests = (response as { MobileChangeRequests?: RawMobileChangeRequest[] } | undefined)
+    ?.MobileChangeRequests;
+  return (requests ?? []).map(toMobileChangeRequestView);
+}
+
+/** True when the timestamp is within the last `days` days; a missing timestamp counts as not recent. */
+export function isWithinDays(epochMillis: number | undefined, days: number, now = Date.now()): boolean {
+  return Boolean(epochMillis) && now - (epochMillis as number) < days * 24 * 60 * 60 * 1000;
+}
+
+/** "30-05-2026", the date format the Profile design uses. */
+export function formatMobileChangeDate(epochMillis: number | undefined): string {
+  if (!epochMillis) {
+    return "";
+  }
+  const date = new Date(epochMillis);
+  const day = String(date.getDate()).padStart(2, "0");
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  return `${day}-${month}-${date.getFullYear()}`;
 }

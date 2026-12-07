@@ -5,12 +5,32 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@tanstack/react-router", () => ({
   useNavigate: () => vi.fn(),
+  Link: ({ to, children, ...rest }: { to: string; children: React.ReactNode }) => (
+    <a href={to} {...rest}>
+      {children}
+    </a>
+  ),
 }));
 
 const mockPhotoUploadMutate = vi.fn();
 
 vi.mock("../../hooks/use-profile-photo-upload", () => ({
   useProfilePhotoUpload: () => ({ mutate: mockPhotoUploadMutate, isPending: false }),
+}));
+
+let mockMobileChange: {
+  latest?: Record<string, unknown>;
+  isLoading: boolean;
+  isError: boolean;
+  refetch: () => void;
+} = { latest: undefined, isLoading: false, isError: false, refetch: vi.fn() };
+
+vi.mock("../../hooks/use-mobile-change-requests", () => ({
+  useMobileChangeRequests: () => mockMobileChange,
+}));
+
+vi.mock("../../hooks/use-cancel-mobile-change-request", () => ({
+  useCancelMobileChangeRequest: () => ({ mutate: vi.fn(), isPending: false }),
 }));
 
 vi.mock("@/shared", async (importOriginal) => {
@@ -53,6 +73,7 @@ function renderPage() {
 }
 
 beforeEach(() => {
+  mockMobileChange = { latest: undefined, isLoading: false, isError: false, refetch: vi.fn() };
   mockPhotoUploadMutate.mockReset();
   URL.createObjectURL ??= vi.fn();
   URL.revokeObjectURL ??= vi.fn();
@@ -86,6 +107,16 @@ describe("ProfilePage", () => {
 
     await vi.waitFor(() => expect(screen.queryByText("Loading...")).not.toBeInTheDocument());
     expect(searchCurrentUser).not.toHaveBeenCalled();
+  });
+
+  it("renders breadcrumbs linking back to the overview", async () => {
+    vi.mocked(searchCurrentUser).mockResolvedValue({ uuid: "u1", name: "Jane Doe" });
+    renderPage();
+
+    await vi.waitFor(() => expect(screen.queryByText("Loading...")).not.toBeInTheDocument());
+
+    expect(screen.getByRole("link", { name: "Overview" })).toHaveAttribute("href", "/sem-ui/employee");
+    expect(screen.getByRole("navigation", { name: "breadcrumb" })).toHaveTextContent("Profile");
   });
 
   it("renders the loaded profile's name, mobile number and email", async () => {
@@ -277,6 +308,69 @@ describe("ProfilePage", () => {
     expect(
       screen.getByRole("dialog", { name: "Request to change mobile number" }),
     ).toBeInTheDocument();
+  });
+
+  it("shows a pending request's tile and disables the request link", async () => {
+    vi.mocked(searchCurrentUser).mockResolvedValue({ uuid: "u1", name: "Jane Doe" });
+    useAuthStore.setState({ user: { ...authedUser, roles: [{ code: "COMPLAINANT" }] } });
+    mockMobileChange.latest = {
+      id: "r1",
+      status: "PENDING",
+      isPending: true,
+      newMobileNumber: "8799350823",
+      createdTime: new Date(2026, 4, 30).getTime(),
+    };
+    renderPage();
+    await vi.waitFor(() => expect(screen.queryByText("Loading...")).not.toBeInTheDocument());
+
+    expect(screen.getByText("Mobile number change request")).toBeInTheDocument();
+    expect(screen.getByText("Pending")).toBeInTheDocument();
+    expect(screen.getByText("+91 87993 50823")).toBeInTheDocument();
+    expect(screen.getByText("30-05-2026")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Request to change mobile number" })).toBeDisabled();
+  });
+
+  it("offers Raise New Request after a rejection", async () => {
+    vi.mocked(searchCurrentUser).mockResolvedValue({ uuid: "u1", name: "Jane Doe" });
+    useAuthStore.setState({ user: { ...authedUser, roles: [{ code: "COMPLAINANT" }] } });
+    mockMobileChange.latest = { id: "r1", status: "REJECTED", isPending: false, newMobileNumber: "8799350823" };
+    renderPage();
+    await vi.waitFor(() => expect(screen.queryByText("Loading...")).not.toBeInTheDocument());
+
+    expect(screen.getByText("Rejected")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Raise New Request" })).toBeEnabled();
+  });
+
+  it("shows the approved number once the CRM approves the request", async () => {
+    vi.mocked(searchCurrentUser).mockResolvedValue({
+      uuid: "u1",
+      name: "Jane Doe",
+      mobileNumber: "9876543210",
+    });
+    useAuthStore.setState({ user: { ...authedUser, roles: [{ code: "COMPLAINANT" }] } });
+    mockMobileChange.latest = {
+      id: "r1",
+      status: "APPROVED",
+      isPending: false,
+      currentMobileNumber: "9876543210",
+      newMobileNumber: "9123456789",
+      actionTime: Date.now(),
+    };
+    renderPage();
+
+    expect(await screen.findByDisplayValue("9123456789")).toBeDisabled();
+  });
+
+  it("hides the request link while the latest request is loading", async () => {
+    vi.mocked(searchCurrentUser).mockResolvedValue({ uuid: "u1", name: "Jane Doe" });
+    useAuthStore.setState({ user: { ...authedUser, roles: [{ code: "COMPLAINANT" }] } });
+    mockMobileChange.isLoading = true;
+    renderPage();
+    await vi.waitFor(() => expect(screen.queryByText("Loading...")).not.toBeInTheDocument());
+
+    expect(
+      screen.queryByRole("button", { name: "Request to change mobile number" }),
+    ).not.toBeInTheDocument();
   });
 
   it("hides 'Request to change mobile number' from users without the COMPLAINANT role", async () => {

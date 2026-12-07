@@ -27,3 +27,51 @@ export async function createMobileChangeRequest(
   });
   return data;
 }
+
+export interface SearchMobileChangeRequestCriteria {
+  tenantId: string;
+  limit?: number;
+  offset?: number;
+}
+
+/**
+ * POST .../mobile-change-request/_search -> { MobileChangeRequests: [...], totalCount }
+ *
+ * A non-CRM caller always gets only their own requests, newest first. Same
+ * contract as micro-ui's `FacilityService.searchMobileChangeRequests`.
+ */
+export async function searchMobileChangeRequests(
+  criteria: SearchMobileChangeRequestCriteria,
+  accessToken: string,
+  user?: AuthUser | null,
+): Promise<unknown> {
+  const { data } = await apiClient.post(`${MOBILE_CHANGE_REQUEST_BASE}/_search`, {
+    RequestInfo: createRequestInfo(accessToken, user),
+    criteria,
+  });
+  return data;
+}
+
+export interface CancelMobileChangeRequestBody {
+  id: string;
+  tenantId: string;
+  comment?: string;
+}
+
+/**
+ * POST .../mobile-change-request/_cancel -> { MobileChangeRequests: [...] }
+ *
+ * The requester cancels their own request, only while it is PENDING. Same
+ * contract as micro-ui's `FacilityService.cancelMobileChangeRequest`.
+ */
+export async function cancelMobileChangeRequest(
+  body: CancelMobileChangeRequestBody,
+  accessToken: string,
+  user?: AuthUser | null,
+): Promise<unknown> {
+  const { data } = await apiClient.post(`${MOBILE_CHANGE_REQUEST_BASE}/_cancel`, {
+    RequestInfo: createRequestInfo(accessToken, user),
+    ...body,
+  });
+  return data;
+}

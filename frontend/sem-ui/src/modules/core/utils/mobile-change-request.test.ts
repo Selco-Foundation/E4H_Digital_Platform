@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
+  formatMobileChangeDate,
+  formatMobileNumber,
+  isWithinDays,
+  toMobileChangeRequestViews,
   canRequestMobileChange,
   createMobileChangeSchema,
   mobileChangeErrorMessage,
@@ -59,5 +63,67 @@ describe("mobileChangeErrorMessage", () => {
     expect(mobileChangeErrorMessage(new Error("Network Error"), t)).toBe(
       "Something went wrong. Please try again",
     );
+  });
+});
+
+describe("formatMobileNumber", () => {
+  it("groups a 10-digit number as 5 + 5", () => {
+    expect(formatMobileNumber("8956452476")).toBe("89564 52476");
+  });
+
+  it("leaves any other length as it is", () => {
+    expect(formatMobileNumber("12345")).toBe("12345");
+  });
+});
+
+describe("toMobileChangeRequestViews", () => {
+  it("maps each backend request to the view the profile uses", () => {
+    const views = toMobileChangeRequestViews({
+      MobileChangeRequests: [
+        {
+          id: "r1",
+          status: "PENDING",
+          currentMobileNumber: "9876543210",
+          newMobileNumber: "9123456789",
+          comment: "ok",
+          actionTime: 5,
+          auditDetails: { createdDate: 10 },
+        },
+      ],
+    });
+
+    expect(views).toEqual([
+      {
+        id: "r1",
+        status: "PENDING",
+        currentMobileNumber: "9876543210",
+        newMobileNumber: "9123456789",
+        comment: "ok",
+        actionTime: 5,
+        createdTime: 10,
+        isPending: true,
+      },
+    ]);
+  });
+
+  it("returns an empty list for a response without requests", () => {
+    expect(toMobileChangeRequestViews(undefined)).toEqual([]);
+  });
+});
+
+describe("isWithinDays", () => {
+  const day = 24 * 60 * 60 * 1000;
+
+  it("is true inside the window and false outside or without a timestamp", () => {
+    expect(isWithinDays(10 * day - day, 2, 10 * day)).toBe(true);
+    expect(isWithinDays(10 * day - 3 * day, 2, 10 * day)).toBe(false);
+    expect(isWithinDays(undefined, 2)).toBe(false);
+  });
+});
+
+describe("formatMobileChangeDate", () => {
+  it("formats as dd-mm-yyyy and returns empty text without a date", () => {
+    expect(formatMobileChangeDate(new Date(2026, 4, 3).getTime())).toBe("03-05-2026");
+    expect(formatMobileChangeDate(undefined)).toBe("");
   });
 });

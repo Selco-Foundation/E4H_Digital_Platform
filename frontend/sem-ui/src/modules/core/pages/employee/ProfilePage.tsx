@@ -1,5 +1,6 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import {
+  employeeHomePath,
   extractApiErrorMessage,
   searchCurrentUser,
   translateOr,
@@ -26,8 +27,10 @@ import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { ChangePasswordSection } from "../../components/ChangePasswordSection";
 import { MobileChangeRequestDialog } from "../../components/MobileChangeRequestDialog";
+import { MobileChangeRequestStatus } from "../../components/MobileChangeRequestStatus";
 import { ProfilePhotoField } from "../../components/ProfilePhotoField";
-import { canRequestMobileChange } from "../../utils/mobile-change-request";
+import { useMobileChangeRequests } from "../../hooks/use-mobile-change-requests";
+import { canRequestMobileChange, MOBILE_CHANGE_STATUS } from "../../utils/mobile-change-request";
 import { profilePhotoUrl } from "../../utils/profile-photo";
 
 function createProfileSchema(t: (key: string) => string) {
@@ -58,6 +61,9 @@ export function ProfilePage() {
   const [isLoading, setIsLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isMobileChangeOpen, setIsMobileChangeOpen] = useState(false);
+  const canRequest = canRequestMobileChange(user);
+  const mobileChange = useMobileChangeRequests({ enabled: canRequest });
+  const latestMobileChange = mobileChange.latest;
   // Value sent as `photo` on save: the URL string from _search keeps the stored photo,
   // a new fileStoreId replaces it, null deletes it (see EmployeeProfile.photo).
   const [photo, setPhoto] = useState<string | null>(null);
@@ -132,6 +138,22 @@ export function ProfilePage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user?.uuid, employeeTenantId, accessToken]);
 
+  // As micro-ui: once the CRM approves, show the new number. Only when the profile still holds the
+  // number the request was raised against, so an old approval can't overwrite a later change.
+  useEffect(() => {
+    const approvedNumber = latestMobileChange?.newMobileNumber;
+    if (latestMobileChange?.status !== MOBILE_CHANGE_STATUS.APPROVED || !approvedNumber) {
+      return;
+    }
+    setProfile((current) =>
+      current &&
+      current.mobileNumber === latestMobileChange.currentMobileNumber &&
+      current.mobileNumber !== approvedNumber
+        ? { ...current, mobileNumber: approvedNumber }
+        : current,
+    );
+  }, [latestMobileChange, profile?.mobileNumber]);
+
   const onSubmit = async (values: ProfileFormValues) => {
     if (!profile || !employeeTenantId || !accessToken) {
       return;
@@ -187,7 +209,13 @@ export function ProfilePage() {
 
   return (
     <div className="space-y-6">
-      <TopBar title={translateOr(t, "CORE_PROFILE_TITLE", "Profile")} />
+      <TopBar
+        title={translateOr(t, "CORE_PROFILE_TITLE", "Profile")}
+        breadcrumbs={[
+          { label: translateOr(t, "CORE_COMMON_OVERVIEW", "Overview"), to: employeeHomePath() },
+          { label: translateOr(t, "CORE_PROFILE_TITLE", "Profile") },
+        ]}
+      />
 
       <section className="sem-card space-y-6 p-6">
         <h2 className="flex items-center gap-3 text-base font-semibold text-ink-950">
@@ -268,20 +296,34 @@ export function ProfilePage() {
                 )}
               />
 
-              {canRequestMobileChange(user) ? (
+              {canRequest && !mobileChange.isLoading && !mobileChange.isError ? (
                 <div className="flex items-end justify-end">
+                  {/* A second request can't be raised while one is pending. */}
                   <Button
                     type="button"
                     variant="link"
                     size="sm"
+                    disabled={latestMobileChange?.isPending}
                     onClick={() => setIsMobileChangeOpen(true)}
                   >
-                    {translateOr(
-                      t,
-                      "MOBILE_CHANGE_REQUEST_LINK",
-                      "Request to change mobile number",
-                    )}
+                    {latestMobileChange?.status === MOBILE_CHANGE_STATUS.REJECTED
+                      ? translateOr(t, "MOBILE_CHANGE_RAISE_NEW", "Raise New Request")
+                      : translateOr(
+                          t,
+                          "MOBILE_CHANGE_REQUEST_LINK",
+                          "Request to change mobile number",
+                        )}
                   </Button>
+                </div>
+              ) : null}
+
+              {canRequest ? (
+                <div className="empty:hidden sm:col-start-1">
+                  <MobileChangeRequestStatus
+                    latest={latestMobileChange}
+                    isError={mobileChange.isError}
+                    onRetry={mobileChange.refetch}
+                  />
                 </div>
               ) : null}
             </div>
