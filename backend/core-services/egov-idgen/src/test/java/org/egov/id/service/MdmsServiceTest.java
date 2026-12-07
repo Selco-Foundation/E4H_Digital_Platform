@@ -134,12 +134,16 @@ class MdmsServiceTest {
                 (java.util.Map<String, java.util.List<org.egov.mdms.model.MasterDetail>>) any());
     }
 
+    /**
+     * No MDMS response (the MDMS call failed) gives no format rather than an error, so ID generation
+     * falls back to the format in the request.
+     */
     @Test
     void testGetIdFormat2() {
         when(this.mdmsClientService.getMaster((org.egov.common.contract.request.RequestInfo) any(), (String) any(),
                 (java.util.Map<String, java.util.List<org.egov.mdms.model.MasterDetail>>) any())).thenReturn(null);
         org.egov.id.model.RequestInfo requestInfo = new org.egov.id.model.RequestInfo();
-        assertThrows(CustomException.class, () -> this.mdmsService.getIdFormat(requestInfo, new IdRequest()));
+        assertNull(this.mdmsService.getIdFormat(requestInfo, new IdRequest()));
         verify(this.mdmsClientService).getMaster((org.egov.common.contract.request.RequestInfo) any(), (String) any(),
                 (java.util.Map<String, java.util.List<org.egov.mdms.model.MasterDetail>>) any());
     }
