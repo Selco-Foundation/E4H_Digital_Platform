@@ -168,13 +168,7 @@ public class MdmsService {
             log.debug("Calling getMasterData with tenantId: {}", tenantId);
             mdmsResponse = getMasterData(requestInfo, tenantId, masterDetails);
 
-            // No response at all is a failed MDMS call, not an empty one: fail so the caller reports
-            // ID_NOT_FOUND, rather than carrying on with no format.
-            if (mdmsResponse == null) {
-                throw new CustomException("PARSING ERROR", "Failed to get citycode/formatid from MDMS");
-            }
-
-            if (mdmsResponse.getMdmsRes() != null) {
+            if (mdmsResponse != null && mdmsResponse.getMdmsRes() != null) {
                 if (mdmsResponse.getMdmsRes().containsKey(tenantModule)
                         && mdmsResponse.getMdmsRes().get(tenantModule).containsKey(tenantMaster)
                         && mdmsResponse.getMdmsRes().get(tenantModule).get(tenantMaster).size() > 0
@@ -195,7 +189,7 @@ public class MdmsService {
                     log.debug("Parsed ID format from MDMS response: {}", idFormatFromMdms != null ? "found" : "null");
                 }
             } else {
-                log.warn("MDMS response has no data for tenantId: {}", tenantId);
+                log.warn("MDMS response is null or empty for tenantId: {}", tenantId);
             }
 
         } catch (CustomException e) {
