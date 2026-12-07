@@ -31,10 +31,15 @@ export const PauseRMS = ({ parentUrl }) => {
   const jurisdictionCurrentBoundary = Digit.SessionStorage.get("Jurisdiction.CurrentBoundary") || {
     country: ["-"],
   };
-  const jurisdictionCurrentBoundaryCodes = Digit.Utils.BoundaryUtil.aggregateBoundaryCodes(jurisdictionCurrentBoundary);
-  const [stateBoundaryCode, setStateBoundaryCode] = useState("");
+  // Role-scoped, for the same reason as the inbox filter. Note this also feeds selectBoundaryCode
+  // below, which decides whether the geography pickers lock to a single facility - so a user whose
+  // IM grant is one facility still locks, and one whose IM grants are wider no longer locks on the
+  // strength of a Management Hub grant they hold elsewhere.
+  const imBoundaries = Digit.Hooks.im.useScopedBoundaries(jurisdictionCurrentBoundary);
+  const jurisdictionCurrentBoundaryCodes = Digit.Utils.BoundaryUtil.aggregateBoundaryCodes(imBoundaries);
+  // Lock the geography pickers only when there is exactly one facility to lock them to.
+  const isLockedToFacility = Digit.Utils.BoundaryUtil.isSingleFacility(imBoundaries);
   const [facilityBoundaries, setFacilityBoundaries] = useState([]);
-  const [facilityBoundaryCodes, setFacilityBoundaryCodes] = useState(["-"]);
   const [disableGeographySelection, setDisableGeographySelection] = useState(false);
   const [isPausedFacility, setIsPausedFacility] = useState(false);
   const { facilityId } = Digit.Hooks.useQueryParams();
@@ -48,16 +53,14 @@ export const PauseRMS = ({ parentUrl }) => {
   const [alert, setAlert] = useState(null);
 
   const { data: boundaryData, isLoading: boundaryDataLoading } = Digit.Hooks.im.useBoundary(jurisdictionCurrentBoundaryCodes);
-  const { data: facilityData, isLoading: facilityDataLoading } = Digit.Hooks.im.useFacility(facilityBoundaryCodes);
+  const { data: facilityData, isLoading: facilityDataLoading } = Digit.Hooks.im.useFacility(jurisdictionCurrentBoundary);
 
   useEffect(() => {
     setSelectBoundaryCode(jurisdictionCurrentBoundaryCodes?.join(","));
     if (boundaryData) {
-      setStateBoundaryCode(boundaryData.states?.map((state) => state?.code)?.join(","));
       setDistrictMenu(boundaryData.districts || []);
       setBlockOptions(boundaryData.blocks);
       setFacilityBoundaries(boundaryData.facilities);
-      setFacilityBoundaryCodes(boundaryData.facilities?.map((facility) => facility?.code) || ["-"]);
     }
   }, [boundaryData, t]);
 
@@ -164,9 +167,7 @@ export const PauseRMS = ({ parentUrl }) => {
 
   useEffect(async () => {
     if (
-      selectBoundaryCode &&
-      stateBoundaryCode &&
-      selectBoundaryCode !== stateBoundaryCode &&
+      isLockedToFacility &&
       districtMenu?.length &&
       blockOptions?.length &&
       facilityOptions?.length
@@ -195,7 +196,7 @@ export const PauseRMS = ({ parentUrl }) => {
         }
       }
     }
-  }, [t, districtMenu, blockOptions, facilityOptions, selectBoundaryCode, stateBoundaryCode]);
+  }, [t, districtMenu, blockOptions, facilityOptions, selectBoundaryCode, isLockedToFacility]);
 
   const history = useHistory();
 
@@ -370,7 +371,7 @@ export const PauseRMS = ({ parentUrl }) => {
               id="name"
               selected={district}
               select={handleDistrictChange}
-              disable={!!(selectBoundaryCode && selectBoundaryCode !== stateBoundaryCode) || disableGeographySelection}
+              disable={isLockedToFacility || disableGeographySelection}
               required={true}
             />
           ),
@@ -388,7 +389,7 @@ export const PauseRMS = ({ parentUrl }) => {
               id="name"
               selected={block}
               select={handleBlockChange}
-              disable={!!(selectBoundaryCode && selectBoundaryCode !== stateBoundaryCode) || disableGeographySelection}
+              disable={isLockedToFacility || disableGeographySelection}
               required={true}
             />
           ),
@@ -406,7 +407,7 @@ export const PauseRMS = ({ parentUrl }) => {
               id="healthCentre"
               selected={healthcentre}
               select={selectedHealthCentre}
-              disable={!!(selectBoundaryCode && selectBoundaryCode !== stateBoundaryCode) || disableGeographySelection}
+              disable={isLockedToFacility || disableGeographySelection}
               required={true}
             />
           ),

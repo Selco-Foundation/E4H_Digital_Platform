@@ -311,6 +311,31 @@ class _AddNewAssetPageState extends State<AddNewAssetPage> {
     locBloc.add(const LocationEvent.requestService());
   }
 
+  void _addNewAsset(int maxAssets) {
+    if (_assets.length < maxAssets) {
+      setState(() {
+        final newAsset = AssetModel(serialNumber: '');
+
+        if (_assets.isNotEmpty &&
+            (currentAssetType == 'battery' || currentAssetType == 'panel')) {
+          newAsset.batteryType = _assets.first.batteryType;
+          newAsset.batteryVoltage = _assets.first.batteryVoltage;
+          newAsset.batteryCapacity = _assets.first.batteryCapacity;
+          newAsset.panelCapacity = _assets.first.panelCapacity;
+        }
+
+        _assets.add(newAsset);
+      });
+    } else {
+      context.showSnackBar(
+        SnackBar(
+          content: Text('Maximum of $maxAssets assets reached'),
+          backgroundColor: const Light().alertError,
+        ),
+      );
+    }
+  }
+
   void _updateAsset(int index, String serial) {
     setState(() => _assets[index].serialNumber = serial);
   }
@@ -421,6 +446,17 @@ class _AddNewAssetPageState extends State<AddNewAssetPage> {
 
     return MultiBlocListener(
       listeners: [
+        BlocListener<DigitScannerBloc, DigitScannerState>(
+          listener: (ctx, scanState) {
+            if (scanState.qrCodes.isNotEmpty && _scanningIndex != null) {
+              _updateAsset(_scanningIndex!, scanState.qrCodes.last);
+              ctx
+                  .read<DigitScannerBloc>()
+                  .add(const DigitScannerEvent.handleScanner(qrCode: []));
+              _scanningIndex = null;
+            }
+          },
+        ),
         BlocListener<CacheAddNewAssetBloc, CacheAddNewAssetState>(
           listener: (context, state) {
             state.maybeWhen(

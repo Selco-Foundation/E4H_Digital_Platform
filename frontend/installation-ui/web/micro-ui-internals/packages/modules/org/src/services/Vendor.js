@@ -2,12 +2,13 @@ import { Request } from "@egovernments/digit-ui-libraries";
 
 export const VendorService = {
 
-  fetchOrganizations: async (queryObject, limit = 1000, offset = 0) => {
+  fetchOrganizations: async (queryObject, limit = 10, offset = 0) => {
     const endpoint = "/vendor/organisation/v1/_search";
+    // See OrganizationService.searchOrganizations: this endpoint takes Pagination in the body
+    // and ignores limit/offset query params. Note Pagination.limit is capped at 100 server
+    // side, so a caller asking for more now fails validation instead of being ignored.
     const params = {
       tenantId: Digit.ULBService.getCurrentTenantId(),
-      limit,
-      offset,
     }
     const headers = {
       "Content-Type" : "application/json"
@@ -15,7 +16,7 @@ export const VendorService = {
 
     return await Request({
       url : endpoint,
-      data: queryObject,
+      data: { ...queryObject, Pagination: { limit, offset } },
       userService : true,
       method : "POST",
       auth : true,
@@ -61,7 +62,10 @@ export const VendorService = {
       headers : headers,
     });
 
-    return response?.data;
+    // the whole body - Request already unwraps axios, so `response.data` was always
+    // undefined, and the body is where it reports whether the credentials email went out.
+    // The only caller (OrganizationUserAdminActions) ignored the old return value.
+    return response;
   },
 
   editOrganizationUser: async (queryObject) => {
@@ -79,7 +83,9 @@ export const VendorService = {
       headers : headers,
     });
 
-    return response?.data;
+    // the whole body, as in createOrganizationUser above (the only caller,
+    // OrganizationUserTable, ignored the old always-undefined return value).
+    return response;
   },
 
   deleteOrganizationUser: async (queryObject) => {

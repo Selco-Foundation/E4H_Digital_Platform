@@ -8,6 +8,7 @@ import org.egov.im.config.IMConfiguration;
 import org.egov.im.repository.IMRepository;
 import org.egov.im.util.HRMSUtil;
 import org.egov.im.util.OnHoldSystemFunctional;
+import org.egov.im.util.HfServiceDefs;
 import org.egov.im.web.models.*;
 import org.egov.tracer.model.CustomException;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -15,8 +16,16 @@ import org.springframework.stereotype.Component;
 import org.springframework.util.CollectionUtils;
 
 import java.util.*;
+import java.util.stream.Collectors;
 
 import static org.egov.im.util.IMConstants.*;
+import org.egov.im.service.SLAService;
+import org.egov.im.service.WorkflowService;
+import org.egov.im.util.JurisdictionAuthorizer;
+import org.egov.im.web.models.workflow.Action;
+import org.egov.im.web.models.workflow.BusinessService;
+import org.egov.im.web.models.workflow.State;
+import org.springframework.context.annotation.Lazy;
 
 @Component
 @Slf4j
@@ -29,11 +38,101 @@ public class ServiceRequestValidator {
 
     private HRMSUtil hrmsUtil;
 
+    private final JurisdictionAuthorizer jurisdictionAuthorizer;
+
+    private final WorkflowService workflowService;
+
+    private final SLAService slaService;
+
     @Autowired
-    public ServiceRequestValidator(IMConfiguration config, IMRepository repository, HRMSUtil hrmsUtil) {
+    public ServiceRequestValidator(IMConfiguration config, IMRepository repository, HRMSUtil hrmsUtil,
+                                   JurisdictionAuthorizer jurisdictionAuthorizer,
+                                   @Lazy WorkflowService workflowService, @Lazy SLAService slaService) {
         this.config = config;
         this.repository = repository;
         this.hrmsUtil = hrmsUtil;
+        this.jurisdictionAuthorizer = jurisdictionAuthorizer;
+        this.workflowService = workflowService;
+        this.slaService = slaService;
+    }
+
+    /**
+     * Refuses an action the caller may not take where this ticket is.
+     *
+     * <p>Workflow decides which roles may take an action; HRMS decides where a person holds a role.
+     * Neither sees the other, so without this a Tech POC in one state is offered - and allowed -
+     * Tech POC actions on another state's ticket. Hiding the ticket from their inbox does not help:
+     * a deep link, a search result or a notification all reach it.
+     *
+     * @param boundaryCode must be the STORED boundary on update. The request body is not a source
+     *                     here - a check against the client's own value is defeated by sending a
+     *                     boundary you do hold and acting on a ticket anywhere.
+     */
+    private void validateJurisdiction(IncidentRequest request, String currentState, String boundaryCode) {
+        if (request.getWorkflow() == null || !StringUtils.isNotBlank(request.getWorkflow().getAction())) {
+            return;
+        }
+        String action = request.getWorkflow().getAction();
+        String tenantId = request.getIncident().getTenantId();
+
+        List<String> allowedRoles;
+        try {
+            Priority priority = slaService.getPriorityFromIMPriorityTable(request.getIncident());
+            BusinessService businessService = workflowService.getBusinessService(request, priority);
+            allowedRoles = rolesForAction(businessService, currentState, action);
+        } catch (Exception e) {
+            // Fail closed: without the action's roles there is nothing to check against, and
+            // allowing the transition would make the gate only as strong as this lookup.
+            log.error("Could not resolve the roles for action {} on state {}; refusing", action, currentState, e);
+            throw new CustomException("JURISDICTION_CHECK_UNAVAILABLE",
+                    "Could not establish who may take this action. Please retry.");
+        }
+
+        if (allowedRoles.isEmpty()) {
+            // Workflow owns which actions exist; an unknown one is its error to report, not ours.
+            log.debug("No roles found for action {} on state {}; leaving it to workflow", action, currentState);
+            return;
+        }
+        if (isMachineDriven(allowedRoles)) {
+            log.debug("Action {} is machine-driven; no jurisdiction check", action);
+            return;
+        }
+        if (!jurisdictionAuthorizer.mayActAt(request.getRequestInfo(), allowedRoles, boundaryCode, tenantId)) {
+            throw new CustomException("ACTION_OUTSIDE_JURISDICTION",
+                    "You do not hold a role that can take this action where this ticket is.");
+        }
+    }
+
+    /** True when every role the action allows is one no real user holds. */
+    private boolean isMachineDriven(List<String> allowedRoles) {
+        List<String> machineRoles = config.getMachineRoles();
+        return allowedRoles.stream()
+                .allMatch(role -> machineRoles.stream().anyMatch(role::equalsIgnoreCase));
+    }
+
+    private List<String> rolesForAction(BusinessService businessService, String currentState, String action) {
+        if (businessService == null || CollectionUtils.isEmpty(businessService.getStates())) {
+            return Collections.emptyList();
+        }
+        for (State state : businessService.getStates()) {
+            if (state == null || CollectionUtils.isEmpty(state.getActions())) {
+                continue;
+            }
+            // A start action has no current state on the ticket, so match on the action alone there.
+            boolean stateMatches = !StringUtils.isNotBlank(currentState)
+                    || currentState.equalsIgnoreCase(state.getApplicationStatus())
+                    || currentState.equalsIgnoreCase(state.getState());
+            if (!stateMatches) {
+                continue;
+            }
+            for (Action candidate : state.getActions()) {
+                if (candidate != null && action.equalsIgnoreCase(candidate.getAction())
+                        && !CollectionUtils.isEmpty(candidate.getRoles())) {
+                    return candidate.getRoles();
+                }
+            }
+        }
+        return Collections.emptyList();
     }
 
 
@@ -47,11 +146,96 @@ public class ServiceRequestValidator {
         Map<String,String> errorMap = new HashMap<>();
         validateUserData(request,errorMap);
         //validateSource(request.getService().getSource());
+        validateComponentAndObservations(request, mdmsData, errorMap);
+        validateIncidentTypeProvided(request, errorMap);
+        if(!errorMap.isEmpty())
+            throw new CustomException(errorMap);
         validateMDMS(request, mdmsData);
         //validateDepartment(request, mdmsData);
         validateBoundary(request, errorMap);
         if(!errorMap.isEmpty())
             throw new CustomException(errorMap);
+        // On create the payload's boundary is the thing being validated, so checking it is correct -
+        // deliberately unlike update, where the stored value is the only trustworthy one.
+        validateJurisdiction(request, null, request.getIncident().getBoundaryCode());
+    }
+
+    /**
+     * incidentType and incidentSubType are mandatory. A facility user ticket sends a component and
+     * observations instead - both are then set from the primary observation before validation.
+     */
+    private void validateIncidentTypeProvided(IncidentRequest request, Map<String, String> errorMap) {
+        Incident incident = request.getIncident();
+        if (StringUtils.isNotBlank(incident.getComponent())) {
+            return;
+        }
+        if (StringUtils.isBlank(incident.getIncidentType()) || StringUtils.isBlank(incident.getIncidentSubType())) {
+            errorMap.put("INVALID_REQUEST", "incidentType and incidentSubType are mandatory when no component is provided");
+        }
+    }
+
+    /**
+     * The component must be an active MDMS Incident.Component and every observation an Incident.ServiceDefs
+     * entry of channel HF of that component - their priorities set the ticket priority, and the first one
+     * of highest priority sets incidentType/incidentSubType. At least one observation is required; a
+     * support request takes exactly one, as each of its observations is a ticket type of its own
+     * (Shifting, Uninstall, Reinstall, ...). A component of category THEFT needs the FIR document.
+     */
+    void validateComponentAndObservations(IncidentRequest request, Object mdmsData, Map<String, String> errorMap) {
+        String component = request.getIncident().getComponent();
+        List<String> observations = request.getIncident().getObservations();
+        if (StringUtils.isEmpty(component)) {
+            if (!CollectionUtils.isEmpty(observations)) {
+                errorMap.put("INVALID_OBSERVATIONS", "Observations require a component");
+            }
+            return;
+        }
+        Object category;
+        try {
+            List<Object> components = JsonPath.read(mdmsData, MDMS_COMPONENT_SEARCH.replace("{CODE}", component));
+            if (CollectionUtils.isEmpty(components)) {
+                errorMap.put("INVALID_COMPONENT", "The component: " + component + " is not present in MDMS");
+                return;
+            }
+            category = components.get(0) instanceof Map ? ((Map<?, ?>) components.get(0)).get("category") : null;
+        } catch (Exception e) {
+            throw new CustomException("JSONPATH_ERROR", "Failed to parse mdms response");
+        }
+        if (COMPONENT_CATEGORY_THEFT.equals(category)) {
+            validateFirDocument(request, component, errorMap);
+        }
+        if (CollectionUtils.isEmpty(observations)) {
+            errorMap.put("OBSERVATION_REQUIRED", "At least one observation is required for component: " + component);
+            return;
+        }
+        Set<String> offered = HfServiceDefs.forComponent(mdmsData, component).stream()
+                .map(entry -> String.valueOf(entry.get(HfServiceDefs.SERVICE_CODE)))
+                .collect(Collectors.toSet());
+        List<String> invalid = observations.stream()
+                .filter(code -> !offered.contains(code))
+                .collect(Collectors.toList());
+        if (!invalid.isEmpty()) {
+            errorMap.put("INVALID_OBSERVATIONS",
+                    "Observations " + invalid + " are not present in MDMS for component: " + component);
+        } else if (COMPONENT_CATEGORY_SUPPORT_REQUEST.equals(category) && new HashSet<>(observations).size() > 1) {
+            errorMap.put("INVALID_OBSERVATIONS", "Exactly one observation is allowed for component: " + component);
+        }
+    }
+
+    /**
+     * A theft report must carry the FIR or complaint letter, attached as a workflow document of type
+     * FIR - photos may be attached too, so any other document does not count.
+     */
+    private void validateFirDocument(IncidentRequest request, String component, Map<String, String> errorMap) {
+        List<Document> documents = request.getWorkflow() == null ? null : request.getWorkflow().getVerificationDocuments();
+        boolean hasFir = !CollectionUtils.isEmpty(documents)
+                && documents.stream().anyMatch(document -> document != null
+                        && FIR_DOCUMENT_TYPE.equalsIgnoreCase(StringUtils.trim(document.getDocumentType()))
+                        && StringUtils.isNotBlank(document.getFileStoreId()));
+        if (!hasFir) {
+            errorMap.put("FIR_DOCUMENT_MANDATORY",
+                    "The FIR or complaint letter (document of type " + FIR_DOCUMENT_TYPE + ") is mandatory for component: " + component);
+        }
     }
 
 
@@ -84,6 +268,23 @@ public class ServiceRequestValidator {
         Incident existingIncident = incidentWrappers.get(0).getIncident();
         if (request.getIncident().getWarrantyStatus() == null && existingIncident != null) {
             request.getIncident().setWarrantyStatus(existingIncident.getWarrantyStatus());
+        }
+        // incidentType/incidentSubType are no longer mandatory in the payload (a facility user sends a
+        // component instead on create) - an update that leaves them out keeps the stored ones
+        if (existingIncident != null) {
+            if (StringUtils.isBlank(request.getIncident().getIncidentType())) {
+                request.getIncident().setIncidentType(existingIncident.getIncidentType());
+            }
+            if (StringUtils.isBlank(request.getIncident().getIncidentSubType())) {
+                request.getIncident().setIncidentSubType(existingIncident.getIncidentSubType());
+            }
+        }
+
+        // The stored boundary and the stored state, never the request body's: a check against what
+        // the caller sent is defeated by sending a boundary they do hold.
+        if (existingIncident != null) {
+            validateJurisdiction(request, existingIncident.getApplicationStatus(),
+                    existingIncident.getBoundaryCode());
         }
 
         OnHoldSystemFunctional.carryOver(request.getIncident(), existingIncident);
@@ -125,8 +326,9 @@ public class ServiceRequestValidator {
      * @param request The request of creating/updating complaint
      * @param mdmsData The master data for im
      */
-    private void validateMDMS(IncidentRequest request, Object mdmsData){
+    void validateMDMS(IncidentRequest request, Object mdmsData){
         log.info("serviceRequestValidator::Validating mdms data");
+        String incidentType = request.getIncident().getIncidentType();
         String serviceCode = request.getIncident().getIncidentSubType();
         String jsonPath = MDMS_SERVICEDEF_SEARCH.replace("{SERVICEDEF}",serviceCode);
 
@@ -139,8 +341,13 @@ public class ServiceRequestValidator {
             throw new CustomException("JSONPATH_ERROR","Failed to parse mdms response");
         }
 
-        if(CollectionUtils.isEmpty(res))
-            throw new CustomException("INVALID_SERVICECODE","The service code: "+serviceCode+" is not present in MDMS");
+        // serviceCode is not unique across ServiceDefs (Other, DisconnectedCable, ...): the subtype
+        // must be one of the issue type it is sent with
+        boolean found = !CollectionUtils.isEmpty(res) && res.stream().anyMatch(entry -> entry instanceof Map
+                && StringUtils.equalsIgnoreCase(StringUtils.trim(incidentType),
+                        StringUtils.trim(String.valueOf(((Map<?, ?>) entry).get(HfServiceDefs.MENU_PATH)))));
+        if(!found)
+            throw new CustomException("INVALID_SERVICECODE","The service code: "+serviceCode+" is not present in MDMS for the issue type: "+incidentType);
 
 
     }

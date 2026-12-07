@@ -15,16 +15,28 @@ import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Repository;
 
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 @Repository
 @Slf4j
 public class ActivityAssignmentRepository extends GenericRepository<ActivityAssignment> {
+
+    private static final String FIELD_PLAN_ID = "field_plan_id";
+
+    /** A fixed statement: the plan ids travel as one bound array, so nothing is concatenated into the SQL. */
+    private static final String FIND_ASSIGNED_PLAN_ACTIVITIES =
+            "SELECT field_plan_id, activity_id FROM activity_assignments "
+                    + "WHERE assigned_to = ? AND role ->> 'code' = ? AND COALESCE(isdeleted, false) = false "
+                    + "AND field_plan_id = ANY(?)";
+
 
     private final ActivityAssignmentQueryBuilder queryBuilder;
     private final JdbcTemplate jdbcTemplate;
@@ -40,6 +52,38 @@ public class ActivityAssignmentRepository extends GenericRepository<ActivityAssi
         this.queryBuilder = queryBuilder;
         this.jdbcTemplate = jdbcTemplate;
         this.activityRowMapper = activityRowMapper;
+    }
+
+    /**
+     * Role codes a user still holds on a plan, ignoring the assignments being changed right now.
+     *
+     * Used before revoking a user's per-facility rows: one person can be both supervisor and
+     * reviewer on the same plan, and dropping one of those must not take away the visibility the
+     * other still needs.
+     *
+     * Deliberately not {@code getActivitiesAssignment}: its query builder scopes every caller who
+     * is not a project manager to their own {@code assigned_to}, so the answer would depend on who
+     * asked rather than on what is stored.
+     */
+    public List<String> findActiveRoleCodesForPlanUser(String fieldPlanId, String assignedTo, String tenantId,
+                                                       Collection<String> excludeAssignmentIds) {
+        StringBuilder query = new StringBuilder(
+                "SELECT role ->> 'code' FROM activity_assignments " +
+                        "WHERE isdeleted = false AND field_plan_id = ? AND assigned_to = ?");
+        List<Object> params = new ArrayList<>();
+        params.add(fieldPlanId);
+        params.add(assignedTo);
+        if (tenantId != null && !tenantId.isBlank()) {
+            query.append(" AND tenant_id like ?");
+            params.add(tenantId + "%");
+        }
+        if (excludeAssignmentIds != null && !excludeAssignmentIds.isEmpty()) {
+            query.append(" AND id NOT IN (")
+                    .append(String.join(",", Collections.nCopies(excludeAssignmentIds.size(), "?")))
+                    .append(")");
+            params.addAll(excludeAssignmentIds);
+        }
+        return jdbcTemplate.queryForList(query.toString(), String.class, params.toArray());
     }
 
     public List<ActivityAssignment> getActivitiesAssignment(ActivityAssignmentSearchRequest request, Integer limit, Integer offset, String tenantId, Boolean includeDeleted, Long lastChangedSince) {
@@ -81,7 +125,7 @@ public class ActivityAssignmentRepository extends GenericRepository<ActivityAssi
 
         Map<String, String> pocNumbersByFieldPlanId = new HashMap<>();
         jdbcTemplate.query(query, rs -> {
-            pocNumbersByFieldPlanId.put(rs.getString("field_plan_id"), rs.getString("poc_number"));
+            pocNumbersByFieldPlanId.put(rs.getString(FIELD_PLAN_ID), rs.getString("poc_number"));
         }, fieldPlanIds.toArray());
 
         return pocNumbersByFieldPlanId;
@@ -105,9 +149,36 @@ public class ActivityAssignmentRepository extends GenericRepository<ActivityAssi
 
         Map<String, String> assignedToByFieldPlanId = new HashMap<>();
         jdbcTemplate.query(query, rs -> {
-            assignedToByFieldPlanId.put(rs.getString("field_plan_id"), rs.getString("assigned_to"));
+            assignedToByFieldPlanId.put(rs.getString(FIELD_PLAN_ID), rs.getString("assigned_to"));
         }, params.toArray());
 
         return assignedToByFieldPlanId;
+    }
+
+    /**
+     * The plan-activities `assignedTo` holds under `role`, as "fieldPlanId|activityId" keys,
+     * restricted to the given plans.
+     *
+     * Read from the assignments themselves rather than from {@code activity_facility_users}, which
+     * records who may see a facility but not under which role they were assigned.
+     */
+    public Set<String> findAssignedPlanActivityKeys(String assignedTo, String role, Collection<String> fieldPlanIds) {
+        if (assignedTo == null || assignedTo.isBlank() || role == null || role.isBlank()
+                || fieldPlanIds == null || fieldPlanIds.isEmpty()) {
+            return Collections.emptySet();
+        }
+        Set<String> keys = new HashSet<>();
+        jdbcTemplate.query(FIND_ASSIGNED_PLAN_ACTIVITIES, ps -> {
+            ps.setString(1, assignedTo);
+            ps.setString(2, role);
+            ps.setArray(3, ps.getConnection().createArrayOf("text", fieldPlanIds.toArray(new String[0])));
+        }, rs -> {
+            keys.add(planActivityKey(rs.getString(FIELD_PLAN_ID), rs.getString("activity_id")));
+        });
+        return keys;
+    }
+
+    public static String planActivityKey(String fieldPlanId, String activityId) {
+        return fieldPlanId + "|" + activityId;
     }
 }

@@ -1,5 +1,7 @@
 package org.egov.validator;
 
+import static org.egov.util.OrganisationConstant.ORG_PLATFORM_ADMIN_ROLE_CODE;
+
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.jayway.jsonpath.JsonPath;
 import lombok.extern.slf4j.Slf4j;
@@ -13,8 +15,12 @@ import org.egov.repository.OrganisationUserRepository;
 import org.egov.tracer.model.CustomException;
 import org.egov.util.FacilityUtil;
 import org.egov.util.HRMSUtils;
+import org.egov.util.JurisdictionRoleRules;
 import org.egov.util.MDMSUtil;
 import org.egov.util.OrganisationUtil;
+import org.egov.util.PasswordPolicy;
+import org.egov.util.OrgAdminScopeResolver;
+import org.egov.util.PasswordScopeGuard;
 import org.egov.util.UserUtil;
 import org.egov.web.models.*;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -52,6 +58,11 @@ public class OrganisationUserServiceValidator {
     private final FacilityUtil facilityUtil;
 
     private final ObjectMapper mapper;
+
+    private final OrgAdminScopeResolver orgAdminScopeResolver;
+
+    private final PasswordScopeGuard passwordScopeGuard;
+    public static final String ERR_ORG_NOT_ACTIVE = "ORG_NOT_ACTIVE";
     private static final String MDMS_RES = "$.MdmsRes.";
     private static final String NOT_PRESENT_IN_MDMS = " is not present in MDMS";
     private static final String VALID_FROM_PARAMETER_SHOULD_BE_LESS_THAN_VALID_TO = "Valid From in search parameters should be less than Valid To";
@@ -62,10 +73,13 @@ public class OrganisationUserServiceValidator {
     private static final String EMPLOYEE_ROLE_CODE = "EMPLOYEE";
     private static final String EMPLOYEE_ROLE_NAME = "Employee";
     private static final String DEFAULT_ROLE_TENANT = "in";
+    private static final long FIRST_LOGIN_EXPIRY_OFFSET_MS = 24L * 60 * 60 * 1000;
     @Autowired
     public OrganisationUserServiceValidator(MDMSUtil mdmsUtil, Configuration configuration, OrganisationRepository organisationRepository,
                                             OrganisationUtil organisationUtil, HRMSUtils hrmsUtils, UserUtil userUtil,
-                                            OrganisationUserRepository userRepository, FacilityUtil facilityUtil, ObjectMapper mapper) {
+                                            OrganisationUserRepository userRepository, FacilityUtil facilityUtil, ObjectMapper mapper,
+                                            OrgAdminScopeResolver orgAdminScopeResolver,
+                                            PasswordScopeGuard passwordScopeGuard) {
         this.mdmsUtil = mdmsUtil;
         this.configuration = configuration;
         this.organisationRepository = organisationRepository;
@@ -75,16 +89,68 @@ public class OrganisationUserServiceValidator {
         this.userRepository = userRepository;
         this.facilityUtil = facilityUtil;
         this.mapper = mapper;
-
+        this.orgAdminScopeResolver = orgAdminScopeResolver;
+        this.passwordScopeGuard = passwordScopeGuard;
     }
 
-    public void validateCreateOrgUserRequest(OrgUserRequest request) {
+    /**
+     * Validates the request and creates (or links) the user in HRMS and egov-user.
+     *
+     * @return the password the user was given - supplied or derived - so the caller can send it
+     *         in the credentials email. Never log it.
+     */
+    public String validateCreateOrgUserRequest(OrgUserRequest request) {
         RequestInfo requestInfo = request.getRequestInfo();
 
         //Verify if RequestInfo and UserInfo is present
         validateRequestInfo(requestInfo);
+        //The platform administrator role is never created through this API
+        rejectPlatformAdminRole(request.getUser(), null);
         //Verify if org users request and mandatory fields are present
-        validateUserOrgCreation(request);
+        return validateUserOrgCreation(request);
+    }
+
+    /**
+     * Creates the admin user for an organisation that is being created in this same request.
+     *
+     * The organisation is passed in rather than looked up: it has not reached the database yet,
+     * and is written only after this returns, so a failure here leaves no organisation behind.
+     * The admin role is chosen by the system from the org type, not by the caller, so it is not
+     * checked against the MDMS roles a caller may assign.
+     *
+     * @return the password the user was given. Never log it.
+     */
+    public String createPocAdmin(OrgUserRequest request, Organisation organisation) {
+        validateRequestInfo(request.getRequestInfo());
+        return createOrLinkUser(request, organisation, true);
+    }
+
+    /**
+     * Refuses ORG_PLATFORM_ADMIN in a payload, whatever the UI offers.
+     *
+     * Every other role may be assigned - ORG_ADMIN included, so an org admin can create peers in
+     * their own organisation. The platform administrator is unscoped across every organisation and
+     * is not created through this API. On update, `existing` is the user as stored: a user who
+     * already holds the role may keep it, so editing a platform admin still works.
+     */
+    private void rejectPlatformAdminRole(User incoming, User existing) {
+        if (!holdsRole(incoming, ORG_PLATFORM_ADMIN_ROLE_CODE) || holdsRole(existing, ORG_PLATFORM_ADMIN_ROLE_CODE)) {
+            return;
+        }
+        log.error("Attempt to assign {} through the org user API", ORG_PLATFORM_ADMIN_ROLE_CODE);
+        throw new CustomException("INVALID_ROLES",
+                ORG_PLATFORM_ADMIN_ROLE_CODE + " cannot be assigned through this API");
+    }
+
+    private static boolean holdsRole(User user, String roleCode) {
+        if (user == null || user.getRoles() == null) {
+            return false;
+        }
+        return user.getRoles().stream()
+                .filter(Objects::nonNull)
+                .map(Role::getCode)
+                .filter(Objects::nonNull)
+                .anyMatch(code -> roleCode.equalsIgnoreCase(code.trim()));
     }
 
     private void validateRequestInfo(RequestInfo requestInfo) {
@@ -104,12 +170,8 @@ public class OrganisationUserServiceValidator {
         log.debug("Request info validation completed");
     }
 
-    private void validateUserOrgCreation(OrgUserRequest request) {
-        Map<String, String> errorMap = new HashMap<>();
+    private String validateUserOrgCreation(OrgUserRequest request) {
         User orgUser = request.getUser();
-        List<Jurisdiction> facilitySyncJurisdictions = copyJurisdictions(orgUser != null ? orgUser.getJurisdictions() : null);
-        String facilitySyncVendorName = orgUser != null ? orgUser.getName() : null;
-        String facilitySyncVendorUserName = orgUser != null ? orgUser.getUserName() : null;
         if (orgUser == null) {
             log.error("User is mandatory in creation");
             throw new CustomException("Org User", "User is mandatory");
@@ -117,7 +179,7 @@ public class OrganisationUserServiceValidator {
 
         if (request.getOrganizationId() == null || request.getOrganizationId().isBlank()) {
             log.error("Organization is mandatory in org user request body");
-            errorMap.put("ORGANIZATION", "Organization ID is mandatory");
+            throw new CustomException("ORGANIZATION", "Organization ID is mandatory");
         }
 
         // Check if organisationId already exist
@@ -128,23 +190,93 @@ public class OrganisationUserServiceValidator {
             log.error("Organization is mandatory in org user request body");
             throw new CustomException("Organization", "Organization ID do not exist");
         }
+        requireActiveForNewUsers(organisations.get(0));
+        return createOrLinkUser(request, organisations.get(0), false);
+    }
+
+    /**
+     * Users are not added to an organisation that is INACTIVE or SUSPENDED: a new user and an
+     * existing user linked by mobile number alike. One with no status counts as ACTIVE, the
+     * column's default.
+     */
+    public static void requireActiveForNewUsers(Organisation organisation) {
+        ApplicationStatus status = organisation.getOrgStatus();
+        if (status != null && status != ApplicationStatus.ACTIVE) {
+            log.error("Refused to add a user to organisation {} with status {}", sanitizeForLog(organisation.getId()), status);
+            throw new CustomException(ERR_ORG_NOT_ACTIVE, "Users cannot be added to an organisation that is not active");
+        }
+    }
+
+    private static String sanitizeForLog(String value) {
+        if (value == null) {
+            return null;
+        }
+        return value.replace('\n', '_').replace('\r', '_');
+    }
+
+    /**
+     * Creates the user in HRMS, or links the existing user with this mobile number, then sets
+     * their password.
+     *
+     * @param systemAssignedRoles true when the roles were chosen by this service rather than the
+     *                            caller (the PoC admin), so they are not checked against MDMS
+     * @return the password the user was given
+     */
+    private String createOrLinkUser(OrgUserRequest request, Organisation organisation, boolean systemAssignedRoles) {
+        User orgUser = request.getUser();
+        List<Jurisdiction> facilitySyncJurisdictions = copyJurisdictions(orgUser.getJurisdictions());
+        String facilitySyncVendorName = orgUser.getName();
+        String facilitySyncVendorUserName = orgUser.getUserName();
         // Validate user object fields
         validateUserRequest(orgUser);
+        // A supplied password must meet the policy; absent means derive one from this user's own
+        // name and mobile. Either way it is per user - there is no shared default.
+        // Derived here, before the mobile number below is replaced with its encrypted form.
+        String password;
+        if (StringUtils.isEmpty(orgUser.getPassword())) {
+            password = PasswordPolicy.derive(orgUser.getName(), orgUser.getMobileNumber());
+        } else {
+            PasswordPolicy.validate(orgUser.getPassword());
+            password = orgUser.getPassword();
+        }
+        // Every create sets a password, so it is a password set as far as scope goes.
+        passwordScopeGuard.require(request.getRequestInfo(), organisation.getId(), null, orgUser.getRoles());
+        // The per-role jurisdiction rules from OrgRoles MDMS, the same ones the org user form applies.
+        // Not for roles this service chose itself (the PoC admin), which carries its own grant.
+        if (!systemAssignedRoles) {
+            List<JurisdictionRoleRules.RoleRule> roleRules = getOrgRoleRules(request.getRequestInfo());
+            // A user none of whose roles is scoped by jurisdiction gets a country-wide grant naming
+            // those roles, so the API accepts what the form does without an assignment.
+            orgUser.setJurisdictions(JurisdictionRoleRules.withDefaultCountryGrant(
+                    orgUser.getJurisdictions(), orgUser.getRoles(), roleRules, configuration.getGlobalTenantId()));
+            JurisdictionRoleRules.enforce(orgUser.getJurisdictions(), orgUser.getRoles(), roleRules);
+        }
+        // Any other user with no jurisdiction can see nothing, so creation must supply one rather
+        // than fall back to a country-wide grant.
+        requireAtLeastOneActiveJurisdiction(orgUser.getJurisdictions(), true);
 
-        // Get existing user with mobile number from hrms service
-        List<Employee> employee = hrmsUtils.getUserByPhoneNumber(request, orgUser.getMobileNumber());
+        // A phone match alone does not make this the same person: a deleted user's number can be
+        // given to someone new. Only an employee who also carries the submitted username is reused;
+        // otherwise a new user is created and nothing from the old account is carried over.
+        Employee reusable = findReusableEmployee(
+                hrmsUtils.getUserByPhoneNumber(request, orgUser.getMobileNumber()), orgUser.getUserName());
+        List<Employee> employee = reusable == null ? null : List.of(reusable);
+        if (employee != null && !employee.isEmpty()) {
+            // Creating against an existing account sets its password, so the caller must
+            // administer somewhere that user already works - the same rule as editing them.
+            // Without it, entering someone else's mobile number would take over their account.
+            requireCallerAdministers(request.getRequestInfo(), employee.get(0), orgUser.getMobileNumber());
+            Employee existing = employee.get(0);
+            passwordScopeGuard.require(request.getRequestInfo(), organisation.getId(),
+                    existing.getUser() != null ? existing.getUser().getUuid() : null,
+                    existing.getUser() != null ? existing.getUser().getRoles() : null);
+        }
         if (employee == null || employee.isEmpty()) { //If user doesn't exist
-            Organisation organisation = organisations.get(0);
             String orgType = organisation.getOrgType();
-            Map<String, List<Role>> rolesMap =  getOrgRoles(request.getRequestInfo());
-            if (rolesMap !=null && !rolesMap.isEmpty() && orgType !=null && !orgType.isBlank()){
-                List<Role> roles = rolesMap.get(orgType);
-                List<String> roleCodesMDMS = roles.stream().map(Role::getCode).filter(Objects::nonNull).toList();
-                List<String> requestRoleCodes = orgUser.getRoles().stream().map(Role::getCode).filter(Objects::nonNull).toList();
-                Set<String> orgRolesReqSet = new HashSet<>();
-                orgRolesReqSet.addAll(requestRoleCodes);
-                // Check if Roles from request are valid
-                validateOrgRoles(orgRolesReqSet, roleCodesMDMS);
+            if (!systemAssignedRoles) {
+                validateRequestedRoles(request.getRequestInfo(), orgType, orgUser.getRoles());
+            }
+            {
                 //Encrypt poc mobile number
                 String mobileNumber = orgUser.getMobileNumber();
                 String encryptedPocMobileNumber = organisationUtil.encryptMobileNumber(orgUser.getMobileNumber());
@@ -171,6 +303,7 @@ public class OrganisationUserServiceValidator {
                 ensureDefaultEmployeeRoleForOrgUser(user);
 
                 Employee employee1 = hrmsUtils.buildEmployee(user, orgType);
+                pruneJurisdictionRoles(employee1.getJurisdictions(), employee1.getUser().getRoles());
                 EmployeeRequest employeeRequest = EmployeeRequest.builder().requestInfo(request.getRequestInfo()).employees(List.of(employee1)).build();
                 List<Employee> employees = hrmsUtils.createHRMSUser(employeeRequest);
                 if (employees != null && !employees.isEmpty()) {
@@ -178,15 +311,7 @@ public class OrganisationUserServiceValidator {
                     Employee employeeResp = employees.get(0);
                     request.setUser(employeeResp.getUser());
                     request.setUserId(employeeResp.getUser().getUuid());
-                    employeeResp.getUser().setPassword(configuration.getDefaultUserPassword());
-                    String url = configuration.getUserHost() + configuration.getUserUpdateEndpoint();
-                    UserRequest userRequest = userUtil.mapToUserRequest(employeeResp.getUser());
-                    CreateUserRequest createUserRequest = CreateUserRequest.builder()
-                            .requestInfo(request.getRequestInfo())
-                            .user(userRequest)
-                            .build();
-                    UserDetailResponse response = userUtil.updateUserPassword(createUserRequest, new StringBuilder(url));
-                    log.info("New user created and updated");
+                    log.info("New user created");
                 }
                 else{
                     log.error("Error occured while creating the new user");
@@ -218,18 +343,8 @@ public class OrganisationUserServiceValidator {
                     log.info("User with phone {} already exists in org {}, updating existing user",
                             orgUser.getMobileNumber(), request.getOrganizationId());
                     Employee existingEmployee = employee.get(0);
-                    Organisation organisation = organisations.get(0);
-                    String orgType = organisation.getOrgType();
-
-                    Map<String, List<Role>> rolesMap = getOrgRoles(request.getRequestInfo());
-                    if (rolesMap != null && !rolesMap.isEmpty() && orgType != null && !orgType.isBlank()) {
-                        List<Role> roles = rolesMap.get(orgType);
-                        if (roles != null) {
-                            List<String> roleCodesMDMS = roles.stream().map(Role::getCode).filter(Objects::nonNull).toList();
-                            List<String> requestRoleCodes = orgUser.getRoles().stream().map(Role::getCode).filter(Objects::nonNull).toList();
-                            Set<String> orgRolesReqSet = new HashSet<>(requestRoleCodes);
-                            validateOrgRoles(orgRolesReqSet, roleCodesMDMS);
-                        }
+                    if (!systemAssignedRoles) {
+                        validateRequestedRoles(request.getRequestInfo(), organisation.getOrgType(), orgUser.getRoles());
                     }
 
                     existingEmployee.getUser().setName(orgUser.getName());
@@ -249,6 +364,8 @@ public class OrganisationUserServiceValidator {
                             mergeJurisdictionsForRecreateUser(
                                     existingEmployee.getJurisdictions(),
                                     orgUser.getJurisdictions()));
+                    pruneJurisdictionRoles(existingEmployee.getJurisdictions(),
+                            existingEmployee.getUser().getRoles());
 
                     EmployeeRequest employeeRequest = EmployeeRequest.builder()
                             .requestInfo(request.getRequestInfo())
@@ -286,10 +403,44 @@ public class OrganisationUserServiceValidator {
             }
         }
 
-        facilityUtil.syncMappedVendorToFacilities(request, facilitySyncJurisdictions, facilitySyncVendorName, facilitySyncVendorUserName);
+        // Every branch above leaves the settled egov user on the request. Setting the password on
+        // the linked branches too is what lets a retry recover from a create whose HRMS write
+        // succeeded but whose password write failed: the retry finds the user and links it.
+        setPassword(request.getRequestInfo(), request.getUser(), password);
 
-        if (!errorMap.isEmpty())
-            throw new CustomException(errorMap);
+        facilityUtil.syncMappedVendorToFacilities(request, facilitySyncJurisdictions, facilitySyncVendorName, facilitySyncVendorUserName);
+        return password;
+    }
+
+    /**
+     * The employee among those sharing the submitted mobile number whose username is the one
+     * submitted, or null. Several employees can share a number once one has been reused, so the
+     * username - unique in egov-user - is what identifies the person.
+     */
+    static Employee findReusableEmployee(List<Employee> phoneMatches, String submittedUserName) {
+        if (phoneMatches == null || phoneMatches.isEmpty() || StringUtils.isBlank(submittedUserName)) {
+            return null;
+        }
+        String wanted = submittedUserName.trim();
+        Employee match = phoneMatches.stream()
+                .filter(e -> e != null && e.getUser() != null && e.getUser().getUserName() != null)
+                .filter(e -> wanted.equalsIgnoreCase(e.getUser().getUserName().trim()))
+                .findFirst()
+                .orElse(null);
+        if (match == null) {
+            log.info("Mobile number matches {} existing employee(s) but none has the submitted username; creating a new user",
+                    phoneMatches.size());
+        }
+        return match;
+    }
+
+    /** Checks the roles a caller asked for against those MDMS allows for this org type. */
+    private void validateRequestedRoles(RequestInfo requestInfo, String orgType, List<Role> requestedRoles) {
+        List<Role> roles = rolesForOrgType(getOrgRoles(requestInfo), orgType);
+        List<String> roleCodesMDMS = roles.stream().map(Role::getCode).filter(Objects::nonNull).toList();
+        Set<String> orgRolesReqSet = requestedRoles.stream().map(Role::getCode).filter(Objects::nonNull)
+                .collect(Collectors.toSet());
+        validateOrgRoles(orgRolesReqSet, roleCodesMDMS);
     }
 
     private static long orgUserRowLastModifiedTime(OrgUser u) {
@@ -297,6 +448,41 @@ public class OrganisationUserServiceValidator {
             return 0L;
         }
         return u.getAuditDetails().getLastModifiedTime();
+    }
+
+    /**
+     * Sets the user's password in egov-user and marks it for change at next sign-in.
+     *
+     * The password goes only on the outbound egov-user request, never on `user`: that object is
+     * the one returned to the caller and pushed to Kafka.
+     *
+     * The marker is a `pwdExpiryDate` in the past, which the web app reads from `/user/_search`.
+     * Nothing in egov-user enforces it, and nothing may: an expired date that blocked login
+     * would lock every field user out of the mobile app, which has no change-password screen.
+     */
+    public void setPassword(RequestInfo requestInfo, User user, String password) {
+        // Read-modify-write: only the password and its expiry change. A day back rather than a
+        // moment back, so no clock or timezone skew can land it in the future.
+        userUtil.setPasswordPreservingUser(requestInfo, user.getUuid(), password,
+                new Date(System.currentTimeMillis() - FIRST_LOGIN_EXPIRY_OFFSET_MS));
+        log.info("Password set for user {}", user.getUuid());
+    }
+
+    private void requireCallerAdministers(RequestInfo requestInfo, Employee employee, String mobileNumber) {
+        // An ORG_ADMIN or VENDOR_ADMIN is held to their own organisation: the existing account must
+        // already belong to it, and must not be a platform admin - otherwise entering that person's
+        // mobile number would set their password and take the account over. A platform admin may
+        // reuse any account.
+        if (OrgAdminScopeResolver.isOrgRestricted(requestInfo)) {
+            OrgAdminScopeResolver.OrgScope orgScope = orgAdminScopeResolver.resolve(requestInfo);
+            String uuid = employee.getUser() != null ? employee.getUser().getUuid() : null;
+            boolean inOwnOrg = uuid != null && userRepository.isUserLinkedToOrg(uuid, orgScope.orgId());
+            if (!inOwnOrg || holdsRole(employee.getUser(), ORG_PLATFORM_ADMIN_ROLE_CODE)) {
+                log.error("Org-restricted caller attempted to create over existing user with phone {} outside their organisation or a platform admin", mobileNumber);
+                throw new CustomException("USER_OUT_OF_SCOPE",
+                        "A user with this mobile number already exists and cannot be added by you");
+            }
+        }
     }
 
     private void validateUserRequest(User user) {
@@ -326,15 +512,20 @@ public class OrganisationUserServiceValidator {
         }
     }
 
-    public void validateUpdateOrgUserRequest(OrgUserRequest request) {
+    /**
+     * Validates the request and applies the update in HRMS and egov-user.
+     *
+     * @return the new password when this update reset it, else null. Never log it.
+     */
+    public String validateUpdateOrgUserRequest(OrgUserRequest request) {
         RequestInfo requestInfo = request.getRequestInfo();
         //Verify if RequestInfo and UserInfo is present
         validateRequestInfo(requestInfo);
         //Verify if org users request and mandatory fields are present
-        validateUserOrgUpdate(request);
+        return validateUserOrgUpdate(request);
     }
 
-    private void validateUserOrgUpdate(OrgUserRequest request) {
+    private String validateUserOrgUpdate(OrgUserRequest request) {
 
         Map<String, String> errorMap = new HashMap<>();
         List<Organisation> organisations = new ArrayList<>();
@@ -351,6 +542,12 @@ public class OrganisationUserServiceValidator {
         if (request.getId() == null || request.getId().isBlank()) {
             log.error("Org User Id is mandatory in org user request body");
             throw new CustomException("UserOrg", "Org User Id is mandatory in org user request body");
+        }
+
+        // Absent means leave the existing password alone - never reset it, never default it.
+        String newPassword = StringUtils.isEmpty(orgUser.getPassword()) ? null : orgUser.getPassword();
+        if (newPassword != null) {
+            PasswordPolicy.validate(newPassword);
         }
 
         if (request.getOrganizationId() == null || request.getOrganizationId().isBlank()) {
@@ -400,6 +597,25 @@ public class OrganisationUserServiceValidator {
         // Get employee details fetched from HRMS
         Employee employee = employees.get(0);
 
+        // The HRMS user is found by the payload's userName; it must be the user this row links.
+        // Otherwise any row id the caller may touch could carry someone else's userName, and that
+        // other person - in another organisation, or a platform admin - is the one edited.
+        String employeeUuid = employee.getUser() != null ? employee.getUser().getUuid() : null;
+        if (employeeUuid == null || !employeeUuid.equals(existingOrgUser.getUserId())) {
+            log.error("Org user {} links user {}, but userName {} resolves to {}",
+                    existingOrgUser.getId(), existingOrgUser.getUserId(), orgUser.getUserName(), employeeUuid);
+            throw new CustomException("USER_MISMATCH", "The userName does not belong to this org user");
+        }
+
+        // An update may keep ORG_PLATFORM_ADMIN on a user who already holds it, never grant it.
+        rejectPlatformAdminRole(orgUser, employee.getUser());
+
+        // A reset is an update carrying a password: checked against the stored user, before any write.
+        if (newPassword != null) {
+            passwordScopeGuard.require(request.getRequestInfo(), existingOrgUser.getOrganizationId(),
+                    employeeUuid, employee.getUser().getRoles());
+        }
+
         // -----------------------------------------
         // Detect Changes
         // -----------------------------------------
@@ -409,6 +625,10 @@ public class OrganisationUserServiceValidator {
         // HRMS Update
         // -----------------------------------------
         if (changes.shouldUpdateHRMS()) {
+            // The per-role jurisdiction rules only matter when roles or jurisdictions change, so an
+            // unrelated edit (name, email) is not held up by grants that predate them.
+            List<JurisdictionRoleRules.RoleRule> roleRules = (changes.isRolesChanged() || changes.isJurisdictionChanged())
+                    ? getOrgRoleRules(request.getRequestInfo()) : null;
             // Mobile special handling
             if (changes.isMobileChanged()) {
                 log.error("phone number is being updated. Old phoneNumber {} with new phoneNumber {}", existingOrgUser.getUser().getMobileNumber(), orgUser.getMobileNumber());
@@ -467,8 +687,8 @@ public class OrganisationUserServiceValidator {
                 Organisation organisation = organisations.get(0);
                 String orgType = organisation.getOrgType();
                 Map<String, List<Role>> rolesMap =  getOrgRoles(request.getRequestInfo());
-                if (rolesMap !=null && !rolesMap.isEmpty() && orgType !=null && !orgType.isBlank()){
-                    List<Role> roles = rolesMap.get(orgType);
+                {
+                    List<Role> roles = rolesForOrgType(rolesMap, orgType);
                     List<String> roleCodesMDMS = roles.stream().map(Role::getCode).filter(Objects::nonNull).toList();
                     List<String> requestRoleCodes = orgUser.getRoles().stream().map(Role::getCode).filter(Objects::nonNull).toList();
                     Set<String> orgRolesReqSet = new HashSet<>();
@@ -481,10 +701,30 @@ public class OrganisationUserServiceValidator {
             }
 
             if (changes.isJurisdictionChanged()) {
-                employee.setJurisdictions(
-                        hrmsUtils.buildJurisdictions(orgUser.getJurisdictions())
-                );
+                // The payload is the user's whole list of jurisdictions: nothing is hidden from the
+                // caller, so there is no slice to merge back.
+                //
+                // A user none of whose roles is scoped by jurisdiction may have no assignment: give
+                // them a country-wide grant naming their roles, as on create.
+                List<Jurisdiction> requested = JurisdictionRoleRules.withDefaultCountryGrant(
+                        orgUser.getJurisdictions(), withoutDefaultEmployeeRole(employee.getUser().getRoles()),
+                        roleRules, configuration.getGlobalTenantId());
+                List<Jurisdiction> updated = new ArrayList<>(hrmsUtils.buildJurisdictions(requested));
+                // Nobody may be left with none.
+                requireAtLeastOneActiveJurisdiction(updated, false);
+                employee.setJurisdictions(updated);
             }
+
+            // The final roles against the final jurisdictions. Before the pruning below, which turns a
+            // grant whose roles were all removed into an "all roles" one and would hide the gap.
+            if (roleRules != null) {
+                JurisdictionRoleRules.enforce(employee.getJurisdictions(),
+                        withoutDefaultEmployeeRole(employee.getUser().getRoles()), roleRules);
+            }
+
+            // After both branches above: roles may have been trimmed without the jurisdiction
+            // branch running at all, so this cannot live inside either one.
+            pruneJurisdictionRoles(employee.getJurisdictions(), employee.getUser().getRoles());
 
             EmployeeRequest employeeRequest = EmployeeRequest.builder()
                     .requestInfo(request.getRequestInfo())
@@ -506,6 +746,10 @@ public class OrganisationUserServiceValidator {
             request.setUserId(existingOrgUser.getUserId());
             request.setUser(employee.getUser());
             request.getUser().setJurisdictions(employee.getJurisdictions());
+        }
+
+        if (newPassword != null) {
+            setPassword(request.getRequestInfo(), request.getUser(), newPassword);
         }
 
         // Sync the facilities only now, after HRMS has accepted the write. Dispatching it from
@@ -540,6 +784,38 @@ public class OrganisationUserServiceValidator {
             throw new CustomException(errorMap);
         }
         log.debug("Organisation user request validation completed");
+        return newPassword;
+    }
+
+    /**
+     * A user must always hold at least one active jurisdiction: with none, every scoped search
+     * returns nothing and the account is silently useless.
+     *
+     * The invariant used to be kept by {@link HRMSUtils#buildJurisdictions(List)} quietly
+     * substituting a country-wide `India` grant for an empty list. That keeps the user working
+     * but gives them the whole country, which is the opposite of what an admin who removed
+     * every assignment intended. Requiring one here means the fallback is no longer reached
+     * from the API, and an admin is told instead of over-granted.
+     *
+     * The exception is a user none of whose roles is scoped by jurisdiction: they are given a
+     * country-wide grant naming their roles before this runs ({@link JurisdictionRoleRules#withDefaultCountryGrant}).
+     *
+     * `listIsAuthoritative` distinguishes the two callers. On create the list is the whole
+     * truth, so absent means none. On update a null list means "jurisdictions unchanged" - the
+     * stored user already satisfies the invariant - while an explicitly supplied list that
+     * activates nothing is an attempt to remove the last assignment, and is refused.
+     */
+    private void requireAtLeastOneActiveJurisdiction(List<Jurisdiction> jurisdictions, boolean listIsAuthoritative) {
+        if (jurisdictions == null && !listIsAuthoritative) {
+            return;
+        }
+        boolean anyActive = jurisdictions != null && jurisdictions.stream()
+                .anyMatch(j -> j != null && !Boolean.FALSE.equals(j.getIsActive()));
+        if (!anyActive) {
+            log.error("Org user has no active jurisdiction; refusing to save");
+            throw new CustomException("ORG_USER_JURISDICTION_REQUIRED",
+                    "At least one active assignment is required");
+        }
     }
 
     private List<Jurisdiction> copyJurisdictions(List<Jurisdiction> jurisdictions) {
@@ -644,6 +920,31 @@ public class OrganisationUserServiceValidator {
         }
     }
 
+    /**
+     * The roles MDMS allows for this organisation type, or a refusal.
+     *
+     * Both role checks used to sit inside a guard that skipped them when MDMS answered nothing or
+     * the organisation had no type - so a blip, a cache miss, or a tenant without the master
+     * meant whatever roles the payload carried were accepted. That chain is what keeps a vendor
+     * user from being given platform roles, so it has to fail closed.
+     */
+    private List<Role> rolesForOrgType(Map<String, List<Role>> rolesMap, String orgType) {
+        if (rolesMap == null || rolesMap.isEmpty()) {
+            log.error("Org roles master is empty; refusing to validate roles against nothing");
+            throw new CustomException("INVALID_ROLES", "Org Roles is not configured in MDMS");
+        }
+        if (StringUtils.isBlank(orgType)) {
+            log.error("Organisation has no orgType; roles cannot be validated");
+            throw new CustomException("INVALID_ORG_TYPE", "Organisation type is required to validate roles");
+        }
+        List<Role> roles = rolesMap.get(orgType);
+        if (CollectionUtils.isEmpty(roles)) {
+            log.error("No roles configured in MDMS for orgType {}", orgType);
+            throw new CustomException("INVALID_ROLES", "No roles are configured for organisation type " + orgType);
+        }
+        return roles;
+    }
+
     private void validateOrgRoles(Set<String> orgRolesReqSet, List<String> orgRolesCodesMDMS) {
         if (CollectionUtils.isEmpty(orgRolesCodesMDMS)) {
             log.error("Org Roles is not configured in MDMS");
@@ -656,6 +957,31 @@ public class OrganisationUserServiceValidator {
                     throw new CustomException("INVALID_ROLES", "Invalid role assigned to the employee "+orgRolesReqSet);
                 }
             }
+        }
+    }
+
+    /** The roles minus the EMPLOYEE role this service adds to everyone, which OrgRoles does not describe. */
+    private static List<Role> withoutDefaultEmployeeRole(List<Role> roles) {
+        if (roles == null) {
+            return List.of();
+        }
+        return roles.stream()
+                .filter(role -> role != null && !EMPLOYEE_ROLE_CODE.equalsIgnoreCase(role.getCode()))
+                .toList();
+    }
+
+    /** What each OrgRoles record says about jurisdiction. Fails closed if MDMS cannot be read. */
+    public List<JurisdictionRoleRules.RoleRule> getOrgRoleRules(RequestInfo requestInfo) {
+        Object mdmsData = mdmsUtil.mDMSCall(requestInfo, configuration.getGlobalTenantId());
+        final String jsonPathForOrgRoles = MDMS_RES + MDMS_ORGANIZATION_MODULE_NAME + "." + MASTER_ORG_ROLES + "[*]";
+        try {
+            List<Map<String, Object>> orgRolesRes = JsonPath.read(mdmsData, jsonPathForOrgRoles);
+            return orgRolesRes.stream()
+                    .map(item -> mapper.convertValue(item, JurisdictionRoleRules.RoleRule.class))
+                    .toList();
+        } catch (Exception e) {
+            log.error("Failed to read OrgRoles for jurisdiction rules: {}", e.getMessage());
+            throw new CustomException("JSONPATH_ERROR", "Failed to parse mdms response");
         }
     }
 
@@ -704,7 +1030,8 @@ public class OrganisationUserServiceValidator {
         changes.setJurisdictionChanged(
                 !safeJurisSet(existing.getJurisdictions())
                         .equals(safeJurisSet(incoming.getJurisdictions())) || !safeJurisSetActive(existing.getJurisdictions())
-                        .equals(safeJurisSetActive(incoming.getJurisdictions()))
+                        .equals(safeJurisSetActive(incoming.getJurisdictions())) || !safeJurisRoleSet(existing.getJurisdictions())
+                        .equals(safeJurisRoleSet(incoming.getJurisdictions()))
         );
 
         return changes;
@@ -724,6 +1051,68 @@ public class OrganisationUserServiceValidator {
                 .map(Jurisdiction::getBoundary)
                 .filter(Objects::nonNull)
                 .collect(Collectors.toSet());
+    }
+
+    /**
+     * The (boundary, role) pairs a jurisdiction list scopes to, for change detection.
+     *
+     * Boundary alone is not enough once jurisdictions carry roles: narrowing Kerala from
+     * "every role" to "PROJECT_MANAGER only" changes no boundary and no active flag, so
+     * without this the edit is read as no change and never reaches HRMS. A jurisdiction with
+     * no roles contributes the boundary on its own, which is what "applies to every role the
+     * user holds" looks like.
+     */
+    private Set<String> safeJurisRoleSet(List<Jurisdiction> jurisdictions) {
+        if (jurisdictions == null) return Set.of();
+        Set<String> pairs = new HashSet<>();
+        for (Jurisdiction jurisdiction : jurisdictions) {
+            if (jurisdiction == null || jurisdiction.getBoundary() == null) {
+                continue;
+            }
+            if (CollectionUtils.isEmpty(jurisdiction.getRoles())) {
+                pairs.add(jurisdiction.getBoundary());
+                continue;
+            }
+            for (Role role : jurisdiction.getRoles()) {
+                if (role != null && role.getCode() != null) {
+                    pairs.add(jurisdiction.getBoundary() + "::" + role.getCode());
+                }
+            }
+        }
+        return pairs;
+    }
+
+    /**
+     * Drop jurisdiction roles the user no longer holds.
+     *
+     * Role scoping is a narrowing of the roles on the user, so a jurisdiction can only name a
+     * role the user actually has. Take `PROJECT_MANAGER` away and any jurisdiction scoped to it
+     * is left pointing at nothing. egov-hrms rejects that outright
+     * (`ERR_HRMS_JURISDICTION_ROLE_NOT_HELD`), so without this an unrelated edit to a user whose
+     * roles were trimmed fails the whole save rather than tidying up after itself.
+     *
+     * A jurisdiction whose every role is pruned becomes unscoped — it applies to all the user's
+     * remaining roles — rather than being deleted. Removing it would revoke access at that
+     * boundary, which is a bigger decision than the admin made by unticking a role.
+     */
+    private void pruneJurisdictionRoles(List<Jurisdiction> jurisdictions, List<Role> heldRoles) {
+        if (CollectionUtils.isEmpty(jurisdictions)) {
+            return;
+        }
+        Set<String> heldRoleCodes = safeRoleSet(heldRoles);
+        for (Jurisdiction jurisdiction : jurisdictions) {
+            if (jurisdiction == null || CollectionUtils.isEmpty(jurisdiction.getRoles())) {
+                continue;
+            }
+            List<Role> retained = jurisdiction.getRoles().stream()
+                    .filter(role -> role != null && heldRoleCodes.contains(role.getCode()))
+                    .collect(Collectors.toList());
+            if (retained.size() != jurisdiction.getRoles().size()) {
+                log.info("Pruning jurisdiction roles at boundary {}: {} of {} retained",
+                        jurisdiction.getBoundary(), retained.size(), jurisdiction.getRoles().size());
+            }
+            jurisdiction.setRoles(retained);
+        }
     }
 
     private Set<Boolean> safeJurisSetActive(List<Jurisdiction> jurisdictions) {
@@ -778,6 +1167,10 @@ public class OrganisationUserServiceValidator {
                 if (j.getId() != null) {
                     target.setId(j.getId());
                 }
+                // Roles come from the request even when absent there: an empty list is the
+                // explicit "applies to every role" and must overwrite the stored scoping,
+                // or re-adding a user silently keeps scoping the admin never saw.
+                target.setRoles(j.getRoles() == null ? new ArrayList<>() : j.getRoles());
                 target.setIsActive(j.getIsActive() != null ? j.getIsActive() : Boolean.TRUE);
             } else {
                 if (j.getIsActive() == null) {

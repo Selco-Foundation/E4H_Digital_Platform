@@ -28,6 +28,9 @@ import org.springframework.util.StringUtils;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 
+import lombok.extern.slf4j.Slf4j;
+
+@Slf4j
 @Service
 public class WorkflowService {
 
@@ -46,9 +49,13 @@ public class WorkflowService {
 	}
 
 	public Integer getProcessCount(String tenantId, RequestInfo requestInfo, ProcessInstanceSearchCriteria criteria) {
+		log.trace("Method invoked: getProcessCount - tenantId: {}", tenantId);
+		log.info("Getting process count - tenantId: {}, businessServiceCount: {}", 
+				tenantId, criteria.getBusinessService() != null ? criteria.getBusinessService().size() : 0);
 		List<String> listOfBusinessServices = new ArrayList<>(criteria.getBusinessService());
 		Integer processCount = 0;
 		for(String businessSrv : listOfBusinessServices) {
+			log.debug("Fetching process count for business service: {}", businessSrv);
 			criteria.setBusinessService(Collections.singletonList(businessSrv));
 			StringBuilder url = new StringBuilder(config.getWorkflowHost());
 			url.append(config.getProcessCountPath());
@@ -60,19 +67,25 @@ public class WorkflowService {
 			Integer response = null;
 			try {
 				response = mapper.convertValue(result, Integer.class);
+				log.debug("Process count for business service {}: {}", businessSrv, response);
 			} catch (IllegalArgumentException e) {
+				log.error("Failed to parse process count response for business service: {}", businessSrv, e);
 				throw new CustomException(ErrorConstants.PARSING_ERROR, "Failed to parse response of ProcessInstance Count");
 			}
 			processCount += response;
 		}
 		criteria.setBusinessService(listOfBusinessServices);
+		log.info("Total process count retrieved: {}", processCount);
 		return processCount;
 	}
 	
 	public Integer getNearingSlaProcessCount(String tenantId, RequestInfo requestInfo, ProcessInstanceSearchCriteria criteria) {
+		log.trace("Method invoked: getNearingSlaProcessCount - tenantId: {}", tenantId);
+		log.info("Getting nearing SLA process count - tenantId: {}", tenantId);
 		List<String> listOfBusinessServices = new ArrayList<>(criteria.getBusinessService());
 		Integer processCount = 0;
 		for(String businessSrv : listOfBusinessServices) {
+			log.debug("Fetching nearing SLA process count for business service: {}", businessSrv);
 			criteria.setBusinessService(Collections.singletonList(businessSrv));
 			StringBuilder url = new StringBuilder(config.getWorkflowHost());
 			url.append(config.getNearingSlaProcessCountPath());
@@ -84,12 +97,15 @@ public class WorkflowService {
 			Integer response = null;
 			try {
 				response = mapper.convertValue(result, Integer.class);
+				log.debug("Nearing SLA process count for business service {}: {}", businessSrv, response);
 			} catch (IllegalArgumentException e) {
+				log.error("Failed to parse nearing SLA process count response for business service: {}", businessSrv, e);
 				throw new CustomException(ErrorConstants.PARSING_ERROR, "Failed to parse response of ProcessInstance Count");
 			}
 			processCount += response;
 		}
 		criteria.setBusinessService(listOfBusinessServices);
+		log.info("Total nearing SLA process count retrieved: {}", processCount);
 		return processCount;
 	}
 	
@@ -350,6 +366,68 @@ public class WorkflowService {
         return actionableStatuses;
     }
     
+    /**
+     * The actionable statuses of {@code businessServices}, kept per role instead of merged.
+     *
+     * {@link #getActionableStatusesForRole} answers "which statuses can this user act on anywhere",
+     * which is the union across their roles. Paired with the union of their jurisdictions, that
+     * offers a Tech POC in one state the Tech POC work of another: the user holds the role, and
+     * holds a jurisdiction, but not that role *in that place*. Keeping the statuses per role lets
+     * the query pair each role with its own boundaries, which is what closes that.
+     *
+     * The tenant and pooled-role rules are the same as the merged version's, deliberately: a role
+     * held above the requested tenant still only counts when it is pooled.
+     */
+    public Map<String, Set<String>> getActionableStatusesByRole(RequestInfo requestInfo,
+                                                                List<BusinessService> businessServices,
+                                                                ProcessInstanceSearchCriteria criteria) {
+        Map<String, List<String>> tenantIdToUserRolesMap = getTenantIdToUserRolesMap(requestInfo);
+        Map<String, List<BusinessService>> tenantIdToBuisnessSevicesMap = getTenantIdToBuisnessSevicesMap(businessServices);
+        Map<String, Set<String>> stateToRoleMap = getStateToRoleMap(businessServices);
+        Map<String, Set<String>> statusesByRole = new HashMap<>();
+
+        for (Map.Entry<String, List<String>> entry : tenantIdToUserRolesMap.entrySet()) {
+            String statelevelTenantId = entry.getKey().split("\\.")[0];
+            boolean exactScope = entry.getKey().equals(criteria.getTenantId())
+                    || (entry.getValue().contains(FSMConstants.FSM_DSO) && entry.getKey().equals(statelevelTenantId));
+            List<String> roleCodes = exactScope ? entry.getValue()
+                    : pooledRolesCovering(entry.getKey(), criteria.getTenantId(), entry.getValue());
+            if (!exactScope && CollectionUtils.isEmpty(roleCodes)) {
+                continue;
+            }
+
+            List<BusinessService> businessServicesByTenantId;
+            if (entry.getKey().split("\\.").length == 1) {
+                businessServicesByTenantId = tenantIdToBuisnessSevicesMap.get(criteria.getTenantId());
+            } else {
+                businessServicesByTenantId = tenantIdToBuisnessSevicesMap.get(entry.getKey());
+            }
+            if (businessServicesByTenantId == null) {
+                businessServicesByTenantId = tenantIdToBuisnessSevicesMap.get(criteria.getTenantId());
+            }
+            if (businessServicesByTenantId == null) {
+                continue;
+            }
+
+            for (BusinessService service : businessServicesByTenantId) {
+                for (State state : service.getStates()) {
+                    Set<String> stateRoles = stateToRoleMap.get(state.getUuid());
+                    if (CollectionUtils.isEmpty(stateRoles) || state.getApplicationStatus() == null) {
+                        continue;
+                    }
+                    for (String roleCode : roleCodes) {
+                        if (stateRoles.contains(roleCode)) {
+                            statusesByRole.computeIfAbsent(roleCode, k -> new HashSet<>())
+                                    .add(state.getApplicationStatus());
+                        }
+                    }
+                }
+            }
+        }
+        log.debug("Actionable statuses resolved for {} role(s)", statusesByRole.size());
+        return statusesByRole;
+    }
+
     /**
      * The pooled roles among {@code roleCodes} that, held at {@code roleTenantId}, govern tickets of
      * {@code requestedTenantId}.
