@@ -8,6 +8,10 @@ vi.mock("@tanstack/react-router", () => ({
   useNavigate: () => mockNavigate,
 }));
 
+vi.mock("../hooks/use-password-validation-pattern", () => ({
+  usePasswordValidationPattern: () => /^([a-zA-Z0-9@#$%]{8,15})$/i,
+}));
+
 vi.mock("@/shared", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/shared")>();
   return {
@@ -108,15 +112,65 @@ describe("ChangePasswordSection", () => {
     expect(getPasswordInput("confirmPassword")).toHaveValue("");
   });
 
-  it("shows a mismatch message and does not call the API", async () => {
+  it("shows the password rule under a field as soon as its value breaks it", async () => {
     const user = userEvent.setup();
     render(<ChangePasswordSection />);
 
-    await fillAllFields(user, { current: "old-pass", next: "New-pass1", confirm: "Different1" });
+    await user.type(getPasswordInput("newPassword"), "short");
+    expect(
+      screen.getByText("Password must be 8-15 characters: letters, digits or @ # $ %"),
+    ).toBeInTheDocument();
+
+    await user.type(getPasswordInput("newPassword"), "enough1");
+    expect(
+      screen.queryByText("Password must be 8-15 characters: letters, digits or @ # $ %"),
+    ).not.toBeInTheDocument();
+  });
+
+  it("shows a mismatch toast and does not call the API", async () => {
+    const user = userEvent.setup();
+    render(<ChangePasswordSection />);
+
+    await fillAllFields(user, { current: "Oldpass@1", next: "Newpass@1", confirm: "Different@1" });
     await user.click(screen.getByRole("button", { name: "Change Password" }));
 
-    expect(await screen.findByText("Passwords do not match")).toBeInTheDocument();
+    expect(toast.error).toHaveBeenCalledWith("Passwords do not match");
     expect(changePasswordInSession).not.toHaveBeenCalled();
+  });
+
+  it("shows the invalid-password toast when the new password breaks the rule", async () => {
+    const user = userEvent.setup();
+    render(<ChangePasswordSection />);
+
+    await fillAllFields(user, { current: "Oldpass@1", next: "New-pass1", confirm: "New-pass1" });
+    await user.click(screen.getByRole("button", { name: "Change Password" }));
+
+    expect(toast.error).toHaveBeenCalledWith(
+      "Password must be 8-15 characters: letters, digits or @ # $ %",
+    );
+    expect(changePasswordInSession).not.toHaveBeenCalled();
+  });
+
+  it("asks for all fields when one is only spaces", async () => {
+    const user = userEvent.setup();
+    render(<ChangePasswordSection />);
+
+    await fillAllFields(user, { current: "   ", next: "Newpass@1", confirm: "Newpass@1" });
+    await user.click(screen.getByRole("button", { name: "Change Password" }));
+
+    expect(toast.error).toHaveBeenCalledWith("All password fields are required");
+    expect(changePasswordInSession).not.toHaveBeenCalled();
+  });
+
+  it("still submits when only the current password breaks the rule", async () => {
+    const user = userEvent.setup();
+    vi.mocked(changePasswordInSession).mockResolvedValue(undefined);
+    render(<ChangePasswordSection />);
+
+    await fillAllFields(user, { current: "old-pass", next: "Newpass@1", confirm: "Newpass@1" });
+    await user.click(screen.getByRole("button", { name: "Change Password" }));
+
+    expect(changePasswordInSession).toHaveBeenCalledOnce();
   });
 
   it("submits, then clears the session and returns to login on confirm", async () => {
@@ -124,14 +178,14 @@ describe("ChangePasswordSection", () => {
     vi.mocked(changePasswordInSession).mockResolvedValue(undefined);
     render(<ChangePasswordSection />);
 
-    await fillAllFields(user, { current: "old-pass", next: "New-pass1", confirm: "New-pass1" });
+    await fillAllFields(user, { current: " Oldpass@1 ", next: "Newpass@1", confirm: "Newpass@1" });
     await user.click(screen.getByRole("button", { name: "Change Password" }));
 
     expect(changePasswordInSession).toHaveBeenCalledWith(
       {
-        existingPassword: "old-pass",
-        newPassword: "New-pass1",
-        confirmPassword: "New-pass1",
+        existingPassword: "Oldpass@1",
+        newPassword: "Newpass@1",
+        confirmPassword: "Newpass@1",
         username: "jdoe",
         tenantId: "tenant-1",
       },
@@ -147,12 +201,25 @@ describe("ChangePasswordSection", () => {
     expect(useJurisdictionStore.getState().boundaries).toBeNull();
   });
 
-  it("shows the failure toast when the API call fails", async () => {
+  it("shows the backend's error description in the toast", async () => {
+    const user = userEvent.setup();
+    vi.mocked(changePasswordInSession).mockRejectedValue({
+      response: { data: { Errors: [{ code: "X", description: "Invalid current password" }] } },
+    });
+    render(<ChangePasswordSection />);
+
+    await fillAllFields(user, { current: "Oldpass@1", next: "Newpass@1", confirm: "Newpass@1" });
+    await user.click(screen.getByRole("button", { name: "Change Password" }));
+
+    await vi.waitFor(() => expect(toast.error).toHaveBeenCalledWith("Invalid current password"));
+  });
+
+  it("shows the generic failure toast when the backend gives no description", async () => {
     const user = userEvent.setup();
     vi.mocked(changePasswordInSession).mockRejectedValue(new Error("boom"));
     render(<ChangePasswordSection />);
 
-    await fillAllFields(user, { current: "old-pass", next: "New-pass1", confirm: "New-pass1" });
+    await fillAllFields(user, { current: "Oldpass@1", next: "Newpass@1", confirm: "Newpass@1" });
     await user.click(screen.getByRole("button", { name: "Change Password" }));
 
     await vi.waitFor(() => expect(toast.error).toHaveBeenCalledWith("Failed to update password"));

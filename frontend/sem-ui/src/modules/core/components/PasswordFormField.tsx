@@ -20,6 +20,8 @@ interface PasswordFormFieldProps<TFieldValues extends FieldValues> {
   readonly autoComplete?: string;
   readonly headerExtra?: ReactNode;
   readonly disabled?: boolean;
+  /** Keep a one-line slot for the error under the field, so showing it doesn't move the fields below. */
+  readonly reserveMessageSpace?: boolean;
 }
 
 export function PasswordFormField<TFieldValues extends FieldValues>({
@@ -30,6 +32,7 @@ export function PasswordFormField<TFieldValues extends FieldValues>({
   autoComplete = "new-password",
   headerExtra,
   disabled,
+  reserveMessageSpace,
 }: PasswordFormFieldProps<TFieldValues>) {
   const { t } = useTranslate();
   const [showPassword, setShowPassword] = useState(false);
@@ -71,7 +74,13 @@ export function PasswordFormField<TFieldValues extends FieldValues>({
               </button>
             </div>
           </FormControl>
-          <FormMessage />
+          {reserveMessageSpace ? (
+            <div className="min-h-5">
+              <FormMessage />
+            </div>
+          ) : (
+            <FormMessage />
+          )}
         </FormItem>
       )}
     />
