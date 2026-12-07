@@ -39,10 +39,7 @@ function makeRow(overrides: Partial<InboxRow> = {}): InboxRow {
   return {
     incidentId: "KA-1",
     incidentType: "Battery",
-    incidentSubType: "NotCharging",
     status: "PENDINGRESOLUTION",
-    facility: "Boundary_FAC_1",
-    taskOwner: "Selco Solar",
     sla: "3",
     tenantId: "ka",
     potentialDuplicate: false,
@@ -78,24 +75,21 @@ afterEach(() => {
 });
 
 describe("InboxPage", () => {
-  it("shows an end user the Figma columns", () => {
+  it.each([
+    ["an end user", COMPLAINANT],
+    ["a CRM user", CRM_USER],
+  ])("shows %s only the Figma columns", (_, user) => {
+    useAuthStore.setState({ user });
     render(<InboxPage />);
 
     expect(screen.getByRole("heading", { name: "All Tickets" })).toBeInTheDocument();
-    expect(screen.getAllByText("Component").length).toBeGreaterThan(0);
-    expect(screen.getAllByText("Days Pending for Resolution").length).toBeGreaterThan(0);
-    expect(screen.queryByText("Current Owner")).not.toBeInTheDocument();
-    expect(screen.getAllByText("KA-1").length).toBeGreaterThan(0);
-  });
-
-  it("shows other roles micro-ui's columns, including the current owner", () => {
-    useAuthStore.setState({ user: CRM_USER });
-    render(<InboxPage />);
-
-    for (const header of ["Ticket Type", "Sub Type", "Facility", "Current Owner", "SLA Days Remaining"]) {
+    for (const header of ["Ticket No.", "Component", "Current Status", "Days Pending for Resolution"]) {
       expect(screen.getAllByText(header).length).toBeGreaterThan(0);
     }
-    expect(screen.getAllByText("Selco Solar").length).toBeGreaterThan(0);
+    for (const header of ["Sub Type", "Facility", "Current Owner", "SLA Days Remaining"]) {
+      expect(screen.queryByText(header)).not.toBeInTheDocument();
+    }
+    expect(screen.getAllByText("KA-1").length).toBeGreaterThan(0);
   });
 
   it("shows a loading skeleton while the inbox is loading", () => {
@@ -124,22 +118,36 @@ describe("InboxPage", () => {
     expect(screen.queryByRole("link", { name: /Raise Ticket/ })).not.toBeInTheDocument();
   });
 
-  it("opens a complainant on all tickets and switches to assigned-to-me from page one", async () => {
+  it("opens a facility user on By Me and switches reporter type from page one", async () => {
     const user = userEvent.setup();
     render(<InboxPage />);
 
-    expect(screen.getByRole("tab", { name: "All" })).toHaveAttribute("aria-selected", "true");
-    await user.click(screen.getByRole("tab", { name: "Assigned to me" }));
+    expect(screen.getAllByRole("tab").map((tab) => tab.textContent)).toEqual(["By Me", "By CRM", "By RMS"]);
+    expect(screen.getByRole("tab", { name: "By Me" })).toHaveAttribute("aria-selected", "true");
+    await user.click(screen.getByRole("tab", { name: "By RMS" }));
 
     const next = lastNavigatedSearch();
     expect(next.pageOffset).toBe(0);
-    expect(next.filter?.wfFilters?.assignedToMe).toBe(true);
+    expect(next.filter?.pgrQuery?.reporterType).toBe("RMS");
   });
 
-  it("opens CRM on assigned-to-me", () => {
-    useAuthStore.setState({ user: CRM_USER });
+  it("shows the reporter tab picked in the URL and lets it be cleared", () => {
+    mockSearchState = { pageOffset: 0, pageSize: 10, filter: { pgrQuery: { reporterType: "CRM" } } };
     render(<InboxPage />);
+
+    expect(screen.getByRole("tab", { name: "By CRM" })).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByRole("button", { name: /clear all filters/i })).toBeEnabled();
+  });
+
+  it("opens CRM on assigned-to-me, without reporter tabs", async () => {
+    useAuthStore.setState({ user: CRM_USER });
+    const user = userEvent.setup();
+    render(<InboxPage />);
+
+    expect(screen.queryByRole("tab", { name: "By Me" })).not.toBeInTheDocument();
     expect(screen.getByRole("tab", { name: "Assigned to me" })).toHaveAttribute("aria-selected", "true");
+    await user.click(screen.getByRole("tab", { name: "All" }));
+    expect(lastNavigatedSearch().filter?.wfFilters?.assignedToMe).toBe(false);
   });
 
   it("filters on every status behind the picked Status option", async () => {

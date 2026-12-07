@@ -61,15 +61,10 @@ export function combineInboxResponses(
       applicationStatus: "",
       tenantId: "",
     };
-    const facilityCode = incident.boundary?.facilityCode;
-
     return {
       incidentId: incident.incidentId,
       incidentType: incident.incidentType ?? "",
-      incidentSubType: incident.incidentSubType ?? "",
       status: incident.applicationStatus,
-      facility: facilityCode ? `Boundary_${facilityCode}` : "-",
-      taskOwner: item.businessObject?.currentOwner || "-",
       sla: resolveSla(item, incident, currentUserUuid, currentUserRoles, isEndUser),
       tenantId: incident.tenantId,
       // Only CRM acts on duplicates, so only CRM sees the badge.

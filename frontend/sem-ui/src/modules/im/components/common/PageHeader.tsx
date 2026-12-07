@@ -17,9 +17,10 @@ interface PageHeaderProps {
 /** Title, "Home / …" breadcrumb trail and actions at the top of every IM page (Figma header). */
 export function PageHeader({ title, breadcrumbs = [], actions }: PageHeaderProps) {
   return (
-    <header className="flex flex-wrap items-start justify-between gap-x-4 gap-y-3">
+    <header className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3 md:items-start">
       <div className="min-w-0 space-y-1">
-        <h1 className="text-h6 text-neutral-950 md:text-h5">{title}</h1>
+        {/* The mobile frames show only the breadcrumb trail; the title stays for screen readers. */}
+        <h1 className="sr-only text-neutral-950 md:not-sr-only md:text-h5">{title}</h1>
         {breadcrumbs.length ? (
           <nav aria-label="Breadcrumb">
             <ol className="flex flex-wrap items-center gap-x-2 text-body-9">

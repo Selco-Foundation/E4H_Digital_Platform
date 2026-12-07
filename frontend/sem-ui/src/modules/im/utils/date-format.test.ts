@@ -1,5 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { formatEpochToDate } from "./date-format";
+import { formatEpochDdMmYyyy, formatEpochToDate } from "./date-format";
+
+describe("formatEpochDdMmYyyy", () => {
+  it("formats an epoch ms timestamp as dd-mm-yyyy", () => {
+    expect(formatEpochDdMmYyyy(new Date(2026, 8, 5).getTime())).toBe("05-09-2026");
+  });
+
+  it("returns a dash without a timestamp", () => {
+    expect(formatEpochDdMmYyyy(undefined)).toBe("-");
+  });
+});
 
 describe("formatEpochToDate", () => {
   it("formats an epoch ms timestamp as a 2-digit day, short month, and numeric year", () => {

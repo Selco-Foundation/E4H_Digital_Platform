@@ -64,6 +64,12 @@ describe("buildIncidentInboxFilters", () => {
     expect(result.searchFilters.incidentSubType).toEqual(["SUB_A", "SUB_B"]);
   });
 
+  it("sends the reporter type as a list, as the inbox config expects", () => {
+    const result = buildIncidentInboxFilters({ reporterType: "RMS" }, "tenant-1");
+    expect(result.searchFilters.reporterType).toEqual(["RMS"]);
+    expect(buildIncidentInboxFilters({}, "tenant-1").searchFilters.reporterType).toBeUndefined();
+  });
+
   it("prefers facility over block, district, and state when several are set", () => {
     const result = buildIncidentInboxFilters(
       { facility: "FAC_1", block: "BLOCK_1", district: "DIST_1", state: "STATE_1" },
@@ -106,8 +112,8 @@ describe("buildIncidentInboxFilters", () => {
   });
 
   it("sets workflowFilters.businessService from services", () => {
-    const result = buildIncidentInboxFilters({ services: ["LivelihoodIncident"] }, "tenant-1");
-    expect(result.workflowFilters.businessService).toEqual(["LivelihoodIncident"]);
+    const result = buildIncidentInboxFilters({ services: ["Incident"] }, "tenant-1");
+    expect(result.workflowFilters.businessService).toEqual(["Incident"]);
   });
 
   it("sets searchFilters.nearingSLA to 3 days in ms when nearingSLA is true", () => {
@@ -161,7 +167,7 @@ describe("flattenInboxFilters", () => {
 
   it("defaults services to the livelihood incident business service when defaults.services is absent", () => {
     const result = flattenInboxFilters({}, {});
-    expect(result.services).toEqual(["LivelihoodIncident"]);
+    expect(result.services).toEqual(["Incident"]);
   });
 
   it("keeps the provided defaults.services when set", () => {

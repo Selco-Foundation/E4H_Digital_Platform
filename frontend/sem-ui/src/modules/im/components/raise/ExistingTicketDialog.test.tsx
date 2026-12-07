@@ -29,11 +29,15 @@ describe("ExistingTicketDialog", () => {
       />,
     );
 
+    expect(screen.getByRole("heading", { name: "Attention" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "KA-1" })).toHaveAttribute(
       "href",
       "/livelihood-ui/employee/im/complaint/details/KA-1/ka",
     );
+    expect(screen.getByText("Would you still like to proceed with creating a new ticket?")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Yes" }));
     expect(onContinue).toHaveBeenCalled();
+    await user.click(screen.getByRole("button", { name: "No" }));
+    expect(onLeave).toHaveBeenCalled();
   });
 });

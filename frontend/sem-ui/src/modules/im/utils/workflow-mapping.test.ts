@@ -25,7 +25,7 @@ describe("buildWorkflowDetailsData", () => {
     });
 
     const businessServiceResponse: WorkflowBusinessServiceResponse = { BusinessServices: [{ states: [] }] };
-    const result = buildWorkflowDetailsData(instance, businessServiceResponse, [instance], "LivelihoodIncident");
+    const result = buildWorkflowDetailsData(instance, businessServiceResponse, [instance], "Incident");
 
     expect(result.timeline).toEqual([
       {
@@ -44,7 +44,7 @@ describe("buildWorkflowDetailsData", () => {
         },
       },
     ]);
-    expect(result.applicationBusinessService).toBe("LivelihoodIncident");
+    expect(result.applicationBusinessService).toBe("Incident");
     expect(result.processInstances).toEqual([instance]);
   });
 
@@ -59,7 +59,7 @@ describe("buildWorkflowDetailsData", () => {
       instances[2],
       { BusinessServices: [{ states: [] }] },
       instances,
-      "LivelihoodIncident",
+      "Incident",
     );
 
     expect(result.timeline).toHaveLength(1);
@@ -76,7 +76,7 @@ describe("buildWorkflowDetailsData", () => {
       instances[0],
       { BusinessServices: [{ states: [] }] },
       instances,
-      "LivelihoodIncident",
+      "Incident",
     );
 
     expect(result.timeline).toHaveLength(1);
@@ -89,7 +89,7 @@ describe("buildWorkflowDetailsData", () => {
       instances[0],
       { BusinessServices: [{ states: [] }] },
       instances,
-      "LivelihoodIncident",
+      "Incident",
     );
     expect(result.timeline[0].wfComment).toEqual([]);
   });
@@ -103,7 +103,7 @@ describe("buildWorkflowDetailsData", () => {
       instance,
       { BusinessServices: [{ states: [] }] },
       [instance],
-      "LivelihoodIncident",
+      "Incident",
     );
 
     expect(result.nextActions).toEqual([{ action: "APPROVE", roles: "ROLE_A" }]);
@@ -115,7 +115,7 @@ describe("buildWorkflowDetailsData", () => {
       instance,
       { BusinessServices: [{ states: [{ uuid: "other-uuid" }] }] },
       [instance],
-      "LivelihoodIncident",
+      "Incident",
     );
     expect(result.actionState).toBeUndefined();
   });
@@ -139,7 +139,7 @@ describe("buildWorkflowDetailsData", () => {
       ],
     };
 
-    const result = buildWorkflowDetailsData(instance, businessServiceResponse, [instance], "LivelihoodIncident");
+    const result = buildWorkflowDetailsData(instance, businessServiceResponse, [instance], "Incident");
 
     expect(result.actionState).toEqual({
       nextActions: [{ action: "APPROVE", roles: ["ROLE_A"], assigneeRoles: ["ROLE_B", "ROLE_C"] }],
@@ -159,13 +159,13 @@ describe("buildWorkflowDetailsData", () => {
       ],
     };
 
-    const result = buildWorkflowDetailsData(instance, businessServiceResponse, [instance], "LivelihoodIncident");
+    const result = buildWorkflowDetailsData(instance, businessServiceResponse, [instance], "Incident");
     expect(result.actionState?.nextActions?.[0].assigneeRoles).toEqual([]);
   });
 
   it("defaults states to an empty array when BusinessServices is missing", () => {
     const instance = baseInstance();
-    const result = buildWorkflowDetailsData(instance, {}, [instance], "LivelihoodIncident");
+    const result = buildWorkflowDetailsData(instance, {}, [instance], "Incident");
     expect(result.actionState).toBeUndefined();
   });
 });

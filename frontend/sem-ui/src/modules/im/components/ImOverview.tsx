@@ -7,12 +7,16 @@ import {
 } from "@/shared";
 import { Button, StatTile } from "@/ui";
 import { Link } from "@tanstack/react-router";
-import { Clock, FileText, Plus } from "lucide-react";
+import { CircleCheck, Clock, FileText, Plus } from "lucide-react";
 import { useEffect } from "react";
-import { EndUserAssetsList } from "./EndUserAssetsList";
-import { useEndUserAssets } from "../hooks/use-end-user-assets";
+import { RESOLVED_APPLICATION_STATUSES } from "../constants/workflow";
 import { useImInboxSummary } from "../hooks/use-im-inbox-summary";
-import { canCreateIncident, hasImAccess, isEndUser } from "../utils/access";
+import { canCreateIncident, hasImAccess } from "../utils/access";
+
+// All Tickets filtered to the statuses the Resolved tile counts (the router reads search values as JSON).
+const RESOLVED_FILTER = encodeURIComponent(
+  JSON.stringify({ pgrQuery: { applicationStatus: RESOLVED_APPLICATION_STATUSES.join(",") } }),
+);
 
 export function ImKpis() {
   const { t } = useTranslate();
@@ -44,6 +48,13 @@ export function ImKpis() {
         value={isLoading ? "-" : (data?.nearingSlaCount ?? "-")}
         link={`${basePath}/inbox?nearing=1`}
       />
+      <StatTile
+        icon={<CircleCheck className="h-6 w-6" />}
+        iconClassName="bg-success text-success-foreground"
+        label={translateOr(t, "CS_COMMON_RESOLVED", "Resolved")}
+        value={isLoading ? "-" : (data?.resolvedCount ?? "-")}
+        link={`${basePath}/inbox?filter=${RESOLVED_FILTER}`}
+      />
     </>
   );
 }
@@ -66,17 +77,4 @@ export function ImOverviewActions() {
       </Link>
     </Button>
   );
-}
-
-export function ImDetails() {
-  const user = useAuthStore((state) => state.user);
-  const hasAccess = hasImAccess(user?.roles);
-  const endUser = isEndUser(user?.roles);
-  const { assets, isLoading: isAssetsLoading } = useEndUserAssets({ enabled: hasAccess && endUser });
-
-  if (!hasAccess || !endUser) {
-    return null;
-  }
-
-  return <EndUserAssetsList assets={assets} isLoading={isAssetsLoading} />;
 }

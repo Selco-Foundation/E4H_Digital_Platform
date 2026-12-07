@@ -1,214 +1,194 @@
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
-import type {
-  ComplaintDetailsData,
-  WorkflowDetailsData,
-} from "../../types/incident-details";
-
-const mockNavigate = vi.fn();
+import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { ComplaintDetailsData, WorkflowDetailsData } from "../../types/incident-details";
 
 vi.mock("@tanstack/react-router", () => ({
-  useNavigate: () => mockNavigate,
-  Link: ({
-    to,
-    children,
-    onClick,
-    ...rest
-  }: {
-    to: string;
-    children: React.ReactNode;
-    onClick?: (event: React.MouseEvent) => void;
-  }) => (
-    <a href={to} onClick={onClick} {...rest}>
+  Link: ({ to, children, ...rest }: { to: string; children: React.ReactNode }) => (
+    <a href={to} {...rest}>
       {children}
     </a>
   ),
 }));
-
-vi.mock("../../hooks/use-complaint-details", () => ({
-  useComplaintDetails: vi.fn(),
+vi.mock("../../hooks/use-complaint-details", () => ({ useComplaintDetails: vi.fn() }));
+vi.mock("../../hooks/use-ticket-action", () => ({ useTicketAction: vi.fn() }));
+vi.mock("../../hooks/use-ticket-action-options", () => ({
+  useTicketActionOptions: () => ({
+    reasons: [{ code: "CS_REOPEN_OPTION_ONE", label: "Not fixed", wantsComment: false }],
+    assignees: [],
+    isLoading: false,
+  }),
 }));
 
+import { useAuthStore } from "@/shared";
 import { useComplaintDetails } from "../../hooks/use-complaint-details";
+import { useTicketAction } from "../../hooks/use-ticket-action";
 import { ComplaintDetailsPage } from "./ComplaintDetailsPage";
 
-function makeComplaintDetails(
-  overrides: Partial<ComplaintDetailsData> = {},
-): ComplaintDetailsData {
+function makeComplaintDetails(overrides: Partial<ComplaintDetailsData> = {}): ComplaintDetailsData {
   return {
-    incidentId: "inc-1",
-    tenantId: "tenant-1",
-    rows: [{ labelKey: "CS_COMPLAINT_DETAILS_TICKET_NO", value: "PENDING_FOR_RESOLUTION" }],
+    incidentId: "KA-1",
+    tenantId: "ka",
+    rows: [],
     incident: {
-      tenantId: "tenant-1",
-      incidentId: "inc-1",
-      applicationStatus: "PENDING_FOR_RESOLUTION",
-      incidentType: "SOLAR",
-      incidentSubType: "PANEL",
+      tenantId: "ka",
+      incidentId: "KA-1",
+      applicationStatus: "RESOLVED",
+      incidentType: "Inverter",
+      incidentSubType: "NotWorking",
+      systemFunctional: "NON_FUNCTIONAL",
     },
     workflow: {},
-    images: ["https://cdn/complaint-image.png"],
+    images: ["https://cdn/fallback.png"],
     videos: [],
     thumbnails: [],
     ...overrides,
   };
 }
 
-function makeWorkflowDetails(
-  overrides: Partial<WorkflowDetailsData> = {},
-): WorkflowDetailsData {
+function makeWorkflowDetails(overrides: Partial<WorkflowDetailsData> = {}): WorkflowDetailsData {
   return {
-    timeline: [{ performedAction: "CREATE", status: "PENDING_FOR_RESOLUTION" }],
-    nextActions: [],
+    timeline: [
+      { performedAction: "RESOLVE", status: "RESOLVED", assigner: { name: "Selco" }, wfComment: ["Issue resolved"] },
+      {
+        performedAction: "APPLY",
+        status: "PENDINGFORASSIGNMENT",
+        thumbnailsToShow: { fullImage: ["https://cdn/panel.png"], videos: [] },
+      },
+    ],
+    nextActions: [
+      { action: "REOPEN", roles: ["COMPLAINANT"] } as never,
+      { action: "CLOSE", roles: ["COMPLAINANT"] } as never,
+    ],
     processInstances: [],
     ...overrides,
   };
 }
 
-function mockUseComplaintDetails(
-  overrides: Partial<ReturnType<typeof useComplaintDetails>> = {},
-) {
+const mutate = vi.fn();
+
+function mockDetails(overrides: Partial<ReturnType<typeof useComplaintDetails>> = {}) {
   vi.mocked(useComplaintDetails).mockReturnValue({
     complaintDetails: makeComplaintDetails(),
     workflowDetails: makeWorkflowDetails(),
     isLoading: false,
     isError: false,
-    error: undefined,
-    revalidate: vi.fn().mockResolvedValue(undefined),
+    error: null,
+    revalidate: vi.fn(),
     ...overrides,
   } as never);
 }
 
 beforeEach(() => {
-  mockNavigate.mockReset();
-  mockUseComplaintDetails();
+  window.history.pushState({}, "", "/livelihood-ui/employee/im/complaint/details/KA-1/ka");
+  useAuthStore.setState({ user: { uuid: "u1", roles: [{ code: "COMPLAINANT" }] } });
+  mutate.mockReset();
+  vi.mocked(useTicketAction).mockReturnValue({ mutate, isPending: false } as never);
+  mockDetails();
 });
 
-// TopBar renders LanguageSwitcher, which calls useLanguages -> useQuery, so every
-// render needs a real QueryClient in context even though useComplaintDetails itself
-// is mocked above.
-function renderPage() {
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  return render(
-    <QueryClientProvider client={queryClient}>
-      <ComplaintDetailsPage />
-    </QueryClientProvider>,
-  );
-}
+afterEach(() => {
+  useAuthStore.setState({ user: null });
+});
 
 describe("ComplaintDetailsPage", () => {
-  describe("when the URL doesn't carry an incidentId/tenantId", () => {
-    beforeEach(() => {
-      window.history.pushState({}, "", "/livelihood-ui/employee/im/inbox");
+  it("shows the filed date from the created time when it has no filed date", () => {
+    mockDetails({
+      complaintDetails: makeComplaintDetails({
+        incident: {
+          ...makeComplaintDetails().incident,
+          filedDate: 0,
+          auditDetails: { createdTime: new Date(2026, 11, 4).getTime() },
+        },
+      }),
     });
-
-    it("shows a generic error message with a link back to the inbox", () => {
-      renderPage();
-      expect(screen.getByText("Something went wrong!")).toBeInTheDocument();
-      const link = screen.getByRole("link", { name: "View inbox" });
-      expect(link).toHaveAttribute("href", "/livelihood-ui/employee/im/inbox");
-    });
+    render(<ComplaintDetailsPage />);
+    expect(screen.getByText("04-12-2026")).toBeInTheDocument();
   });
 
-  describe("once the URL carries an incidentId/tenantId", () => {
-    beforeEach(() => {
-      window.history.pushState(
-        {},
-        "",
-        "/livelihood-ui/employee/im/complaint/details/inc-1/tenant-1",
-      );
-    });
+  it("shows the title, trail, details, attachments and timeline", () => {
+    render(<ComplaintDetailsPage />);
 
-    it("shows a loading indicator while the details are loading", () => {
-      mockUseComplaintDetails({
-        complaintDetails: undefined,
-        workflowDetails: undefined,
-        isLoading: true,
-      });
-      const { container } = renderPage();
-      expect(container.querySelector(".animate-spin")).toBeInTheDocument();
-    });
+    expect(screen.getByRole("heading", { name: "Ticket Summary" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "View all tickets" })).toHaveAttribute(
+      "href",
+      "/livelihood-ui/employee/im/inbox",
+    );
+    expect(screen.getByText("Ticket No. KA-1")).toBeInTheDocument();
+    expect(screen.getByText("Is the Solar System Working?")).toBeInTheDocument();
+    expect(screen.getByText("No")).toBeInTheDocument();
+    expect(screen.getByRole("img", { name: "Attachment 1" })).toHaveAttribute("src", "https://cdn/panel.png");
+    expect(screen.getByRole("region", { name: "RESOLVED" })).toHaveTextContent("Issue resolved");
+    expect(screen.getByRole("button", { name: /Ticket Filed/ })).toBeInTheDocument();
+  });
 
-    it("shows a not-found message with a link back to the inbox when the query errors", () => {
-      mockUseComplaintDetails({
-        complaintDetails: undefined,
-        workflowDetails: undefined,
-        isError: true,
-      });
-      renderPage();
-      expect(screen.getByText("Ticket not found")).toBeInTheDocument();
-      expect(screen.getByRole("link", { name: "View inbox" })).toHaveAttribute(
-        "href",
-        "/livelihood-ui/employee/im/inbox",
-      );
-    });
+  it("falls back to the ticket's own files when the create step has none", () => {
+    mockDetails({ workflowDetails: makeWorkflowDetails({ timeline: [{ performedAction: "RESOLVE", status: "RESOLVED" }] }) });
+    render(<ComplaintDetailsPage />);
+    expect(screen.getByRole("img", { name: "Attachment 1" })).toHaveAttribute("src", "https://cdn/fallback.png");
+  });
 
-    it("shows a not-found message when the query succeeds but returns no details", () => {
-      mockUseComplaintDetails({ complaintDetails: undefined, workflowDetails: undefined });
-      renderPage();
-      expect(screen.getByText("Ticket not found")).toBeInTheDocument();
-    });
+  it("gives the complainant a plain Reopen button when reopening is all they can do", async () => {
+    Element.prototype.hasPointerCapture ??= () => false;
+    Element.prototype.scrollIntoView ??= () => {};
+    mockDetails({ workflowDetails: makeWorkflowDetails({ nextActions: [{ action: "REOPEN", roles: ["COMPLAINANT"] } as never] }) });
+    const user = userEvent.setup();
+    render(<ComplaintDetailsPage />);
 
-    it("renders the breadcrumbs, ticket summary rows, and timeline once loaded", () => {
-      renderPage();
+    expect(screen.queryByRole("button", { name: "Take action" })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Reopen" }));
 
-      expect(
-        screen.getByRole("heading", { name: "Ticket Details", level: 1 }),
-      ).toBeInTheDocument();
-      expect(screen.getByRole("link", { name: "Overview" })).toHaveAttribute(
-        "href",
-        "/livelihood-ui/employee",
-      );
-      expect(screen.getByRole("link", { name: "Inbox" })).toHaveAttribute(
-        "href",
-        "/livelihood-ui/employee/im/inbox",
-      );
-      expect(screen.getByText("inc-1")).toBeInTheDocument();
+    const dialog = screen.getByRole("dialog");
+    await user.click(within(dialog).getByRole("combobox", { name: /Reason/ }));
+    await user.click(screen.getByRole("option", { name: "Not fixed" }));
+    await user.click(within(dialog).getByRole("button", { name: "Submit" }));
 
-      expect(screen.getByText("CS_COMPLAINT_DETAILS_TICKET_NO")).toBeInTheDocument();
-      expect(screen.getByText("Timeline")).toBeInTheDocument();
-    });
+    expect(mutate).toHaveBeenCalledWith(
+      {
+        action: "REOPEN",
+        input: expect.objectContaining({ comments: "", reason: expect.objectContaining({ label: "Not fixed" }) }),
+      },
+      expect.any(Object),
+    );
+  });
 
-    it("shows the applyCheckpoint's media over the complaint's own images/videos when a CREATE/AUTO_ASSIGN checkpoint carries thumbnails", () => {
-      mockUseComplaintDetails({
-        complaintDetails: makeComplaintDetails({ images: ["https://cdn/fallback.png"] }),
-        workflowDetails: makeWorkflowDetails({
-          timeline: [
-            {
-              performedAction: "CREATE",
-              status: "PENDING_FOR_RESOLUTION",
-              thumbnailsToShow: { fullImage: ["https://cdn/checkpoint.png"], videos: [] },
-            },
-          ],
-        }),
-      });
-      renderPage();
+  it("lists several actions under Take action and opens the one picked", async () => {
+    Element.prototype.hasPointerCapture ??= () => false;
+    Element.prototype.scrollIntoView ??= () => {};
+    const user = userEvent.setup();
+    render(<ComplaintDetailsPage />);
 
-      const image = screen.getByAltText("Attachment 1") as HTMLImageElement;
-      expect(image.src).toBe("https://cdn/checkpoint.png");
-      expect(screen.queryByAltText("https://cdn/fallback.png")).not.toBeInTheDocument();
-    });
+    await user.click(screen.getByRole("button", { name: "Take action" }));
+    expect(screen.getAllByRole("menuitem").map((item) => item.textContent)).toEqual(["Reopen", "Close Ticket"]);
+    await user.click(screen.getByRole("menuitem", { name: "Close Ticket" }));
 
-    it("falls back to the complaint's own images/videos when no CREATE/AUTO_ASSIGN checkpoint is present", () => {
-      mockUseComplaintDetails({
-        complaintDetails: makeComplaintDetails({ images: ["https://cdn/fallback.png"] }),
-        workflowDetails: makeWorkflowDetails({
-          timeline: [{ performedAction: "ASSIGN", status: "PENDING_FOR_RESOLUTION" }],
-        }),
-      });
-      renderPage();
+    expect(screen.getByRole("heading", { name: "Close Ticket" })).toBeInTheDocument();
+  });
 
-      const image = screen.getByAltText("Attachment 1") as HTMLImageElement;
-      expect(image.src).toBe("https://cdn/fallback.png");
-    });
+  it("offers no action button when the workflow has nothing for this user", () => {
+    useAuthStore.setState({ user: { uuid: "u2", roles: [{ code: "VENDOR" }] } });
+    render(<ComplaintDetailsPage />);
+    expect(screen.queryByRole("button", { name: "Take action" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Reopen" })).not.toBeInTheDocument();
+  });
 
-    it("renders nothing for the timeline section when the workflow has no checkpoints", () => {
-      mockUseComplaintDetails({
-        workflowDetails: makeWorkflowDetails({ timeline: [] }),
-      });
-      renderPage();
-      expect(screen.queryByText("Timeline")).not.toBeInTheDocument();
-    });
+  it("shows placeholders while loading", () => {
+    mockDetails({ complaintDetails: undefined, workflowDetails: undefined, isLoading: true });
+    render(<ComplaintDetailsPage />);
+    expect(screen.getByRole("heading", { name: "Ticket Summary" })).toBeInTheDocument();
+    expect(screen.queryByText("Ticket Details")).not.toBeInTheDocument();
+  });
+
+  it("says the ticket wasn't found when it can't be loaded", () => {
+    mockDetails({ complaintDetails: undefined, workflowDetails: undefined, isError: true });
+    render(<ComplaintDetailsPage />);
+    expect(screen.getByText("Ticket not found")).toBeInTheDocument();
+  });
+
+  it("says the ticket wasn't found when the URL has no ticket", () => {
+    window.history.pushState({}, "", "/livelihood-ui/employee/im/inbox");
+    mockDetails({ complaintDetails: undefined, workflowDetails: undefined });
+    render(<ComplaintDetailsPage />);
+    expect(screen.getByText("Ticket not found")).toBeInTheDocument();
   });
 });

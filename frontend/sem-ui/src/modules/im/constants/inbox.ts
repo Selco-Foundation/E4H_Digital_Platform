@@ -10,6 +10,13 @@
 export const INCIDENT_BUSINESS_SERVICE = "Incident";
 
 /**
+ * Who raised a ticket, as im-services sets `incident.reporterType` on create: HCR for a facility
+ * user, CRM for a COMPLAINT_ASSESSOR, RMS for an RMS device. Facility users' inbox tabs filter on it.
+ */
+export const REPORTER_TYPES = ["HCR", "CRM", "RMS"] as const;
+export type ReporterType = (typeof REPORTER_TYPES)[number];
+
+/**
  * Roles with work of their own in the inbox. Decides only whether the "Assigned to me" tab is the
  * default; what "assigned to me" means per role is decided by the backend.
  */

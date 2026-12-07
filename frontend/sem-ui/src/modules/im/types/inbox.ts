@@ -54,7 +54,7 @@ export interface InboxItem {
     totalSlaRemaining?: number;
     /** Display name of whoever holds the ticket now, filled in by the inbox service. */
     currentOwner?: string;
-    /** Vendor organisation of the current assignee, added by the inbox service (Livelihood). */
+    /** Vendor organisation of the current assignee, added by the inbox service. */
     assigneeOrgName?: string;
     /** True when the inbox could not look up the assignee's vendor organisation. */
     assigneeOrgUnavailable?: boolean;
@@ -79,11 +79,7 @@ export interface InboxSearchResponse {
 export interface InboxRow {
   incidentId: string;
   incidentType: string;
-  incidentSubType: string;
   status: string;
-  /** Localisation key of the facility (`Boundary_<facilityCode>`), or "-". */
-  facility: string;
-  taskOwner: string;
   /** Days left as a number string, SLA_OVERDUE_MARKER, or "-" when no SLA applies to this user. */
   sla: string;
   tenantId: string;

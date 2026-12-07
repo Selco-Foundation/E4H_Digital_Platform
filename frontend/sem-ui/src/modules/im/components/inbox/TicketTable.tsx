@@ -17,7 +17,7 @@ export function TicketTable({ rows, columns, detailsPath }: TicketTableProps) {
 
   return (
     <div className="overflow-x-auto rounded-xl border border-neutral-200 bg-neutral-25 p-4 shadow-default">
-      <table className={cn("w-full border-collapse", columns.length > 3 && "min-w-[900px]")}>
+      <table className="w-full border-collapse">
         <thead>
           <tr>
             <th className="px-5 py-3 text-left text-body-10 text-neutral-950">

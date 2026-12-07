@@ -1,6 +1,6 @@
 import { translateOr, useAuthStore, useTranslate } from "@/shared";
 import { useState } from "react";
-import { UPLOAD_LIMITS, type UploadKind } from "../constants/create-ticket";
+import { UPLOAD_LIMITS, type UploadKind, type UploadLimit } from "../constants/create-ticket";
 import { uploadIncidentFile, uploadIncidentVideo } from "../services/file-upload";
 import { buildUploadedDocuments } from "../utils/create-incident-documents";
 
@@ -16,10 +16,11 @@ export interface TicketUpload {
 let nextId = 0;
 
 /**
- * Photos, videos and FIR documents for a new ticket: each file is checked against micro-ui's limits
+ * Photos, videos and FIR documents for a new ticket, or a Ticket Summary action's files: each file is
+ * checked against micro-ui's limits (or the caller's)
  * and uploaded as soon as it is picked, so the ticket only carries file store ids.
  */
-export function useTicketUploads() {
+export function useTicketUploads(overrides: Partial<Record<UploadKind, UploadLimit>> = {}) {
   const { t } = useTranslate();
   const accessToken = useAuthStore((state) => state.accessToken);
   const employeeTenantId = useAuthStore((state) => state.employeeTenantId);
@@ -30,7 +31,7 @@ export function useTicketUploads() {
     setUploads((current) => current.map((upload) => (upload.id === id ? { ...upload, ...patch } : upload)));
 
   const add = (kind: UploadKind, files: File[]) => {
-    const limits = UPLOAD_LIMITS[kind];
+    const limits = { ...UPLOAD_LIMITS, ...overrides }[kind];
     const room = limits.maxFiles - uploads.filter((upload) => upload.kind === kind).length;
     let error: string | undefined;
     if (files.length > room) {
@@ -74,6 +75,8 @@ export function useTicketUploads() {
   const done = uploads.filter((upload) => upload.status === "done" && upload.fileStoreId);
 
   return {
+    /** The limits in force, with the caller's overrides. */
+    limits: { ...UPLOAD_LIMITS, ...overrides } as Record<UploadKind, UploadLimit>,
     uploads,
     errors,
     add,

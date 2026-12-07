@@ -20,7 +20,7 @@ export interface UploadedMediaEntry {
   file: File;
   fileStoreId: string;
   masterFileStoreId?: string;
-  kind: "image" | "video" | "fir";
+  kind: "image" | "video" | "fir" | "document";
 }
 
 export interface CreateIncidentResponse {

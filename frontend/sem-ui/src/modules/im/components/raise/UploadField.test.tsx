@@ -1,11 +1,14 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { FileText } from "lucide-react";
 import { describe, expect, it, vi } from "vitest";
+import { UPLOAD_LIMITS } from "../../constants/create-ticket";
 import type { TicketUpload, useTicketUploads } from "../../hooks/use-ticket-uploads";
 import { UploadField } from "./UploadField";
 
 function uploadsWith(list: TicketUpload[] = []): ReturnType<typeof useTicketUploads> {
   return {
+    limits: UPLOAD_LIMITS,
     uploads: list,
     errors: {},
     add: vi.fn(),
@@ -54,5 +57,33 @@ describe("UploadField", () => {
 
     expect(screen.getByText("*")).toBeInTheDocument();
     expect(screen.getByRole("alert")).toHaveTextContent("File size exceeds the limit");
+  });
+  it("offers phones a file row that reads No file selected, then Add once something is in", () => {
+    const { rerender } = render(
+      <UploadField kind="video" label="Upload Videos" emptyText="Tap to upload videos" hint="Max 2" uploads={uploadsWith()} />,
+    );
+    expect(screen.getByText("No file selected")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Add Upload Videos" })).toBeInTheDocument();
+
+    const clip = new File(["v"], "clip.mp4", { type: "video/mp4" });
+    rerender(
+      <UploadField
+        kind="video"
+        label="Upload Videos"
+        emptyText="Tap to upload videos"
+        hint="Max 2"
+        uploads={uploadsWith([{ id: "v1", kind: "video", file: clip, status: "done", fileStoreId: "f1" }])}
+      />,
+    );
+    expect(screen.queryByText("No file selected")).not.toBeInTheDocument();
+    expect(screen.getAllByText("Add")).toHaveLength(2);
+  });
+
+  it("keeps only the drop box when the caller gives it an icon", () => {
+    render(
+      <UploadField kind="document" label="Upload Files" emptyText="Tap to upload files" hint="PDF" emptyIcon={FileText} uploads={uploadsWith()} />,
+    );
+    expect(screen.getByRole("button", { name: "Tap to upload files" })).toBeInTheDocument();
+    expect(screen.queryByText("No file selected")).not.toBeInTheDocument();
   });
 });

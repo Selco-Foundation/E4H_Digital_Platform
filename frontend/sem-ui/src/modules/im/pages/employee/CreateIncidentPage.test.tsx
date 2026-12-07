@@ -188,7 +188,7 @@ describe("CreateIncidentPage", () => {
   it("confirms the ticket number once submitted", () => {
     mockTicket({ step: 4, submittedTicketId: "KA-9" });
     render(<CreateIncidentPage />);
-    expect(screen.getByText("KA-9")).toBeInTheDocument();
+    expect(screen.getByText("Ticket No. KA-9")).toBeInTheDocument();
   });
 
   it("sends anyone who cannot raise tickets back to the ticket list", () => {

@@ -3,6 +3,7 @@ import { Input, cn } from "@/ui";
 import { Search } from "lucide-react";
 import { useEffect, useState } from "react";
 import { CheckboxDropdown, type CheckboxDropdownOption } from "../common/CheckboxDropdown";
+import { StatusFilterSheet } from "./StatusFilterSheet";
 
 interface InboxToolbarProps {
   /** Ticket number currently searched for (from the URL). */
@@ -42,7 +43,8 @@ export function InboxToolbar({
   }, [debouncedDraft]);
 
   return (
-    <div className="flex flex-col gap-3 rounded-xl border border-neutral-200 bg-neutral-25 p-4 shadow-default md:flex-row md:items-center md:justify-between">
+    // Phones: search and a funnel button on the page (mobile frames); desktop: the filter card.
+    <div className="flex items-center gap-3 md:justify-between md:rounded-xl md:border md:border-neutral-200 md:bg-neutral-25 md:p-4 md:shadow-default">
       <div className="relative w-full md:max-w-[360px]">
         <Search
           className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-neutral-400"
@@ -54,11 +56,15 @@ export function InboxToolbar({
           onChange={(event) => setDraft(event.target.value)}
           placeholder={translateOr(t, "IM_SEARCH_BY_TICKET_NUMBER", "Search by ticket number")}
           aria-label={translateOr(t, "IM_SEARCH_BY_TICKET_NUMBER", "Search by ticket number")}
-          className="h-8 rounded-md border-neutral-300 pl-8 text-body-9 placeholder:text-neutral-400"
+          className="h-9 rounded-md border-neutral-300 bg-neutral-25 pl-8 text-body-9 placeholder:text-neutral-400 md:h-8"
         />
       </div>
 
-      <div className="flex items-center justify-between gap-6">
+      <div className="md:hidden">
+        <StatusFilterSheet options={statusOptions} selected={selectedStatusCodes} onChange={onStatusChange} />
+      </div>
+
+      <div className="hidden items-center justify-between gap-6 md:flex">
         <CheckboxDropdown
           label={translateOr(t, "ES_IM_FILTER_STATUS", "Status")}
           options={statusOptions}

@@ -55,6 +55,15 @@ export const UPLOAD_LIMITS = {
   image: { maxFiles: 5, maxBytes: 10 * MB, accept: ".png,.jpg,.jpeg,image/*", pattern: /(jpg|jpeg|png|image)$/i },
   video: { maxFiles: 2, maxBytes: 50 * MB, accept: ".mp4,.avi,.mov,.wmv,video/*", pattern: /(mp4|mov|avi|wmv|video)$/i },
   fir: { maxFiles: 5, maxBytes: 5 * MB, accept: ".pdf,.jpg,.jpeg,.png,image/*", pattern: /(pdf|jpg|jpeg|png|image)$/i },
+  /** Ticket Summary actions' files; each action narrows the types and count (see getActionForm). */
+  document: { maxFiles: 10, maxBytes: 5 * MB, accept: ".pdf,.jpg,.jpeg,.png", pattern: /(pdf|jpe?g|png)$/i },
 } as const;
 
 export type UploadKind = keyof typeof UPLOAD_LIMITS;
+
+export interface UploadLimit {
+  maxFiles: number;
+  maxBytes: number;
+  accept: string;
+  pattern: RegExp;
+}

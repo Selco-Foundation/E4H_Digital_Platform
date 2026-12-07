@@ -57,7 +57,7 @@ function wrapperFor(overrides: Partial<IncidentWrapper["incident"]> = {}): Incid
 function processInstance(overrides: Partial<WorkflowProcessInstance> = {}): WorkflowProcessInstance {
   return {
     action: "ASSIGN",
-    businessService: "LivelihoodIncident",
+    businessService: "Incident",
     tenantId: "tenant-1",
     state: { uuid: "state-1", applicationStatus: "PENDING_FOR_RESOLUTION" },
     nextActions: [{ action: "RESOLVE", roles: "COMPLAINT_RESOLVER" }],
@@ -121,6 +121,23 @@ describe("useComplaintDetails", () => {
     });
   });
 
+  it("reads the ticket's files from the workflow when it has them, as micro-ui does", async () => {
+    useAuthStore.setState({ accessToken: "token-1", employeeTenantId: "tenant-1", user: authedUser });
+    const ticket = wrapperFor();
+    ticket.workflow.verificationDocuments = [
+      { fileStoreId: "wf1", documentUid: "w1", documentType: "PHOTO", additionalDetails: {} },
+    ];
+    vi.mocked(searchIncidentById).mockResolvedValue({ IncidentWrappers: [ticket] });
+    vi.mocked(searchWorkflowProcess).mockResolvedValue({ ProcessInstances: [] });
+    const { wrapper } = createWrapper();
+
+    const { result } = renderHook(() => useComplaintDetails("inc-1", "tenant-1"), { wrapper });
+
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+    expect(fetchFileUrls).toHaveBeenCalledWith(["wf1"], "tenant-1", "token-1", authedUser);
+    expect(result.current.complaintDetails?.images).toEqual(["https://cdn/wf1"]);
+  });
+
   it("throws COMPLAINT_NOT_FOUND (surfaced as isError) when the response has no wrapper", async () => {
     useAuthStore.setState({ accessToken: "token-1", employeeTenantId: "tenant-1", user: authedUser });
     vi.mocked(searchIncidentById).mockResolvedValue({ IncidentWrappers: [] });
@@ -162,15 +179,15 @@ describe("useComplaintDetails", () => {
 
     await waitFor(() => expect(result.current.isLoading).toBe(false));
 
-    expect(fetchWorkflowBusinessService).toHaveBeenCalledWith("tenant-1", "LivelihoodIncident", "token-1", authedUser);
+    expect(fetchWorkflowBusinessService).toHaveBeenCalledWith("tenant-1", "Incident", "token-1", authedUser);
     expect(fetchFileUrls).toHaveBeenCalledWith(["fs2"], "tenant-1", "token-1", authedUser);
-    expect(result.current.workflowDetails?.applicationBusinessService).toBe("LivelihoodIncident");
+    expect(result.current.workflowDetails?.applicationBusinessService).toBe("Incident");
     expect(result.current.workflowDetails?.processInstances[0].thumbnailsToShow?.images).toEqual([
       "https://cdn/fs2",
     ]);
   });
 
-  it("falls back to LIVELIHOOD_INCIDENT_BUSINESS_SERVICE when the instance has no businessService", async () => {
+  it("falls back to E4H's Incident workflow when the instance has no businessService", async () => {
     useAuthStore.setState({ accessToken: "token-1", employeeTenantId: "tenant-1", user: authedUser });
     vi.mocked(searchIncidentById).mockResolvedValue({ IncidentWrappers: [wrapperFor()] });
     vi.mocked(searchWorkflowProcess).mockResolvedValue({
@@ -183,7 +200,7 @@ describe("useComplaintDetails", () => {
     await waitFor(() => expect(result.current.isLoading).toBe(false));
     expect(fetchWorkflowBusinessService).toHaveBeenCalledWith(
       "tenant-1",
-      "LivelihoodIncident",
+      "Incident",
       "token-1",
       authedUser,
     );

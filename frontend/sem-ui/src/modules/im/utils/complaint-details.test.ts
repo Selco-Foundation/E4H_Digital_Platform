@@ -3,7 +3,6 @@ import type { Incident, IncidentWorkflow } from "../types/incident-details";
 import {
   buildComplaintDetailRows,
   buildComplaintDetailsData,
-  isClosedTicket,
   translateDetailValue,
 } from "./complaint-details";
 
@@ -102,23 +101,5 @@ describe("buildComplaintDetailsData", () => {
       videos: media.videos,
       thumbnails: media.thumbnails,
     });
-  });
-});
-
-describe("isClosedTicket", () => {
-  it("returns true for CLOSED_AFTER_RESOLUTION", () => {
-    expect(isClosedTicket("CLOSED_AFTER_RESOLUTION")).toBe(true);
-  });
-
-  it("returns true for CLOSED_AFTER_DECLINE", () => {
-    expect(isClosedTicket("CLOSED_AFTER_DECLINE")).toBe(true);
-  });
-
-  it("returns false for a non-terminal status", () => {
-    expect(isClosedTicket("PENDING_FOR_RESOLUTION")).toBe(false);
-  });
-
-  it("returns false when status is undefined", () => {
-    expect(isClosedTicket(undefined)).toBe(false);
   });
 });

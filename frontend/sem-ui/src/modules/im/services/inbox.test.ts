@@ -25,7 +25,7 @@ describe("searchInbox", () => {
       sortBy: "createdTime",
       sortOrder: "DESC",
       applicationNumber: "AB-1",
-      services: ["LivelihoodIncident"],
+      services: ["Incident"],
       facility: "F1,F2",
     };
 
@@ -38,7 +38,7 @@ describe("searchInbox", () => {
         inbox: {
           tenantId: "tenant-1",
           processSearchCriteria: {
-            businessService: ["LivelihoodIncident"],
+            businessService: ["Incident"],
             moduleName: "Incident",
             tenantId: "tenant-1",
           },

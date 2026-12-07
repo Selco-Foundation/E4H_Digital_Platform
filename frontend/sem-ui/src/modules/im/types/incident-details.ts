@@ -9,6 +9,13 @@ export interface IncidentAdditionalDetail {
   outOfScopeReason?: unknown[];
   declineReason?: unknown[];
   fileStoreId?: VerificationDocument[];
+  /** E4H: one entry per time the action was taken, oldest first. */
+  reopenreason?: unknown[];
+  rejectReason?: unknown[];
+  sendBackReason?: unknown[];
+  oowResponses?: unknown[];
+  spcResponses?: unknown[];
+  onHoldReason?: unknown[];
 }
 
 export interface Incident {
@@ -42,6 +49,7 @@ export interface IncidentWorkflow {
   verificationDocuments?: VerificationDocument[];
   outOfScopeReason?: unknown;
   declineReason?: unknown;
+  reopenreason?: string;
 }
 
 export interface IncidentWrapper {
@@ -143,12 +151,6 @@ export interface WorkflowDetailsData {
 
 export interface WorkflowProcessSearchResponse {
   ProcessInstances?: WorkflowProcessInstance[];
-}
-
-export interface MdmsReasonOption {
-  code?: string;
-  localizedCode?: string;
-  active?: boolean;
 }
 
 export interface UpdateIncidentResponse {

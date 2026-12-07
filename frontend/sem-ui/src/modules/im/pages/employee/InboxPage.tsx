@@ -16,8 +16,14 @@ import { TicketTable } from "../../components/inbox/TicketTable";
 import { useTicketColumns } from "../../components/inbox/ticket-columns";
 import { useImInboxData } from "../../hooks/use-im-inbox-summary";
 import type { InboxRouteSearch } from "../../routes";
+import type { ReporterType } from "../../constants/inbox";
 import type { ImInboxFilters, InboxRow } from "../../types/inbox";
-import { canCreateIncident, defaultsToAssignedToMe, isEndUser } from "../../utils/access";
+import {
+  canCreateIncident,
+  defaultReporterType,
+  defaultsToAssignedToMe,
+  isFacilityUser,
+} from "../../utils/access";
 import {
   buildInboxStatusOptions,
   selectedStatusOptionCodes,
@@ -49,6 +55,10 @@ export function InboxPage() {
   const defaultAssignedToMe = defaultsToAssignedToMe(user?.roles);
   const assignedToMe = filters?.wfFilters?.assignedToMe ?? defaultAssignedToMe;
   const selectedStatuses = splitCodes(filters?.pgrQuery?.applicationStatus);
+  // Facility users pick who raised the ticket instead of whose desk it's on.
+  const showReporterTabs = isFacilityUser(user?.roles);
+  const defaultReporter = defaultReporterType(user?.roles);
+  const reporterType = (filters?.pgrQuery?.reporterType ?? defaultReporter) as ReporterType | undefined;
 
   const { data, isLoading, isError } = useImInboxData({
     filters,
@@ -60,7 +70,7 @@ export function InboxPage() {
   const rows = data?.combinedRes ?? [];
   const totalRecords = data?.total ?? 0;
 
-  const columns = useTicketColumns(isEndUser(user?.roles));
+  const columns = useTicketColumns();
   const statusOptions = buildInboxStatusOptions(data?.statusArray);
   const detailsPath = (row: InboxRow) =>
     `${basePath}/complaint/details/${row.incidentId}/${row.tenantId}`;
@@ -85,6 +95,10 @@ export function InboxPage() {
     updateSearch({ filter: next });
   };
 
+  const handleReporterTabChange = (tab: ReporterType) => {
+    updateSearch({ filter: { ...filters, pgrQuery: { ...filters?.pgrQuery, reporterType: tab } } });
+  };
+
   const handleStatusChange = (codes: string[]) => {
     const statuses = statusesForOptionCodes(statusOptions, codes);
     const otherQuery = Object.fromEntries(
@@ -99,12 +113,32 @@ export function InboxPage() {
   const canClear =
     Boolean(search.search) ||
     selectedStatuses.length > 0 ||
-    assignedToMe !== defaultAssignedToMe;
+    assignedToMe !== defaultAssignedToMe ||
+    reporterType !== defaultReporter;
 
-  const tabs = [
-    { value: "ASSIGNED_TO_ME" as const, label: translateOr(t, "ASSIGNED_TO_ME", "Assigned to me") },
-    { value: "ASSIGNED_TO_ALL" as const, label: translateOr(t, "ASSIGNED_TO_ALL", "All") },
-  ];
+  const tabsLabel = translateOr(t, "IM_INBOX_VIEW", "Tickets to show");
+  const tabs = showReporterTabs ? (
+    <UnderlineTabs
+      tabs={[
+        { value: "HCR" as const, label: translateOr(t, "IM_BY_ME", "By Me") },
+        { value: "CRM" as const, label: translateOr(t, "IM_BY_CRM", "By CRM") },
+        { value: "RMS" as const, label: translateOr(t, "IM_BY_RMS", "By RMS") },
+      ]}
+      value={reporterType ?? "HCR"}
+      onValueChange={handleReporterTabChange}
+      ariaLabel={tabsLabel}
+    />
+  ) : (
+    <UnderlineTabs
+      tabs={[
+        { value: "ASSIGNED_TO_ME" as const, label: translateOr(t, "ASSIGNED_TO_ME", "Assigned to me") },
+        { value: "ASSIGNED_TO_ALL" as const, label: translateOr(t, "ASSIGNED_TO_ALL", "All") },
+      ]}
+      value={assignedToMe ? "ASSIGNED_TO_ME" : "ASSIGNED_TO_ALL"}
+      onValueChange={handleTabChange}
+      ariaLabel={tabsLabel}
+    />
+  );
 
   const emptyMessage = (text: string) => (
     <div className="rounded-xl border border-neutral-200 bg-neutral-25 px-6 py-16 text-center text-body-9 text-neutral-500 shadow-default">
@@ -171,12 +205,7 @@ export function InboxPage() {
         onClearAll={() => updateSearch({ filter: undefined, search: undefined })}
       />
 
-      <UnderlineTabs
-        tabs={tabs}
-        value={assignedToMe ? "ASSIGNED_TO_ME" : "ASSIGNED_TO_ALL"}
-        onValueChange={handleTabChange}
-        ariaLabel={translateOr(t, "IM_INBOX_VIEW", "Tickets to show")}
-      />
+      {tabs}
 
       {list}
 

@@ -2,7 +2,7 @@ import type { ComponentType } from "react";
 import { createRootRoute, isNotFound } from "@tanstack/react-router";
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import { ImDetails, ImKpis, ImOverviewActions } from "./components/ImOverview";
+import { ImKpis, ImOverviewActions } from "./components/ImOverview";
 import { IM_ROUTES } from "./constants/routes";
 import { createImModule, createImRoutes } from "./routes";
 import { IM_ROLES } from "./utils/access";
@@ -203,7 +203,6 @@ describe("createImModule", () => {
     expect(imModule.order).toBe(1);
     expect(imModule.overview).toEqual({
       kpis: ImKpis,
-      details: ImDetails,
       actions: ImOverviewActions,
     });
   });

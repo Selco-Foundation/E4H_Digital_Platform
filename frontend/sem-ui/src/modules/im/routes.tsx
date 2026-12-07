@@ -2,7 +2,7 @@ import { contextPath, employeeHomePath, translateOr, useAuthStore, useModuleI18n
 import type { AnyRoute } from "@tanstack/react-router";
 import { createRoute, notFound, Outlet, redirect } from "@tanstack/react-router";
 import { Inbox } from "lucide-react";
-import { ImDetails, ImKpis, ImOverviewActions } from "./components/ImOverview";
+import { ImKpis, ImOverviewActions } from "./components/ImOverview";
 import { IM_ROUTES } from "./constants/routes";
 import { ComplaintDetailsPage } from "./pages/employee/ComplaintDetailsPage";
 import { CreateIncidentPage } from "./pages/employee/CreateIncidentPage";
@@ -152,6 +152,6 @@ export function createImModule(rootRoute: AnyRoute, employeeLayoutRoute: AnyRout
     order: 1,
     routes,
     navItems,
-    overview: { kpis: ImKpis, details: ImDetails, actions: ImOverviewActions },
+    overview: { kpis: ImKpis, actions: ImOverviewActions },
   };
 }

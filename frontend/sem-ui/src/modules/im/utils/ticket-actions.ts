@@ -1,0 +1,395 @@
+import type { Incident, IncidentWorkflow } from "../types/incident-details";
+import type { VerificationDocument } from "../types/create-incident";
+
+/** The actions micro-ui's Ticket Summary opens a form for; any other next action is not offered. */
+export const TICKET_ACTIONS = [
+  "ASSIGN",
+  "REASSIGN",
+  "RESOLVE",
+  "REJECT",
+  "REOPEN",
+  "REOPEN_RMS",
+  "CLOSE",
+  "SENDBACK",
+  "OUT_OF_WARRANTY",
+  "SPARE_PART_NEEDED",
+  "APPROVE",
+  "REVISE",
+  "MARK_OUT_OF_SCOPE",
+  "STATUS_UPDATE",
+  "SUBMIT",
+  "ON_HOLD",
+  "RESUME",
+] as const;
+
+export type TicketAction = (typeof TICKET_ACTIONS)[number];
+
+export type ReasonList = "reopen" | "reject" | "rejectOutOfScope" | "sendBack" | "outOfScope" | "onHold";
+
+export interface ReasonOption {
+  code: string;
+  /** Shown in the list, and saved on the ticket for every reason but on hold (as micro-ui). */
+  label: string;
+  /** The reason's MDMS row asks for a comment box. */
+  wantsComment: boolean;
+}
+
+export interface LocalizedText {
+  key: string;
+  fallback: string;
+}
+
+export interface DocumentRule {
+  label: LocalizedText;
+  hint: LocalizedText;
+  required: boolean;
+  min: number;
+  max: number;
+  accept: string;
+  pattern: RegExp;
+}
+
+export interface ActionForm {
+  action: TicketAction;
+  title: LocalizedText;
+  reason?: { list: ReasonList; label: LocalizedText };
+  pickAssignee: boolean;
+  outOfWarranty: boolean;
+  sparePart: boolean;
+  /** "Assign" on an out of scope ticket explains its 50-character comment. */
+  assignOutOfScopeHint: boolean;
+  documents: DocumentRule;
+}
+
+export interface ActionValues {
+  reason?: ReasonOption;
+  assigneeUuid?: string;
+  comments: string;
+  documentCount: number;
+  oow: OutOfWarrantyAnswers;
+  spc: SparePartAnswers;
+}
+
+export interface OutOfWarrantyAnswers {
+  oowIssue: string;
+  oowRootCause: string;
+  oowRecommendedSolution: string;
+  oowTimeToResolve: string;
+  oowTotalCostOfSolution: string;
+}
+
+export interface SparePartAnswers {
+  spcRootAnalysis: string;
+  spcSparePartToBeReplaced: string;
+}
+
+/** English names for when the CS_ACTION_* keys aren't loaded, worded as the reference screens. */
+const ACTION_NAMES: Record<TicketAction, string> = {
+  ASSIGN: "Assign",
+  REASSIGN: "Reassign",
+  REJECT: "Reject",
+  REOPEN: "Reopen",
+  REOPEN_RMS: "Reopen",
+  RESOLVE: "Resolve",
+  CLOSE: "Close Ticket",
+  SENDBACK: "Send Back",
+  OUT_OF_WARRANTY: "Out of Warranty",
+  APPROVE: "Approve",
+  REVISE: "Revise",
+  MARK_OUT_OF_SCOPE: "Out of Scope",
+  STATUS_UPDATE: "Status Update",
+  SUBMIT: "Submit Quotation",
+  ON_HOLD: "On Hold",
+  RESUME: "Resume",
+  SPARE_PART_NEEDED: "Spare Part Needed",
+};
+
+/** The drop-up's label for an action, as micro-ui's Menu names it. */
+export function actionMenuLabel(action: TicketAction): LocalizedText {
+  return { key: `CS_ACTION_${action}`, fallback: ACTION_NAMES[action] };
+}
+
+const OPEN_STATES = {
+  rmsAssignment: "PENDINGFORASSIGNMENT_RMS_DEVICE",
+  rmsTechPoc: "RMS_DEVICE_PENDING_TECH_POC",
+  outOfScope: "OUT_OF_SCOPE",
+};
+
+const PDF = { accept: ".pdf", pattern: /pdf$/i };
+const PHOTOS = { accept: ".jpg,.jpeg,.png", pattern: /(jpe?g|png)$/i };
+const REPORTS = { accept: ".pdf,.xlsx,.docx,.doc,.jpeg,.jpg,.png", pattern: /(pdf|jpe?g|png|msword|document|sheet|docx?|xlsx)$/i };
+const PDF_OR_PHOTOS = { accept: ".pdf,.jpg,.jpeg,.png", pattern: /(pdf|jpe?g|png)$/i };
+const UPLOAD_FILES = { key: "IM_UPLOAD_FILES", fallback: "Upload Files" };
+
+/** The ticket's open workflow actions this user can take, as micro-ui lists them under Take Action. */
+export function listTicketActions(
+  nextActions: Array<{ action: string; roles?: unknown }>,
+  incident: Incident,
+  userRoles: string[],
+): TicketAction[] {
+  if (incident.applicationStatus === "CLOSEDAFTERRESOLUTION") {
+    return [];
+  }
+  // A rejected or resolved RMS Device ticket can only be reopened, and through REOPEN_RMS.
+  const rmsToReopen =
+    incident.incidentType?.toUpperCase() === "RMS DEVICE" &&
+    ["REJECTED", "RESOLVED"].includes(incident.applicationStatus);
+
+  return nextActions
+    .filter((next) => (rmsToReopen ? next.action === "REOPEN_RMS" : next.action !== "REOPEN_RMS"))
+    .filter((next) => {
+      const roles = Array.isArray(next.roles)
+        ? (next.roles as string[])
+        : typeof next.roles === "string" && next.roles
+          ? next.roles.split(",")
+          : [];
+      return !roles.length || roles.some((role) => userRoles.includes(role));
+    })
+    .map((next) => next.action)
+    .filter((action): action is TicketAction => (TICKET_ACTIONS as readonly string[]).includes(action));
+}
+
+/** What the action's form asks for, following micro-ui's ComplaintDetailsModal. */
+export function getActionForm(action: TicketAction, currentState?: string): ActionForm {
+  const isRmsAssignment = action === "ASSIGN" && currentState === OPEN_STATES.rmsAssignment;
+  const isTechPocResolution = action === "RESOLVE" && currentState === OPEN_STATES.rmsTechPoc;
+  const isRejectOutOfScope = action === "REJECT" && currentState === OPEN_STATES.outOfScope;
+
+  const reasons: Partial<Record<TicketAction, { list: ReasonList; label: LocalizedText }>> = {
+    REOPEN: { list: "reopen", label: { key: "CS_REOPEN_COMPLAINT", fallback: "Reason" } },
+    REOPEN_RMS: { list: "reopen", label: { key: "CS_REOPEN_COMPLAINT", fallback: "Reason" } },
+    REJECT: {
+      list: isRejectOutOfScope ? "rejectOutOfScope" : "reject",
+      label: { key: "CS_DECLINE_COMPLAINT", fallback: "Reason" },
+    },
+    SENDBACK: { list: "sendBack", label: { key: "CS_SENDBACK_COMPLAINT", fallback: "Reason" } },
+    MARK_OUT_OF_SCOPE: { list: "outOfScope", label: { key: "CS_MARK_OUT_OF_SCOPE_COMPLAINT", fallback: "Reason" } },
+    ON_HOLD: { list: "onHold", label: { key: "CS_ON_HOLD_REASON", fallback: "Reason" } },
+  };
+
+  let documents: DocumentRule;
+  if (action === "OUT_OF_WARRANTY" || action === "SUBMIT") {
+    documents = {
+      label: { key: "CS_ACTION_QUOTATION_DOCUMENT", fallback: "Quotation Document" },
+      hint: { key: "CS_OOW_FILE_DESC", fallback: "Upload the quotation as a PDF, up to 5 MB" },
+      required: true,
+      min: 1,
+      max: 10,
+      ...PDF,
+    };
+  } else if (action === "SPARE_PART_NEEDED") {
+    documents = {
+      label: { key: "INCIDENT_UPLOAD_IMAGE", fallback: "Upload Images" },
+      hint: { key: "CS_SPARE_PART_NEEDED_FILE_LIMIT", fallback: "Upload 2 to 3 photos (JPG or PNG), up to 5 MB each" },
+      required: true,
+      min: 2,
+      max: 3,
+      ...PHOTOS,
+    };
+  } else if (action === "RESOLVE") {
+    documents = {
+      label: UPLOAD_FILES,
+      hint: { key: "RESOLVE_RESOLUTION_REPORT", fallback: "Upload the resolution report" },
+      required: !isTechPocResolution,
+      min: isTechPocResolution ? 0 : 1,
+      max: 10,
+      ...REPORTS,
+    };
+  } else {
+    const needsOne = action === "STATUS_UPDATE" || action === "ON_HOLD";
+    const hint =
+      action === "ON_HOLD"
+        ? { key: "CS_ON_HOLD_FILE_DESC", fallback: "Upload a supporting document, up to 5 MB" }
+        : action === "RESUME"
+          ? { key: "CS_RESUME_FILE_DESC", fallback: "Upload a supporting document, up to 5 MB" }
+          : { key: "CS_FILE_LIMIT", fallback: "PDF, JPG or PNG, up to 5 MB each" };
+    documents = {
+      label: UPLOAD_FILES,
+      hint,
+      required: needsOne,
+      min: needsOne ? 1 : 0,
+      max: action === "STATUS_UPDATE" ? 5 : isRejectOutOfScope ? 3 : 10,
+      ...PDF_OR_PHOTOS,
+    };
+  }
+
+  return {
+    action,
+    // The dialog is titled as the menu item that opened it.
+    title: actionMenuLabel(action),
+    reason: reasons[action],
+    pickAssignee: (action === "ASSIGN" || action === "REASSIGN") && !isRmsAssignment,
+    outOfWarranty: action === "OUT_OF_WARRANTY" || action === "SUBMIT",
+    sparePart: action === "SPARE_PART_NEEDED",
+    assignOutOfScopeHint: action === "ASSIGN" && currentState === OPEN_STATES.outOfScope,
+    documents,
+  };
+}
+
+/** Whether the comment box shows, and whether it must be filled, for the reason picked so far. */
+export function commentRule(form: ActionForm, reason?: ReasonOption) {
+  const { action } = form;
+  const reasonWantsComment = Boolean(reason?.wantsComment);
+  const show =
+    !["SENDBACK", "OUT_OF_WARRANTY", "SPARE_PART_NEEDED", "SUBMIT"].includes(action) ||
+    ((action === "SENDBACK" || action === "MARK_OUT_OF_SCOPE") && reasonWantsComment);
+  const required =
+    (["SENDBACK", "REJECT", "MARK_OUT_OF_SCOPE"].includes(action) && reasonWantsComment) ||
+    ["RESOLVE", "REVISE", "STATUS_UPDATE"].includes(action) ||
+    (action === "ON_HOLD" && reason?.code === "ON_HOLD_REASON_OTHER");
+  return { show, required };
+}
+
+const reasonMissing: Partial<Record<TicketAction, LocalizedText>> = {
+  REJECT: { key: "CS_MANDATORY_DECLINE_REASON", fallback: "Please select a reason" },
+  SENDBACK: { key: "CS_MANDATORY_SENDBACK_REASON", fallback: "Please select a reason" },
+  MARK_OUT_OF_SCOPE: { key: "CS_MANDATORY_OUT_OF_SCOPE_REASON", fallback: "Please select a reason" },
+  ON_HOLD: { key: "CS_MANDATORY_ON_HOLD_REASON", fallback: "Please select a reason" },
+  REOPEN: { key: "CS_REOPEN_REASON_MANDATORY", fallback: "Please select a reason" },
+  REOPEN_RMS: { key: "CS_REOPEN_REASON_MANDATORY", fallback: "Please select a reason" },
+};
+
+const tooLong = (value: string, max: number) => !value.trim() || value.length > max;
+
+/** The first problem with the form, in micro-ui's order, or nothing when it can be sent. */
+export function validateAction(form: ActionForm, values: ActionValues, currentState?: string): LocalizedText | undefined {
+  const { action } = form;
+  const comments = values.comments.trim();
+  const { required: commentsRequired } = commentRule(form, values.reason);
+  const isTechPocResolution = action === "RESOLVE" && currentState === OPEN_STATES.rmsTechPoc;
+  const isRejectOutOfScope = action === "REJECT" && currentState === OPEN_STATES.outOfScope;
+  const isAssignOutOfScope = action === "ASSIGN" && currentState === OPEN_STATES.outOfScope;
+  const { oow, spc } = values;
+  const count = values.documentCount;
+
+  const checks: Array<[boolean, LocalizedText]> = [
+    [Boolean(form.reason) && !values.reason, reasonMissing[action] ?? { key: "CS_MANDATORY_REASON", fallback: "Please select a reason" }],
+    [commentsRequired && !comments, { key: "CS_MANDATORY_COMMENTS", fallback: "Please enter comments" }],
+    [action === "ON_HOLD" && values.comments.length > 500, { key: "CS_ON_HOLD_COMMENT_LENGTH_LIMIT_EXCEED", fallback: "Comments can't be longer than 500 characters" }],
+    [values.comments.length > 1000, { key: "CS_COMMENT_LENGTH_LIMIT_EXCEED", fallback: "Comments can't be longer than 1000 characters" }],
+    [form.pickAssignee && !values.assigneeUuid, { key: "CS_ASSIGNEE_MANDATORY", fallback: "Please select an employee" }],
+    [form.sparePart && tooLong(spc.spcRootAnalysis, 1000), { key: "CS_SPC_ROOT_ANALYSIS_MANDATORY", fallback: "Enter the root cause analysis (up to 1000 characters)" }],
+    [form.sparePart && tooLong(spc.spcSparePartToBeReplaced, 200), { key: "CS_SPC_SPARE_PART_TO_BE_REPLACED_MANDATORY", fallback: "Enter the spare part to be replaced (up to 200 characters)" }],
+    [form.outOfWarranty && tooLong(oow.oowIssue, 1000), { key: "CS_OOW_ISSUE_MANDATORY", fallback: "Enter the issue observed (up to 1000 characters)" }],
+    [form.outOfWarranty && tooLong(oow.oowRootCause, 1000), { key: "CS_OOW_ROOT_CAUSE_MANDATORY", fallback: "Enter the root cause (up to 1000 characters)" }],
+    [form.outOfWarranty && tooLong(oow.oowRecommendedSolution, 1000), { key: "CS_OOW_RECOMMENDED_SOLUTION_MANDATORY", fallback: "Enter the recommended solution (up to 1000 characters)" }],
+    [form.outOfWarranty && tooLong(oow.oowTimeToResolve, 200), { key: "CS_OOW_RESOLUTION_TIME_MANDATORY", fallback: "Enter the time to resolve (up to 200 characters)" }],
+    [
+      form.outOfWarranty &&
+        (!oow.oowTotalCostOfSolution.trim() ||
+          Number.isNaN(parseFloat(oow.oowTotalCostOfSolution)) ||
+          parseFloat(oow.oowTotalCostOfSolution) > 10_000_000),
+      { key: "CS_SOLUTION_COST_MANDATORY", fallback: "Enter the total cost (up to 1,00,00,000)" },
+    ],
+    [isTechPocResolution && comments.length < 100, { key: "RMS_TECH_POC_RESOLUTION_COMMENT_MANDATORY", fallback: "Comments must be at least 100 characters" }],
+    [isRejectOutOfScope && Boolean(comments) && comments.length < 50, { key: "REJECT_OOS_TICKET_COMMENT_MANDATORY", fallback: "Comments must be at least 50 characters" }],
+    [isAssignOutOfScope && comments.length < 50, { key: "ASSIGN_OOS_TICKET_COMMENT_MANDATORY", fallback: "Comments must be at least 50 characters" }],
+    [form.documents.required && form.documents.min === 1 && count === 0, { key: "CS_MANDATORY_FILE_UPLOAD", fallback: "Please upload a document" }],
+    [action === "STATUS_UPDATE" && count > 5, { key: "OOW_STATUS_UPDATE_MAX_FILE_ERROR", fallback: "You can upload up to 5 files" }],
+    [form.sparePart && count < 2, { key: "SPARE_PART_NEEDED_MIN_FILE_ERROR", fallback: "Upload at least 2 photos" }],
+    [form.sparePart && count > 3, { key: "SPARE_PART_NEEDED_MAX_FILE_ERROR", fallback: "You can upload up to 3 photos" }],
+    [isRejectOutOfScope && count > 3, { key: "REJECT_OOS_TICKET_MAX_FILE_ERROR", fallback: "You can upload up to 3 files" }],
+    [action === "REVISE" && comments.length < 50, { key: "CS_REVISE_ACTION_COMMENT_LENGTH", fallback: "Comments must be at least 50 characters" }],
+  ];
+
+  return checks.find(([failed]) => failed)?.[1];
+}
+
+/** Answers saved last time, so Submit (a revised quotation) starts from the previous one. */
+export function previousOutOfWarrantyAnswers(incident: Incident): OutOfWarrantyAnswers | undefined {
+  const last = (incident.additionalDetail?.oowResponses ?? []).at(-1) as Partial<OutOfWarrantyAnswers> | undefined;
+  if (!last) {
+    return undefined;
+  }
+  const text = (value: unknown) => (value == null ? "" : String(value));
+  return {
+    oowIssue: text(last.oowIssue),
+    oowRootCause: text(last.oowRootCause),
+    oowRecommendedSolution: text(last.oowRecommendedSolution),
+    oowTimeToResolve: text(last.oowTimeToResolve),
+    oowTotalCostOfSolution: text(last.oowTotalCostOfSolution),
+  };
+}
+
+interface AssigneeContext {
+  picked?: string;
+  selfUuid?: string;
+  /** Whoever the ticket is with now (the latest process instance's first assignee). */
+  currentOwnerUuid?: string;
+  /** The vendor who marked it out of warranty. */
+  outOfWarrantyVendorUuid?: string;
+}
+
+/** Who the ticket goes to, as micro-ui decides it for each action. */
+export function resolveAssignee(action: TicketAction, context: AssigneeContext): string | undefined {
+  if (action === "SPARE_PART_NEEDED" || action === "STATUS_UPDATE" || action === "ON_HOLD") {
+    return context.currentOwnerUuid;
+  }
+  if (action === "REVISE") {
+    return context.outOfWarrantyVendorUuid;
+  }
+  if (action === "REJECT") {
+    return context.selfUuid;
+  }
+  return context.picked;
+}
+
+interface ActionInput {
+  assigneeUuid?: string;
+  comments: string;
+  documents: VerificationDocument[];
+  reason?: ReasonOption;
+  oow?: OutOfWarrantyAnswers;
+  spc?: SparePartAnswers;
+}
+
+/** The value micro-ui saves for the action's reason or answers, and where it saves it. */
+function savedReason(action: TicketAction, input: ActionInput): [keyof NonNullable<Incident["additionalDetail"]>, unknown] | undefined {
+  const { reason } = input;
+  switch (action) {
+    case "REOPEN":
+    case "REOPEN_RMS":
+      return reason ? ["reopenreason", reason.label] : undefined;
+    case "REJECT":
+      return reason ? ["rejectReason", reason.label] : undefined;
+    case "SENDBACK":
+      return reason ? ["sendBackReason", { reason: reason.label }] : undefined;
+    case "MARK_OUT_OF_SCOPE":
+      return reason ? ["outOfScopeReason", reason.label] : undefined;
+    case "ON_HOLD":
+      return reason ? ["onHoldReason", { reason: reason.code }] : undefined;
+    case "OUT_OF_WARRANTY":
+    case "SUBMIT":
+      return input.oow ? ["oowResponses", input.oow] : undefined;
+    case "SPARE_PART_NEEDED":
+      return input.spc ? ["spcResponses", input.spc] : undefined;
+    default:
+      return undefined;
+  }
+}
+
+/** The _update body for an action, as micro-ui's Complaint.assign builds it. */
+export function buildActionRequest(
+  incident: Incident,
+  workflow: IncidentWorkflow,
+  action: TicketAction,
+  input: ActionInput,
+) {
+  const saved = savedReason(action, input);
+  const additionalDetail = { ...incident.additionalDetail };
+  const nextWorkflow: Record<string, unknown> = {
+    ...workflow,
+    action,
+    assignes: input.assigneeUuid ? [input.assigneeUuid] : null,
+    comments: input.comments.trim(),
+    verificationDocuments: input.documents,
+  };
+
+  if (saved) {
+    const [key, value] = saved;
+    additionalDetail[key] = [...((additionalDetail[key] as unknown[] | undefined) ?? []), value] as never;
+    nextWorkflow[key] = value;
+  }
+
+  return { incident: { ...incident, additionalDetail }, workflow: nextWorkflow };
+}

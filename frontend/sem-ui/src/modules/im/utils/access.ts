@@ -1,4 +1,4 @@
-import { ROLES_WITH_OWN_INBOX_WORK } from "../constants/inbox";
+import { ROLES_WITH_OWN_INBOX_WORK, type ReporterType } from "../constants/inbox";
 
 /** E4H IM roles, as in micro-ui's `Digit.Utils.pgrAccess`. */
 export const IM_ROLES = [
@@ -28,12 +28,6 @@ export function hasImAccess(roles: Array<{ code?: string }> | undefined): boolea
   );
 }
 
-export function isEndUser(roles: Array<{ code?: string }> | undefined): boolean {
-  return (
-    roles?.every((role) => role.code === "EMPLOYEE" || role.code === "COMPLAINANT") ?? false
-  );
-}
-
 // In E4H only the complainant raises tickets (micro-ui ComplaintLinks: accessTo COMPLAINANT).
 const INCIDENT_CREATE_ROLES = ["COMPLAINANT"] as const;
 
@@ -41,10 +35,20 @@ export function canCreateIncident(roles: Array<{ code?: string }> | undefined): 
   return INCIDENT_CREATE_ROLES.some((role) => hasRole(roles, role));
 }
 
-export function isAssigneeScopedUser(
-  roles: Array<{ code?: string }> | undefined,
-): boolean {
-  return hasRole(roles, "LIVELIHOOD_VENDOR") || hasRole(roles, "COMPLAINT_RESOLVER");
+/**
+ * A facility user (reporter type HCR): COMPLAINANT with no other IM role. Their inbox splits
+ * tickets By Me / By CRM / By RMS instead of Assigned to me / All.
+ */
+export function isFacilityUser(roles: Array<{ code?: string }> | undefined): boolean {
+  return (
+    hasRole(roles, "COMPLAINANT") &&
+    (roles ?? []).every((role) => role.code === "EMPLOYEE" || role.code === "COMPLAINANT")
+  );
+}
+
+/** The reporter type the inbox filters on when none is picked: "By Me" for a facility user. */
+export function defaultReporterType(roles: Array<{ code?: string }> | undefined): ReporterType | undefined {
+  return isFacilityUser(roles) ? "HCR" : undefined;
 }
 
 /** Whether the inbox opens on the "Assigned to me" tab for this user. */

@@ -15,14 +15,12 @@ function makeItem({
   slaRemaining,
   totalSlaRemaining,
   incident = {},
-  currentOwner,
 }: {
   status?: string;
   assigneeUuid?: string;
   slaRemaining?: number;
   totalSlaRemaining?: number;
   incident?: Partial<NonNullable<InboxItem["businessObject"]["incident"]>>;
-  currentOwner?: string;
 } = {}): InboxItem {
   return {
     businessObject: {
@@ -36,7 +34,6 @@ function makeItem({
       },
       slaRemaining,
       totalSlaRemaining,
-      currentOwner,
     },
     ProcessInstance: assigneeUuid ? { assignes: [{ uuid: assigneeUuid }] } : {},
   };
@@ -44,26 +41,14 @@ function makeItem({
 
 describe("combineInboxResponses", () => {
   it("maps the incident fields onto a row", () => {
-    const [row] = combineInboxResponses(
-      [makeItem({ incident: { boundary: { facilityCode: "FAC_1" } }, currentOwner: "Selco Solar" })],
-      CRM_USER,
-    );
+    const [row] = combineInboxResponses([makeItem()], CRM_USER);
 
     expect(row).toMatchObject({
       incidentId: "KA-1",
       incidentType: "Battery",
-      incidentSubType: "NotCharging",
       status: "PENDINGRESOLUTION",
-      facility: "Boundary_FAC_1",
-      taskOwner: "Selco Solar",
       tenantId: "ka",
     });
-  });
-
-  it("uses a dash for a missing facility and owner", () => {
-    const [row] = combineInboxResponses([makeItem()], CRM_USER);
-    expect(row.facility).toBe("-");
-    expect(row.taskOwner).toBe("-");
   });
 
   it.each(["RESOLVED", "CLOSEDAFTERRESOLUTION", "REJECTED", "CLOSEDAFTERREJECTION", "OUT_OF_WARRANTY_ON_HOLD"])(

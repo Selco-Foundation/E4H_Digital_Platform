@@ -1,0 +1,213 @@
+import { describe, expect, it } from "vitest";
+import type { Incident } from "../types/incident-details";
+import {
+  type ActionValues,
+  buildActionRequest,
+  commentRule,
+  getActionForm,
+  listTicketActions,
+  previousOutOfWarrantyAnswers,
+  resolveAssignee,
+  validateAction,
+} from "./ticket-actions";
+
+function makeIncident(overrides: Partial<Incident> = {}): Incident {
+  return {
+    tenantId: "ka",
+    incidentId: "KA-1",
+    applicationStatus: "PENDINGFORASSIGNMENT",
+    incidentType: "Battery",
+    incidentSubType: "Burnt",
+    ...overrides,
+  };
+}
+
+function values(overrides: Partial<ActionValues> = {}): ActionValues {
+  return {
+    comments: "",
+    documentCount: 0,
+    oow: { oowIssue: "", oowRootCause: "", oowRecommendedSolution: "", oowTimeToResolve: "", oowTotalCostOfSolution: "" },
+    spc: { spcRootAnalysis: "", spcSparePartToBeReplaced: "" },
+    ...overrides,
+  };
+}
+
+const reason = (code: string, wantsComment = false) => ({ code, label: `${code} text`, wantsComment });
+
+describe("listTicketActions", () => {
+  it("lists the workflow's actions this user's roles can take", () => {
+    const next = [
+      { action: "ASSIGN", roles: ["COMPLAINT_ASSESSOR"] },
+      { action: "REJECT", roles: ["COMPLAINT_ASSESSOR"] },
+      { action: "RESOLVE", roles: ["VENDOR"] },
+      { action: "COMMENT" },
+    ];
+    expect(listTicketActions(next, makeIncident(), ["COMPLAINT_ASSESSOR"])).toEqual(["ASSIGN", "REJECT"]);
+  });
+
+  it("offers nothing on a ticket closed after resolution", () => {
+    expect(listTicketActions([{ action: "REOPEN" }], makeIncident({ applicationStatus: "CLOSEDAFTERRESOLUTION" }), [])).toEqual([]);
+  });
+
+  it("only offers REOPEN_RMS on a rejected or resolved RMS Device ticket, and hides it otherwise", () => {
+    const next = [{ action: "REOPEN" }, { action: "REOPEN_RMS" }, { action: "CLOSE" }];
+    expect(listTicketActions(next, makeIncident({ incidentType: "RMS Device", applicationStatus: "RESOLVED" }), [])).toEqual([
+      "REOPEN_RMS",
+    ]);
+    expect(listTicketActions(next, makeIncident({ applicationStatus: "RESOLVED" }), [])).toEqual(["REOPEN", "CLOSE"]);
+  });
+});
+
+describe("getActionForm", () => {
+  it("asks for an assignee on Assign, but not when an RMS ticket goes to the tech POC", () => {
+    expect(getActionForm("ASSIGN").pickAssignee).toBe(true);
+    expect(getActionForm("ASSIGN", "PENDINGFORASSIGNMENT_RMS_DEVICE").pickAssignee).toBe(false);
+  });
+
+  it("uses the out of scope reject reasons on an out of scope ticket", () => {
+    expect(getActionForm("REJECT").reason?.list).toBe("reject");
+    expect(getActionForm("REJECT", "OUT_OF_SCOPE").reason?.list).toBe("rejectOutOfScope");
+  });
+
+  it("sets each action's files", () => {
+    expect(getActionForm("OUT_OF_WARRANTY").documents).toMatchObject({ required: true, accept: ".pdf" });
+    expect(getActionForm("SPARE_PART_NEEDED").documents).toMatchObject({ min: 2, max: 3, accept: ".jpg,.jpeg,.png" });
+    expect(getActionForm("RESOLVE", "RMS_DEVICE_PENDING_TECH_POC").documents.required).toBe(false);
+    expect(getActionForm("REOPEN").documents.required).toBe(false);
+    expect(getActionForm("STATUS_UPDATE").documents.max).toBe(5);
+  });
+});
+
+describe("commentRule", () => {
+  it("keeps Reopen's comment optional, as the backend does", () => {
+    expect(commentRule(getActionForm("REOPEN"), reason("CS_REOPEN_OPTION_ONE"))).toEqual({ show: true, required: false });
+  });
+
+  it("shows send back's comment only for a reason that asks for one, and then requires it", () => {
+    const form = getActionForm("SENDBACK");
+    expect(commentRule(form, reason("WRONG_INFO"))).toEqual({ show: false, required: false });
+    expect(commentRule(form, reason("OTHER", true))).toEqual({ show: true, required: true });
+  });
+
+  it("requires a comment for resolve and for on hold's Other", () => {
+    expect(commentRule(getActionForm("RESOLVE")).required).toBe(true);
+    expect(commentRule(getActionForm("ON_HOLD"), reason("ON_HOLD_REASON_FUND_UNAVAILABLE")).required).toBe(false);
+    expect(commentRule(getActionForm("ON_HOLD"), reason("ON_HOLD_REASON_OTHER")).required).toBe(true);
+  });
+
+  it("hides the comment for out of warranty and spare part, which have their own answers", () => {
+    expect(commentRule(getActionForm("OUT_OF_WARRANTY")).show).toBe(false);
+    expect(commentRule(getActionForm("SPARE_PART_NEEDED")).show).toBe(false);
+  });
+});
+
+describe("validateAction", () => {
+  it("lets a reopen through with a reason and no comment", () => {
+    const form = getActionForm("REOPEN");
+    expect(validateAction(form, values())?.key).toBe("CS_REOPEN_REASON_MANDATORY");
+    expect(validateAction(form, values({ reason: reason("CS_REOPEN_OPTION_ONE") }))).toBeUndefined();
+  });
+
+  it("needs an assignee to assign, and 50 characters of comment on an out of scope ticket", () => {
+    expect(validateAction(getActionForm("ASSIGN"), values())?.key).toBe("CS_ASSIGNEE_MANDATORY");
+    const outOfScope = getActionForm("ASSIGN", "OUT_OF_SCOPE");
+    expect(validateAction(outOfScope, values({ assigneeUuid: "v1", comments: "short" }), "OUT_OF_SCOPE")?.key).toBe(
+      "ASSIGN_OOS_TICKET_COMMENT_MANDATORY",
+    );
+    expect(validateAction(outOfScope, values({ assigneeUuid: "v1", comments: "x".repeat(50) }), "OUT_OF_SCOPE")).toBeUndefined();
+  });
+
+  it("needs a comment and a file to resolve, except a tech POC's RMS resolution which needs 100 characters", () => {
+    const resolve = getActionForm("RESOLVE");
+    expect(validateAction(resolve, values())?.key).toBe("CS_MANDATORY_COMMENTS");
+    expect(validateAction(resolve, values({ comments: "Fixed" }))?.key).toBe("CS_MANDATORY_FILE_UPLOAD");
+    expect(validateAction(resolve, values({ comments: "Fixed", documentCount: 1 }))).toBeUndefined();
+
+    const techPoc = getActionForm("RESOLVE", "RMS_DEVICE_PENDING_TECH_POC");
+    expect(validateAction(techPoc, values({ comments: "Fixed" }), "RMS_DEVICE_PENDING_TECH_POC")?.key).toBe(
+      "RMS_TECH_POC_RESOLUTION_COMMENT_MANDATORY",
+    );
+  });
+
+  it("checks every out of warranty answer and the quotation", () => {
+    const form = getActionForm("OUT_OF_WARRANTY");
+    const answers = {
+      oowIssue: "Burnt",
+      oowRootCause: "Surge",
+      oowRecommendedSolution: "Replace",
+      oowTimeToResolve: "2 days",
+      oowTotalCostOfSolution: "20000000",
+    };
+    expect(validateAction(form, values({ oow: answers }))?.key).toBe("CS_SOLUTION_COST_MANDATORY");
+    expect(validateAction(form, values({ oow: { ...answers, oowTotalCostOfSolution: "5000" } }))?.key).toBe(
+      "CS_MANDATORY_FILE_UPLOAD",
+    );
+    expect(validateAction(form, values({ oow: { ...answers, oowTotalCostOfSolution: "5000" }, documentCount: 1 }))).toBeUndefined();
+  });
+
+  it("needs two to three photos for a spare part", () => {
+    const form = getActionForm("SPARE_PART_NEEDED");
+    const spc = { spcRootAnalysis: "Burnt fuse", spcSparePartToBeReplaced: "Fuse" };
+    expect(validateAction(form, values({ spc, documentCount: 1 }))?.key).toBe("SPARE_PART_NEEDED_MIN_FILE_ERROR");
+    expect(validateAction(form, values({ spc, documentCount: 2 }))).toBeUndefined();
+  });
+});
+
+describe("resolveAssignee", () => {
+  const context = { picked: "picked", selfUuid: "me", currentOwnerUuid: "owner", outOfWarrantyVendorUuid: "vendor" };
+
+  it("sends each action to the right person, as micro-ui does", () => {
+    expect(resolveAssignee("ASSIGN", context)).toBe("picked");
+    expect(resolveAssignee("REJECT", context)).toBe("me");
+    expect(resolveAssignee("ON_HOLD", context)).toBe("owner");
+    expect(resolveAssignee("SPARE_PART_NEEDED", context)).toBe("owner");
+    expect(resolveAssignee("REVISE", context)).toBe("vendor");
+    expect(resolveAssignee("REOPEN", { selfUuid: "me" })).toBeUndefined();
+  });
+});
+
+describe("previousOutOfWarrantyAnswers", () => {
+  it("starts a revised quotation from the last answers", () => {
+    const incident = makeIncident({ additionalDetail: { oowResponses: [{ oowIssue: "Old" }, { oowIssue: "New", oowTotalCostOfSolution: 500 }] } });
+    expect(previousOutOfWarrantyAnswers(incident)).toMatchObject({ oowIssue: "New", oowTotalCostOfSolution: "500" });
+    expect(previousOutOfWarrantyAnswers(makeIncident())).toBeUndefined();
+  });
+});
+
+describe("buildActionRequest", () => {
+  it("saves the reopen reason on the ticket and the workflow, with trimmed comments and the files", () => {
+    const incident = makeIncident({ additionalDetail: { reopenreason: ["Old"], fileStoreId: [] } });
+    const documents = [{ fileStoreId: "f1", documentUid: "", documentType: "application/pdf", additionalDetails: {} }];
+    const request = buildActionRequest(incident, { action: "RESOLVE", rating: 3 }, "REOPEN", {
+      comments: "  Not fixed  ",
+      documents,
+      reason: reason("CS_REOPEN_OPTION_ONE"),
+    });
+
+    expect(request.incident.additionalDetail).toEqual({ reopenreason: ["Old", "CS_REOPEN_OPTION_ONE text"], fileStoreId: [] });
+    expect(request.workflow).toEqual({
+      action: "REOPEN",
+      rating: 3,
+      assignes: null,
+      comments: "Not fixed",
+      verificationDocuments: documents,
+      reopenreason: "CS_REOPEN_OPTION_ONE text",
+    });
+    expect(incident.additionalDetail?.reopenreason).toEqual(["Old"]);
+  });
+
+  it("saves each action's reason in micro-ui's shape", () => {
+    const base = { comments: "", documents: [] };
+    expect(buildActionRequest(makeIncident(), {}, "SENDBACK", { ...base, reason: reason("WRONG") }).workflow.sendBackReason).toEqual({
+      reason: "WRONG text",
+    });
+    expect(buildActionRequest(makeIncident(), {}, "ON_HOLD", { ...base, reason: reason("ON_HOLD_REASON_OTHER") }).workflow.onHoldReason).toEqual({
+      reason: "ON_HOLD_REASON_OTHER",
+    });
+    expect(
+      buildActionRequest(makeIncident(), {}, "ASSIGN", { ...base, assigneeUuid: "v1" }).workflow,
+    ).toMatchObject({ action: "ASSIGN", assignes: ["v1"] });
+    const spc = { spcRootAnalysis: "Burnt", spcSparePartToBeReplaced: "Fuse" };
+    expect(buildActionRequest(makeIncident(), {}, "SPARE_PART_NEEDED", { ...base, spc }).incident.additionalDetail?.spcResponses).toEqual([spc]);
+  });
+});

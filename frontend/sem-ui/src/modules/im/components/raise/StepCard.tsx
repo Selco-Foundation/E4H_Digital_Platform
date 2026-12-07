@@ -5,11 +5,11 @@ interface StepCardProps {
   icon: LucideIcon;
   title: string;
   children: ReactNode;
-  /** The Back / Next buttons. */
-  footer: ReactNode;
+  /** The Back / Next buttons. Ticket Summary's cards leave it out, except Timeline's Reopen. */
+  footer?: ReactNode;
 }
 
-/** One wizard step: an icon-and-title header, the step's fields, and its buttons bottom right. */
+/** One wizard step (or Ticket Summary card): an icon-and-title header, the content, and its buttons bottom right. */
 export function StepCard({ icon: Icon, title, children, footer }: StepCardProps) {
   return (
     <section className="rounded-xl border border-neutral-200 bg-neutral-25 p-4 shadow-default md:p-6">
@@ -20,7 +20,7 @@ export function StepCard({ icon: Icon, title, children, footer }: StepCardProps)
         <h2 className="text-body-11 text-neutral-950">{title}</h2>
       </header>
       <div className="space-y-5 pt-4">{children}</div>
-      <footer className="mt-6 flex justify-end gap-3">{footer}</footer>
+      {footer ? <footer className="mt-6 flex justify-end gap-3">{footer}</footer> : null}
     </section>
   );
 }

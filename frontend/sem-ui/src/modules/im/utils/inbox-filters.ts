@@ -1,4 +1,4 @@
-import { LIVELIHOOD_INCIDENT_BUSINESS_SERVICE } from "../constants/workflow";
+import { INCIDENT_BUSINESS_SERVICE } from "../constants/inbox";
 
 const DAY = 24 * 60 * 60 * 1000;
 
@@ -23,6 +23,8 @@ export interface IncidentFilterInput {
   block?: string;
   isSystemFunctional?: string;
   wfStatus?: string;
+  /** Comma-separated reporter types (HCR, CRM, RMS). */
+  reporterType?: string;
   IncidentWrappers?: boolean;
   incidentId?: string;
   tenantId?: string;
@@ -68,6 +70,7 @@ export function buildIncidentInboxFilters(
     district,
     block,
     wfStatus,
+    reporterType,
   } = filtersArg ?? {};
 
   if (filtersArg?.IncidentWrappers) {
@@ -108,6 +111,12 @@ export function buildIncidentInboxFilters(
     searchFilters.district = splitCsv(district);
   } else if (state) {
     searchFilters.state = splitCsv(state);
+  }
+
+  // Needs the `reporterType` entry in the Incident inbox config (MDMS INBOX.InboxQueryConfiguration):
+  // the inbox rejects a moduleSearchCriteria key its config doesn't list.
+  if (reporterType) {
+    searchFilters.reporterType = splitCsv(reporterType);
   }
 
   if (assignee) {
@@ -164,7 +173,7 @@ export function flattenInboxFilters(
     limit: searchParams.limit,
     offset: searchParams.offset,
     nearingSLA: searchParams.nearingSLA,
-    services: defaults.services ?? [LIVELIHOOD_INCIDENT_BUSINESS_SERVICE],
+    services: defaults.services ?? [INCIDENT_BUSINESS_SERVICE],
     sortOrder: defaults.sortOrder ?? "DESC",
   };
 }

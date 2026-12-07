@@ -10,8 +10,8 @@ import { Navigate, useNavigate } from "@tanstack/react-router";
 import { ClipboardList, Eye, Factory, Info, type LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { PageHeader } from "../../components/common/PageHeader";
-import { TicketSubmittedDialog } from "../../components/create/TicketSubmittedDialog";
 import { ExistingTicketDialog } from "../../components/raise/ExistingTicketDialog";
+import { TicketSubmittedDialog } from "../../components/raise/TicketSubmittedDialog";
 import {
   ComponentStep,
   DetailsStep,
@@ -124,9 +124,7 @@ export function CreateIncidentPage() {
         onLeave={goToInbox}
       />
 
-      {ticket.submittedTicketId ? (
-        <TicketSubmittedDialog incidentId={ticket.submittedTicketId} inboxPath={inboxPath} />
-      ) : null}
+      <TicketSubmittedDialog ticketId={ticket.submittedTicketId} />
     </div>
   );
 }
