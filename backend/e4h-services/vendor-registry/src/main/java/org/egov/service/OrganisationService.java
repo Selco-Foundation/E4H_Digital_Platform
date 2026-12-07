@@ -8,6 +8,7 @@ import org.egov.repository.OrganisationRepository;
 import org.egov.config.Configuration;
 import org.egov.tracer.model.CustomException;
 import org.egov.validator.OrganisationServiceValidator;
+import org.egov.validator.OrganisationUserServiceValidator;
 import org.egov.util.OrgAdminScopeResolver;
 import org.apache.commons.lang3.StringUtils;
 import org.egov.web.models.*;
@@ -200,6 +201,9 @@ public class OrganisationService {
                 continue;
             }
             if (PocAdminService.pocChanged(organisation, existing)) {
+                // A new PoC is a user added to the org: refused unless it is (or is being made) ACTIVE.
+                OrganisationUserServiceValidator.requireActiveForNewUsers(
+                        organisation.getOrgStatus() != null ? organisation : existing);
                 log.info("PoC of organisation {} changed; moving its admin user", organisation.getId());
                 changes.add(pocAdminService.applyChange(orgRequest.getRequestInfo(), organisation, existing));
             } else if (StringUtils.isNotEmpty(organisation.getOrgPocPassword())) {

@@ -2,7 +2,7 @@ import React from "react";
 import { PopUp, Button } from "@egovernments/digit-ui-react-components";
 import OrganizationForm from "./OrganizationForm";
 
-const OrganizationModal = ({ t, heading, onClose, onSubmit, formToast, setFormToast, createdOrganization, orgType }) => {
+const OrganizationModal = ({ t, heading, onClose, onSubmit, formToast, setFormToast, createdOrganization, orgType, canChangeStatus }) => {
   return (
     <PopUp>
       <div
@@ -57,7 +57,7 @@ const OrganizationModal = ({ t, heading, onClose, onSubmit, formToast, setFormTo
             }}
           />
         </div>
-        <OrganizationForm t={t} onSubmit={onSubmit} orgType={orgType} formToast={formToast} setFormToast={setFormToast} createdOrganization={createdOrganization} />
+        <OrganizationForm t={t} onSubmit={onSubmit} orgType={orgType} formToast={formToast} setFormToast={setFormToast} createdOrganization={createdOrganization} canChangeStatus={canChangeStatus} />
       </div>
     </PopUp>
   );
