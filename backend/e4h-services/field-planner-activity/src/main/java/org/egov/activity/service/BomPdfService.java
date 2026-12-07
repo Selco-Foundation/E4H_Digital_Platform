@@ -3,6 +3,7 @@ package org.egov.activity.service;
 import com.fasterxml.jackson.core.type.TypeReference;
 import lombok.extern.slf4j.Slf4j;
 import org.egov.activity.config.ActivityConfiguration;
+import org.egov.activity.util.BomUomUtil;
 import org.egov.activity.util.BoundaryLocalizationUtil;
 import org.egov.activity.web.models.*;
 import org.egov.common.contract.request.RequestInfo;
@@ -11,12 +12,17 @@ import org.springframework.stereotype.Service;
 
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.LocalTime;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeFormatterBuilder;
+import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.stream.Collectors;
@@ -38,6 +44,21 @@ public class BomPdfService {
     private static final DateTimeFormatter PROJECT_DATE_FORMATTER = DateTimeFormatter.ofPattern("yyyy-MM-dd");
 
     /**
+     * Time-of-day keys rendered as {@code hh:mm AM/PM}: "Time of recording" (one key per report
+     * template: AC Off-grid/Hybrid, DC, AC On-grid) and the RMS "Time of installation".
+     */
+    private static final List<String> RECORDING_TIME_KEYS = List.of(
+            "sfp_time", "dc_time_of_recording", "ongrid_time_of_recording", "rms_installation_time"
+    );
+    private static final DateTimeFormatter RECORDING_TIME_FORMATTER =
+            DateTimeFormatter.ofPattern("hh:mm a", Locale.ENGLISH);
+    /** Time-only inputs accepted for the recording times, tried in order (12h before 24h, case-insensitive AM/PM). */
+    private static final List<DateTimeFormatter> RECORDING_TIME_PARSERS = Stream.of("h:mm[:ss] a", "h:mm[:ss]a", "H:mm[:ss]")
+            .map(pattern -> new DateTimeFormatterBuilder().parseCaseInsensitive()
+                    .appendPattern(pattern).toFormatter(Locale.ENGLISH))
+            .toList();
+
+    /**
      * Workflow actions that (re)submit the installation report - matches the literals
      * ActivityService.updateFacilityWorkflow branches on to trigger this PDF generation.
      */
@@ -55,8 +76,14 @@ public class BomPdfService {
      * as BomService.APPENDABLE_DOCUMENT_TYPES, which matches on documentType with equals().
      */
     private static final List<String> APPENDABLE_DOCUMENT_TYPES = List.of(
-            "ASSET_HANDOVER_DOCUMENT", "INSTALLATION_COMPLETION_CERTIFICATE"
+            "ASSET_HANDOVER_DOCUMENT", "WARRANTY_CARD", "INSTALLATION_COMPLETION_CERTIFICATE"
     );
+
+    /** facility_category value of Anganwadi facilities (any other category is a health facility). */
+    private static final String FACILITY_CATEGORY_ANGANWADI = "ANGANWADI";
+    private static final String ANGANWADI_LABEL = "Anganwadi";
+    private static final String ANGANWADI_SECTION_TITLE = "Anganwadi Name & Address";
+    private static final String HEALTH_FACILITY_SECTION_TITLE = "Health Facility Name & Address";
 
     private static final String SR_NO_KEY = "srNo";
     private static final String SERIAL_NUMBER_KEY = "serialNumber";
@@ -155,6 +182,7 @@ public class BomPdfService {
         if (bom.getData() != null) {
             data.putAll(bom.getData());
         }
+        data.putAll(BomUomUtil.countUnits(data));
 
         Facility facility = activityFacility.getFacility();
         // facility.getBoundary() is already populated by facility-service on every facility fetch,
@@ -165,23 +193,75 @@ public class BomPdfService {
         String projectName = activityFacility.getFieldPlan() != null && activityFacility.getFieldPlan().getProject() != null
                 ? (activityFacility.getFieldPlan().getProject().getName() != null ? activityFacility.getFieldPlan().getProject().getName() : null) : null;
 
+        boolean anganwadi = isAnganwadi(facility);
         data.put("health_facility_name", facility != null ? facility.getFacilityName() : null);
-        data.put("health_facility_address", facility != null && facility.getAddress() != null
-                ? facility.getAddress().getAddressLine1() : null);
+        data.put("facility_section_title", anganwadi ? ANGANWADI_SECTION_TITLE : HEALTH_FACILITY_SECTION_TITLE);
         data.put("vendor_name", activityFacility.getStaffVendorName());
         data.put("project_number", activityFacility.getFieldPlan() != null && activityFacility.getFieldPlan().getProject() != null
                 ? (activityFacility.getFieldPlan().getProject().getProjectNumber() != null ? activityFacility.getFieldPlan().getProject().getProjectNumber() : null) : null);
-        data.put("health_facility_type", facility != null ? facility.getFacilityType() : null);
+        data.put("facility_type", anganwadi ? ANGANWADI_LABEL : (facility != null ? facility.getFacilityType() : null));
         data.put("project_state", boundary != null
                 ? boundaryLocalizationUtil.localizedNameOrCode(boundaryNames, boundary.getState()) : null);
+        data.put("project_district", boundary != null
+                ? boundaryLocalizationUtil.localizedNameOrCode(boundaryNames, boundary.getDistrict()) : null);
         data.put("project_block", boundary != null
                 ? boundaryLocalizationUtil.localizedNameOrCode(boundaryNames, boundary.getBlock()) : null);
         data.put("project_date", resolveProjectDate(requestInfo, activityFacility).format(PROJECT_DATE_FORMATTER));
         data.put("po_wo_number", activityFacility.getFieldPlan() != null
                 ? activityFacility.getFieldPlan().getPocNumber() : null);
         data.put("report_title", buildReportTitle((String) data.get("health_facility_name"), projectName));
+        for (String timeKey : RECORDING_TIME_KEYS) {
+            if (data.containsKey(timeKey)) {
+                data.put(timeKey, formatRecordingTime(timeKey, data.get(timeKey)));
+            }
+        }
 
         return data;
+    }
+
+    /**
+     * Anganwadi facilities carry facility_category ANGANWADI; every other category (HEALTH, or none)
+     * is reported as a health facility.
+     */
+    private boolean isAnganwadi(Facility facility) {
+        return facility != null && facility.getFacilityCategory() != null
+                && FACILITY_CATEGORY_ANGANWADI.equalsIgnoreCase(facility.getFacilityCategory().trim());
+    }
+
+    /**
+     * Renders a time-of-day value (see {@link #RECORDING_TIME_KEYS}) as {@code hh:mm AM/PM},
+     * e.g. {@code 02:30 PM}.
+     * <p>
+     * Accepts epoch millis, a 24h/12h time ("14:30", "14:30:00", "2:30 PM") or an ISO date-time.
+     * A blank value becomes null (the template shows "NA"); a value that cannot be parsed is kept
+     * as is rather than dropped.
+     */
+    private Object formatRecordingTime(String key, Object value) {
+        if (value == null) {
+            return null;
+        }
+        if (value instanceof Number number) {
+            return Instant.ofEpochMilli(number.longValue()).atZone(ZoneId.systemDefault())
+                    .toLocalTime().format(RECORDING_TIME_FORMATTER);
+        }
+        String text = String.valueOf(value).trim();
+        if (text.isEmpty()) {
+            return null;
+        }
+        for (DateTimeFormatter parser : RECORDING_TIME_PARSERS) {
+            try {
+                return LocalTime.parse(text, parser).format(RECORDING_TIME_FORMATTER);
+            } catch (DateTimeParseException ignored) {
+                // try the next accepted format
+            }
+        }
+        try {
+            return LocalDateTime.parse(text).toLocalTime().format(RECORDING_TIME_FORMATTER);
+        } catch (DateTimeParseException ignored) {
+            // not an ISO date-time either
+        }
+        log.warn("Unrecognised {} value '{}', rendering it unchanged", key, text);
+        return value;
     }
 
     /**
@@ -349,12 +429,12 @@ public class BomPdfService {
                 || APPENDABLE_DOCUMENT_TYPES.contains(documentType);
     }
 
-    /* State/block names for one boundary, resolved in a single localization call. */
+    /* State/district/block names for one boundary, resolved in a single localization call. */
     private Map<String, String> localizeBoundary(Boundary boundary, RequestInfo requestInfo) {
         if (boundary == null) {
             return Map.of();
         }
-        List<String> boundaryCodes = Stream.of(boundary.getState(), boundary.getBlock())
+        List<String> boundaryCodes = Stream.of(boundary.getState(), boundary.getDistrict(), boundary.getBlock())
                 .filter(Objects::nonNull)
                 .toList();
         return boundaryLocalizationUtil.localizeBoundaryCodes(boundaryCodes, requestInfo);

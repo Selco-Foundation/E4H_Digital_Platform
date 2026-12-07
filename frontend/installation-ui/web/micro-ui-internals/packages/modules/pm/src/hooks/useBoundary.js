@@ -35,19 +35,24 @@ const fetchBoundaries = async (boundaryType, codes) => {
   const states = [];
   const districts = [];
   const blocks = [];
+  // Asked about several boundaries, the response wraps each in its own copy of their ancestors,
+  // and repeats children within them: a PM with a few grants got every state, district and block
+  // several times over in the dropdowns. Each boundary is kept once.
+  const seen = new Set();
+  const firstTime = (code) => !seen.has(code) && seen.add(code);
 
   collectLevel(boundaryResponse?.TenantBoundary?.[0]?.boundary, "State").forEach((stateObject) => {
-    states.push({
+    if (firstTime(stateObject?.code)) states.push({
       code: stateObject?.code,
     });
 
     childrenOfType(stateObject, "District").forEach((district) => {
-      districts.push({
+      if (firstTime(district?.code)) districts.push({
         code: district?.code,
         stateCode: stateObject?.code,
       });
       childrenOfType(district, "Block").forEach((block) => {
-        blocks.push({
+        if (firstTime(block?.code)) blocks.push({
           code: block?.code,
           districtCode: district?.code,
           stateCode: stateObject?.code

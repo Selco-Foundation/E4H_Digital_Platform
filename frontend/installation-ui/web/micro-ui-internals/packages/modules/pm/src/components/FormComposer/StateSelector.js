@@ -12,10 +12,10 @@ const StateSelector = ({
   const hasAppliedInitialValue = useRef(!!data?.[name]);
   const hasUserCleared = useRef(false);
   const stateMenu = useMemo(
-    () => boundaryData?.states?.map((state) => ({
+    () => (boundaryData?.states?.map((state) => ({
       ...state,
       name: t(`Boundary_${state.code}`),
-    })) || [],
+    })) || []).sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: "base" })),
     [t, boundaryData]
   );
   const displayState = useMemo(() => {

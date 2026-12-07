@@ -104,6 +104,18 @@ public class QueryBuilderUtil {
         return new QueryBuilderResult(whereClause.toString(), params);
     }
 
+    /**
+     * Membership in a list of facility codes passed as one {@code text[]} parameter.
+     *
+     * A join on the unnested array, not {@code = ANY (?::text[])}. Once a prepared statement goes to
+     * Postgres' generic plan - which pgjdbc's server-side statements do after a few runs - ANY over a
+     * parameter is tested by walking the array for every row. With a state's 25,000 codes against
+     * 150,000 facilities that took about 11 s per query, 65 s with a country-wide list, long enough to
+     * exhaust the connection pool. The join hashes the list: about 0.1-0.2 s either way. An empty
+     * list still matches nothing.
+     */
+    static final String IN_CODE_ARRAY = " IN (SELECT unnest(?::text[]))";
+
     public static QueryBuilderResult buildBulkWhereClause(FacilityBulkSearchCriteria criteria, RequestInfo requestInfo, List<String> onmNonReadyAllowedRoles) {
         return buildBulkWhereClause(criteria, requestInfo, onmNonReadyAllowedRoles, null, java.util.Collections.emptyMap());
     }
@@ -139,6 +151,21 @@ public class QueryBuilderUtil {
             whereClause.append(" AND fac.facility_name ILIKE ANY ( ARRAY [ ").append(createQuery(criteria.getFacilityNames().size())).append(" ] )");
             params.addAll(criteria.getFacilityNames().stream().map((facilityName) -> "%" + facilityName + "%").toList());
             log.debug("Added {} facility names to WHERE clause", criteria.getFacilityNames().size());
+        }
+
+        // One box over name and the three identifiers, partial and case-insensitive. Bracketed, so
+        // the ORs stay inside this condition and everything else (filters, ONM, the jurisdiction
+        // ceiling) still ANDs around it.
+        String searchText = criteria.getSearchText() == null ? "" : criteria.getSearchText().trim();
+        if (!searchText.isEmpty()) {
+            whereClause.append(" AND (fac.facility_name ILIKE ? OR fac.hfr_id ILIKE ?"
+                    + " OR fac.nin_id ILIKE ? OR fac.facility_poc_username ILIKE ?)");
+            String pattern = "%" + escapeLike(searchText) + "%";
+            params.add(pattern);
+            params.add(pattern);
+            params.add(pattern);
+            params.add(pattern);
+            log.debug("Added search text to bulk WHERE clause");
         }
 
         if (!CollectionUtils.isEmpty(criteria.getHfrIds())) {
@@ -208,7 +235,7 @@ public class QueryBuilderUtil {
         // facility-level, so it goes straight to the column.
         if (levelFilters != null) {
             for (Map.Entry<String, Set<String>> level : levelFilters.entrySet()) {
-                whereClause.append(" AND fac.boundary_code = ANY (?::text[])");
+                whereClause.append(" AND fac.boundary_code").append(IN_CODE_ARRAY);
                 params.add(toPgTextArrayLiteral(level.getValue()));
                 log.debug("Applied {} filter resolving to {} facility codes", level.getKey(), level.getValue().size());
             }
@@ -222,7 +249,7 @@ public class QueryBuilderUtil {
             // One bind parameter whatever the ceiling size. A state expands to tens of thousands of
             // facility codes; as placeholders that would approach Postgres' 65535 parameter cap and
             // would print in full on the query log line below.
-            whereClause.append(" AND fac.boundary_code = ANY (?::text[])");
+            whereClause.append(" AND fac.boundary_code").append(IN_CODE_ARRAY);
             params.add(toPgTextArrayLiteral(scope.ceiling()));
             log.debug("Applied jurisdiction ceiling of {} facility codes", scope.ceiling().size());
         }
@@ -233,12 +260,21 @@ public class QueryBuilderUtil {
     }
 
     /**
+     * Escapes LIKE wildcards so the text is matched literally: a search for {@code 50%} or
+     * {@code HC_1} finds those characters rather than treating them as patterns. Postgres' default
+     * LIKE escape character is the backslash, so it is escaped first.
+     */
+    static String escapeLike(String text) {
+        return text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_");
+    }
+
+    /**
      * Renders codes as a Postgres text array literal: {@code {"a","b"}}.
      *
      * An empty collection gives {@code {}}, which matches nothing - which is the correct reading of
      * a ceiling that resolved to nothing, and needs no special case at the call site.
      */
-    static String toPgTextArrayLiteral(Collection<String> values) {
+    public static String toPgTextArrayLiteral(Collection<String> values) {
         StringBuilder literal = new StringBuilder("{");
         boolean first = true;
         if (values != null) {

@@ -10,6 +10,11 @@ import { UserAccessReportService } from "../../../services/UserAccessReportServi
 import { HRMSService } from "../../../services/HRMSService";
 import { setJurisdictions } from "../../../utilities/jurisdictionScope";
 import { CONSENT_COOKIE_KEYS, getConsentCookie, rememberRequiredConsents } from "../../../utilities/consentCookies";
+import OtpLogin from "./OtpLogin";
+import { isOtpLoginEnabled } from "../../../utilities/otpLogin";
+
+const LOGIN_MODE_PASSWORD = "password";
+const LOGIN_MODE_OTP = "otp";
 
 const setEmployeeDetail = (userObject, token) => {
   if (Digit.Utils.getMultiRootTenant() && process.env.NODE_ENV !== "development") {
@@ -35,6 +40,9 @@ const Login = ({ config: propsConfig, t, isDisabled, loginOTPBased }) => {
   const [showToast, setShowToast] = useState(null);
   const [disable, setDisable] = useState(false);
   // const { t } = useTranslation();
+  const [loginMode, setLoginMode] = useState(LOGIN_MODE_PASSWORD);
+  // The sandbox's email OTP login (OTP_BASED_LOGIN) is a different flow, so the mobile OTP link stays out of it.
+  const otpLoginEnabled = isOtpLoginEnabled() && !loginOTPBased;
 
   const history = useHistory();
 
@@ -136,6 +144,22 @@ const Login = ({ config: propsConfig, t, isDisabled, loginOTPBased }) => {
       setTimeout(closeToast, 5000);
     }
     setDisable(false);
+  };
+
+  // OTP login: the token is already issued (see OtpLogin.js), so only the last steps of onLogin run here.
+  // The effect on `user` then does the rest, same as password login (session, login report, HRMS, redirect).
+  const onOtpAuthenticated = (authResponse) => {
+    const { UserRequest: info, ...tokens } = authResponse;
+    // OtpLogin sends an OTP only once the consent checkboxes are ticked.
+    rememberRequiredConsents();
+    Digit.SessionStorage.set("Employee.tenantId", info?.tenantId);
+    setUser({ info, ...tokens });
+  };
+
+  // t() with an English fallback, for OTP login keys not yet in the localization bundle.
+  const translateWithFallback = (key, fallback) => {
+    const text = t(key);
+    return text && text !== key ? text : fallback;
   };
 
   const reqCreate = {
@@ -334,6 +358,34 @@ const Login = ({ config: propsConfig, t, isDisabled, loginOTPBased }) => {
     </FormComposerV2>
   );
   
+  // Same Privacy / Terms fields as the password form (none once both consents are remembered).
+  const otpConsentFields = config[0].body.filter((field) => field?.component === "PrivacyComponent" || field?.component === "TOUComponent");
+
+  const renderOtpLogin = (cardClassName) => (
+    <OtpLogin
+      tf={translateWithFallback}
+      onAuthenticated={onOtpAuthenticated}
+      header={propsConfig?.header ? <Header loginHeader={propsConfig?.header} /> : <Header showTenant={false} />}
+      consentFields={otpConsentFields}
+      cardClassName={cardClassName}
+    />
+  );
+
+  // Sits just below "Forgot Password??" with the same look (primary-label-btn) and switches between the two ways to log in.
+  const renderLoginModeLink = () =>
+    otpLoginEnabled && (
+      <button
+        type="button"
+        className="primary-label-btn"
+        onClick={() => setLoginMode(loginMode === LOGIN_MODE_OTP ? LOGIN_MODE_PASSWORD : LOGIN_MODE_OTP)}
+        style={{ background: "transparent", border: "none", fontFamily: "inherit", fontSize: "inherit", margin: "8px auto 0 auto", padding: 0 }}
+      >
+        {loginMode === LOGIN_MODE_OTP
+          ? translateWithFallback("CORE_LOGIN_WITH_PASSWORD", "Login with username & password")
+          : translateWithFallback("CORE_LOGIN_WITH_MOBILE_OTP", "Login with mobile number & OTP")}
+      </button>
+    );
+
   const renderFooter = (footerClassName) => (
     <div className={footerClassName} style={{ backgroundColor: "unset" }}>
       <ImageComponent
@@ -355,7 +407,12 @@ const Login = ({ config: propsConfig, t, isDisabled, loginOTPBased }) => {
     <div className="login-container">
       <Carousel bannerImages={propsConfig?.bannerImages} />
       <div className="login-form-container">
-        {renderLoginForm("login-form-container", "", loginOTPBased ? "sandbox-onboarding-wrapper" : "")}
+        {/* One block, so the login-mode link sits under the card (this panel lays out its children in a row). */}
+        <div>
+          {loginMode === LOGIN_MODE_OTP && renderOtpLogin("")}
+          {loginMode === LOGIN_MODE_PASSWORD && renderLoginForm("login-form-container", "", loginOTPBased ? "sandbox-onboarding-wrapper" : "")}
+          {renderLoginModeLink()}
+        </div>
         {showToast && <Toast type="error" label={t(showToast)} onClose={closeToast} />}
         {renderFooter("EmployeeLoginFooter")}
       </div>
@@ -365,11 +422,16 @@ const Login = ({ config: propsConfig, t, isDisabled, loginOTPBased }) => {
       <div className="employeeBackbuttonAlign">
         <BackLink onClick={() => window.history.back()} />
       </div>
-      {renderLoginForm(
-        "loginFormStyleEmployee",
-        "loginCardClassName",
-        loginOTPBased ? "sandbox-onboarding-wrapper" : ""
-      )}
+      {/* White behind the link too, so it stays readable over the background image. */}
+      <div style={{ backgroundColor: "white", paddingBottom: "1rem" }}>
+        {loginMode === LOGIN_MODE_OTP && renderOtpLogin("loginCardClassName")}
+        {loginMode === LOGIN_MODE_PASSWORD && renderLoginForm(
+          "loginFormStyleEmployee",
+          "loginCardClassName",
+          loginOTPBased ? "sandbox-onboarding-wrapper" : ""
+        )}
+        {renderLoginModeLink()}
+      </div>
       {showToast && <Toast type="error" label={t(showToast)} onClose={closeToast} />}
       {renderFooter("employee-login-home-footer")}
     </Background>

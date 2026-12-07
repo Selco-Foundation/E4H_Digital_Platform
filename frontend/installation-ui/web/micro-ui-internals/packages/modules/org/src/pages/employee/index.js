@@ -4,7 +4,7 @@ import { Route, Switch, useRouteMatch } from "react-router-dom";
 import { BreadCrumb } from "@egovernments/digit-ui-components";
 import { useSelector } from "react-redux";
 import OrganizationDetails from "./OrganizationDetails";
-import { VENDOR_ADMIN } from "../../constants/Roles";
+import { isSingleOrgAdmin } from "../../utilities/orgAdminRoles";
 import VendorOrganization from "./VendorOrgTable";
 import PlatformOrganization from "./PlatformOrgTable"
 
@@ -19,7 +19,8 @@ const ORGApp = () => {
   // Matched on code, not on name: two MDMS roles are both named "Vendor Administrator" -
   // VENDOR_ADMIN, which is current, and AMC_VENDOR_ADMIN, which is not. Matching the name
   // admitted the dead one as well.
-  const isVendorAdminUser = currentUserRoles.some((role) => role?.code === VENDOR_ADMIN);
+  // VENDOR_ADMIN or ORG_ADMIN: one org and no org list, so no "Organizations" crumb.
+  const isSingleOrgAdminUser = isSingleOrgAdmin(currentUserRoles);
 
   const breadCrumbsConfig = {
     home: {
@@ -28,7 +29,7 @@ const ORGApp = () => {
       show: true,
     },
     organizations: {
-      content: t("ORGANIZATIONS"),
+      content: t(navigator?.workingOrganization?.orgType === "PLATFORM" ? "ORG_PLATFORM_ORGANIZATIONS" : "ORG_VENDOR_ORGANIZATIONS"),
       internalLink: `/${window.contextPath}/employee/org/${navigator?.workingOrganization?.orgType === "PLATFORM" ? `platforms` : `vendors`}`,
       show: true,
     },
@@ -38,12 +39,12 @@ const ORGApp = () => {
       show: true,
     },
     vendorOrganizations: {
-      content: t("ORGANIZATIONS"),
+      content: t("ORG_VENDOR_ORGANIZATIONS"),
       internalLink: `/${window.contextPath}/employee/org/vendors`,
       show: true,
     },
     platformOrganizations: {
-      content: t("ORGANIZATIONS"),
+      content: t("ORG_PLATFORM_ORGANIZATIONS"),
       internalLink: `/${window.contextPath}/employee/org/platforms`,
       show: true,
     },
@@ -73,7 +74,7 @@ const ORGApp = () => {
         <Route path={`${path}/organizations/:organizationId/details`} exact={true}>
           <BreadCrumb
             spanStyle={{ color: "#0B0C0C" }}
-            crumbs={[breadCrumbsConfig.home, ...(isVendorAdminUser ? [] : [breadCrumbsConfig.organizations]), breadCrumbsConfig.organizationDetails]}
+            crumbs={[breadCrumbsConfig.home, ...(isSingleOrgAdminUser ? [] : [breadCrumbsConfig.organizations]), breadCrumbsConfig.organizationDetails]}
           />
           <OrganizationDetails />
         </Route>

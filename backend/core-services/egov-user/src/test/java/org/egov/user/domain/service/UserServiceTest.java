@@ -2,8 +2,11 @@ package org.egov.user.domain.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
 import static org.mockito.Matchers.any;
 import static org.mockito.Matchers.anyString;
+import static org.mockito.Matchers.anyLong;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -46,6 +49,9 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.mockito.Mock;
 import org.mockito.Mockito;
+import java.util.concurrent.TimeUnit;
+import java.util.Date;
+import org.mockito.ArgumentCaptor;
 import org.mockito.runners.MockitoJUnitRunner;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.oauth2.provider.token.TokenStore;
@@ -605,6 +611,56 @@ public class UserServiceTest {
 
     }
 
+    @Test
+    public void test_should_move_password_expiry_ten_years_ahead_when_user_changes_their_own_password() {
+        final LoggedInUserUpdatePasswordRequest updatePasswordRequest = LoggedInUserUpdatePasswordRequest.builder()
+                .userName("xyz")
+                .tenantId("default")
+                .type(UserType.SYSTEM)
+                .newPassword("P@ssw0rd")
+                .existingPassword("existingPassword")
+                .build();
+        Date expired = new Date(0);
+        User user = User.builder().username("xyz").tenantId("default").type(UserType.SYSTEM).id(1L).uuid("uuid")
+                .password("stored-hash").passwordExpiryDate(expired).build();
+        when(userRepository.findAll(any(UserSearchCriteria.class))).thenReturn(Collections.singletonList(user));
+        when(passwordEncoder.matches("existingPassword", "stored-hash")).thenReturn(true);
+
+        userService.updatePasswordForLoggedInUser(updatePasswordRequest);
+
+        ArgumentCaptor<User> saved = ArgumentCaptor.forClass(User.class);
+        verify(userRepository).update(saved.capture(), any(User.class), anyLong(), any());
+        assertTenYearsAhead(saved.getValue().getPasswordExpiryDate());
+    }
+
+    @Test
+    public void test_should_move_password_expiry_ten_years_ahead_on_forgot_password() {
+        final NonLoggedInUserUpdatePasswordRequest request = NonLoggedInUserUpdatePasswordRequest.builder()
+                .userName("xyz")
+                .tenantId("default")
+                .type(UserType.SYSTEM)
+                .newPassword("P@ssw0rd")
+                .otpReference("123456")
+                .build();
+        when(otpRepository.isOtpValidationComplete(any())).thenReturn(true);
+        final User domainUser = User.builder().type(UserType.SYSTEM).id(1L).uuid("uuid").passwordExpiryDate(new Date(0)).build();
+        when(userRepository.findAll(any(UserSearchCriteria.class))).thenReturn(Collections.singletonList(domainUser));
+        when(encryptionDecryptionUtil.encryptObject(domainUser, "User", User.class)).thenReturn(domainUser);
+        when(encryptionDecryptionUtil.decryptObject(domainUser, "User", User.class, getValidRequestInfo())).thenReturn(domainUser);
+
+        userService.updatePasswordForNonLoggedInUser(request, getValidRequestInfo());
+
+        ArgumentCaptor<User> saved = ArgumentCaptor.forClass(User.class);
+        verify(userRepository).update(saved.capture(), any(User.class), anyLong(), any());
+        assertTenYearsAhead(saved.getValue().getPasswordExpiryDate());
+    }
+
+    /** Ten years ahead, give or take a day for the test's own clock. */
+    private static void assertTenYearsAhead(Date expiry) {
+        Date tenYears = org.apache.commons.lang3.time.DateUtils.addYears(new Date(), 10);
+        assertThat(Math.abs(expiry.getTime() - tenYears.getTime())).isLessThan(TimeUnit.DAYS.toMillis(1));
+    }
+
     @Test(expected = UserNotFoundException.class)
     public void test_should_throw_exception_when_user_does_not_exist_when_updating_password_for_non_logged_in_user() {
         final NonLoggedInUserUpdatePasswordRequest request = mock(NonLoggedInUserUpdatePasswordRequest.class);
@@ -758,5 +814,44 @@ public class UserServiceTest {
 
     private User getUserObject() {
         return User.builder().id(ID.get(0)).emailId(EMAIL).username(USER_NAME).build();
+    }
+
+    private static User accessUser(Boolean active, Boolean locked, String... roleCodes) {
+        java.util.Set<Role> roles = new java.util.HashSet<>();
+        for (String code : roleCodes)
+            roles.add(Role.builder().code(code).name(code + " name").tenantId("in").build());
+        return User.builder().username("test_poc_4").tenantId("in").type(UserType.EMPLOYEE)
+                .active(active).accountLocked(locked).roles(roles).build();
+    }
+
+    @Test
+    public void test_access_changed_when_a_role_is_added() {
+        assertTrue(UserService.accessChanged(accessUser(true, false, "EMPLOYEE", "VENDOR_ADMIN"),
+                accessUser(true, false, "EMPLOYEE", "VENDOR_ADMIN", "ORG_PLATFORM_ADMIN")));
+    }
+
+    @Test
+    public void test_access_changed_when_a_role_is_removed() {
+        assertTrue(UserService.accessChanged(accessUser(true, false, "EMPLOYEE", "VENDOR_ADMIN"),
+                accessUser(true, false, "EMPLOYEE")));
+    }
+
+    @Test
+    public void test_access_unchanged_when_only_role_details_or_order_differ() {
+        User before = accessUser(true, false, "EMPLOYEE", "VENDOR_ADMIN");
+        User after = accessUser(true, false, "VENDOR_ADMIN", "EMPLOYEE");
+        after.getRoles().forEach(role -> role.setName("Renamed"));
+        assertFalse(UserService.accessChanged(before, after));
+    }
+
+    @Test
+    public void test_access_changed_when_user_is_deactivated_or_locked() {
+        assertTrue(UserService.accessChanged(accessUser(true, false, "EMPLOYEE"), accessUser(false, false, "EMPLOYEE")));
+        assertTrue(UserService.accessChanged(accessUser(true, false, "EMPLOYEE"), accessUser(true, true, "EMPLOYEE")));
+    }
+
+    @Test
+    public void test_access_unchanged_when_user_is_reactivated() {
+        assertFalse(UserService.accessChanged(accessUser(false, false, "EMPLOYEE"), accessUser(true, false, "EMPLOYEE")));
     }
 }
