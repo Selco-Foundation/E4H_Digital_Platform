@@ -26,6 +26,7 @@ import {
   ChevronDown as LucideChevronDown,
   ChevronLeft as LucideChevronLeft,
   ChevronRight as LucideChevronRight,
+  CircleHelp as LucideCircleHelp,
   ClipboardList as LucideClipboardList,
   Clock as LucideClock,
   Eye as LucideEye,
@@ -46,6 +47,8 @@ import {
   LogOut as LucideLogOut,
   Menu as LucideMenu,
   Package as LucidePackage,
+  Phone as LucidePhone,
+  Play as LucidePlay,
   Plus as LucidePlus,
   Search as LucideSearch,
   Send as LucideSend,
@@ -82,6 +85,7 @@ export const CheckCircle2Icon = defineIcon(LucideCheckCircle2, "CheckCircle2Icon
 export const ChevronDownIcon = defineIcon(LucideChevronDown, "ChevronDownIcon");
 export const ChevronLeftIcon = defineIcon(LucideChevronLeft, "ChevronLeftIcon");
 export const ChevronRightIcon = defineIcon(LucideChevronRight, "ChevronRightIcon");
+export const CircleHelpIcon = defineIcon(LucideCircleHelp, "CircleHelpIcon");
 export const ClipboardListIcon = defineIcon(LucideClipboardList, "ClipboardListIcon");
 export const ClockIcon = defineIcon(LucideClock, "ClockIcon");
 export const EyeIcon = defineIcon(LucideEye, "EyeIcon");
@@ -102,6 +106,8 @@ export const LockIcon = defineIcon(LucideLock, "LockIcon");
 export const LogOutIcon = defineIcon(LucideLogOut, "LogOutIcon");
 export const MenuIcon = defineIcon(LucideMenu, "MenuIcon");
 export const PackageIcon = defineIcon(LucidePackage, "PackageIcon");
+export const PhoneIcon = defineIcon(LucidePhone, "PhoneIcon");
+export const PlayIcon = defineIcon(LucidePlay, "PlayIcon");
 export const PlusIcon = defineIcon(LucidePlus, "PlusIcon");
 export const SearchIcon = defineIcon(LucideSearch, "SearchIcon");
 export const SendIcon = defineIcon(LucideSend, "SendIcon");

@@ -7,6 +7,7 @@ import { HomePage } from "./pages/employee/HomePage";
 import { ForgotPasswordPage } from "./pages/employee/ForgotPasswordPage";
 import { ChangePasswordPage } from "./pages/employee/ChangePasswordPage";
 import { ProfilePage } from "./pages/employee/ProfilePage";
+import { HelpPage } from "./pages/employee/HelpPage";
 import { CORE_ROUTES } from "./constants/routes";
 
 export interface LoginRouteSearch {
@@ -116,6 +117,13 @@ export function createCoreRoutes(rootRoute: AnyRoute) {
     component: ProfilePage,
   });
 
+  const employeeHelp = `/${basePath}${CORE_ROUTES.employeeHelp}`;
+  const employeeHelpRoute = createRoute({
+    getParentRoute: () => employeeLayoutRoute,
+    path: employeeHelp,
+    component: HelpPage,
+  });
+
   return {
     routes: [
       indexRoute,
@@ -126,6 +134,7 @@ export function createCoreRoutes(rootRoute: AnyRoute) {
       employeeLayoutRoute,
       employeeHomeRoute,
       employeeProfileRoute,
+      employeeHelpRoute,
     ],
     navItems: [],
     employeeLayoutRoute,

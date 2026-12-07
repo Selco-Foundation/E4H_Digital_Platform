@@ -1,6 +1,7 @@
 import { getModuleOverviews } from "@/module-registry";
 import { isProjectManager, translateOr, useAuthStore, useTranslate } from "@/shared";
 import { TopBar } from "@/ui";
+import { WalkthroughVideoLibrary } from "../../components/WalkthroughVideoLibrary";
 
 export function HomePage() {
   const { t } = useTranslate();
@@ -37,6 +38,7 @@ export function HomePage() {
       {details.map(({ Component, moduleId }) => (
         <Component key={moduleId} />
       ))}
+      <WalkthroughVideoLibrary />
     </div>
   );
 }

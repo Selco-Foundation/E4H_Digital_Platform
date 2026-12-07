@@ -44,12 +44,14 @@ import {
   SidebarSeparator,
   cn,
   toast,
+  CircleHelpIcon,
   HomeIcon,
   LogOutIcon,
   MenuIcon,
 } from "@/ui";
 import { Link, Outlet, useNavigate, useRouterState } from "@tanstack/react-router";
 import { useState } from "react";
+import { CORE_ROUTES } from "../constants/routes";
 
 function isNavItemActive(item: NavItem, pathname: string, homePath: string): boolean {
   const matchAgainst = [item.to, ...(item.matchPrefixes ?? [])];
@@ -87,6 +89,13 @@ export function AppShell() {
       icon: HomeIcon,
     },
     ...navItems,
+    {
+      id: "help",
+      label: "Help Section",
+      labelKey: "CORE_HELP_SECTION",
+      to: `${basePath}${CORE_ROUTES.employeeHelp}`,
+      icon: CircleHelpIcon,
+    },
   ];
 
   return (
@@ -100,7 +109,7 @@ export function AppShell() {
           <div className="flex h-10 w-10 items-center justify-center rounded-[3px] p-1 md:h-[80px] md:w-[80px]">
             <img
               src={getConfigString("LOGO_WHITE")}
-              alt={translateOr(t, "CORE_LOGO_ALT", "Livelihood Logo")}
+              alt={translateOr(t, "CORE_LOGO_ALT", "SEM Logo")}
               className="h-full w-full object-contain"
             />
           </div>

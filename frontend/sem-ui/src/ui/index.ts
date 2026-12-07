@@ -165,6 +165,7 @@ export { StatTile } from "./components/stat-tile";
 export type { StatTileProps } from "./components/stat-tile";
 export { Breadcrumbs } from "./components/breadcrumbs";
 export type { BreadcrumbEntry } from "./components/breadcrumbs";
+export { FormSectionCard } from "./components/form-section-card";
 export { TopBar } from "./components/top-bar";
 export { LanguageSwitcher } from "./components/language-switcher";
 export { SplitButton } from "./components/split-button";

@@ -4,4 +4,5 @@ export const CORE_ROUTES = {
   employeeForgotPassword: "/employee/user/forgot-password",
   employeeChangePassword: "/employee/user/change-password",
   employeeProfile: "/employee/profile",
+  employeeHelp: "/employee/help",
 } as const;
