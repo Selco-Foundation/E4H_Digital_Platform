@@ -1,6 +1,5 @@
 import { translateOr, useTranslate } from "@/shared";
-import { cn } from "@/ui";
-import { CheckCircle2, Info, Trash2, type LucideIcon } from "lucide-react";
+import { cn, CheckCircle2Icon, InfoIcon, Trash2Icon, type IconComponent } from "@/ui";
 import { useEffect, useId, useMemo, useRef } from "react";
 import type { UploadedMediaEntry } from "../../types/create-incident";
 import { formatFileSize } from "../../utils/file";
@@ -10,7 +9,7 @@ interface MediaUploadZoneProps {
   hint: string;
   helperText?: string;
   error?: string;
-  icon: LucideIcon;
+  icon: IconComponent;
   accept: string;
   multiple?: boolean;
   disabled?: boolean;
@@ -28,7 +27,7 @@ function UploadedFileThumbnail({
 }: {
   readonly entry: UploadedMediaEntry;
   readonly kind: "image" | "video";
-  readonly icon: LucideIcon;
+  readonly icon: IconComponent;
 }) {
   const previewUrl = useMemo(
     () => (kind === "image" ? URL.createObjectURL(entry.file) : null),
@@ -68,7 +67,7 @@ function UploadedFileCard({
 }: {
   readonly entry: UploadedMediaEntry;
   readonly kind: "image" | "video";
-  readonly icon: LucideIcon;
+  readonly icon: IconComponent;
   readonly onRemove: (fileStoreId: string) => void;
 }) {
   const { t } = useTranslate();
@@ -81,7 +80,7 @@ function UploadedFileCard({
         <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
           <span>{formatFileSize(entry.file.size)}</span>
           <span>•</span>
-          <CheckCircle2 className="size-3.5 text-primary" />
+          <CheckCircle2Icon className="size-3.5 text-primary" />
           <span>{translateOr(t, "CS_COMMON_COMPLETE", "Complete")}</span>
         </div>
         <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
@@ -94,7 +93,7 @@ function UploadedFileCard({
         className="shrink-0 rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive"
         aria-label={translateOr(t, "CS_COMMON_REMOVE", "Remove")}
       >
-        <Trash2 className="size-4" />
+        <Trash2Icon className="size-4" />
       </button>
     </div>
   );
@@ -171,7 +170,7 @@ export function MediaUploadZone({
       ) : null}
       {error ? (
         <p className="flex items-center gap-1 text-xs text-destructive">
-          <Info className="size-3.5 shrink-0" />
+          <InfoIcon className="size-3.5 shrink-0" />
           <span className="min-w-0 wrap-anywhere">{error}</span>
         </p>
       ) : helperText ? (

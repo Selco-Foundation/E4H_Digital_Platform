@@ -1,7 +1,6 @@
 import { contextPath, translateOr, useAuthStore, useTranslate } from "@/shared";
-import { Card } from "@/ui";
+import { Card, ClockIcon } from "@/ui";
 import { useNavigate } from "@tanstack/react-router";
-import { Clock } from "lucide-react";
 import {
   OWNER_UNAVAILABLE_MARKER,
   PROGRAM_POC_OWNER_MARKER,
@@ -79,7 +78,7 @@ export function MobileComplaintList({ data }: MobileComplaintListProps) {
               value={ownerLabels[row.taskOwner] ?? row.taskOwner}
             />
             <p className="flex items-center gap-1.5 text-sm text-ink-600">
-              <Clock className="size-4 shrink-0" />
+              <ClockIcon className="size-4 shrink-0" />
               {slaLabel}:{" "}
               <span className={row.slaUrgent ? "sem-sla-badge-urgent" : "font-semibold text-ink-950"}>
                 {row.sla === SLA_OVERDUE_MARKER ? overdueLabel : row.sla}

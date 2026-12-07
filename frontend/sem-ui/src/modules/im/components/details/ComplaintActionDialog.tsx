@@ -7,9 +7,8 @@ import {
   useAuthStore,
   useTranslate,
 } from "@/shared";
-import { Button, SearchableSelect, toast } from "@/ui";
+import { Button, SearchableSelect, toast, FilesIcon, Trash2Icon } from "@/ui";
 import { useMutation } from "@tanstack/react-query";
-import { Files, Trash2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import {
   getWorkflowActionConfig,
@@ -138,8 +137,8 @@ function ActionDocumentsField({
         onClick={() => inputRef.current?.click()}
         className="flex w-full cursor-pointer flex-col items-center justify-center gap-2 rounded border-2 border-dashed border-ink-300 bg-card py-6 disabled:cursor-not-allowed disabled:opacity-60"
       >
-        <span className="flex size-10 items-center justify-center rounded-full border border-[#D2EBD8] bg-accent text-primary">
-          <Files className="size-5" />
+        <span className="flex size-10 items-center justify-center rounded-full border border-primary-100 bg-accent text-primary">
+          <FilesIcon className="size-5" />
         </span>
         <span className="text-sm text-ink-950">
           {translateOr(t, "WF_TAP_TO_UPLOAD", "Tap to upload files")}
@@ -183,7 +182,7 @@ function ActionDocumentsField({
                 aria-label={translateOr(t, "CS_COMMON_REMOVE", "Remove")}
                 className="shrink-0 cursor-pointer text-ink-400 hover:text-destructive"
               >
-                <Trash2 className="size-5" />
+                <Trash2Icon className="size-5" />
               </button>
             </div>
           ))}
@@ -580,7 +579,7 @@ export function ComplaintActionDialog({
           {error ? <p className="text-sm text-destructive wrap-anywhere">{error}</p> : null}
 
           {outOfWarrantyHelperText ? (
-            <p className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800">
+            <p className="rounded-md border border-warning-100 bg-warning px-3 py-2 text-sm text-warning-foreground">
               {outOfWarrantyHelperText}
             </p>
           ) : null}

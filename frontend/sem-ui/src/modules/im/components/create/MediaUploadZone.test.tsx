@@ -1,6 +1,6 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { Camera } from "lucide-react";
+import { CameraIcon } from "@/ui";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import type { UploadedMediaEntry } from "../../types/create-incident";
 import { MediaUploadZone } from "./MediaUploadZone";
@@ -27,7 +27,7 @@ describe("MediaUploadZone", () => {
       <MediaUploadZone
         label="Upload Images"
         hint="Tap to upload images"
-        icon={Camera}
+        icon={CameraIcon}
         accept="image/*"
         uploads={[]}
         kind="image"
@@ -45,7 +45,7 @@ describe("MediaUploadZone", () => {
       <MediaUploadZone
         label="Upload Images"
         hint="Tap to upload images"
-        icon={Camera}
+        icon={CameraIcon}
         accept="image/*"
         uploading
         uploads={[]}
@@ -65,7 +65,7 @@ describe("MediaUploadZone", () => {
         label="Upload Images"
         hint="Tap to upload images"
         helperText="Up to 5 images"
-        icon={Camera}
+        icon={CameraIcon}
         accept="image/*"
         uploads={[]}
         kind="image"
@@ -84,7 +84,7 @@ describe("MediaUploadZone", () => {
         hint="Tap to upload images"
         helperText="Up to 5 images"
         error="Only JPG, JPEG, PNG formats are supported"
-        icon={Camera}
+        icon={CameraIcon}
         accept="image/*"
         uploads={[]}
         kind="image"
@@ -106,7 +106,7 @@ describe("MediaUploadZone", () => {
       <MediaUploadZone
         label="Upload Images"
         hint="Tap to upload images"
-        icon={Camera}
+        icon={CameraIcon}
         accept="image/*"
         multiple
         uploads={[]}
@@ -131,7 +131,7 @@ describe("MediaUploadZone", () => {
       <MediaUploadZone
         label="Upload Images"
         hint="Tap to upload images"
-        icon={Camera}
+        icon={CameraIcon}
         accept="image/*"
         disabled
         uploads={[]}
@@ -150,7 +150,7 @@ describe("MediaUploadZone", () => {
       <MediaUploadZone
         label="Upload Images"
         hint="Tap to upload images"
-        icon={Camera}
+        icon={CameraIcon}
         accept="image/*"
         uploading
         uploads={[]}
@@ -169,7 +169,7 @@ describe("MediaUploadZone", () => {
       <MediaUploadZone
         label="Upload Images"
         hint="Tap to upload images"
-        icon={Camera}
+        icon={CameraIcon}
         accept="image/*"
         uploads={[makeEntry({ fileStoreId: "fs-1" })]}
         kind="image"
@@ -188,7 +188,7 @@ describe("MediaUploadZone", () => {
       <MediaUploadZone
         label="Upload Images"
         hint="Tap to upload images"
-        icon={Camera}
+        icon={CameraIcon}
         accept="image/*"
         uploads={[]}
         kind="image"
@@ -207,7 +207,7 @@ describe("MediaUploadZone", () => {
       <MediaUploadZone
         label="Upload Images"
         hint="Tap to upload images"
-        icon={Camera}
+        icon={CameraIcon}
         accept="image/*"
         uploads={[makeEntry({ fileStoreId: "fs-1" })]}
         kind="image"
@@ -226,7 +226,7 @@ describe("MediaUploadZone", () => {
       <MediaUploadZone
         label="Upload Videos"
         hint="Tap to upload videos"
-        icon={Camera}
+        icon={CameraIcon}
         accept="video/*"
         uploads={[makeEntry({ kind: "video", file: new File(["content"], "clip.mp4", { type: "video/mp4" }) })]}
         kind="video"

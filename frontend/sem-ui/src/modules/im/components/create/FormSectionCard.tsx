@@ -1,8 +1,8 @@
-import type { LucideIcon } from "lucide-react";
+import { type IconComponent } from "@/ui";
 import type { ReactNode } from "react";
 
 interface FormSectionCardProps {
-  icon: LucideIcon;
+  icon: IconComponent;
   title: string;
   description?: string;
   titleClassName?: string;

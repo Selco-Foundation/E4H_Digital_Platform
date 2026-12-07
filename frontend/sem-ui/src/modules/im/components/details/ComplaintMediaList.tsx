@@ -1,6 +1,6 @@
 import { translateOr, useTranslate } from "@/shared";
 import {getAttachmentKind, getFileName} from "@/modules/im/utils/file";
-import {FileIcon, FileText} from "lucide-react";
+import { FileIcon, FileTextIcon } from "@/ui";
 
 export interface ComplaintVideoEntry {
   master?: string | null;
@@ -54,7 +54,7 @@ export function ComplaintMediaList({
 
             const fileName = getFileName(src);
             const ext = fileName.split(".").pop()?.toUpperCase();
-            const Icon = kind === "pdf" ? FileText : FileIcon;
+            const Icon = kind === "pdf" ? FileTextIcon : FileIcon;
 
             return (
               <a

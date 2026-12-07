@@ -1,6 +1,5 @@
 import { translateOr, useTranslate } from "@/shared";
-import { Card } from "@/ui";
-import { Package } from "lucide-react";
+import { Card, PackageIcon } from "@/ui";
 import { useState } from "react";
 import type { EndUserAsset } from "../hooks/use-end-user-assets";
 
@@ -29,7 +28,7 @@ function AssetThumbnail({ asset, name }: { asset: EndUserAsset; name: string }) 
 
   return (
     <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground lg:h-10 lg:w-10">
-      <Package className="h-6 w-6 lg:h-5 lg:w-5" />
+      <PackageIcon className="h-6 w-6 lg:h-5 lg:w-5" />
     </div>
   );
 }

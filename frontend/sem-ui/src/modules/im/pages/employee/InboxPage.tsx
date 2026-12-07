@@ -5,9 +5,8 @@ import {
   useAuthStore,
   useTranslate,
 } from "@/shared";
-import { Button, TopBar } from "@/ui";
+import { Button, TopBar, PlusIcon } from "@/ui";
 import { Link, useNavigate, useSearch } from "@tanstack/react-router";
-import { Plus } from "lucide-react";
 import { DesktopInbox } from "../../components/inbox/DesktopInbox";
 import { buildDefaultInboxRoleFilters } from "../../hooks/inbox-defaults";
 import { useImInboxData } from "../../hooks/use-im-inbox-summary";
@@ -99,7 +98,7 @@ export function InboxPage() {
           canCreateTicket ? (
             <Button asChild size="sm" className="gap-1.5 rounded-md">
               <Link to={`${basePath}/incident/create`}>
-                <Plus className="size-4" />
+                <PlusIcon className="size-4" />
                 {translateOr(t, "ES_IM_RAISE_NEW_TICKET", "Raise New Ticket")}
               </Link>
             </Button>

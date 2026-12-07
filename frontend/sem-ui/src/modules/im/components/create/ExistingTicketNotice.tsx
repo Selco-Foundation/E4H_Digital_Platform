@@ -1,7 +1,6 @@
 import { contextPath, translateOr, useTranslate } from "@/shared";
-import { Button } from "@/ui";
+import { Button, ArrowRightIcon, TriangleAlertIcon } from "@/ui";
 import { Link } from "@tanstack/react-router";
-import { ArrowRight, TriangleAlert } from "lucide-react";
 import type { ExistingTicket } from "../../utils/duplicate-ticket";
 
 interface ExistingTicketNoticeProps {
@@ -22,7 +21,7 @@ export function ExistingTicketNotice({ ticket }: ExistingTicketNoticeProps) {
       className="flex flex-col gap-3 rounded-lg border border-warning-foreground/30 bg-warning/60 px-4 py-3 sm:flex-row sm:items-center"
     >
       <span className="flex size-8 shrink-0 items-center justify-center rounded-md bg-warning text-warning-foreground">
-        <TriangleAlert className="size-4" />
+        <TriangleAlertIcon className="size-4" />
       </span>
       <p className="min-w-0 flex-1 text-sm text-foreground/80 wrap-anywhere">
         <span className="font-semibold text-foreground">
@@ -48,7 +47,7 @@ export function ExistingTicketNotice({ ticket }: ExistingTicketNoticeProps) {
       <Button asChild size="sm" className="shrink-0 gap-1.5">
         <Link to={detailsPath} target="_blank">
           {translateOr(t, "IM_VIEW_TICKET", "View Ticket")} {ticket.ticketId}
-          <ArrowRight className="size-4" />
+          <ArrowRightIcon className="size-4" />
         </Link>
       </Button>
     </div>

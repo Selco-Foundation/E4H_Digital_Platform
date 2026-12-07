@@ -23,8 +23,9 @@ import {
   SheetTitle,
   SheetTrigger,
   cn,
+  ChevronDownIcon,
+  FilterIcon,
 } from "@/ui";
-import { ChevronDown, Filter } from "lucide-react";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { ORDERED_INBOX_STATUSES } from "../../constants/inbox-statuses";
 import { statusFallbackLabel } from "../../constants/workflow";
@@ -498,10 +499,10 @@ export function InboxFilter({
                   type="button"
                   className="inline-flex h-8 cursor-pointer items-center gap-2 rounded-md border border-primary px-3 text-sm font-semibold text-primary"
                 >
-                  <Filter className="size-4" />
+                  <FilterIcon className="size-4" />
                   {translateOr(t, "ES_IM_FILTERS", "Filters")}
                   <Separator orientation="vertical" className="h-4" />
-                  <ChevronDown
+                  <ChevronDownIcon
                     className={cn(
                       "size-4 transition-transform",
                       desktopFiltersOpen && "rotate-180",
@@ -562,9 +563,9 @@ export function InboxFilter({
                   type="button"
                   className="inline-flex h-8 cursor-pointer items-center gap-2 rounded-md border border-primary px-3 text-sm font-semibold text-primary"
                 >
-                  <Filter className="size-4" />
+                  <FilterIcon className="size-4" />
                   <Separator orientation="vertical" className="h-4" />
-                  <ChevronDown
+                  <ChevronDownIcon
                     className={cn(
                       "size-4 transition-transform",
                       mobileFiltersOpen && "rotate-180",

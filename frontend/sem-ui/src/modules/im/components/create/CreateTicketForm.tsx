@@ -1,14 +1,15 @@
-import { Button, SearchableSelect } from "@/ui";
 import {
-  Ban,
-  Camera,
-  Factory,
-  FileText,
-  Info,
-  Loader2,
-  Send,
-  Video,
-} from "lucide-react";
+  Button,
+  SearchableSelect,
+  BanIcon,
+  CameraIcon,
+  FactoryIcon,
+  FileTextIcon,
+  InfoIcon,
+  Loader2Icon,
+  SendIcon,
+  VideoIcon,
+} from "@/ui";
 import { Link } from "@tanstack/react-router";
 import { createPortal } from "react-dom";
 import { useCreateIncidentForm } from "../../hooks/use-create-incident-form";
@@ -79,7 +80,7 @@ export function CreateTicketForm({ inboxPath }: CreateTicketFormProps) {
       {createMutation.isPending
         ? createPortal(
             <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40">
-              <Loader2 className="size-10 animate-spin text-primary" />
+              <Loader2Icon className="size-10 animate-spin text-primary" />
             </div>,
             document.body,
           )
@@ -97,7 +98,7 @@ export function CreateTicketForm({ inboxPath }: CreateTicketFormProps) {
         }}
       >
         <FormSectionCard
-          icon={Factory}
+          icon={FactoryIcon}
           title={translateOr(t, "ASSET_DETAILS", "Asset Details")}
           description={translateOr(
             t,
@@ -146,7 +147,7 @@ export function CreateTicketForm({ inboxPath }: CreateTicketFormProps) {
         </FormSectionCard>
 
         <FormSectionCard
-          icon={FileText}
+          icon={FileTextIcon}
           title={translateOr(t, "TICKET_DETAILS", "Ticket Details")}
           description={translateOr(
             t,
@@ -168,7 +169,7 @@ export function CreateTicketForm({ inboxPath }: CreateTicketFormProps) {
         </FormSectionCard>
 
         <FormSectionCard
-          icon={Info}
+          icon={InfoIcon}
           title={translateOr(t, "ADDITIONAL_DETAILS", "Additional Details")}
           description={translateOr(
             t,
@@ -215,7 +216,7 @@ export function CreateTicketForm({ inboxPath }: CreateTicketFormProps) {
                   `Up to ${maxImageCount} images, JPG/JPEG/PNG, ${maxImageSizeMb}MB max each`,
                 )}
                 error={fieldErrors.image}
-                icon={Camera}
+                icon={CameraIcon}
                 accept=".png,.jpg,.jpeg,image/*"
                 multiple
                 disabled={disableUpload || imageUploads.length >= maxImageCount}
@@ -234,7 +235,7 @@ export function CreateTicketForm({ inboxPath }: CreateTicketFormProps) {
                   `Up to ${maxVideoCount} videos, MP4/MOV/AVI/WMV, ${maxVideoSizeMb}MB max each`,
                 )}
                 error={fieldErrors.video}
-                icon={Video}
+                icon={VideoIcon}
                 accept=".mp4,.avi,.mov,.wmv,video/*"
                 disabled={disableUpload || videoUploads.length >= maxVideoCount}
                 uploading={isVideoUploading}
@@ -258,7 +259,7 @@ export function CreateTicketForm({ inboxPath }: CreateTicketFormProps) {
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-end">
           {existingTicket ? (
             <p className="flex min-w-0 items-center gap-1.5 text-sm font-medium text-destructive sm:mr-auto">
-              <Ban className="size-4 shrink-0" />
+              <BanIcon className="size-4 shrink-0" />
               <span className="wrap-anywhere">
                 {translateOr(
                   t,
@@ -278,7 +279,7 @@ export function CreateTicketForm({ inboxPath }: CreateTicketFormProps) {
               className="gap-2"
               disabled={!canSubmit || createMutation.isPending}
             >
-              <Send className="size-4" />
+              <SendIcon className="size-4" />
               {translateOr(t, "FILE_INCIDENT", "Submit ticket")}
             </Button>
           </div>

@@ -1,7 +1,6 @@
 import { contextPath, employeeHomePath, translateOr, useTranslate } from "@/shared";
-import { Button, TopBar } from "@/ui";
+import { Button, TopBar, Loader2Icon } from "@/ui";
 import { Link } from "@tanstack/react-router";
-import { Loader2 } from "lucide-react";
 import { useMemo } from "react";
 import { ComplaintMediaSection } from "../../components/details/ComplaintMediaSection";
 import { ComplaintSummarySection } from "../../components/details/ComplaintSummarySection";
@@ -51,7 +50,7 @@ export function ComplaintDetailsPage() {
   if (isLoading) {
     return (
       <div className="flex min-h-[320px] items-center justify-center">
-        <Loader2 className="size-10 animate-spin text-primary" />
+        <Loader2Icon className="size-10 animate-spin text-primary" />
       </div>
     );
   }

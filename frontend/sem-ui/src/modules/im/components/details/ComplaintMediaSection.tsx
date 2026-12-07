@@ -1,5 +1,5 @@
 import { translateOr, useTranslate } from "@/shared";
-import { ImageIcon } from "lucide-react";
+import { ImageIcon } from "@/ui";
 import { FormSectionCard } from "../create/FormSectionCard";
 import { ComplaintMediaList, type ComplaintVideoEntry } from "./ComplaintMediaList";
 

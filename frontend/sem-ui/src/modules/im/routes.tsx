@@ -1,7 +1,7 @@
 import { contextPath, employeeHomePath, translateOr, useAuthStore, useModuleI18n, useTranslate } from "@/shared";
 import type { AnyRoute } from "@tanstack/react-router";
 import { createRoute, notFound, Outlet, redirect } from "@tanstack/react-router";
-import { Inbox } from "lucide-react";
+import { InboxIcon } from "@/ui";
 import { ImDetails, ImKpis, ImOverviewActions } from "./components/ImOverview";
 import { IM_ROUTES } from "./constants/routes";
 import { ComplaintDetailsPage } from "./pages/employee/ComplaintDetailsPage";
@@ -129,7 +129,7 @@ export function createImRoutes(rootRoute: AnyRoute, employeeLayoutRoute: AnyRout
         label: "Inbox",
         labelKey: "ES_IM_INBOX",
         to: inboxPath,
-        icon: Inbox,
+        icon: InboxIcon,
         matchPrefixes: [`/${basePath}${IM_ROUTES.complaintDetails}`],
         roles: [...IM_ROLES],
       },

@@ -1,5 +1,5 @@
 import { translateOr, useTranslate } from "@/shared";
-import { ClipboardList } from "lucide-react";
+import { ClipboardListIcon } from "@/ui";
 import type { ComplaintDetailsData } from "../../types/incident-details";
 import { translateDetailValue } from "../../utils/complaint-details";
 import { FormSectionCard } from "../create/FormSectionCard";
@@ -15,7 +15,7 @@ export function ComplaintSummarySection({
 
   return (
     <FormSectionCard
-      icon={ClipboardList}
+      icon={ClipboardListIcon}
       title={translateOr(t, "CS_HEADER_TICKET_DETAILS", "Ticket Details")}
       titleClassName="text-base font-semibold text-ink-950"
       divider

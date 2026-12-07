@@ -1,6 +1,5 @@
 import { translateOr, useTranslate } from "@/shared";
-import { cn } from "@/ui";
-import { History } from "lucide-react";
+import { cn, HistoryIcon } from "@/ui";
 import type {
   ComplaintDetailsData,
   WorkflowDetailsData,
@@ -121,7 +120,7 @@ export function ComplaintTimelineSection({
 
   return (
     <FormSectionCard
-      icon={History}
+      icon={HistoryIcon}
       title={translateOr(t, "CS_COMPLAINT_DETAILS_HISTORY", "Timeline")}
       titleClassName="text-base font-semibold text-ink-950"
       divider
