@@ -4,7 +4,7 @@ import { INCIDENT_BUSINESS_SERVICE } from "../constants/inbox";
 import { RESOLVED_APPLICATION_STATUSES } from "../constants/workflow";
 import { searchInbox } from "../services/inbox";
 import type { ImInboxSearchParams } from "../types/inbox";
-import { defaultsToAssignedToMe, hasImAccess } from "../utils/access";
+import { defaultReporterType, defaultsToAssignedToMe, hasImAccess } from "../utils/access";
 import { flattenInboxFilters } from "../utils/inbox-filters";
 import {
   combineInboxResponses,
@@ -26,6 +26,7 @@ export function useImInboxSummary() {
     offset: 0,
     services: [INCIDENT_BUSINESS_SERVICE],
     sortOrder: "DESC",
+    reporterType: defaultReporterType(user?.roles),
   };
   const assignedToMe = defaultsToAssignedToMe(user?.roles);
   const enabled = Boolean(accessToken && employeeTenantId && hasImAccess(user?.roles));
@@ -64,6 +65,8 @@ export function useImInboxData(searchParams: ImInboxSearchParams) {
   // alongside the flag.
   const filters = {
     ...flattened,
+    // A facility user always sees one reporter type tab; "By Me" until they pick another.
+    reporterType: flattened.reporterType ?? defaultReporterType(user?.roles),
     assignee: assignedToMe ? undefined : flattened.assignee,
     applicationNumber: searchParams.applicationNumber || undefined,
   };

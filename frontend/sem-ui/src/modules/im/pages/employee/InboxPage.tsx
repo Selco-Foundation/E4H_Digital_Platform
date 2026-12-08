@@ -9,19 +9,28 @@ import { Button, Pagination, Skeleton } from "@/ui";
 import { Link, useNavigate, useSearch } from "@tanstack/react-router";
 import { Plus } from "lucide-react";
 import { PageHeader } from "../../components/common/PageHeader";
+import { UnderlineTabs } from "../../components/common/UnderlineTabs";
 import { InboxToolbar } from "../../components/inbox/InboxToolbar";
 import { TicketCardList } from "../../components/inbox/TicketCardList";
 import { TicketTable } from "../../components/inbox/TicketTable";
 import { useTicketColumns } from "../../components/inbox/ticket-columns";
 import { useImInboxData } from "../../hooks/use-im-inbox-summary";
 import type { InboxRouteSearch } from "../../routes";
-import type { InboxRow } from "../../types/inbox";
-import { canCreateIncident } from "../../utils/access";
+import type { ReporterType } from "../../constants/inbox";
+import type { ImInboxFilters, InboxRow } from "../../types/inbox";
+import {
+  canCreateIncident,
+  defaultReporterType,
+  defaultsToAssignedToMe,
+  isFacilityUser,
+} from "../../utils/access";
 import {
   buildInboxStatusOptions,
   selectedStatusOptionCodes,
   statusesForOptionCodes,
 } from "../../utils/inbox-status-options";
+
+type AssignmentTab = "ASSIGNED_TO_ME" | "ASSIGNED_TO_ALL";
 
 function splitCodes(value: string | undefined): string[] {
   return value ? value.split(",").filter(Boolean) : [];
@@ -43,9 +52,13 @@ export function InboxPage() {
   const filters = search.filter;
   const pageOffset = search.pageOffset ?? 0;
   const pageSize = search.pageSize ?? 10;
-  // No view tabs for now: each role gets its default view (assigned to me for roles with their own
-  // inbox work, all for the rest), chosen in useImInboxData.
+  const defaultAssignedToMe = defaultsToAssignedToMe(user?.roles);
+  const assignedToMe = filters?.wfFilters?.assignedToMe ?? defaultAssignedToMe;
   const selectedStatuses = splitCodes(filters?.pgrQuery?.applicationStatus);
+  // Facility users pick who raised the ticket instead of whose desk it's on.
+  const showReporterTabs = isFacilityUser(user?.roles);
+  const defaultReporter = defaultReporterType(user?.roles);
+  const reporterType = (filters?.pgrQuery?.reporterType ?? defaultReporter) as ReporterType | undefined;
 
   const { data, isLoading, isError } = useImInboxData({
     filters,
@@ -74,6 +87,18 @@ export function InboxPage() {
     });
   };
 
+  const handleTabChange = (tab: AssignmentTab) => {
+    const next: ImInboxFilters = {
+      ...filters,
+      wfFilters: { ...filters?.wfFilters, assignedToMe: tab === "ASSIGNED_TO_ME" },
+    };
+    updateSearch({ filter: next });
+  };
+
+  const handleReporterTabChange = (tab: ReporterType) => {
+    updateSearch({ filter: { ...filters, pgrQuery: { ...filters?.pgrQuery, reporterType: tab } } });
+  };
+
   const handleStatusChange = (codes: string[]) => {
     const statuses = statusesForOptionCodes(statusOptions, codes);
     const otherQuery = Object.fromEntries(
@@ -85,7 +110,35 @@ export function InboxPage() {
     updateSearch({ filter: { ...filters, pgrQuery } });
   };
 
-  const canClear = Boolean(search.search) || selectedStatuses.length > 0;
+  const canClear =
+    Boolean(search.search) ||
+    selectedStatuses.length > 0 ||
+    assignedToMe !== defaultAssignedToMe ||
+    reporterType !== defaultReporter;
+
+  const tabsLabel = translateOr(t, "IM_INBOX_VIEW", "Tickets to show");
+  const tabs = showReporterTabs ? (
+    <UnderlineTabs
+      tabs={[
+        { value: "HCR" as const, label: translateOr(t, "IM_BY_ME", "By Me") },
+        { value: "CRM" as const, label: translateOr(t, "IM_BY_CRM", "By CRM") },
+        { value: "RMS" as const, label: translateOr(t, "IM_BY_RMS", "By RMS") },
+      ]}
+      value={reporterType ?? "HCR"}
+      onValueChange={handleReporterTabChange}
+      ariaLabel={tabsLabel}
+    />
+  ) : (
+    <UnderlineTabs
+      tabs={[
+        { value: "ASSIGNED_TO_ME" as const, label: translateOr(t, "ASSIGNED_TO_ME", "Assigned to me") },
+        { value: "ASSIGNED_TO_ALL" as const, label: translateOr(t, "ASSIGNED_TO_ALL", "All") },
+      ]}
+      value={assignedToMe ? "ASSIGNED_TO_ME" : "ASSIGNED_TO_ALL"}
+      onValueChange={handleTabChange}
+      ariaLabel={tabsLabel}
+    />
+  );
 
   const emptyMessage = (text: string) => (
     <div className="rounded-xl border border-neutral-200 bg-neutral-25 px-6 py-16 text-center text-body-9 text-neutral-500 shadow-default">
@@ -151,6 +204,8 @@ export function InboxPage() {
         canClear={canClear}
         onClearAll={() => updateSearch({ filter: undefined, search: undefined })}
       />
+
+      {tabs}
 
       {list}
 

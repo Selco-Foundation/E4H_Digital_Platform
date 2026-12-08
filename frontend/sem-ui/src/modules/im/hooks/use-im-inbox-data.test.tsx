@@ -79,7 +79,7 @@ describe("useImInboxSummary", () => {
     expect(result.current.data).toEqual({ totalCount: 8, nearingSlaCount: 2, resolvedCount: 4 });
   });
 
-  it("counts all of a facility user's tickets, as their inbox opens on", async () => {
+  it("counts a facility user's By Me tickets, as their inbox opens on", async () => {
     const complainant = { uuid: "user-5", roles: [{ code: "COMPLAINANT" }] };
     useAuthStore.setState({ accessToken: "token-1", employeeTenantId: "tenant-1", user: complainant });
     vi.mocked(searchInbox).mockResolvedValue({ items: [], totalCount: 0, statusMap: [] });
@@ -88,6 +88,7 @@ describe("useImInboxSummary", () => {
     const { result } = renderHook(() => useImInboxSummary(), { wrapper });
 
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(vi.mocked(searchInbox).mock.calls[0][2]).toMatchObject({ reporterType: "HCR" });
     expect(vi.mocked(searchInbox).mock.calls[0][5]).toBe(false);
     expect(result.current.data).toMatchObject({ totalCount: 0, resolvedCount: 0 });
   });
@@ -183,7 +184,7 @@ describe("useImInboxData", () => {
     });
   });
 
-  it("opens a facility user on all their tickets, not only assigned ones", async () => {
+  it("opens a facility user on their By Me tickets, not only assigned ones", async () => {
     useAuthStore.setState({ accessToken: "token-1", employeeTenantId: "tenant-1", user: complainant });
     vi.mocked(searchInbox).mockResolvedValue({ items: [], totalCount: 0 });
     const { wrapper } = createWrapper();
@@ -191,7 +192,33 @@ describe("useImInboxData", () => {
     const { result } = renderHook(() => useImInboxData({ limit: 10, offset: 0 }), { wrapper });
 
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(vi.mocked(searchInbox).mock.calls[0][2]).toMatchObject({ reporterType: "HCR" });
     expect(vi.mocked(searchInbox).mock.calls[0][5]).toBe(false);
+  });
+
+  it("follows the reporter tab a facility user picked", async () => {
+    useAuthStore.setState({ accessToken: "token-1", employeeTenantId: "tenant-1", user: complainant });
+    vi.mocked(searchInbox).mockResolvedValue({ items: [], totalCount: 0 });
+    const { wrapper } = createWrapper();
+
+    const { result } = renderHook(
+      () => useImInboxData({ limit: 10, offset: 0, filters: { pgrQuery: { reporterType: "RMS" } } }),
+      { wrapper },
+    );
+
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(vi.mocked(searchInbox).mock.calls[0][2]).toMatchObject({ reporterType: "RMS" });
+  });
+
+  it("sends no reporter type for other roles", async () => {
+    useAuthStore.setState({ accessToken: "token-1", employeeTenantId: "tenant-1", user: resolverUser });
+    vi.mocked(searchInbox).mockResolvedValue({ items: [], totalCount: 0 });
+    const { wrapper } = createWrapper();
+
+    const { result } = renderHook(() => useImInboxData({ limit: 10, offset: 0 }), { wrapper });
+
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(vi.mocked(searchInbox).mock.calls[0][2].reporterType).toBeUndefined();
   });
 
   it("follows the tab the user picked over the role default", async () => {
