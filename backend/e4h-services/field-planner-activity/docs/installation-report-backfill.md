@@ -21,6 +21,10 @@ checklist (`*_warranty_cards_*_status` / `_remarks`) are filled by the mobile ap
 installation completed before those questions existed, the section renders with empty values. The
 backfill does not invent them — that is a decision for the field team, not for this job.
 
+The warranty card **images** are a different matter: a facility approved before the document type
+existed has no `WARRANTY_CARD` row at all. If the field team supplies the images, step 1b attaches
+them so the regenerated PDF prints them.
+
 Note also that the warranty rows are only in the **hybrid** and **ac_on_grid** format-configs.
 `bom_ac_off_*` and `bom_dc_system` do not have them yet.
 
@@ -31,6 +35,7 @@ Note also that the warranty rows are only in the **hybrid** and **ac_on_grid** f
    `DATA_CONFIG_URLS` / `FORMAT_CONFIG_URLS` at startup only.
 3. Deploy field-planner-activity with `activity.installation-report.regenerate.enabled=true`.
    Switch it back to `false` when the backfill is over.
+4. If warranty card images are being supplied for these facilities, do step 1b before step 2.
 
 ## 1. Get the list of documents
 
@@ -58,6 +63,64 @@ SELECT DISTINCT ON (activity_facility_id)
 it is `NULL` on these rows.
 
 Export the `documentuid` column, one per line, to `document_uids.txt`.
+
+## 1b. Attach the warranty card images
+
+Skip this if no warranty card images are being supplied.
+
+A facility approved before the warranty card existed has no `WARRANTY_CARD` row, so there is
+nothing for the regeneration to print. Documents only enter `eg_wf_document_v2` through a workflow
+transition, which would move the state of a facility already at `APPROVED_BY_QC_SPOC` — so the
+images are uploaded to filestore by a script and the rows are inserted by the DBA, the same split
+this backfill already uses.
+
+Nothing in the regeneration changes: the workflow search joins documents on `processinstanceid`
+without filtering on `active`, so once the rows exist on the process instance that carries the
+report, `_regenerate` reads them and prints them.
+
+Lay the images out one directory per activity facility, named so their alphabetical order is the
+order they should appear in:
+
+```
+warranty-images/
+    <activityFacilityId>/
+        1-warranty-front.jpg
+        2-warranty-back.jpg
+```
+
+Then run, feeding it the export from step 1:
+
+```bash
+python3 docs/attach_warranty_cards.py \
+    --images-dir ./warranty-images \
+    --documents ./dba-export.csv \
+    --filestore-host https://<env> \
+    --user-uuid <uuid of the operator> \
+    --existing ./existing_warranty_cards.csv \
+    --out-dir ./warranty-run
+```
+
+`--existing` takes an export of the `WARRANTY_CARD` rows already in the table:
+
+```sql
+SELECT id, tenantid, documenttype, documentuid, filestoreid, processinstanceid, createdtime
+  FROM eg_wf_document_v2
+ WHERE documenttype = 'WARRANTY_CARD';
+```
+
+Facilities listed there are left alone — inserting a second set would print every warranty image
+twice in the regenerated PDF. The script is resumable: images already in `warranty_cards.csv` with
+status `UPLOADED` are not uploaded again, and each run appends its own self-contained block to
+`warranty_cards.sql`.
+
+Hand `warranty_cards.sql` to the DBA and have it run **before** the regeneration of step 2 — the
+rows have to exist when the PDF is rebuilt. Its rollback is a plain `DELETE` on the inserted ids;
+no snapshot is needed because the rows are new.
+
+One caveat: the order the images appear in the PDF follows the order the workflow search returns
+them, which is not guaranteed. The rows written by the mobile app have the same property
+(`image-37`, `image-39`, `image-38` on one instance in production). Check one regenerated PDF if
+the order matters.
 
 ## 2. Dry run
 
