@@ -85,6 +85,7 @@ export { useLanguages } from "./hooks/use-languages";
 export { useLoginBannerImages } from "./hooks/use-login-banner-images";
 export { useAuthStore, type AuthUser } from "./stores/auth-store";
 export { useJurisdictionStore } from "./stores/jurisdiction-store";
+export { isSessionRemembered, setRememberSession } from "./stores/session-persistence";
 export { useLocaleStore } from "./stores/locale-store";
 export { useUiStore } from "./stores/ui-store";
 export { I18nProvider } from "./i18n/provider";

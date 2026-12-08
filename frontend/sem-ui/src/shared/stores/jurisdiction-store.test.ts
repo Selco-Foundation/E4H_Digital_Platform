@@ -30,13 +30,13 @@ describe("useJurisdictionStore", () => {
       expect(state.hrmsUser).toEqual(hrmsUser);
     });
 
-    it("persists the data to localStorage under the livelihood-jurisdiction key", () => {
+    it("persists the data to localStorage under the sem-jurisdiction key", () => {
       const boundaries: JurisdictionBoundaries = { district: ["d1"] };
       const hrmsUser: HrmsEmployee = { code: "EMP-1" };
 
       useJurisdictionStore.getState().setJurisdictionData({ boundaries, hrmsUser });
 
-      const stored = window.localStorage.getItem("livelihood-jurisdiction");
+      const stored = window.localStorage.getItem("sem-jurisdiction");
       expect(stored).not.toBeNull();
       const parsed = JSON.parse(stored ?? "{}");
       expect(parsed.state.boundaries).toEqual(boundaries);

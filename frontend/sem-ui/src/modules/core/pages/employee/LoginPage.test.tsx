@@ -69,6 +69,7 @@ import {
   employeeHomePath,
   filterRolesForEmployeeTenant,
   hydrateEmployeeJurisdictions,
+  isSessionRemembered,
   loginUser,
   resolveQrLogin,
   tenantId,
@@ -114,6 +115,8 @@ beforeEach(() => {
   useAuthStore.setState(initialAuthState, true);
   useJurisdictionStore.setState(initialJurisdictionState, true);
   window.globalConfigs = { getConfig: () => undefined };
+  localStorage.clear();
+  sessionStorage.clear();
 });
 
 afterEach(() => {
@@ -214,6 +217,41 @@ describe("LoginPage", () => {
       expect(useAuthStore.getState().employeeTenantId).toBe("tenant-1");
       expect(useJurisdictionStore.getState().boundaries).toEqual({ district: "D1" });
       expect(mockNavigate).toHaveBeenCalledWith({ to: employeeHomePath() });
+    });
+
+    it("has Remember me ticked by default and keeps the session in localStorage", async () => {
+      const user = userEvent.setup();
+      mockSuccessfulLogin();
+      renderPage();
+
+      expect(screen.getByRole("checkbox", { name: "Remember me" })).toBeChecked();
+
+      await user.type(getUsernameInput(), "jo");
+      await user.type(getPasswordInput(), "secret");
+      await user.click(screen.getByRole("button", { name: "Log in" }));
+      await vi.waitFor(() => expect(toast.success).toHaveBeenCalled());
+
+      expect(isSessionRemembered()).toBe(true);
+      expect(localStorage.getItem("sem-auth")).toContain("access-token");
+      expect(sessionStorage.getItem("sem-auth")).toBeNull();
+    });
+
+    it("keeps the session only for the tab when Remember me is unticked", async () => {
+      const user = userEvent.setup();
+      mockSuccessfulLogin();
+      renderPage();
+
+      await user.click(screen.getByRole("checkbox", { name: "Remember me" }));
+      await user.type(getUsernameInput(), "jo");
+      await user.type(getPasswordInput(), "secret");
+      await user.click(screen.getByRole("button", { name: "Log in" }));
+      await vi.waitFor(() => expect(toast.success).toHaveBeenCalled());
+
+      expect(isSessionRemembered()).toBe(false);
+      expect(sessionStorage.getItem("sem-auth")).toContain("access-token");
+      expect(sessionStorage.getItem("sem-jurisdiction")).toContain("D1");
+      expect(localStorage.getItem("sem-auth")).toBeNull();
+      expect(localStorage.getItem("sem-jurisdiction")).toBeNull();
     });
 
     it("redirects to the 'from' path when present in the search params", async () => {

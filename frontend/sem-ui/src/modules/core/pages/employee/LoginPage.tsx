@@ -6,6 +6,7 @@ import {
   hydrateEmployeeJurisdictions,
   loginUser,
   resolveQrLogin,
+  setRememberSession,
   tenantId,
   translateOr,
   type LoginResponse,
@@ -15,6 +16,7 @@ import {
 } from "@/shared";
 import {
   Button,
+  Checkbox,
   Form,
   FormControl,
   FormField,
@@ -22,6 +24,7 @@ import {
   FormLabel,
   FormMessage,
   Input,
+  Label,
   Tabs,
   TabsContent,
   TabsList,
@@ -70,6 +73,8 @@ export function LoginPage() {
   const setSession = useAuthStore((state) => state.setSession);
   const setJurisdictionData = useJurisdictionStore((state) => state.setJurisdictionData);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  // Ticked by default, which keeps the session after the browser closes (the behaviour before this option).
+  const [rememberMe, setRememberMe] = useState(true);
   const [isResolvingQr, setIsResolvingQr] = useState(Boolean(qrTenantId && qrFacilityId));
   const loginSchema = useMemo(() => createLoginSchema(t), [t]);
 
@@ -133,6 +138,8 @@ export function LoginPage() {
       response.access_token,
     );
 
+    // Must run before setSession: it decides which storage the session is written to.
+    setRememberSession(rememberMe);
     setSession({
       accessToken: response.access_token,
       refreshToken: response.refresh_token,
@@ -217,6 +224,20 @@ export function LoginPage() {
               </Link>
             }
           />
+          <div className="flex min-h-6 items-center gap-2">
+            <Checkbox
+              id="login-remember-me"
+              checked={rememberMe}
+              onCheckedChange={(checked) => setRememberMe(checked === true)}
+              disabled={isResolvingQr}
+            />
+            <Label
+              htmlFor="login-remember-me"
+              className="cursor-pointer text-sm leading-[21px] font-normal text-ink-950"
+            >
+              {translateOr(t, "CORE_LOGIN_REMEMBER_ME", "Remember me")}
+            </Label>
+          </div>
         </div>
 
         <Button

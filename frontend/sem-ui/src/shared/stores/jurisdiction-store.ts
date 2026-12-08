@@ -1,7 +1,8 @@
 import { create } from "zustand";
-import { createJSONStorage, persist } from "zustand/middleware";
+import { persist } from "zustand/middleware";
 import type { HrmsEmployee } from "../api/hrms";
 import type { JurisdictionBoundaries } from "../utils/boundary-util";
+import { createSessionStorage } from "./session-persistence";
 
 interface JurisdictionState {
   boundaries: JurisdictionBoundaries | null;
@@ -27,8 +28,9 @@ export const useJurisdictionStore = create<JurisdictionState>()(
         }),
     }),
     {
-      name: "livelihood-jurisdiction",
-      storage: createJSONStorage(() => localStorage),
+      name: "sem-jurisdiction",
+      // Follows the auth session: localStorage when remembered, sessionStorage otherwise.
+      storage: createSessionStorage(),
     },
   ),
 );

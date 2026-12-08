@@ -1,6 +1,7 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import { queryClient } from "../query/query-client";
+import { createSessionStorage } from "./session-persistence";
 
 export interface AuthUser {
   uuid?: string;
@@ -55,7 +56,9 @@ export const useAuthStore = create<AuthState>()(
       },
     }),
     {
-      name: "livelihood-auth",
+      name: "sem-auth",
+      // "Remember me" decides between localStorage and sessionStorage.
+      storage: createSessionStorage(),
       partialize: (state) => ({
         accessToken: state.accessToken,
         refreshToken: state.refreshToken,
