@@ -10,6 +10,7 @@ import { Link, useNavigate, useSearch } from "@tanstack/react-router";
 import { Plus } from "lucide-react";
 import { PageHeader } from "../../components/common/PageHeader";
 import { UnderlineTabs } from "../../components/common/UnderlineTabs";
+import { InboxFilterPopover } from "../../components/inbox/InboxFilterPopover";
 import { InboxToolbar } from "../../components/inbox/InboxToolbar";
 import { TicketCardList } from "../../components/inbox/TicketCardList";
 import { TicketTable } from "../../components/inbox/TicketTable";
@@ -17,17 +18,21 @@ import { useTicketColumns } from "../../components/inbox/ticket-columns";
 import { useImInboxData } from "../../hooks/use-im-inbox-summary";
 import type { InboxRouteSearch } from "../../routes";
 import type { ReporterType } from "../../constants/inbox";
-import type { InboxRow } from "../../types/inbox";
-import { canCreateIncident, defaultReporterType, isFacilityUser } from "../../utils/access";
+import type { ImInboxFilters, InboxRow } from "../../types/inbox";
+import {
+  canCreateIncident,
+  defaultReporterType,
+  defaultsToAssignedToMe,
+  isFacilityUser,
+} from "../../utils/access";
+import { setInboxFilter, splitCodes, type InboxFilterKey } from "../../utils/inbox-filter-options";
 import {
   buildInboxStatusOptions,
   selectedStatusOptionCodes,
   statusesForOptionCodes,
 } from "../../utils/inbox-status-options";
 
-function splitCodes(value: string | undefined): string[] {
-  return value ? value.split(",").filter(Boolean) : [];
-}
+type AssignmentTab = "ASSIGNED_TO_ME" | "ASSIGNED_TO_ALL";
 
 export function InboxPage() {
   const { t } = useTranslate();
@@ -45,9 +50,10 @@ export function InboxPage() {
   const filters = search.filter;
   const pageOffset = search.pageOffset ?? 0;
   const pageSize = search.pageSize ?? 10;
+  const defaultAssignedToMe = defaultsToAssignedToMe(user?.roles);
+  const assignedToMe = filters?.wfFilters?.assignedToMe ?? defaultAssignedToMe;
   const selectedStatuses = splitCodes(filters?.pgrQuery?.applicationStatus);
-  // Facility users pick who raised the ticket; every other role sees only the tickets assigned to
-  // them, with no tabs (useImInboxData).
+  // Facility users pick who raised the ticket instead of whose desk it's on.
   const showReporterTabs = isFacilityUser(user?.roles);
   const defaultReporter = defaultReporterType(user?.roles);
   const reporterType = (filters?.pgrQuery?.reporterType ?? defaultReporter) as ReporterType | undefined;
@@ -79,26 +85,41 @@ export function InboxPage() {
     });
   };
 
+  const handleTabChange = (tab: AssignmentTab) => {
+    const next: ImInboxFilters = {
+      ...filters,
+      wfFilters: { ...filters?.wfFilters, assignedToMe: tab === "ASSIGNED_TO_ME" },
+    };
+    updateSearch({ filter: next });
+  };
+
   const handleReporterTabChange = (tab: ReporterType) => {
     updateSearch({ filter: { ...filters, pgrQuery: { ...filters?.pgrQuery, reporterType: tab } } });
   };
 
+  const handleFilterChange = (key: InboxFilterKey, codes: string[]) => {
+    updateSearch({ filter: { ...filters, pgrQuery: setInboxFilter(filters?.pgrQuery, key, codes) } });
+  };
+
   const handleStatusChange = (codes: string[]) => {
-    const statuses = statusesForOptionCodes(statusOptions, codes);
-    const otherQuery = Object.fromEntries(
-      Object.entries(filters?.pgrQuery ?? {}).filter(([key]) => key !== "applicationStatus"),
-    );
-    const pgrQuery = statuses.length
-      ? { ...otherQuery, applicationStatus: statuses.join(",") }
-      : otherQuery;
-    updateSearch({ filter: { ...filters, pgrQuery } });
+    handleFilterChange("applicationStatus", statusesForOptionCodes(statusOptions, codes));
   };
 
   const canClear =
     Boolean(search.search) ||
-    selectedStatuses.length > 0 ||
+    // Any filter but the reporter tab, which is compared with its default below.
+    Object.keys(filters?.pgrQuery ?? {}).some((key) => key !== "reporterType") ||
+    assignedToMe !== defaultAssignedToMe ||
     reporterType !== defaultReporter;
 
+  const clearAll = () => updateSearch({ filter: undefined, search: undefined });
+  const statusFilterOptions = statusOptions.map((option) => {
+    const label = translateOr(t, `CS_COMMON_${option.code}`, option.code);
+    return { value: option.code, label: option.count ? `${label} (${option.count})` : label };
+  });
+  const selectedStatusCodes = selectedStatusOptionCodes(statusOptions, selectedStatuses);
+
+  const tabsLabel = translateOr(t, "IM_INBOX_VIEW", "Tickets to show");
   const tabs = showReporterTabs ? (
     <UnderlineTabs
       tabs={[
@@ -108,9 +129,19 @@ export function InboxPage() {
       ]}
       value={reporterType ?? "HCR"}
       onValueChange={handleReporterTabChange}
-      ariaLabel={translateOr(t, "IM_INBOX_VIEW", "Tickets to show")}
+      ariaLabel={tabsLabel}
     />
-  ) : null;
+  ) : (
+    <UnderlineTabs
+      tabs={[
+        { value: "ASSIGNED_TO_ME" as const, label: translateOr(t, "ASSIGNED_TO_ME", "Assigned to me") },
+        { value: "ASSIGNED_TO_ALL" as const, label: translateOr(t, "ASSIGNED_TO_ALL", "All") },
+      ]}
+      value={assignedToMe ? "ASSIGNED_TO_ME" : "ASSIGNED_TO_ALL"}
+      onValueChange={handleTabChange}
+      ariaLabel={tabsLabel}
+    />
+  );
 
   const emptyMessage = (text: string) => (
     <div className="rounded-xl border border-neutral-200 bg-neutral-25 px-6 py-16 text-center text-body-9 text-neutral-500 shadow-default">
@@ -167,14 +198,25 @@ export function InboxPage() {
       <InboxToolbar
         search={search.search ?? ""}
         onSearchChange={(value) => updateSearch({ search: value || undefined })}
-        statusOptions={statusOptions.map((option) => {
-          const label = translateOr(t, `CS_COMMON_${option.code}`, option.code);
-          return { value: option.code, label: option.count ? `${label} (${option.count})` : label };
-        })}
-        selectedStatusCodes={selectedStatusOptionCodes(statusOptions, selectedStatuses)}
+        statusOptions={statusFilterOptions}
+        selectedStatusCodes={selectedStatusCodes}
         onStatusChange={handleStatusChange}
         canClear={canClear}
-        onClearAll={() => updateSearch({ filter: undefined, search: undefined })}
+        onClearAll={clearAll}
+        filters={
+          // Facility users filter by Status only; everyone else gets micro-ui's full filter set.
+          showReporterTabs ? undefined : (
+            <InboxFilterPopover
+              pgrQuery={filters?.pgrQuery}
+              statusOptions={statusFilterOptions}
+              selectedStatusCodes={selectedStatusCodes}
+              onStatusChange={handleStatusChange}
+              onFilterChange={handleFilterChange}
+              canClear={canClear}
+              onClearAll={clearAll}
+            />
+          )
+        }
       />
 
       {tabs}

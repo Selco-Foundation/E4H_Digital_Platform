@@ -1,4 +1,4 @@
-import type { ReporterType } from "../constants/inbox";
+import { ROLES_WITH_OWN_INBOX_WORK, type ReporterType } from "../constants/inbox";
 
 /** E4H IM roles, as in micro-ui's `Digit.Utils.pgrAccess`. */
 export const IM_ROLES = [
@@ -36,8 +36,8 @@ export function canCreateIncident(roles: Array<{ code?: string }> | undefined): 
 }
 
 /**
- * A facility user (reporter type HCR): COMPLAINANT with no other IM role. Their inbox splits their
- * tickets By Me / By CRM / By RMS; every other role sees only the tickets assigned to them.
+ * A facility user (reporter type HCR): COMPLAINANT with no other IM role. Their inbox splits
+ * tickets By Me / By CRM / By RMS instead of Assigned to me / All.
  */
 export function isFacilityUser(roles: Array<{ code?: string }> | undefined): boolean {
   return (
@@ -52,9 +52,14 @@ export function defaultReporterType(roles: Array<{ code?: string }> | undefined)
 }
 
 /**
- * Whether the inbox lists only the tickets assigned to this user: every role except a facility
- * user. There is no "All" view; what "assigned to me" means per role is the backend's decision.
+ * Raise a Ticket as one form (micro-ui's layout) instead of the four-step wizard: anyone who can
+ * raise tickets but isn't a facility user, i.e. CRM, who know the system well.
  */
-export function showsAssignedTicketsOnly(roles: Array<{ code?: string }> | undefined): boolean {
-  return !isFacilityUser(roles);
+export function usesSingleRaiseForm(roles: Array<{ code?: string }> | undefined): boolean {
+  return canCreateIncident(roles) && !isFacilityUser(roles);
+}
+
+/** Whether the inbox opens on the "Assigned to me" tab for this user. */
+export function defaultsToAssignedToMe(roles: Array<{ code?: string }> | undefined): boolean {
+  return ROLES_WITH_OWN_INBOX_WORK.some((role) => hasRole(roles, role));
 }

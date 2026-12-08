@@ -20,7 +20,7 @@ interface SelectFieldProps {
   disabled?: boolean;
 }
 
-function SelectField({ label, options, value, onChange, disabled }: SelectFieldProps) {
+export function SelectField({ label, options, value, onChange, disabled }: SelectFieldProps) {
   const { t } = useTranslate();
   const id = useId();
   return (

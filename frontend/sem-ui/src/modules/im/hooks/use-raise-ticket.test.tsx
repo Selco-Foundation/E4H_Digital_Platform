@@ -40,8 +40,8 @@ function facilities(...list: Array<{ boundaryCode: string; facility_status?: str
   vi.mocked(searchComplainantFacilities).mockResolvedValue({ facilities: list });
 }
 
-async function renderReady() {
-  const hook = renderHook(() => useRaiseTicket(), { wrapper });
+async function renderReady(layout: "wizard" | "form" = "wizard") {
+  const hook = renderHook(() => useRaiseTicket(layout), { wrapper });
   await waitFor(() => expect(hook.result.current.isLoading).toBe(false));
   await waitFor(() => expect(hook.result.current.options.components.length).toBeGreaterThan(0));
   return hook;
@@ -148,6 +148,45 @@ describe("useRaiseTicket", () => {
     act(() => result.current.continueDespiteExisting());
     expect(result.current.step).toBe(3);
     expect(result.current.existingTickets).toEqual([]);
+  });
+
+  it("as one form, needs every answer before Submit, then checks for an open ticket and submits", async () => {
+    const { result } = await renderReady("form");
+    await waitFor(() => expect(result.current.values.facility).toBe("FAC_1"));
+    act(() => {
+      result.current.set.component("Battery");
+      result.current.set.working("NON_FUNCTIONAL");
+    });
+    expect(result.current.canContinue).toBe(false);
+    act(() => result.current.set.observation("NotCharging"));
+    expect(result.current.canContinue).toBe(true);
+
+    act(() => result.current.next());
+
+    await waitFor(() => expect(result.current.submittedTicketId).toBe("KA-9"));
+    expect(searchInbox).toHaveBeenCalledTimes(1);
+    expect(result.current.step).toBe(1);
+  });
+
+  it("as one form, submits on Yes, continue when an open ticket exists", async () => {
+    vi.mocked(searchInbox).mockResolvedValue({
+      items: [{ businessObject: { incident: { incidentId: "KA-1", tenantId: "ka" } } }],
+      totalCount: 1,
+    } as never);
+    const { result } = await renderReady("form");
+    await waitFor(() => expect(result.current.values.facility).toBe("FAC_1"));
+    act(() => {
+      result.current.set.component("Battery");
+      result.current.set.working("NON_FUNCTIONAL");
+      result.current.set.observation("NotCharging");
+    });
+
+    act(() => result.current.next());
+    await waitFor(() => expect(result.current.existingTickets).toHaveLength(1));
+    expect(submitIncident).not.toHaveBeenCalled();
+
+    act(() => result.current.continueDespiteExisting());
+    await waitFor(() => expect(result.current.submittedTicketId).toBe("KA-9"));
   });
 
   it("goes on to step 3 when there is no open ticket, and submits from step 4", async () => {

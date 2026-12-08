@@ -16,6 +16,17 @@ export const INCIDENT_BUSINESS_SERVICE = "Incident";
 export const REPORTER_TYPES = ["HCR", "CRM", "RMS"] as const;
 export type ReporterType = (typeof REPORTER_TYPES)[number];
 
+/**
+ * Roles with work of their own in the inbox. Decides only whether the "Assigned to me" tab is the
+ * default; what "assigned to me" means per role is decided by the backend.
+ */
+export const ROLES_WITH_OWN_INBOX_WORK = [
+  "COMPLAINT_FACILITATOR_1", // State SPOC
+  "COMPLAINT_FACILITATOR_2", // Tech POC
+  "COMPLAINT_ASSESSOR", // CRM
+  "COMPLAINT_RESOLVER", // vendor
+] as const;
+
 /** Status filter options, in display order. One option can cover several workflow statuses. */
 export const INBOX_STATUS_GROUPS: ReadonlyArray<{ code: string; statuses: readonly string[] }> = [
   {

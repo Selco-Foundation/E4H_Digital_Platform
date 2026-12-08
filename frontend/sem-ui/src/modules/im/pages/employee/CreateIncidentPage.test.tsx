@@ -191,6 +191,43 @@ describe("CreateIncidentPage", () => {
     expect(screen.getByText("Ticket No. KA-9")).toBeInTheDocument();
   });
 
+  it("gives CRM one form with every section instead of the wizard", async () => {
+    useAuthStore.setState({
+      user: { uuid: "u3", roles: [{ code: "COMPLAINANT" }, { code: "COMPLAINT_ASSESSOR" }] },
+    });
+    const user = userEvent.setup();
+    const ticket = mockTicket();
+    render(<CreateIncidentPage />);
+
+    expect(useRaiseTicket).toHaveBeenCalledWith("form");
+    expect(screen.queryByText(/Step 1 of 4/)).not.toBeInTheDocument();
+    for (const section of ["Ticket Location", "Ticket Details", "Additional Details"]) {
+      expect(screen.getByRole("heading", { name: section })).toBeInTheDocument();
+    }
+    for (const field of ["District", "Block", "Facility", "Issue Type", "Issue Sub Type", "Is the Solar System Working?", "Comments"]) {
+      expect(screen.getByLabelText(new RegExp(`^${field.replace("?", "\\?")}`))).toBeInTheDocument();
+    }
+    await user.click(screen.getByRole("button", { name: "Submit Ticket" }));
+    expect(ticket.next).toHaveBeenCalled();
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(mockNavigate).toHaveBeenCalledWith({ to: "/sem-ui/employee/im/inbox" });
+  });
+
+  it("holds the form's Submit until every answer is in", () => {
+    useAuthStore.setState({
+      user: { uuid: "u3", roles: [{ code: "COMPLAINANT" }, { code: "COMPLAINT_ASSESSOR" }] },
+    });
+    mockTicket({ canContinue: false });
+    render(<CreateIncidentPage />);
+    expect(screen.getByRole("button", { name: "Submit Ticket" })).toBeDisabled();
+  });
+
+  it("gives a facility user the wizard", () => {
+    mockTicket();
+    render(<CreateIncidentPage />);
+    expect(useRaiseTicket).toHaveBeenCalledWith("wizard");
+  });
+
   it("sends anyone who cannot raise tickets back to the ticket list", () => {
     useAuthStore.setState({ user: { uuid: "u2", roles: [{ code: "COMPLAINT_ASSESSOR" }] } });
     mockTicket();

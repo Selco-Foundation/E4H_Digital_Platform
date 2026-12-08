@@ -1,7 +1,7 @@
 import { translateOr, useDebouncedValue, useTranslate } from "@/shared";
 import { Input, cn } from "@/ui";
 import { Search } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { CheckboxDropdown, type CheckboxDropdownOption } from "../common/CheckboxDropdown";
 import { StatusFilterSheet } from "./StatusFilterSheet";
 
@@ -14,9 +14,14 @@ interface InboxToolbarProps {
   onStatusChange: (codes: string[]) => void;
   canClear: boolean;
   onClearAll: () => void;
+  /**
+   * Replaces the Status-only filter (phone sheet and desktop dropdown) with a fuller filter control
+   * that handles both screen sizes itself. Facility users leave it out.
+   */
+  filters?: ReactNode;
 }
 
-/** The filter card above the ticket list: ticket-number search, Status filter, "clear all filters". */
+/** The filter card above the ticket list: ticket-number search, the filters, "clear all filters". */
 export function InboxToolbar({
   search,
   onSearchChange,
@@ -25,6 +30,7 @@ export function InboxToolbar({
   onStatusChange,
   canClear,
   onClearAll,
+  filters,
 }: InboxToolbarProps) {
   const { t } = useTranslate();
   const [draft, setDraft] = useState(search);
@@ -60,23 +66,28 @@ export function InboxToolbar({
         />
       </div>
 
-      <div className="md:hidden">
-        <StatusFilterSheet options={statusOptions} selected={selectedStatusCodes} onChange={onStatusChange} />
-      </div>
+      {filters ? null : (
+        <div className="md:hidden">
+          <StatusFilterSheet options={statusOptions} selected={selectedStatusCodes} onChange={onStatusChange} />
+        </div>
+      )}
 
-      <div className="hidden items-center justify-between gap-6 md:flex">
-        <CheckboxDropdown
-          label={translateOr(t, "ES_IM_FILTER_STATUS", "Status")}
-          options={statusOptions}
-          selected={selectedStatusCodes}
-          onChange={onStatusChange}
-        />
+      {/* Rendered once: a `filters` control splits itself between phone and desktop. */}
+      <div className={cn("items-center justify-between gap-6", filters ? "flex" : "hidden md:flex")}>
+        {filters ?? (
+          <CheckboxDropdown
+            label={translateOr(t, "ES_IM_FILTER_STATUS", "Status")}
+            options={statusOptions}
+            selected={selectedStatusCodes}
+            onChange={onStatusChange}
+          />
+        )}
         <button
           type="button"
           onClick={onClearAll}
           disabled={!canClear}
           className={cn(
-            "cursor-pointer text-body-11 whitespace-nowrap",
+            "hidden cursor-pointer text-body-11 whitespace-nowrap md:block",
             canClear ? "text-primary-500 hover:underline" : "cursor-default text-neutral-400",
           )}
         >

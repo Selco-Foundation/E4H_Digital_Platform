@@ -36,6 +36,9 @@ import { useTicketUploads } from "./use-ticket-uploads";
 
 export type RaiseTicketStep = 1 | 2 | 3 | 4;
 
+/** The Figma's four-step wizard (facility users), or micro-ui's single form (CRM). */
+export type RaiseTicketLayout = "wizard" | "form";
+
 interface Picks {
   district?: string;
   block?: string;
@@ -53,8 +56,11 @@ function englishBoundaryName(code: string | undefined): string {
   return name && name !== key ? name : code;
 }
 
-/** Raise a Ticket's state and rules, step by step (micro-ui CreateComplaint). */
-export function useRaiseTicket() {
+/**
+ * Raise a Ticket's state and rules (micro-ui CreateComplaint). The wizard checks for an existing
+ * ticket between steps 2 and 3; the single form checks on Submit and then submits.
+ */
+export function useRaiseTicket(layout: RaiseTicketLayout = "wizard") {
   const { t } = useTranslate();
   const queryClient = useQueryClient();
   const accessToken = useAuthStore((state) => state.accessToken);
@@ -153,7 +159,16 @@ export function useRaiseTicket() {
     },
   });
 
-  /** Step 2 → 3 first looks for an open ticket on the same facility, component and observation. */
+  /** Past what the check guards: the wizard's step 3, or the form's submission. */
+  const proceedPastDuplicateCheck = () => {
+    if (layout === "form") {
+      submit.mutate();
+    } else {
+      setStep(3);
+    }
+  };
+
+  /** Looks for an open ticket on the same facility, component and observation before going on. */
   const checkDuplicatesThenContinue = async () => {
     setCheckingDuplicates(true);
     try {
@@ -174,10 +189,17 @@ export function useRaiseTicket() {
     } finally {
       setCheckingDuplicates(false);
     }
-    setStep(3);
+    proceedPastDuplicateCheck();
   };
 
+  // The form is one page, so it needs every step's answers at once.
+  const formComplete = canContinue[1] && canContinue[2] && canContinue[3];
+
   const next = () => {
+    if (layout === "form") {
+      if (formComplete) void checkDuplicatesThenContinue();
+      return;
+    }
     if (!canContinue[step]) return;
     if (step === 2) {
       void checkDuplicatesThenContinue();
@@ -194,14 +216,14 @@ export function useRaiseTicket() {
     step,
     next,
     back: () => setStep((Math.max(1, step - 1)) as RaiseTicketStep),
-    canContinue: canContinue[step],
+    canContinue: layout === "form" ? formComplete : canContinue[step],
     isLoading: masters.isLoading || facilitiesQuery.isLoading,
     isCheckingDuplicates,
     existingTickets,
     /** "Yes, continue" on the existing-ticket notice. */
     continueDespiteExisting: () => {
       setExistingTickets([]);
-      setStep(3);
+      proceedPastDuplicateCheck();
     },
     values: { district, block, facility, component, observation, working, comments },
     options: { ...location, components, observations, workingOptions },

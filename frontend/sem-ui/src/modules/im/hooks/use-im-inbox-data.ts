@@ -4,7 +4,7 @@ import { INCIDENT_BUSINESS_SERVICE } from "../constants/inbox";
 import { RESOLVED_APPLICATION_STATUSES } from "../constants/workflow";
 import { searchInbox } from "../services/inbox";
 import type { ImInboxSearchParams } from "../types/inbox";
-import { defaultReporterType, hasImAccess, showsAssignedTicketsOnly } from "../utils/access";
+import { defaultReporterType, defaultsToAssignedToMe, hasImAccess } from "../utils/access";
 import { flattenInboxFilters } from "../utils/inbox-filters";
 import {
   combineInboxResponses,
@@ -13,9 +13,8 @@ import {
 } from "../utils/inbox-transform";
 
 /**
- * Home page tiles: the totals of the inbox's default view (E4H "Incident" tickets, assigned to the
- * user or a facility user's By Me tab, no jurisdiction), requested the same way as the list so the
- * numbers match it.
+ * Home page tiles: the totals of the inbox's default view (E4H "Incident" tickets, the user's
+ * default tab, no jurisdiction), requested the same way as the list so the numbers match it.
  */
 export function useImInboxSummary() {
   const accessToken = useAuthStore((state) => state.accessToken);
@@ -29,7 +28,7 @@ export function useImInboxSummary() {
     sortOrder: "DESC",
     reporterType: defaultReporterType(user?.roles),
   };
-  const assignedToMe = showsAssignedTicketsOnly(user?.roles);
+  const assignedToMe = defaultsToAssignedToMe(user?.roles);
   const enabled = Boolean(accessToken && employeeTenantId && hasImAccess(user?.roles));
 
   return useQuery({
@@ -60,7 +59,8 @@ export function useImInboxData(searchParams: ImInboxSearchParams) {
     services: [INCIDENT_BUSINESS_SERVICE],
     sortOrder: "DESC",
   });
-  const assignedToMe = showsAssignedTicketsOnly(user?.roles);
+  const assignedToMe =
+    searchParams.filters?.wfFilters?.assignedToMe ?? defaultsToAssignedToMe(user?.roles);
   // What "assigned to me" means per role is the backend's decision, so no assignee is ever sent
   // alongside the flag.
   const filters = {

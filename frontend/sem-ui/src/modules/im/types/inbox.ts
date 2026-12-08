@@ -2,6 +2,8 @@ export interface ImInboxFilters {
   pgrQuery?: Record<string, string>;
   wfQuery?: Record<string, string>;
   wfFilters?: {
+    /** "Assigned to me" tab. Unset means the role's default (see defaultsToAssignedToMe). */
+    assignedToMe?: boolean;
     assignee?: Array<{ code: string }>;
     wfStatus?: Array<{ code: string }>;
   };

@@ -2,11 +2,12 @@ import { describe, expect, it } from "vitest";
 import {
   canCreateIncident,
   defaultReporterType,
+  defaultsToAssignedToMe,
   hasImAccess,
   hasRole,
   IM_ROLES,
   isFacilityUser,
-  showsAssignedTicketsOnly,
+  usesSingleRaiseForm,
 } from "./access";
 
 describe("IM_ROLES", () => {
@@ -24,24 +25,34 @@ describe("IM_ROLES", () => {
   });
 });
 
-describe("showsAssignedTicketsOnly", () => {
-  it.each([
-    "COMPLAINT_FACILITATOR_1",
-    "COMPLAINT_FACILITATOR_2",
-    "COMPLAINT_ASSESSOR",
-    "COMPLAINT_RESOLVER",
-    "COMPLAINT_CLOSER",
-    "VIEWER",
-  ])("returns true for %s", (code) => {
-    expect(showsAssignedTicketsOnly([{ code: "EMPLOYEE" }, { code }])).toBe(true);
+describe("usesSingleRaiseForm", () => {
+  it("is on for a CRM user who can raise tickets", () => {
+    expect(usesSingleRaiseForm([{ code: "EMPLOYEE" }, { code: "COMPLAINANT" }, { code: "COMPLAINT_ASSESSOR" }])).toBe(true);
   });
 
-  it("returns true for a complainant who also holds another IM role", () => {
-    expect(showsAssignedTicketsOnly([{ code: "COMPLAINANT" }, { code: "COMPLAINT_ASSESSOR" }])).toBe(true);
+  it("is off for a facility user, who gets the wizard", () => {
+    expect(usesSingleRaiseForm([{ code: "EMPLOYEE" }, { code: "COMPLAINANT" }])).toBe(false);
   });
 
-  it("returns false for a facility user", () => {
-    expect(showsAssignedTicketsOnly([{ code: "EMPLOYEE" }, { code: "COMPLAINANT" }])).toBe(false);
+  it("is off for a role that cannot raise tickets", () => {
+    expect(usesSingleRaiseForm([{ code: "EMPLOYEE" }, { code: "COMPLAINT_ASSESSOR" }])).toBe(false);
+  });
+});
+
+describe("defaultsToAssignedToMe", () => {
+  it.each(["COMPLAINT_FACILITATOR_1", "COMPLAINT_FACILITATOR_2", "COMPLAINT_ASSESSOR", "COMPLAINT_RESOLVER"])(
+    "returns true for %s",
+    (code) => {
+      expect(defaultsToAssignedToMe([{ code: "EMPLOYEE" }, { code }])).toBe(true);
+    },
+  );
+
+  it("returns false for a complainant-only user", () => {
+    expect(defaultsToAssignedToMe([{ code: "EMPLOYEE" }, { code: "COMPLAINANT" }])).toBe(false);
+  });
+
+  it("returns false when roles is undefined", () => {
+    expect(defaultsToAssignedToMe(undefined)).toBe(false);
   });
 });
 

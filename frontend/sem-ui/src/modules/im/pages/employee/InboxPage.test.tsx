@@ -27,9 +27,11 @@ vi.mock("@tanstack/react-router", () => ({
 }));
 
 vi.mock("../../hooks/use-im-inbox-summary", () => ({ useImInboxData: vi.fn() }));
+vi.mock("../../hooks/use-inbox-filter-options", () => ({ useInboxFilterOptions: vi.fn() }));
 
 import { useAuthStore } from "@/shared";
 import { useImInboxData } from "../../hooks/use-im-inbox-summary";
+import { useInboxFilterOptions } from "../../hooks/use-inbox-filter-options";
 import { InboxPage } from "./InboxPage";
 
 const COMPLAINANT = { uuid: "user-1", roles: [{ code: "EMPLOYEE" }, { code: "COMPLAINANT" }] };
@@ -68,6 +70,14 @@ beforeEach(() => {
   mockNavigate.mockReturnValue(Promise.resolve());
   useAuthStore.setState({ user: COMPLAINANT, accessToken: "token-1", employeeTenantId: "ka" });
   mockInbox();
+  const option = (value: string) => ({ value, label: value });
+  vi.mocked(useInboxFilterOptions).mockReturnValue({
+    states: [option("KA")],
+    districts: [option("BIDAR"), option("BAGALKOT")],
+    blocks: [],
+    facilities: [],
+    selectedBoundaries: { state: "KA", district: undefined, block: undefined },
+  });
 });
 
 afterEach(() => {
@@ -139,10 +149,75 @@ describe("InboxPage", () => {
     expect(screen.getByRole("button", { name: /clear all filters/i })).toBeEnabled();
   });
 
-  it("shows other roles no tabs at all", () => {
+  it("opens CRM on assigned-to-me, without reporter tabs", async () => {
     useAuthStore.setState({ user: CRM_USER });
+    const user = userEvent.setup();
     render(<InboxPage />);
-    expect(screen.queryAllByRole("tab")).toHaveLength(0);
+
+    expect(screen.queryByRole("tab", { name: "By Me" })).not.toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: "Assigned to me" })).toHaveAttribute("aria-selected", "true");
+    await user.click(screen.getByRole("tab", { name: "All" }));
+    expect(lastNavigatedSearch().filter?.wfFilters?.assignedToMe).toBe(false);
+  });
+
+  it("gives a facility user the Status filter only", () => {
+    vi.mocked(useInboxFilterOptions).mockClear();
+    render(<InboxPage />);
+    expect(screen.getByRole("button", { name: "Status" })).toBeInTheDocument();
+    expect(screen.queryByText("Filters")).not.toBeInTheDocument();
+    expect(useInboxFilterOptions).not.toHaveBeenCalled();
+  });
+
+  it("gives other roles the Filters popover: boundaries and status only", async () => {
+    useAuthStore.setState({ user: CRM_USER });
+    const user = userEvent.setup();
+    render(<InboxPage />);
+
+    expect(screen.queryByRole("button", { name: "Status" })).not.toBeInTheDocument();
+    await user.click(screen.getByText("Filters"));
+    const popover = screen.getByRole("dialog");
+    expect(within(popover).getAllByRole("button").map((button) => button.textContent)).toEqual([
+      "State",
+      "District",
+      "Block",
+      "Facility",
+      "Status",
+    ]);
+    await user.click(within(popover).getByRole("button", { name: "District" }));
+    await user.click(within(popover).getByText("BAGALKOT"));
+
+    expect(lastNavigatedSearch().filter?.pgrQuery?.district).toBe("BAGALKOT");
+  });
+
+  it("picks one district, clearing the block and facility under the old one", async () => {
+    useAuthStore.setState({ user: CRM_USER });
+    mockSearchState = {
+      pageOffset: 0,
+      pageSize: 10,
+      filter: { pgrQuery: { district: "BAGALKOT", block: "B1", facility: "F1", applicationStatus: "RESOLVED" } },
+    };
+    const user = userEvent.setup();
+    render(<InboxPage />);
+
+    expect(screen.getByText("Filters (4)")).toBeInTheDocument();
+    await user.click(screen.getByText("Filters (4)"));
+    const popover = screen.getByRole("dialog");
+    await user.click(within(popover).getByRole("button", { name: /^District/ }));
+    await user.click(within(popover).getByText("BIDAR"));
+
+    expect(lastNavigatedSearch().filter?.pgrQuery).toEqual({ district: "BIDAR", applicationStatus: "RESOLVED" });
+  });
+
+  it("asks for the level above before listing blocks", async () => {
+    useAuthStore.setState({ user: CRM_USER });
+    const user = userEvent.setup();
+    render(<InboxPage />);
+
+    await user.click(screen.getByText("Filters"));
+    const popover = screen.getByRole("dialog");
+    await user.click(within(popover).getByRole("button", { name: "Block" }));
+
+    expect(within(popover).getByText("Select a district first")).toBeInTheDocument();
   });
 
   it("filters on every status behind the picked Status option", async () => {

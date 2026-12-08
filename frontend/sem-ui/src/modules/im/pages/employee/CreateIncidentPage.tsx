@@ -11,6 +11,7 @@ import { ClipboardList, Eye, Factory, Info, type LucideIcon } from "lucide-react
 import type { ReactNode } from "react";
 import { PageHeader } from "../../components/common/PageHeader";
 import { ExistingTicketDialog } from "../../components/raise/ExistingTicketDialog";
+import { RaiseTicketForm } from "../../components/raise/RaiseTicketForm";
 import { TicketSubmittedDialog } from "../../components/raise/TicketSubmittedDialog";
 import {
   ComponentStep,
@@ -22,17 +23,21 @@ import { StepCard } from "../../components/raise/StepCard";
 import { WizardProgress } from "../../components/raise/WizardProgress";
 import { IM_ROUTES } from "../../constants/routes";
 import { useRaiseTicket } from "../../hooks/use-raise-ticket";
-import { canCreateIncident } from "../../utils/access";
+import { canCreateIncident, usesSingleRaiseForm } from "../../utils/access";
 
 const TOTAL_STEPS = 4;
 
-/** Raise a Ticket: the Figma's four-step wizard, with micro-ui's ticket creation behind it. */
+/**
+ * Raise a Ticket, with micro-ui's ticket creation behind it: the Figma's four-step wizard for
+ * facility users, and one form for CRM, who raise tickets often and know the fields.
+ */
 export function CreateIncidentPage() {
   const { t } = useTranslate();
   const user = useAuthStore((state) => state.user);
   const navigate = useNavigate();
   const inboxPath = `/${contextPath()}${IM_ROUTES.inbox}`;
-  const ticket = useRaiseTicket();
+  const singleForm = usesSingleRaiseForm(user?.roles);
+  const ticket = useRaiseTicket(singleForm ? "form" : "wizard");
 
   // Only a complainant raises tickets (micro-ui gates the page the same way).
   if (!canCreateIncident(user?.roles)) {
@@ -86,37 +91,43 @@ export function CreateIncidentPage() {
         ]}
       />
 
-      <WizardProgress step={ticket.step} total={TOTAL_STEPS} title={current.name} />
+      {singleForm ? (
+        <RaiseTicketForm ticket={ticket} onCancel={goToInbox} />
+      ) : (
+        <>
+          <WizardProgress step={ticket.step} total={TOTAL_STEPS} title={current.name} />
 
-      <StepCard
-        icon={current.icon}
-        title={current.heading}
-        footer={
-          <>
-            <Button
-              type="button"
-              variant="outline"
-              className="h-9 rounded-lg px-4 text-body-11"
-              onClick={ticket.step === 1 ? goToInbox : ticket.back}
-              disabled={busy}
-            >
-              {translateOr(t, "CS_COMMON_BACK", "Back")}
-            </Button>
-            <Button
-              type="button"
-              className="h-9 rounded-lg px-4 text-body-11"
-              onClick={ticket.next}
-              disabled={!ticket.canContinue || busy || ticket.isLoading}
-            >
-              {isLastStep
-                ? translateOr(t, "IM_SUBMIT_TICKET", "Submit Ticket")
-                : translateOr(t, "CS_COMMON_NEXT", "Next")}
-            </Button>
-          </>
-        }
-      >
-        {ticket.isLoading ? <Skeleton className="h-32 w-full" /> : current.body}
-      </StepCard>
+          <StepCard
+            icon={current.icon}
+            title={current.heading}
+            footer={
+              <>
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="h-9 rounded-lg px-4 text-body-11"
+                  onClick={ticket.step === 1 ? goToInbox : ticket.back}
+                  disabled={busy}
+                >
+                  {translateOr(t, "CS_COMMON_BACK", "Back")}
+                </Button>
+                <Button
+                  type="button"
+                  className="h-9 rounded-lg px-4 text-body-11"
+                  onClick={ticket.next}
+                  disabled={!ticket.canContinue || busy || ticket.isLoading}
+                >
+                  {isLastStep
+                    ? translateOr(t, "IM_SUBMIT_TICKET", "Submit Ticket")
+                    : translateOr(t, "CS_COMMON_NEXT", "Next")}
+                </Button>
+              </>
+            }
+          >
+            {ticket.isLoading ? <Skeleton className="h-32 w-full" /> : current.body}
+          </StepCard>
+        </>
+      )}
 
       <ExistingTicketDialog
         tickets={ticket.existingTickets}
