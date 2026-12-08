@@ -5,6 +5,8 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 
+import java.util.Collection;
+import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
@@ -54,6 +56,41 @@ public class IncidentStatusDao {
                     "  AND systemfunctional = ? " +
                     "  AND applicationstatus NOT IN " +
                     "      ('RESOLVED', 'CLOSEDAFTERRESOLUTION', 'REJECTED', 'CLOSEDAFTERREJECTION')";
+
+    /**
+     * Open incidents on a facility per resolver they are handed to. {@code mapped_vendor_uuid} is
+     * kept while a ticket sits in a pooled state, so a ticket waiting on someone else still counts
+     * as the resolver's.
+     */
+    private static final String OPEN_COUNTS_BY_MAPPED_VENDOR =
+            "SELECT mapped_vendor_uuid, COUNT(*) AS open_count " +
+                    "FROM public.eg_incident_v2 " +
+                    "WHERE boundarycode = ? " +
+                    "  AND mapped_vendor_uuid = ANY (?) " +
+                    "  AND applicationstatus NOT IN " +
+                    "      ('RESOLVED', 'CLOSEDAFTERRESOLUTION', 'REJECTED', 'CLOSEDAFTERREJECTION') " +
+                    "GROUP BY mapped_vendor_uuid";
+
+    /**
+     * How many open incidents on the facility each of the given resolvers holds, keyed by uuid.
+     * Resolvers holding none are absent. Unlike the status lookups this does not fall back: a
+     * failure propagates, so a caller guarding a write refuses it rather than assuming none.
+     */
+    public Map<String, Long> openIncidentCountsByMappedVendor(String boundaryCode, Collection<String> vendorUuids) {
+        Map<String, Long> counts = new LinkedHashMap<>();
+        if (boundaryCode == null || boundaryCode.isBlank() || vendorUuids == null || vendorUuids.isEmpty()) {
+            return counts;
+        }
+        jdbcTemplate.query(OPEN_COUNTS_BY_MAPPED_VENDOR,
+                ps -> {
+                    ps.setString(1, boundaryCode);
+                    ps.setArray(2, ps.getConnection().createArrayOf("text", vendorUuids.toArray()));
+                },
+                rs -> {
+                    counts.put(rs.getString("mapped_vendor_uuid"), rs.getLong("open_count"));
+                });
+        return counts;
+    }
 
     /**
      * A facility's solar panel state as derived from its incidents.

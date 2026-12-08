@@ -58,16 +58,20 @@ public class EscalationService {
      * @param tenantId
      */
     public void escalateApplications(RequestInfo requestInfo, String businessService, String tenantId){
+        log.trace("Entering escalateApplications method");
+        log.info("Starting escalation process for businessService: {}, tenantId: {}", businessService, tenantId);
 
         Object mdmsData = mdmsService.mDMSCall(requestInfo, tenantId);
         List<Escalation> escalations = escalationUtil.getEscalationsFromConfig(businessService, mdmsData);
+        log.debug("Retrieved {} escalation(s)", escalations.size());
 
         for(Escalation escalation : escalations){
-
+            log.debug("Processing escalation with status: {}", escalation.getStatus());
             processEscalation(requestInfo, escalation, tenantId);
-
         }
 
+        log.info("Completed escalation process for businessService: {}", businessService);
+        log.trace("Exiting escalateApplications method");
     }
 
 
@@ -77,6 +81,7 @@ public class EscalationService {
      * @param tenantId
      */
     private void processEscalation(RequestInfo requestInfo, Escalation escalation, String tenantId){
+        log.trace("Entering processEscalation method");
 
         String stateUUID = escalationUtil.getStatusUUID(escalation.getStatus(), tenantId, escalation.getBusinessService());
 
@@ -87,11 +92,10 @@ public class EscalationService {
                                             .stateSlaExceededBy(escalation.getStateSlaExceededBy())
                                             .build();
 
-
-
         List<String> businessIds = escalationRepository.getBusinessIds(criteria);
         Integer numberOfBusinessIds = businessIds.size();
         Integer batchSize = config.getEscalationBatchSize();
+        log.info("Found {} business ID(s) to escalate for tenantId: {}", numberOfBusinessIds, tenantId);
 
         for(int i = 0; i < numberOfBusinessIds; i = i +1){
 
@@ -108,11 +112,14 @@ public class EscalationService {
         	processInstances.add(processInstance);
         	IMEscalationRequest processInstanceRequest=new IMEscalationRequest();
         	processInstanceRequest.setImEscalationInstance(processInstances);
-        	log.info("pushing to topic:  "+escalation.getTopic());
-        	producer.push(escalation.getTopic(),processInstanceRequest);
+        	String topic = escalation.getTopic();
+        	log.debug("Pushing escalation request for businessId: {} to topic: {}", businessIds.get(i), topic);
+        	producer.push(topic,processInstanceRequest);
         }
 
-
+        log.info("Completed processing escalation for tenantId: {}, pushed {} business ID(s) to topic: {}", 
+                tenantId, numberOfBusinessIds, escalation.getTopic());
+        log.trace("Exiting processEscalation method");
     }
 
     /**
@@ -122,18 +129,21 @@ public class EscalationService {
      * @param tenantId
      */
     public List<String> escalateApplicationsTest(RequestInfo requestInfo, String businessService, String tenantId){
+        log.trace("Entering escalateApplicationsTest method");
+        log.info("Testing escalation process for businessService: {}, tenantId: {}", businessService, tenantId);
 
         Object mdmsData = mdmsService.mDMSCall(requestInfo, tenantId);
         List<Escalation> escalations = escalationUtil.getEscalationsFromConfig(businessService, mdmsData);
+        log.debug("Retrieved {} escalation(s) for test", escalations.size());
 
         List<String> ids = new LinkedList<>();
 
         for(Escalation escalation : escalations){
-
             ids.addAll(getEscalations(requestInfo, escalation, tenantId));
-
         }
 
+        log.info("Test escalation completed, returning {} business ID(s)", ids.size());
+        log.trace("Exiting escalateApplicationsTest method");
         return ids;
     }
 
@@ -143,8 +153,11 @@ public class EscalationService {
      * @param tenantId
      */
     private List<String> getEscalations(RequestInfo requestInfo, Escalation escalation, String tenantId){
+        log.trace("Entering getEscalations method");
 
         List<String> ids = new LinkedList<>();
+
+        log.debug("Getting escalations for tenantId: {}", tenantId);
 
         String stateUUID = escalationUtil.getStatusUUID(escalation.getStatus(), tenantId, escalation.getBusinessService());
 
@@ -155,11 +168,10 @@ public class EscalationService {
                 .stateSlaExceededBy(escalation.getStateSlaExceededBy())
                 .build();
 
-
-
         List<String> businessIds = escalationRepository.getBusinessIds(criteria);
         Integer numberOfBusinessIds = businessIds.size();
         Integer batchSize = config.getEscalationBatchSize();
+        log.debug("Found {} business ID(s) for escalation test, batch size: {}", numberOfBusinessIds, batchSize);
 
         for(int i = 0; i < numberOfBusinessIds; i = i + batchSize){
 
@@ -169,9 +181,10 @@ public class EscalationService {
 
             List<ProcessInstance> processInstances = escalationUtil.getProcessInstances(tenantId, businessIds.subList(start,end), escalation);
             ids.addAll(processInstances.stream().map(ProcessInstance::getBusinessId).collect(Collectors.toList()));
+            log.debug("Processed batch {} to {}, collected {} business ID(s)", start, end, processInstances.size());
         }
 
-
+        log.trace("Exiting getEscalations method");
         return ids;
 
     }

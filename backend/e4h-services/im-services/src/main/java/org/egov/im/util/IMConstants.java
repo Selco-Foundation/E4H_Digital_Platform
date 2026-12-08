@@ -69,6 +69,14 @@ public class IMConstants {
 
     public static final String MDMS_SERVICEDEF_SEARCH = "$.MdmsRes.Incident.ServiceDefs[?(@.serviceCode=='{SERVICEDEF}')]";
 
+    // SEM 4.0 Ticket Reporting masters (module Incident)
+    public static final String MDMS_COMPONENT = "Component";
+    public static final String COMPONENT_CATEGORY_THEFT = "THEFT";
+    public static final String COMPONENT_CATEGORY_SUPPORT_REQUEST = "SUPPORT_REQUEST";
+    public static final String MDMS_COMPONENT_SEARCH = "$.MdmsRes.Incident.Component[?(@.code=='{CODE}')]";
+    // Facility user observations of a component: Incident.ServiceDefs entries of channel HF (SEM 4.0 Ticket Reporting)
+    public static final String MDMS_HF_SERVICEDEF_SEARCH = "$.MdmsRes.Incident.ServiceDefs[?(@.componentCode=='{COMPONENT}' && @.channel=='HF')]";
+
     public static final String MDMS_DEPARTMENT_SEARCH = "$.MdmsRes.RAINMAKER-im.ServiceDefs[?(@.serviceCode=='{SERVICEDEF}')].department";
 
     public static final String HRMS_DEPARTMENT_JSONPATH = "$.Employees.*.assignments.*.department";
@@ -247,6 +255,8 @@ public class IMConstants {
     public static final String USREVENTS_EVENT_POSTEDBY = "SYSTEM-im";
 
     public static final String IMAGE_DOCUMENT_TYPE = "PHOTO";
+    // Workflow document type of the FIR / complaint letter mandatory on a theft ticket
+    public static final String FIR_DOCUMENT_TYPE = "FIR";
 
     public static final String MDMS_DATA_JSONPATH = "$.MdmsRes.RAINMAKER-im.ServiceDefs";
 
@@ -277,12 +287,8 @@ public class IMConstants {
     public static final String ROLE_COMPLAINT_FACILITATOR_1 = "COMPLAINT_FACILITATOR_1";
     public static final String ROLE_COMPLAINT_FACILITATOR_2 = "COMPLAINT_FACILITATOR_2";
 
-    // CRM: registered at state level; HRMS search runs without boundary (whole tenant).
-    // State SPOC (ROLE_COMPLAINT_FACILITATOR_1) and Tech POC (ROLE_COMPLAINT_FACILITATOR_2):
-    // registered at state jurisdiction "India_<State>"; boundary is resolved in
-    // NotificationService.getHRMSEmployee via IMUtils.extractStateBoundaryCode.
-    public static final List<String> STATE_LEVEL_ROLES = Arrays.asList(
-            ROLE_COMPLAINT_ASSESSOR);
+    // STATE_LEVEL_ROLES removed: HRMS searches now walk the ticket's ancestor chain, so there is no
+    // list of roles-held-above-the-facility to keep in sync. Any role may be held at any level.
 
     // Placeholder indexed for a ticket that has never been assigned to a COMPLAINT_RESOLVER.
     public static final String MAPPED_VENDOR_NOT_APPLICABLE = "Not Applicable";
@@ -323,22 +329,20 @@ public class IMConstants {
 
     /**
      * Roles whose work is pooled rather than owned: a ticket waiting on one of them is left with no
-     * assignee, exactly as a freshly raised ticket waiting on CRM is, so that every holder of the role
-     * with jurisdiction over the ticket's boundary sees it and can act on it.
+     * assignee, so that every holder of the role with jurisdiction over the ticket's boundary sees it
+     * and can act on it, and every one of them is sent the SMS for it. A holder may be posted at state,
+     * district or block level, so several of them can cover the same ticket.
      *
      * @see org.egov.im.service.WorkflowService#clearAssigneesForPooledState
      */
     public static final List<String> POOLED_ROLES = Collections.unmodifiableList(Arrays.asList(
+            ROLE_COMPLAINT_ASSESSOR,        // CRM - kept in step with the inbox's POOLED_ROLES
             ROLE_COMPLAINT_FACILITATOR_1,   // State SPOC
             ROLE_COMPLAINT_FACILITATOR_2)); // Tech POC
 
-    /**
-     * Workflow roles that no real user holds. They appear on auto-escalation and system-close actions,
-     * so they say nothing about who a state is waiting on and are ignored when deciding whether a
-     * state is pooled.
-     */
-    public static final List<String> MACHINE_ROLES = Collections.unmodifiableList(Arrays.asList(
-            ROLE_SYSTEM, "AUTO_ESCALATE", "COMPLAINT_CLOSER"));
+    // Machine roles - the ones no real user holds - moved to im.workflow.machine.roles. They now
+    // decide whether an action skips the jurisdiction check, and the workflow definition that grants
+    // them is a database row that can change without a release, so the list is configuration.
 
     /**
      * Statuses in which a vendor holds the ticket. The most recent transition into one of them names

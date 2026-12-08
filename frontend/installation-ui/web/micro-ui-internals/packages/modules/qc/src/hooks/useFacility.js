@@ -1,4 +1,5 @@
 import { useQuery, useQueryClient } from "react-query";
+import { REVIEWER_ROLE } from "../constants/Roles";
 import { ActivityService } from "../services/Activity";
 import { isRectificationSite } from "../components/Custom/RectificationBadge";
 
@@ -12,6 +13,8 @@ const formatFacilities = (facilities) => {
       district: row?.activityFacility?.facility?.boundary?.district,
       assigned: row?.activityFacility?.staffVendorName,
       isRectificationSite: isRectificationSite(row?.activityFacility?.additionalDetails),
+      // Whether the signed-in user is the reviewer this installation is assigned to; decided by the backend.
+      canAct: row?.activityFacility?.canAct === true,
   }));
 }
 
@@ -30,6 +33,8 @@ const useFacility = (projectQueryFilter, pageSize, pageOffset) => {
   const filter = {
     ActivityFacility: {
       tenantId: Digit.ULBService.getCurrentTenantId(),
+      // Only installations the user reviews, not ones they see through another role.
+      assignedRoles: [REVIEWER_ROLE],
     },
     moduleSearchCriteria: {}
   };

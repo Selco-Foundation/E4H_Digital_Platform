@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import useBoundary from "../../hooks/useBoundary";
+import { useJurisdictionBoundary } from "../../hooks/useBoundary";
 import useMDMS from "../../hooks/useMDMS";
 import useProject from "../../hooks/useProject";
 import { useTranslation } from "react-i18next";
@@ -154,7 +154,7 @@ const CreateFieldPlan = () => {
     return () => window.removeEventListener("resize", handleResize);
   }, []);
 
-  const { data: fetchedBoundaryData } = useBoundary("State");
+  const { data: fetchedBoundaryData } = useJurisdictionBoundary();
 
   const { data: activityData } = useMDMS(tenantId, "common-masters", ["Activities"], {
     select: (data) => {
@@ -395,7 +395,6 @@ const CreateFieldPlan = () => {
             startDate: formatDateForForm(createdFieldPlan.startDate),
             endDate: formatDateForForm(createdFieldPlan.endDate),
           },
-          healthFacilitiesCount: createdFieldPlan.healthFacilityNumber,
           activities: activityData.filter((activity) => savedActivityCodes.includes(activity.code)),
         },
         activityDetails: {
@@ -765,27 +764,10 @@ const CreateFieldPlan = () => {
               maximumEndDate: createdProject?.endDate ? formatDate(createdProject.endDate) : "",
             },
             route: "field-plan-duration",
-            nextRoute: "number-of-health-facilities",
+            nextRoute: "activities",
             populators: {
               name: "fieldPlanDuration",
               error: "Required",
-            },
-          },
-          {
-            inline: true,
-            label: "PM_CREATE_FIELD_PLAN_LABEL_NO_OF_HEALTH_FACILITIES",
-            isMandatory: true,
-            key: "healthFacilitiesCount",
-            type: "number",
-            disable: false,
-            route: "number-of-health-facilities",
-            nextRoute: "activities",
-            populators: {
-              name: "healthFacilitiesCount",
-              error: "Required",
-              validation: {
-                max: 1000000,
-              },
             },
           },
           {
@@ -964,7 +946,6 @@ const CreateFieldPlan = () => {
   const formatDataForUpdate = (data) => {
     return {
       ...createdFieldPlan,
-      healthFacilityNumber: parseInt(data.healthFacilitiesCount, 10),
       startDate: (new Date(data.fieldPlanDuration.startDate)).getTime(),
       endDate: (new Date(data.fieldPlanDuration.endDate)).getTime(),
       geographyDetails: {
@@ -982,7 +963,6 @@ const CreateFieldPlan = () => {
   const formatDataForCreate = (data) => {
     return {
       tenantId,
-      healthFacilityNumber: parseInt(data.healthFacilitiesCount, 10),
       projectId: createdProject?.id,
       startDate: (new Date(data.fieldPlanDuration.startDate)).getTime(),
       endDate: (new Date(data.fieldPlanDuration.endDate)).getTime(),
@@ -1291,14 +1271,12 @@ const CreateFieldPlan = () => {
           districts: persistedFormData?.fieldPlanDetails?.districts,
           blocks: persistedFormData?.fieldPlanDetails?.blocks,
           fieldPlanDuration: persistedFormData?.fieldPlanDetails?.fieldPlanDuration,
-          healthFacilitiesCount: persistedFormData?.fieldPlanDetails?.healthFacilitiesCount,
           activities: persistedFormData?.fieldPlanDetails?.activities,
         };
         const currentFieldPlanDetails = {
           districts: getFormData("districts"),
           blocks: getFormData("blocks"),
           fieldPlanDuration: getFormData("fieldPlanDuration"),
-          healthFacilitiesCount: getFormData("healthFacilitiesCount"),
           activities: getFormData("activities"),
         };
         if (CommonUtils.isNotEqual(savedFieldPlanDetails, currentFieldPlanDetails)) {

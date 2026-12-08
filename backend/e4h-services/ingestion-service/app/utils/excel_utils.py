@@ -144,8 +144,12 @@ def add_dropdowns_to_excel(
         sheet_name: str,
         dropdowns: Dict[str, List[str]],
         allow_blank_map: Optional[Dict[str, bool]] = None,
-        max_extra_rows: int = 1000
+        max_extra_rows: int = 1000,
+        first_row_by_header: Optional[Dict[str, int]] = None,
 ):
+    """`first_row_by_header` starts a column's list below row 2: a column locked on prefilled rows
+    gets its list only where it can be filled, so a locked cell offers no arrow. A column whose
+    first row falls past the sheet gets no list."""
     logger.trace(f"Adding dropdowns to Excel: file={file_path}, sheet={sheet_name}")
     wb = load_workbook(file_path)
     ws = wb[sheet_name]
@@ -193,6 +197,10 @@ def add_dropdowns_to_excel(
             logger.warning(f"Column header '{column_header}' not found in sheet '{sheet_name}'")
             continue
 
+        first_row = (first_row_by_header or {}).get(column_header, 2)
+        if first_row > max_row:
+            continue
+
         # Write dropdown values to hidden sheet starting from current_hidden_row
         start_row = current_hidden_row
         for idx, option in enumerate(options, start=start_row):
@@ -227,7 +235,7 @@ def add_dropdowns_to_excel(
         dv.promptTitle = "Select Value"
 
         # Apply validation to the column (skip header row)
-        dv.add(f"{col_letter}2:{col_letter}{max_row}")
+        dv.add(f"{col_letter}{first_row}:{col_letter}{max_row}")
         ws.add_data_validation(dv)
 
         # Move to next position in hidden sheet (leave a gap of 1 row)
@@ -557,8 +565,10 @@ def add_dependent_boundary_dropdowns(
         district_header: str = "District",
         block_header: str = "Block",
         max_extra_rows: int = 1000,
+        first_row: int = 2,
 ) -> None:
-    """Cascading State -> District -> Block dropdowns on `sheet_name`.
+    """Cascading State -> District -> Block dropdowns on `sheet_name`, from `first_row` down
+    (below the prefilled rows, where these columns are locked).
 
     `boundary_records` are rows with localized "State", "District" and "Block" display
     names - the same rows written to the BlockBoundaryCodes sheet - so the lists offer
@@ -668,6 +678,9 @@ def add_dependent_boundary_dropdowns(
         define("BL_BMAP", f"$D$1:$E${b_map_row}")
 
     last_row = max(ws.max_row + max_extra_rows, 2)
+    if first_row > last_row:
+        logger.info(f"No rows to fill in '{sheet_name}'; boundary dropdowns skipped")
+        return
 
     def validate(col: str, formula: str, what: str, prompt: str) -> None:
         dv = DataValidation(type="list", formula1=formula, allow_blank=True,
@@ -676,17 +689,17 @@ def add_dependent_boundary_dropdowns(
         dv.errorTitle = "Invalid Entry"
         dv.prompt = prompt
         dv.promptTitle = f"Select {what}"
-        dv.add(f"{col}2:{col}{last_row}")
+        dv.add(f"{col}{first_row}:{col}{last_row}")
         ws.add_data_validation(dv)
 
     validate(state_col, "BL_STATES", "state", "Select a state from the dropdown")
     if district_col and d_map_row:
         validate(district_col,
-                 f'INDIRECT(IFERROR(VLOOKUP(${state_col}2,BL_DMAP,2,FALSE),"BL_NONE"))',
+                 f'INDIRECT(IFERROR(VLOOKUP(${state_col}{first_row},BL_DMAP,2,FALSE),"BL_NONE"))',
                  "district", "Select the State first, then a district from the dropdown")
     if block_col and district_col and b_map_row:
         validate(block_col,
-                 f'INDIRECT(IFERROR(VLOOKUP(${state_col}2&"|"&${district_col}2,BL_BMAP,2,FALSE),"BL_NONE"))',
+                 f'INDIRECT(IFERROR(VLOOKUP(${state_col}{first_row}&"|"&${district_col}{first_row},BL_BMAP,2,FALSE),"BL_NONE"))',
                  "block", "Select the State and District first, then a block from the dropdown")
 
     wb.save(file_path)
@@ -827,3 +840,41 @@ def write_boundary_template(path: str, columns, rows: int = 5000) -> None:
             sheet.add_data_validation(dropdown)
     sheet.freeze_panes = "A2"
     workbook.save(path)
+
+
+def hide_columns_by_header(file_path: str, sheet_name: str, headers: List[str]) -> None:
+    """Hides the columns whose header (ignoring " (Mandatory)" and case) is one of `headers`. The
+    columns stay in the sheet, so anything reading them by header still finds them."""
+    wanted = {_header_base_name(header) for header in headers}
+    wb = load_workbook(file_path)
+    ws = wb[sheet_name]
+    for cell in ws[1]:
+        if _header_base_name(cell.value) in wanted:
+            ws.column_dimensions[cell.column_letter].hidden = True
+    wb.save(file_path)
+
+
+def lock_columns_by_header(file_path: str, sheet_name: str, headers: List[str]) -> None:
+    """Makes the columns whose header (matched as in `hide_columns_by_header`) is one of `headers`
+    read-only, and leaves the rest of the sheet editable.
+
+    The sheet is protected with every other column unlocked at the column level, so new rows can be
+    typed, pasted and picked from dropdowns as before. Columns can still be resized, hidden and
+    unhidden; a locked column stays read-only either way. Headers stay locked.
+    """
+    wanted = {_header_base_name(header) for header in headers}
+    wb = load_workbook(file_path)
+    ws = wb[sheet_name]
+    for cell in ws[1]:
+        locked = _header_base_name(cell.value) in wanted
+        ws.column_dimensions[cell.column_letter].protection = Protection(locked=locked)
+        for row in range(2, ws.max_row + 1):
+            ws.cell(row=row, column=cell.column).protection = Protection(locked=locked)
+    ws.protection.sheet = True
+    ws.protection.selectLockedCells = False
+    ws.protection.selectUnlockedCells = False
+    ws.protection.insertRows = False
+    ws.protection.deleteRows = False
+    ws.protection.formatColumns = False
+    ws.protection.enable()
+    wb.save(file_path)
