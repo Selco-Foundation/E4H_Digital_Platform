@@ -12,8 +12,8 @@ function KpiStub() {
   return <div>KPI Widget</div>;
 }
 
-function DetailStub() {
-  return <div>Detail Widget</div>;
+function BannerStub() {
+  return <div>Banner Widget</div>;
 }
 
 function ActionStub() {
@@ -36,7 +36,7 @@ afterEach(() => {
 describe("HomePage", () => {
   it("renders a plain welcome title when there is no signed-in user", () => {
     useAuthStore.setState({ user: null });
-    vi.mocked(getModuleOverviews).mockReturnValue({ kpis: [], details: [], actions: [] });
+    vi.mocked(getModuleOverviews).mockReturnValue({ kpis: [], banner: [], actions: [] });
 
     renderPage();
 
@@ -45,7 +45,7 @@ describe("HomePage", () => {
 
   it("greets the user by first name only, trimming a full name down to it", () => {
     useAuthStore.setState({ user: { name: "  Jane Doe  " } });
-    vi.mocked(getModuleOverviews).mockReturnValue({ kpis: [], details: [], actions: [] });
+    vi.mocked(getModuleOverviews).mockReturnValue({ kpis: [], banner: [], actions: [] });
 
     renderPage();
 
@@ -54,7 +54,7 @@ describe("HomePage", () => {
 
   it("falls back to the username when the user has no display name", () => {
     useAuthStore.setState({ user: { userName: "jdoe" } });
-    vi.mocked(getModuleOverviews).mockReturnValue({ kpis: [], details: [], actions: [] });
+    vi.mocked(getModuleOverviews).mockReturnValue({ kpis: [], banner: [], actions: [] });
 
     renderPage();
 
@@ -63,25 +63,25 @@ describe("HomePage", () => {
 
   it("does not render a KPI row when there are no kpis", () => {
     useAuthStore.setState({ user: null });
-    vi.mocked(getModuleOverviews).mockReturnValue({ kpis: [], details: [], actions: [] });
+    vi.mocked(getModuleOverviews).mockReturnValue({ kpis: [], banner: [], actions: [] });
 
     renderPage();
 
     expect(screen.queryByText("KPI Widget")).not.toBeInTheDocument();
   });
 
-  it("renders every kpi/detail/action component supplied by the registered modules", () => {
+  it("renders every kpi/banner/action component supplied by the registered modules", () => {
     useAuthStore.setState({ user: null });
     vi.mocked(getModuleOverviews).mockReturnValue({
       kpis: [{ Component: KpiStub, moduleId: "m1" }],
-      details: [{ Component: DetailStub, moduleId: "m1" }],
+      banner: [{ Component: BannerStub, moduleId: "m1" }],
       actions: [{ Component: ActionStub, moduleId: "m1" }],
     });
 
     renderPage();
 
     expect(screen.getByText("KPI Widget")).toBeInTheDocument();
-    expect(screen.getByText("Detail Widget")).toBeInTheDocument();
+    expect(screen.getByText("Banner Widget")).toBeInTheDocument();
     // TopBar renders the actions slot twice (desktop row + mobile row, toggled
     // by CSS breakpoints that jsdom doesn't apply), so both copies render.
     expect(screen.getAllByText("Action Widget").length).toBeGreaterThan(0);

@@ -31,8 +31,8 @@ export interface NavItem {
 export interface ModuleOverview {
   /** Stat tiles rendered in the home page's shared KPIs row. */
   kpis?: ComponentType;
-  /** Richer per-module content rendered in the home page's shared Details section. */
-  details?: ComponentType;
+  /** Full-width banner rendered between the home page's top bar and the KPIs row — e.g. im's raise-ticket banner. */
+  banner?: ComponentType;
   /**
    * Action(s) rendered in the home page's top bar, after the language
    * switcher — e.g. im's "Raise Ticket" button. Unlike the language switcher

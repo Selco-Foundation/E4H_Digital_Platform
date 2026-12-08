@@ -6,7 +6,7 @@ import { WalkthroughVideoLibrary } from "../../components/WalkthroughVideoLibrar
 export function HomePage() {
   const { t } = useTranslate();
   const user = useAuthStore((state) => state.user);
-  const { kpis, details, actions } = getModuleOverviews();
+  const { kpis, banner, actions } = getModuleOverviews();
   const fullName = user?.name ?? user?.userName ?? "";
   const displayName = fullName.trim().split(/\s+/)[0];
 
@@ -24,8 +24,11 @@ export function HomePage() {
             ? translateOr(t, "ES_PM_MANAGE_PROJECTS", "Manage Projects")
             : undefined
         }
+        actions={actions.map(({ Component, moduleId }) => (
+          <Component key={moduleId} />
+        ))}
       />
-      {actions.map(({ Component, moduleId }) => (
+      {banner.map(({ Component, moduleId }) => (
         <Component key={moduleId} />
       ))}
       {kpis.length > 0 ? (
@@ -35,9 +38,6 @@ export function HomePage() {
           ))}
         </div>
       ) : null}
-      {details.map(({ Component, moduleId }) => (
-        <Component key={moduleId} />
-      ))}
       <WalkthroughVideoLibrary />
     </div>
   );

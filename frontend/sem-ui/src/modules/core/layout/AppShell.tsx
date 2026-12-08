@@ -206,7 +206,7 @@ export function AppShell() {
                     <div className="flex flex-col items-center gap-6">
                       <img
                         src={getConfigString("LOGO_WHITE")}
-                        alt={translateOr(t, "CORE_LOGO_ALT", "Livelihood Logo")}
+                        alt={translateOr(t, "CORE_LOGO_ALT", "SEM Logo")}
                         className="h-15 w-15 object-contain"
                       />
                       <div className="h-px w-full bg-white/60" />

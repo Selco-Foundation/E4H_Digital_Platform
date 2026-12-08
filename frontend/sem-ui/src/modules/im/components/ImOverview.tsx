@@ -67,7 +67,12 @@ export function ImKpis() {
   );
 }
 
+// Home page top-bar actions slot. Empty for now; add IM's home-page actions here.
 export function ImOverviewActions() {
+  return null;
+}
+
+export function ImOverviewBanner() {
   const { t } = useTranslate();
   const user = useAuthStore((state) => state.user);
   const basePath = `/${contextPath()}/employee/im`;

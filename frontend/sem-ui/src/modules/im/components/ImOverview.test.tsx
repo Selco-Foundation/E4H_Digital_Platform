@@ -1,7 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { useAuthStore } from "@/shared";
-import { ImKpis, ImOverviewActions } from "./ImOverview";
+import { ImKpis, ImOverviewActions, ImOverviewBanner } from "./ImOverview";
 
 vi.mock("@tanstack/react-router", () => ({
   Link: ({ to, children, ...rest }: { to: string; children: React.ReactNode }) => (
@@ -80,10 +80,20 @@ describe("ImKpis", () => {
 });
 
 describe("ImOverviewActions", () => {
+  it("renders nothing until IM has home-page actions", () => {
+    useAuthStore.setState({ user: endUser });
+
+    const { container } = render(<ImOverviewActions />);
+
+    expect(container).toBeEmptyDOMElement();
+  });
+});
+
+describe("ImOverviewBanner", () => {
   it("renders nothing when the user lacks IM access", () => {
     useAuthStore.setState({ user: noAccessUser });
 
-    const { container } = render(<ImOverviewActions />);
+    const { container } = render(<ImOverviewBanner />);
 
     expect(container).toBeEmptyDOMElement();
   });
@@ -91,7 +101,7 @@ describe("ImOverviewActions", () => {
   it("renders nothing when the user has IM access but cannot create an incident", () => {
     useAuthStore.setState({ user: nonEndUserWithAccess });
 
-    const { container } = render(<ImOverviewActions />);
+    const { container } = render(<ImOverviewBanner />);
 
     expect(container).toBeEmptyDOMElement();
   });
@@ -99,7 +109,7 @@ describe("ImOverviewActions", () => {
   it("renders a raise-ticket link when the user can create an incident", () => {
     useAuthStore.setState({ user: endUser });
 
-    render(<ImOverviewActions />);
+    render(<ImOverviewBanner />);
 
     expect(screen.getByRole("link")).toHaveAttribute(
       "href",

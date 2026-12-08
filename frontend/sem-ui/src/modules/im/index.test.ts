@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   ImKpis as OriginalImKpis,
   ImOverviewActions as OriginalImOverviewActions,
+  ImOverviewBanner as OriginalImOverviewBanner,
 } from "./components/ImOverview";
 import { IM_ROUTES as OriginalImRoutes } from "./constants/routes";
 import { createImModule as originalCreateImModule, createImRoutes as originalCreateImRoutes } from "./routes";
@@ -11,14 +12,17 @@ import {
   IM_ROUTES,
   ImKpis,
   ImOverviewActions,
+  ImOverviewBanner,
 } from "./index";
 
 describe("im module barrel exports", () => {
-  it("re-exports ImKpis and ImOverviewActions from components/ImOverview", () => {
+  it("re-exports ImKpis, ImOverviewActions and ImOverviewBanner from components/ImOverview", () => {
     expect(ImKpis).toBeDefined();
     expect(ImKpis).toBe(OriginalImKpis);
     expect(ImOverviewActions).toBeDefined();
     expect(ImOverviewActions).toBe(OriginalImOverviewActions);
+    expect(ImOverviewBanner).toBeDefined();
+    expect(ImOverviewBanner).toBe(OriginalImOverviewBanner);
   });
 
   it("re-exports createImModule and createImRoutes from ./routes", () => {

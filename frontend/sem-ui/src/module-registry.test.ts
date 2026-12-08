@@ -42,7 +42,7 @@ describe("setRegisteredModules / getRegisteredModules", () => {
   });
 
   describe("dev-mode visibility warning", () => {
-    it("warns when a non-shell module has no kpis, details, actions, or navItems", () => {
+    it("warns when a non-shell module has no kpis, banner, actions, or navItems", () => {
       const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
 
       setRegisteredModules([makeModule({ id: "invisible", order: 3 })]);
@@ -67,11 +67,11 @@ describe("setRegisteredModules / getRegisteredModules", () => {
       expect(warn).not.toHaveBeenCalled();
     });
 
-    it("does not warn when the module has an overview.details slot", () => {
+    it("does not warn when the module has an overview.banner slot", () => {
       const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
-      const Details = () => null;
+      const Banner = () => null;
 
-      setRegisteredModules([makeModule({ id: "has-details", overview: { details: Details } })]);
+      setRegisteredModules([makeModule({ id: "has-banner", overview: { banner: Banner } })]);
 
       expect(warn).not.toHaveBeenCalled();
     });
@@ -186,22 +186,22 @@ describe("getModuleNavItems", () => {
 
 describe("getModuleOverviews", () => {
   it("returns empty sections when no modules are registered", () => {
-    expect(getModuleOverviews()).toEqual({ kpis: [], details: [], actions: [] });
+    expect(getModuleOverviews()).toEqual({ kpis: [], banner: [], actions: [] });
   });
 
-  it("splits modules into kpis/details/actions sections by their overview slots", () => {
+  it("splits modules into kpis/banner/actions sections by their overview slots", () => {
     const Kpis = () => null;
-    const Details = () => null;
+    const Banner = () => null;
     const Actions = () => null;
 
     setRegisteredModules([
-      makeModule({ id: "full", order: 1, overview: { kpis: Kpis, details: Details, actions: Actions } }),
+      makeModule({ id: "full", order: 1, overview: { kpis: Kpis, banner: Banner, actions: Actions } }),
     ]);
 
     const result = getModuleOverviews();
 
     expect(result.kpis).toEqual([{ Component: Kpis, moduleId: "full" }]);
-    expect(result.details).toEqual([{ Component: Details, moduleId: "full" }]);
+    expect(result.banner).toEqual([{ Component: Banner, moduleId: "full" }]);
     expect(result.actions).toEqual([{ Component: Actions, moduleId: "full" }]);
   });
 
@@ -213,14 +213,14 @@ describe("getModuleOverviews", () => {
     const result = getModuleOverviews();
 
     expect(result.kpis).toEqual([{ Component: Kpis, moduleId: "kpis-only" }]);
-    expect(result.details).toEqual([]);
+    expect(result.banner).toEqual([]);
     expect(result.actions).toEqual([]);
   });
 
   it("excludes a module with no overview at all from every section", () => {
     setRegisteredModules([makeModule({ id: "no-overview" })]);
 
-    expect(getModuleOverviews()).toEqual({ kpis: [], details: [], actions: [] });
+    expect(getModuleOverviews()).toEqual({ kpis: [], banner: [], actions: [] });
   });
 
   it("orders each section by ascending module order, independent of registration order", () => {
