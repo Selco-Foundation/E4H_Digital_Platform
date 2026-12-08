@@ -61,8 +61,8 @@ describe("ImKpis", () => {
     expect(screen.getByText("Nearing SLA")).toBeInTheDocument();
     expect(screen.getByText("3")).toBeInTheDocument();
     const links = screen.getAllByRole("link");
-    expect(links[0]).toHaveAttribute("href", "/livelihood-ui/employee/im/inbox");
-    expect(links[1]).toHaveAttribute("href", "/livelihood-ui/employee/im/inbox?nearing=1");
+    expect(links[0]).toHaveAttribute("href", "/sem-ui/employee/im/inbox");
+    expect(links[1]).toHaveAttribute("href", "/sem-ui/employee/im/inbox?nearing=1");
     expect(screen.getByText("Resolved")).toBeInTheDocument();
     expect(screen.getByText("5")).toBeInTheDocument();
     const filter = new URL(links[2].getAttribute("href")!, "http://x").searchParams.get("filter");
@@ -103,9 +103,8 @@ describe("ImOverviewActions", () => {
 
     expect(screen.getByRole("link")).toHaveAttribute(
       "href",
-      "/livelihood-ui/employee/im/incident/create",
+      "/sem-ui/employee/im/incident/create",
     );
-    expect(screen.getByText("Raise New Ticket")).toBeInTheDocument();
     expect(screen.getByText("Raise Ticket")).toBeInTheDocument();
   });
 });

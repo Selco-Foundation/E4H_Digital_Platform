@@ -80,7 +80,7 @@ function mockDetails(overrides: Partial<ReturnType<typeof useComplaintDetails>> 
 }
 
 beforeEach(() => {
-  window.history.pushState({}, "", "/livelihood-ui/employee/im/complaint/details/KA-1/ka");
+  window.history.pushState({}, "", "/sem-ui/employee/im/complaint/details/KA-1/ka");
   useAuthStore.setState({ user: { uuid: "u1", roles: [{ code: "COMPLAINANT" }] } });
   mutate.mockReset();
   vi.mocked(useTicketAction).mockReturnValue({ mutate, isPending: false } as never);
@@ -112,7 +112,7 @@ describe("ComplaintDetailsPage", () => {
     expect(screen.getByRole("heading", { name: "Ticket Summary" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "View all tickets" })).toHaveAttribute(
       "href",
-      "/livelihood-ui/employee/im/inbox",
+      "/sem-ui/employee/im/inbox",
     );
     expect(screen.getByText("Ticket No. KA-1")).toBeInTheDocument();
     expect(screen.getByText("Is the Solar System Working?")).toBeInTheDocument();
@@ -186,7 +186,7 @@ describe("ComplaintDetailsPage", () => {
   });
 
   it("says the ticket wasn't found when the URL has no ticket", () => {
-    window.history.pushState({}, "", "/livelihood-ui/employee/im/inbox");
+    window.history.pushState({}, "", "/sem-ui/employee/im/inbox");
     mockDetails({ complaintDetails: undefined, workflowDetails: undefined });
     render(<ComplaintDetailsPage />);
     expect(screen.getByText("Ticket not found")).toBeInTheDocument();

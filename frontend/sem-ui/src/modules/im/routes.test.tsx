@@ -23,10 +23,10 @@ const { routes, navItems } = createImRoutes(rootRoute, rootRoute);
 const [imParentRoute, imIndexRoute, inboxRoute, createIncidentRoute, complaintDetailsRoute] =
   routes;
 
-const imRootPath = `/livelihood-ui${IM_ROUTES.imRoot}`;
-const inboxPath = `/livelihood-ui${IM_ROUTES.inbox}`;
-const createPath = `/livelihood-ui${IM_ROUTES.createIncident}`;
-const complaintDetailsPath = `/livelihood-ui${IM_ROUTES.complaintDetails}/$incidentId/$tenantId`;
+const imRootPath = `/sem-ui${IM_ROUTES.imRoot}`;
+const inboxPath = `/sem-ui${IM_ROUTES.inbox}`;
+const createPath = `/sem-ui${IM_ROUTES.createIncident}`;
+const complaintDetailsPath = `/sem-ui${IM_ROUTES.complaintDetails}/$incidentId/$tenantId`;
 
 function pathOf(route: (typeof routes)[number]): string | undefined {
   return (route.options as { path?: string }).path;
@@ -152,7 +152,7 @@ describe("createImRoutes", () => {
           label: "Inbox",
           labelKey: "ES_IM_INBOX",
           to: inboxPath,
-          matchPrefixes: [`/livelihood-ui${IM_ROUTES.complaintDetails}`],
+          matchPrefixes: [`/sem-ui${IM_ROUTES.complaintDetails}`],
           roles: [...IM_ROLES],
         }),
       ]);

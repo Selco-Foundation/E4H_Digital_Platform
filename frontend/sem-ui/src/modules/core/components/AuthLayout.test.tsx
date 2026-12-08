@@ -43,7 +43,7 @@ describe("AuthLayout", () => {
       </AuthLayout>,
     );
 
-    expect(screen.getAllByAltText("Livelihood Logo")).toHaveLength(2);
+    expect(screen.getAllByAltText("Sem Logo")).toHaveLength(2);
   });
 
   it("renders the logo image using the configured LOGO_COLORED value", () => {
@@ -57,7 +57,7 @@ describe("AuthLayout", () => {
       </AuthLayout>,
     );
 
-    const logos = screen.getAllByAltText("Livelihood Logo");
+    const logos = screen.getAllByAltText("Sem Logo");
     logos.forEach((logo) => {
       expect(logo).toHaveAttribute("src", "https://example.com/logo.png");
     });

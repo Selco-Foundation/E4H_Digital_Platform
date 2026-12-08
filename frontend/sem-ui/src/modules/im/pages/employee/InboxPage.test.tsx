@@ -108,7 +108,7 @@ describe("InboxPage", () => {
     render(<InboxPage />);
     expect(screen.getByRole("link", { name: /Raise Ticket/ })).toHaveAttribute(
       "href",
-      "/livelihood-ui/employee/im/incident/create",
+      "/sem-ui/employee/im/incident/create",
     );
   });
 
@@ -222,7 +222,7 @@ describe("InboxPage", () => {
     await user.click(within(table).getByText("Battery"));
 
     expect(mockNavigate).toHaveBeenCalledWith({
-      to: "/livelihood-ui/employee/im/complaint/details/KA-1/ka",
+      to: "/sem-ui/employee/im/complaint/details/KA-1/ka",
     });
   });
 });

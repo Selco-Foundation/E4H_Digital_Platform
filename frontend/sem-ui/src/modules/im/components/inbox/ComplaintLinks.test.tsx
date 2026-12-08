@@ -26,7 +26,7 @@ describe("ComplaintLinks", () => {
     render(<ComplaintLinks />);
 
     const link = screen.getByRole("link", { name: "New Ticket" });
-    expect(link).toHaveAttribute("href", "/livelihood-ui/employee/im/incident/create");
+    expect(link).toHaveAttribute("href", "/sem-ui/employee/im/incident/create");
   });
 
   it("shows no New Ticket link for a COMPLAINT_ASSESSOR, who cannot raise tickets", () => {

@@ -102,7 +102,7 @@ describe("CreateIncidentPage", () => {
     expect(screen.getByRole("heading", { name: "Raise a Ticket" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "View all tickets" })).toHaveAttribute(
       "href",
-      "/livelihood-ui/employee/im/inbox",
+      "/sem-ui/employee/im/inbox",
     );
     expect(screen.getByText("Step 1 of 4 · Select Component")).toBeInTheDocument();
     expect(screen.getByText("Please select the component")).toBeInTheDocument();
@@ -123,7 +123,7 @@ describe("CreateIncidentPage", () => {
     mockTicket();
     const { unmount } = render(<CreateIncidentPage />);
     await user.click(screen.getByRole("button", { name: "Back" }));
-    expect(mockNavigate).toHaveBeenCalledWith({ to: "/livelihood-ui/employee/im/inbox" });
+    expect(mockNavigate).toHaveBeenCalledWith({ to: "/sem-ui/employee/im/inbox" });
     unmount();
 
     const ticket = mockTicket({ step: 2 });
@@ -182,7 +182,7 @@ describe("CreateIncidentPage", () => {
     render(<CreateIncidentPage />);
 
     await user.click(screen.getByRole("button", { name: "No" }));
-    expect(mockNavigate).toHaveBeenCalledWith({ to: "/livelihood-ui/employee/im/inbox" });
+    expect(mockNavigate).toHaveBeenCalledWith({ to: "/sem-ui/employee/im/inbox" });
   });
 
   it("confirms the ticket number once submitted", () => {
@@ -195,6 +195,6 @@ describe("CreateIncidentPage", () => {
     useAuthStore.setState({ user: { uuid: "u2", roles: [{ code: "COMPLAINT_ASSESSOR" }] } });
     mockTicket();
     render(<CreateIncidentPage />);
-    expect(screen.getByText("redirected to /livelihood-ui/employee/im/inbox")).toBeInTheDocument();
+    expect(screen.getByText("redirected to /sem-ui/employee/im/inbox")).toBeInTheDocument();
   });
 });
