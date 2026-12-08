@@ -51,7 +51,7 @@ describe("useImInboxSummary", () => {
     expect(searchInbox).not.toHaveBeenCalled();
   });
 
-  it("asks for E4H tickets on the user's default tab and counts resolved and closed tickets", async () => {
+  it("asks for E4H tickets assigned to the user and counts resolved and closed tickets", async () => {
     useAuthStore.setState({ accessToken: "token-1", employeeTenantId: "tenant-1", user: resolverUser });
     vi.mocked(searchInbox).mockResolvedValue({
       items: [],
@@ -221,18 +221,20 @@ describe("useImInboxData", () => {
     expect(vi.mocked(searchInbox).mock.calls[0][2].reporterType).toBeUndefined();
   });
 
-  it("follows the tab the user picked over the role default", async () => {
-    useAuthStore.setState({ accessToken: "token-1", employeeTenantId: "tenant-1", user: resolverUser });
+  it.each([
+    ["a CRM user", "COMPLAINT_ASSESSOR"],
+    ["a State SPOC", "COMPLAINT_FACILITATOR_1"],
+    ["a viewer", "VIEWER"],
+  ])("lists only the tickets assigned to %s", async (_label, code) => {
+    const user = { uuid: "user-6", roles: [{ code: "EMPLOYEE" }, { code }] };
+    useAuthStore.setState({ accessToken: "token-1", employeeTenantId: "tenant-1", user });
     vi.mocked(searchInbox).mockResolvedValue({ items: [], totalCount: 0 });
     const { wrapper } = createWrapper();
 
-    const { result } = renderHook(
-      () => useImInboxData({ limit: 10, offset: 0, filters: { wfFilters: { assignedToMe: false } } }),
-      { wrapper },
-    );
+    const { result } = renderHook(() => useImInboxData({ limit: 10, offset: 0 }), { wrapper });
 
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
-    expect(vi.mocked(searchInbox).mock.calls[0][5]).toBe(false);
+    expect(vi.mocked(searchInbox).mock.calls[0][5]).toBe(true);
   });
 
   it("never sends an assignee alongside assigned-to-me", async () => {

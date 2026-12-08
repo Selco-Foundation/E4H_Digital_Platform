@@ -2,11 +2,11 @@ import { describe, expect, it } from "vitest";
 import {
   canCreateIncident,
   defaultReporterType,
-  defaultsToAssignedToMe,
   hasImAccess,
   hasRole,
   IM_ROLES,
   isFacilityUser,
+  showsAssignedTicketsOnly,
 } from "./access";
 
 describe("IM_ROLES", () => {
@@ -24,20 +24,24 @@ describe("IM_ROLES", () => {
   });
 });
 
-describe("defaultsToAssignedToMe", () => {
-  it.each(["COMPLAINT_FACILITATOR_1", "COMPLAINT_FACILITATOR_2", "COMPLAINT_ASSESSOR", "COMPLAINT_RESOLVER"])(
-    "returns true for %s",
-    (code) => {
-      expect(defaultsToAssignedToMe([{ code: "EMPLOYEE" }, { code }])).toBe(true);
-    },
-  );
-
-  it("returns false for a complainant-only user", () => {
-    expect(defaultsToAssignedToMe([{ code: "EMPLOYEE" }, { code: "COMPLAINANT" }])).toBe(false);
+describe("showsAssignedTicketsOnly", () => {
+  it.each([
+    "COMPLAINT_FACILITATOR_1",
+    "COMPLAINT_FACILITATOR_2",
+    "COMPLAINT_ASSESSOR",
+    "COMPLAINT_RESOLVER",
+    "COMPLAINT_CLOSER",
+    "VIEWER",
+  ])("returns true for %s", (code) => {
+    expect(showsAssignedTicketsOnly([{ code: "EMPLOYEE" }, { code }])).toBe(true);
   });
 
-  it("returns false when roles is undefined", () => {
-    expect(defaultsToAssignedToMe(undefined)).toBe(false);
+  it("returns true for a complainant who also holds another IM role", () => {
+    expect(showsAssignedTicketsOnly([{ code: "COMPLAINANT" }, { code: "COMPLAINT_ASSESSOR" }])).toBe(true);
+  });
+
+  it("returns false for a facility user", () => {
+    expect(showsAssignedTicketsOnly([{ code: "EMPLOYEE" }, { code: "COMPLAINANT" }])).toBe(false);
   });
 });
 

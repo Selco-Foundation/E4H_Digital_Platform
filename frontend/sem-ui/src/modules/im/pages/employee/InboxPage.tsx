@@ -17,20 +17,13 @@ import { useTicketColumns } from "../../components/inbox/ticket-columns";
 import { useImInboxData } from "../../hooks/use-im-inbox-summary";
 import type { InboxRouteSearch } from "../../routes";
 import type { ReporterType } from "../../constants/inbox";
-import type { ImInboxFilters, InboxRow } from "../../types/inbox";
-import {
-  canCreateIncident,
-  defaultReporterType,
-  defaultsToAssignedToMe,
-  isFacilityUser,
-} from "../../utils/access";
+import type { InboxRow } from "../../types/inbox";
+import { canCreateIncident, defaultReporterType, isFacilityUser } from "../../utils/access";
 import {
   buildInboxStatusOptions,
   selectedStatusOptionCodes,
   statusesForOptionCodes,
 } from "../../utils/inbox-status-options";
-
-type AssignmentTab = "ASSIGNED_TO_ME" | "ASSIGNED_TO_ALL";
 
 function splitCodes(value: string | undefined): string[] {
   return value ? value.split(",").filter(Boolean) : [];
@@ -52,10 +45,9 @@ export function InboxPage() {
   const filters = search.filter;
   const pageOffset = search.pageOffset ?? 0;
   const pageSize = search.pageSize ?? 10;
-  const defaultAssignedToMe = defaultsToAssignedToMe(user?.roles);
-  const assignedToMe = filters?.wfFilters?.assignedToMe ?? defaultAssignedToMe;
   const selectedStatuses = splitCodes(filters?.pgrQuery?.applicationStatus);
-  // Facility users pick who raised the ticket instead of whose desk it's on.
+  // Facility users pick who raised the ticket; every other role sees only the tickets assigned to
+  // them, with no tabs (useImInboxData).
   const showReporterTabs = isFacilityUser(user?.roles);
   const defaultReporter = defaultReporterType(user?.roles);
   const reporterType = (filters?.pgrQuery?.reporterType ?? defaultReporter) as ReporterType | undefined;
@@ -87,14 +79,6 @@ export function InboxPage() {
     });
   };
 
-  const handleTabChange = (tab: AssignmentTab) => {
-    const next: ImInboxFilters = {
-      ...filters,
-      wfFilters: { ...filters?.wfFilters, assignedToMe: tab === "ASSIGNED_TO_ME" },
-    };
-    updateSearch({ filter: next });
-  };
-
   const handleReporterTabChange = (tab: ReporterType) => {
     updateSearch({ filter: { ...filters, pgrQuery: { ...filters?.pgrQuery, reporterType: tab } } });
   };
@@ -113,10 +97,8 @@ export function InboxPage() {
   const canClear =
     Boolean(search.search) ||
     selectedStatuses.length > 0 ||
-    assignedToMe !== defaultAssignedToMe ||
     reporterType !== defaultReporter;
 
-  const tabsLabel = translateOr(t, "IM_INBOX_VIEW", "Tickets to show");
   const tabs = showReporterTabs ? (
     <UnderlineTabs
       tabs={[
@@ -126,19 +108,9 @@ export function InboxPage() {
       ]}
       value={reporterType ?? "HCR"}
       onValueChange={handleReporterTabChange}
-      ariaLabel={tabsLabel}
+      ariaLabel={translateOr(t, "IM_INBOX_VIEW", "Tickets to show")}
     />
-  ) : (
-    <UnderlineTabs
-      tabs={[
-        { value: "ASSIGNED_TO_ME" as const, label: translateOr(t, "ASSIGNED_TO_ME", "Assigned to me") },
-        { value: "ASSIGNED_TO_ALL" as const, label: translateOr(t, "ASSIGNED_TO_ALL", "All") },
-      ]}
-      value={assignedToMe ? "ASSIGNED_TO_ME" : "ASSIGNED_TO_ALL"}
-      onValueChange={handleTabChange}
-      ariaLabel={tabsLabel}
-    />
-  );
+  ) : null;
 
   const emptyMessage = (text: string) => (
     <div className="rounded-xl border border-neutral-200 bg-neutral-25 px-6 py-16 text-center text-body-9 text-neutral-500 shadow-default">

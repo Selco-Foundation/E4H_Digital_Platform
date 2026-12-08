@@ -139,15 +139,10 @@ describe("InboxPage", () => {
     expect(screen.getByRole("button", { name: /clear all filters/i })).toBeEnabled();
   });
 
-  it("opens CRM on assigned-to-me, without reporter tabs", async () => {
+  it("shows other roles no tabs at all", () => {
     useAuthStore.setState({ user: CRM_USER });
-    const user = userEvent.setup();
     render(<InboxPage />);
-
-    expect(screen.queryByRole("tab", { name: "By Me" })).not.toBeInTheDocument();
-    expect(screen.getByRole("tab", { name: "Assigned to me" })).toHaveAttribute("aria-selected", "true");
-    await user.click(screen.getByRole("tab", { name: "All" }));
-    expect(lastNavigatedSearch().filter?.wfFilters?.assignedToMe).toBe(false);
+    expect(screen.queryAllByRole("tab")).toHaveLength(0);
   });
 
   it("filters on every status behind the picked Status option", async () => {
