@@ -7,7 +7,7 @@ WORKDIR /app
 
 COPY ${WORK_DIR} .
 
-ENV VITE_CONTEXT_PATH=livelihood-ui
+ENV VITE_CONTEXT_PATH=selco-ui
 
 RUN pnpm install --frozen-lockfile \
   && pnpm build
