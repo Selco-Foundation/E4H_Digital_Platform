@@ -11,10 +11,12 @@ export function TicketSubmittedDialog({ ticketId }: { ticketId?: string }) {
     <StatusDialog
       open={Boolean(ticketId)}
       tone="success"
+      wide
       title={translateOr(t, "CS_COMMON_COMPLAINT_SUBMITTED", "Ticket Submitted")}
       actions={
-        <Button asChild className="h-10 px-6">
-          <Link to={employeeHomePath()}>{translateOr(t, "CORE_COMMON_GO_TO_HOME", "Go to home")}</Link>
+        <Button asChild className="h-10 rounded-lg px-6 text-body-7">
+          {/* Not CORE_COMMON_GO_TO_HOME: micro-ui's message for it is "Go back to home page". */}
+          <Link to={employeeHomePath()}>{translateOr(t, "IM_GO_TO_HOME", "Go to home")}</Link>
         </Button>
       }
     >

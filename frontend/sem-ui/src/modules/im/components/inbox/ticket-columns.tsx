@@ -6,6 +6,8 @@ import { SlaBadge } from "./SlaBadge";
 export interface TicketColumn {
   key: string;
   header: string;
+  /** Share of the desktop table's width, from the Figma (the table lays out fixed). */
+  width: string;
   render: (row: InboxRow) => ReactNode;
 }
 
@@ -19,6 +21,7 @@ export function useTicketColumns(): TicketColumn[] {
   return [
     {
       key: "type",
+      width: "19%",
       header: translateOr(t, "IM_INBOX_HEADER_COMPONENT", "Component"),
       render: (row) =>
         row.incidentType
@@ -27,11 +30,13 @@ export function useTicketColumns(): TicketColumn[] {
     },
     {
       key: "status",
+      width: "32%",
       header: translateOr(t, "CS_TICKET_DETAILS_CURRENT_STATUS", "Current Status"),
       render: (row) => translateOr(t, `CS_COMMON_${row.status}`, row.status),
     },
     {
       key: "sla",
+      width: "28%",
       header: translateOr(t, "IM_INBOX_HEADER_DAYS_PENDING", "Days Pending for Resolution"),
       render: (row) => <SlaBadge value={row.sla} />,
     },

@@ -52,7 +52,7 @@ describe("toObservationOptions", () => {
 });
 
 describe("toWorkingOptions", () => {
-  it("keeps active answers, labelled by their name key", () => {
+  it("keeps active answers, labelled by their name key, Yes before No", () => {
     expect(
       toWorkingOptions(
         [
@@ -63,9 +63,22 @@ describe("toWorkingOptions", () => {
         tr,
       ),
     ).toEqual([
-      { value: "NON_FUNCTIONAL", label: "t:No" },
       { value: "FUNCTIONAL", label: "t:Yes" },
+      { value: "NON_FUNCTIONAL", label: "t:No" },
     ]);
+  });
+
+  it("puts any other answer after Yes and No", () => {
+    expect(
+      toWorkingOptions(
+        [
+          { code: "PARTLY", name: "Partly", active: true },
+          { code: "NON_FUNCTIONAL", name: "No", active: true },
+          { code: "FUNCTIONAL", name: "Yes", active: true },
+        ],
+        tr,
+      ).map((option) => option.value),
+    ).toEqual(["FUNCTIONAL", "NON_FUNCTIONAL", "PARTLY"]);
   });
 });
 

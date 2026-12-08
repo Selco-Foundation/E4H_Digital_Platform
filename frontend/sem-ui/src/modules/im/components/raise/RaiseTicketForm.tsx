@@ -101,7 +101,7 @@ export function RaiseTicketForm({ ticket, onCancel }: RaiseTicketFormProps) {
             <Button
               type="button"
               variant="outline"
-              className="h-9 rounded-lg px-4 text-body-11"
+              className="h-10 rounded-lg px-4 text-body-7"
               onClick={onCancel}
               disabled={busy}
             >
@@ -109,7 +109,7 @@ export function RaiseTicketForm({ ticket, onCancel }: RaiseTicketFormProps) {
             </Button>
             <Button
               type="submit"
-              className="h-9 rounded-lg px-4 text-body-11"
+              className="h-10 rounded-lg px-4 text-body-7"
               disabled={!ticket.canContinue || busy}
             >
               {translateOr(t, "IM_SUBMIT_TICKET", "Submit Ticket")}

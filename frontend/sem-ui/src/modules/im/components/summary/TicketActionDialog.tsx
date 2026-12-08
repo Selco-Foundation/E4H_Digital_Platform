@@ -13,6 +13,7 @@ import {
   SelectItem,
   SelectTrigger,
   SelectValue,
+  cn,
 } from "@/ui";
 import { Camera, Files } from "lucide-react";
 import { useId, useState } from "react";
@@ -56,8 +57,11 @@ interface TicketActionDialogProps {
   onSubmit: (input: ActionInput) => void;
 }
 
+// The Figma's text box: 3.5px corners, no resize handle, a faint placeholder.
 const TEXTAREA =
-  "w-full resize-y rounded-md border border-neutral-300 bg-neutral-25 px-3 py-2 text-body-9 text-neutral-950 outline-none placeholder:text-neutral-400 focus-visible:border-primary-500 focus-visible:ring-2 focus-visible:ring-primary-100";
+  "w-full resize-none rounded-[3.5px] border border-neutral-300 bg-neutral-25 px-3 py-2 text-body-9 text-neutral-950 outline-none placeholder:text-neutral-300 focus-visible:border-primary-500 focus-visible:ring-2 focus-visible:ring-primary-100";
+// The Reopen frame's buttons: 40px, 16px text, 8px corners; full width side by side on phones.
+const FOOTER_BUTTON = "h-10 flex-1 rounded-lg px-4 text-body-7 sm:flex-none";
 const SELECT_TRIGGER = "h-10 w-full rounded-md border-neutral-300 bg-neutral-25 text-body-9 text-neutral-950";
 
 const EMPTY_OOW: OutOfWarrantyAnswers = {
@@ -136,7 +140,10 @@ export function TicketActionDialog({ action, incident, context, isSubmitting, on
 
   return (
     <Dialog open onOpenChange={(open) => (!open && !isSubmitting ? onClose() : undefined)}>
-      <DialogContent showCloseButton={false} className="max-w-[calc(100%-2rem)] gap-5 rounded-2xl p-6 sm:max-w-lg">
+      <DialogContent
+        showCloseButton={false}
+        className="max-w-[calc(100%-2rem)] gap-5 rounded-[24px] bg-neutral-25 p-6 sm:max-w-[499px]"
+      >
         <DialogHeader>
           <DialogTitle className="text-h7 text-neutral-950">{say(form.title)}</DialogTitle>
           <DialogDescription className="sr-only">
@@ -241,12 +248,11 @@ export function TicketActionDialog({ action, incident, context, isSubmitting, on
             >
               <textarea
                 id={`${ids}-comments`}
-                rows={5}
                 value={comments}
                 maxLength={1000}
                 onChange={(event) => setComments(event.target.value)}
                 placeholder={translateOr(t, "IM_DESCRIBE_ISSUE_PLACEHOLDER", "Describe the issue in detail...")}
-                className={TEXTAREA}
+                className={cn(TEXTAREA, "h-[119px]")}
               />
             </Field>
           ) : null}
@@ -273,11 +279,12 @@ export function TicketActionDialog({ action, incident, context, isSubmitting, on
         ) : null}
 
         <DialogFooter className="flex-row justify-center gap-3 pt-1 sm:justify-center">
-          <Button type="button" variant="outline" className="h-11 flex-1 px-8 sm:min-w-28 sm:flex-none" onClick={onClose} disabled={isSubmitting}>
+          <Button type="button" variant="outline" className={FOOTER_BUTTON} onClick={onClose} disabled={isSubmitting}>
             {translateOr(t, "CORE_COMMON_CANCEL", "Cancel")}
           </Button>
-          <Button type="button" className="h-11 flex-1 px-8 sm:min-w-28 sm:flex-none" onClick={submit} disabled={isSubmitting || uploads.isUploading}>
-            {translateOr(t, "CS_COMMON_SUBMIT", "Submit")}
+          <Button type="button" className={FOOTER_BUTTON} onClick={submit} disabled={isSubmitting || uploads.isUploading}>
+            {/* Not CS_COMMON_SUBMIT: micro-ui's message for it is "Submit Revision". */}
+            {translateOr(t, "IM_SUBMIT", "Submit")}
           </Button>
         </DialogFooter>
       </DialogContent>

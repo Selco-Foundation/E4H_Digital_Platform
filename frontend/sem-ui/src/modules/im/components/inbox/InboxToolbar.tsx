@@ -50,7 +50,7 @@ export function InboxToolbar({
 
   return (
     // Phones: search and a funnel button on the page (mobile frames); desktop: the filter card.
-    <div className="flex items-center gap-3 md:justify-between md:rounded-xl md:border md:border-neutral-200 md:bg-neutral-25 md:p-4 md:shadow-default">
+    <div className="flex items-center gap-3 md:justify-between md:rounded-xl md:border md:border-neutral-200 md:bg-neutral-25 md:px-4 md:py-[15px] md:shadow-default">
       <div className="relative w-full md:max-w-[360px]">
         <Search
           className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-neutral-400"
@@ -76,7 +76,7 @@ export function InboxToolbar({
       <div className={cn("items-center justify-between gap-6", filters ? "flex" : "hidden md:flex")}>
         {filters ?? (
           <CheckboxDropdown
-            label={translateOr(t, "ES_IM_FILTER_STATUS", "Status")}
+            label={translateOr(t, "IM_FILTER_STATUS", "Status")}
             options={statusOptions}
             selected={selectedStatusCodes}
             onChange={onStatusChange}

@@ -18,6 +18,7 @@ import {
 import { ChevronDown, Filter, Search } from "lucide-react";
 import { useState } from "react";
 import { useInboxFilterOptions } from "../../hooks/use-inbox-filter-options";
+import { CHECKBOX_CLASS } from "../common/control-styles";
 import { splitCodes, type FilterOption, type InboxFilterKey } from "../../utils/inbox-filter-options";
 
 interface InboxFilterPopoverProps {
@@ -112,7 +113,7 @@ export function InboxFilterPopover({
     },
     {
       key: "applicationStatus",
-      label: translateOr(t, "ES_IM_FILTER_STATUS", "Status"),
+      label: translateOr(t, "IM_FILTER_STATUS", "Status"),
       options: statusOptions,
       selected: selectedStatusCodes,
     },
@@ -171,7 +172,7 @@ export function InboxFilterPopover({
         />
       </div>
       {visible.length ? (
-        <ul className="max-h-60 space-y-1 overflow-y-auto pr-1">
+        <ul className="max-h-60 space-y-1 overflow-y-auto pr-1 [scrollbar-color:var(--color-neutral-300)_transparent] [scrollbar-width:thin]">
           {visible.map((option) => (
             <li key={option.value}>
               <label
@@ -184,8 +185,8 @@ export function InboxFilterPopover({
                   checked={active.selected.includes(option.value)}
                   onCheckedChange={(checked) => toggle(active, option.value, checked === true)}
                   disabled={active.locked}
-                  className="border-primary-500"
-                />
+                  className={CHECKBOX_CLASS}
+/>
                 {option.label}
               </label>
             </li>
@@ -281,7 +282,9 @@ export function InboxFilterPopover({
               />
             </button>
           </PopoverTrigger>
-          <PopoverContent align="end" className="w-auto rounded-lg p-0 shadow-floating">
+          {/* Opens below the filter card like the Status dropdown (the card's 16px plus a 12px
+              gap). Right-aligned: it is wider than the space left of the button's right edge. */}
+          <PopoverContent align="end" sideOffset={28} className="w-auto rounded-lg p-0 shadow-floating">
             <div className="flex">
               <nav className="w-52 shrink-0 border-r border-neutral-200 py-2" aria-label={buttonLabel}>
                 {categories.map((category) => (

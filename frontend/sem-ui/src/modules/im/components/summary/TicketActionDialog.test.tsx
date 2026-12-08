@@ -30,7 +30,7 @@ beforeEach(() => {
 });
 
 describe("TicketActionDialog", () => {
-  it("reopens with a reason, the comment being optional", async () => {
+  it("reopens with a reason and a comment, both required", async () => {
     const user = userEvent.setup();
     const onSubmit = vi.fn();
     options({ reasons: [{ code: "CS_REOPEN_OPTION_ONE", label: "Not fixed", wantsComment: false }] });
@@ -44,10 +44,15 @@ describe("TicketActionDialog", () => {
     await user.click(screen.getByRole("combobox", { name: /Reason/ }));
     await user.click(screen.getByRole("option", { name: "Not fixed" }));
     await user.click(screen.getByRole("button", { name: "Submit" }));
+    expect(screen.getByRole("alert")).toHaveTextContent("Please enter comments");
+    expect(onSubmit).not.toHaveBeenCalled();
+
+    await user.type(screen.getByLabelText(/Comments/), "Still not charging");
+    await user.click(screen.getByRole("button", { name: "Submit" }));
 
     expect(onSubmit).toHaveBeenCalledWith({
       assigneeUuid: undefined,
-      comments: "",
+      comments: "Still not charging",
       documents: [],
       reason: { code: "CS_REOPEN_OPTION_ONE", label: "Not fixed", wantsComment: false },
       oow: undefined,

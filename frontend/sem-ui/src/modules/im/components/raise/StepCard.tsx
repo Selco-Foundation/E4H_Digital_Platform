@@ -12,12 +12,12 @@ interface StepCardProps {
 /** One wizard step (or Ticket Summary card): an icon-and-title header, the content, and its buttons bottom right. */
 export function StepCard({ icon: Icon, title, children, footer }: StepCardProps) {
   return (
-    <section className="rounded-xl border border-neutral-200 bg-neutral-25 p-4 shadow-default md:p-6">
+    <section className="rounded-[12px] border border-neutral-200 bg-neutral-25 p-4 shadow-default md:py-6">
       <header className="flex items-center gap-3 border-b border-neutral-200 pb-3">
-        <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-primary-50 text-primary-500">
-          <Icon className="size-4" aria-hidden="true" />
+        <span className="flex size-[42px] shrink-0 items-center justify-center rounded-full bg-primary-50 text-primary-500">
+          <Icon className="size-5" aria-hidden="true" />
         </span>
-        <h2 className="text-body-11 text-neutral-950">{title}</h2>
+        <h2 className="text-body-8 text-neutral-950">{title}</h2>
       </header>
       <div className="space-y-5 pt-4">{children}</div>
       {footer ? <footer className="mt-6 flex justify-end gap-3">{footer}</footer> : null}
@@ -41,7 +41,7 @@ export function Field({ label, required, htmlFor, children, hint, error }: Field
     <div className="space-y-1.5">
       <label htmlFor={htmlFor} className="block text-body-10 text-neutral-950">
         {label}
-        {required ? <span className="text-failure-100"> *</span> : null}
+        {required ? <span className="ml-[3px] text-failure-100">*</span> : null}
       </label>
       {children}
       {hint ? <p className="text-body-12 text-neutral-500">{hint}</p> : null}

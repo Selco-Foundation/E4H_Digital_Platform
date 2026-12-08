@@ -49,7 +49,8 @@ export function toTicketDetailFields(incident: Incident): SummaryField[] {
   return [
     { labelKey: "CS_COMPLAINT_DETAILS_TICKET_NO", label: "Ticket No.", value: incident.incidentId.split("/")[0] },
     {
-      labelKey: "CS_COMPLAINT_DETAILS_APPLICATION_STATUS",
+      // Not CS_COMPLAINT_DETAILS_APPLICATION_STATUS: micro-ui's message for it is "Issue Status".
+      labelKey: "IM_APPLICATION_STATUS",
       label: "Application Status",
       value: incident.applicationStatus,
       valueKey: `CS_COMMON_${incident.applicationStatus}`,

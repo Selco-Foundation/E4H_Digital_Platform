@@ -16,11 +16,11 @@ export function WizardProgress({ step, total, title }: WizardProgressProps) {
 
   return (
     <div className="space-y-2">
-      <div className="flex items-center justify-between gap-4 text-body-12 text-neutral-700">
-        <span>
+      <div className="flex items-center justify-between gap-4 text-body-12">
+        <span className="text-neutral-600">
           {label} · {title}
         </span>
-        <span>{percent}%</span>
+        <span className="text-neutral-950">{percent}%</span>
       </div>
       <div
         role="progressbar"
@@ -28,12 +28,12 @@ export function WizardProgress({ step, total, title }: WizardProgressProps) {
         aria-valuemin={0}
         aria-valuemax={100}
         aria-valuenow={percent}
-        className="h-1.5 w-full overflow-hidden rounded-full bg-neutral-100"
+        className="h-2 w-full overflow-hidden rounded-[4px] bg-neutral-100"
       >
         <div
           className={cn(
-            "h-full rounded-full transition-[width]",
-            step === total ? "bg-success-100" : "bg-primary-500",
+            "h-full rounded-[4px] transition-[width]",
+            step === total ? "bg-success-100" : "bg-primary-600",
           )}
           style={{ width: `${percent}%` }}
         />

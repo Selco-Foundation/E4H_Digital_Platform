@@ -11,7 +11,8 @@ interface UploadFieldProps {
   label: string;
   /** Shown in the dashed drop box while nothing is uploaded. */
   emptyText: string;
-  hint: string;
+  /** Limits shown under the field. The wizard leaves it out, as the Figma has none. */
+  hint?: string;
   required?: boolean;
   uploads: ReturnType<typeof useTicketUploads>;
   /** The drop box's icon; Ticket Summary's dialogs show a camera or files icon. */
@@ -38,7 +39,7 @@ export function UploadField({ kind, label, emptyText, hint, required, uploads, e
     <div className="space-y-1.5">
       <label htmlFor={inputId} className="block text-body-10 text-neutral-950">
         {label}
-        {required ? <span className="text-failure-100"> *</span> : null}
+        {required ? <span className="ml-[3px] text-failure-100">*</span> : null}
       </label>
       <input
         ref={inputRef}
@@ -83,7 +84,7 @@ export function UploadField({ kind, label, emptyText, hint, required, uploads, e
           onClick={openPicker}
           className={cn(
             "flex w-full cursor-pointer flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-neutral-300 text-neutral-700 hover:border-primary-500 hover:bg-primary-50",
-            emptyIcon ? "h-32 gap-3 text-body-9 text-neutral-950" : "h-24 text-body-12",
+            emptyIcon ? "h-32 gap-3 text-body-9 text-neutral-950" : "h-[120px] text-body-9 text-neutral-950",
             // After "flex" so tailwind-merge keeps "hidden" on phones.
             compactOnPhone && "hidden md:flex",
           )}
@@ -91,8 +92,8 @@ export function UploadField({ kind, label, emptyText, hint, required, uploads, e
           {emptyIcon ? (
             <EmptyIcon icon={emptyIcon} />
           ) : (
-            <span className="flex size-7 items-center justify-center rounded-full bg-primary-50 text-primary-500">
-              {kind === "video" ? <PlayCircle className="size-4" aria-hidden="true" /> : <Plus className="size-4" aria-hidden="true" />}
+            <span className="flex size-[42px] items-center justify-center rounded-full bg-primary-50 text-primary-500">
+              {kind === "video" ? <PlayCircle className="size-5" aria-hidden="true" /> : <Plus className="size-5" aria-hidden="true" />}
             </span>
           )}
           {emptyText}
@@ -107,7 +108,7 @@ export function UploadField({ kind, label, emptyText, hint, required, uploads, e
               type="button"
               onClick={openPicker}
               className={cn(
-                "size-14 cursor-pointer flex-col items-center justify-center rounded-md border border-neutral-300 text-body-13 text-primary-500 hover:bg-primary-50",
+                "size-[54px] cursor-pointer flex-col items-center justify-center rounded-md border border-dashed border-neutral-300 text-body-13 text-primary-500 hover:bg-primary-50",
                 compactOnPhone ? "hidden md:flex" : "flex",
               )}
             >
@@ -118,7 +119,7 @@ export function UploadField({ kind, label, emptyText, hint, required, uploads, e
         </div>
       )}
 
-      <p className="text-body-12 text-neutral-500">{hint}</p>
+      {hint ? <p className="text-body-12 text-neutral-500">{hint}</p> : null}
       {error ? (
         <p role="alert" className="text-body-12 text-failure-100">
           {error}
@@ -178,7 +179,12 @@ function UploadCard({ upload, onRemove }: { upload: TicketUpload; onRemove: () =
           </button>
         </div>
         <p className="flex flex-wrap items-center gap-2 text-body-12 text-neutral-500">
-          <span>{size}</span>
+          {/* "200 KB of 200 KB" once it is up, as in the Figma. */}
+          <span>
+            {upload.status === "done"
+              ? `${size} ${translateOr(t, "IM_FILE_SIZE_OF", "of")} ${size}`
+              : size}
+          </span>
           <span aria-hidden="true">|</span>
           {status}
         </p>

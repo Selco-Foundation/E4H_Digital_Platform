@@ -77,6 +77,13 @@ export function toObservationOptions(
 }
 
 /** "Is your solar system working right now?": the active SystemFunctionality rows. */
+const WORKING_ORDER = ["FUNCTIONAL", "NON_FUNCTIONAL"];
+
+function workingRank(code: string): number {
+  const rank = WORKING_ORDER.indexOf(code);
+  return rank === -1 ? WORKING_ORDER.length : rank;
+}
+
 export function toWorkingOptions(rows: unknown[] | undefined, t: Translate): ChoiceOption[] {
   return ((rows ?? []) as Array<{ code?: unknown; name?: string; active?: boolean }>)
     .filter((row) => row.active && row.code != null && row.code !== "")
@@ -85,7 +92,8 @@ export function toWorkingOptions(rows: unknown[] | undefined, t: Translate): Cho
       const name = row.name || code;
       return { value: code, label: translateOr(t, name, name) };
     })
-    .sort(byLabel);
+    // "Yes" before "No", as in the Figma; anything else after them, alphabetically.
+    .sort((a, b) => workingRank(a.value) - workingRank(b.value) || byLabel(a, b));
 }
 
 /** Uninstall and Reinstall come with their observation and "working" answer already decided. */

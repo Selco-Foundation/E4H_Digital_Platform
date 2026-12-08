@@ -10,21 +10,30 @@ interface TicketTableProps {
   detailsPath: (row: InboxRow) => string;
 }
 
-/** Desktop/tablet ticket list: the style guide's table, every other row tinted. */
+/**
+ * Desktop/tablet ticket list: the style guide's table, every other row tinted. Column widths follow
+ * the Figma (Ticket No. 21%, then each column's `width`), so a long status stays on one line.
+ */
 export function TicketTable({ rows, columns, detailsPath }: TicketTableProps) {
   const { t } = useTranslate();
   const navigate = useNavigate();
 
   return (
     <div className="overflow-x-auto rounded-xl border border-neutral-200 bg-neutral-25 p-4 shadow-default">
-      <table className="w-full border-collapse">
+      <table className="w-full min-w-[720px] table-fixed border-collapse">
+        <colgroup>
+          <col style={{ width: "21%" }} />
+          {columns.map((column) => (
+            <col key={column.key} style={{ width: column.width }} />
+          ))}
+        </colgroup>
         <thead>
           <tr>
-            <th className="px-5 py-3 text-left text-body-10 text-neutral-950">
+            <th className="h-10 px-5 py-0 text-left text-body-13 text-neutral-950">
               {translateOr(t, "CS_COMMON_TICKET_NO", "Ticket No.")}
             </th>
             {columns.map((column) => (
-              <th key={column.key} className="px-5 py-3 text-left text-body-10 text-neutral-950">
+              <th key={column.key} className="h-10 px-5 py-0 text-left text-body-13 text-neutral-950">
                 {column.header}
               </th>
             ))}

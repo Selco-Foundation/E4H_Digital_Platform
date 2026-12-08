@@ -1,5 +1,6 @@
 import { Checkbox, Popover, PopoverContent, PopoverTrigger, cn } from "@/ui";
 import { ChevronDown } from "lucide-react";
+import { CHECKBOX_CLASS } from "./control-styles";
 
 export interface CheckboxDropdownOption {
   value: string;
@@ -43,18 +44,26 @@ export function CheckboxDropdown({
           <ChevronDown className="size-4 shrink-0 text-neutral-400" aria-hidden="true" />
         </button>
       </PopoverTrigger>
-      <PopoverContent align="end" className="w-64 rounded-lg p-2 shadow-floating">
+      {/* Figma: left-aligned to the button, 245px wide, opening just below the filter card (the
+          card's 16px below the button plus a 12px gap). */}
+      <PopoverContent align="start" sideOffset={28} className="w-[245px] rounded-lg p-1 shadow-floating">
         {options.length ? (
-          <ul className="max-h-72 overflow-y-auto">
+          // A thin scrollbar without the browser's arrow buttons when the list is long.
+          <ul className="max-h-72 overflow-y-auto [scrollbar-color:var(--color-neutral-300)_transparent] [scrollbar-width:thin]">
             {options.map((option) => (
               <li key={option.value}>
-                <label className="flex cursor-pointer items-center gap-2 rounded-md px-2 py-2 text-body-9 text-neutral-950 hover:bg-primary-50">
+                {/* One line per option (the Figma's 37px rows); a long label ends in "…" and shows
+                    in full on hover. */}
+                <label
+                  title={option.label}
+                  className="flex cursor-pointer items-center gap-2 rounded-md px-2 py-2 text-body-9 text-neutral-950 hover:bg-primary-50"
+                >
                   <Checkbox
                     checked={selected.includes(option.value)}
                     onCheckedChange={(checked) => toggle(option.value, checked === true)}
-                    className="border-primary-500"
+                    className={CHECKBOX_CLASS}
                   />
-                  {option.label}
+                  <span className="min-w-0 truncate">{option.label}</span>
                 </label>
               </li>
             ))}

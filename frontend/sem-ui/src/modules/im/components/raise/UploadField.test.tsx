@@ -43,7 +43,7 @@ describe("UploadField", () => {
     );
 
     expect(screen.getByText("panel.png")).toBeInTheDocument();
-    expect(screen.getByText("200 KB")).toBeInTheDocument();
+    expect(screen.getByText("200 KB of 200 KB")).toBeInTheDocument();
     expect(screen.getByText("Complete")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Add" })).toBeInTheDocument();
 

@@ -15,7 +15,7 @@ export function TakeActionMenu({ actions, onSelect }: TakeActionMenuProps) {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button className="h-11 gap-3 pr-4 pl-6">
+        <Button className="h-10 gap-3 rounded-lg pr-4 pl-6 text-body-7">
           {translateOr(t, "WF_TAKE_ACTION", "Take action")}
           <span className="h-6 w-px bg-neutral-25/70" aria-hidden="true" />
           <ChevronDown className="size-4" aria-hidden="true" />

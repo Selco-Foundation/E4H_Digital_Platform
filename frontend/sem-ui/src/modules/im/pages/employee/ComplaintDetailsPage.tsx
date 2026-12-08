@@ -113,7 +113,7 @@ export function ComplaintDetailsPage() {
   let actionButton;
   if (reopenLabel) {
     actionButton = (
-      <Button className="h-11 px-8" onClick={() => setOpenAction(actions[0])}>
+      <Button className="h-10 rounded-lg px-4 text-body-7" onClick={() => setOpenAction(actions[0])}>
         {translateOr(t, reopenLabel.key, reopenLabel.fallback)}
       </Button>
     );
@@ -129,7 +129,7 @@ export function ComplaintDetailsPage() {
         <TicketDetailsGrid fields={toTicketDetailFields(complaintDetails.incident)} />
       </StepCard>
 
-      <StepCard icon={Info} title={translateOr(t, "CS_COMMON_ATTACHMENTS", "Attachments")}>
+      <StepCard icon={Info} title={translateOr(t, "IM_ATTACHMENTS", "Attachments")}>
         <AttachmentGallery images={images} videos={videos} />
       </StepCard>
 

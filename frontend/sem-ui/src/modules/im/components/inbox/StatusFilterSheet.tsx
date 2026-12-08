@@ -14,6 +14,7 @@ import {
 import { ChevronDown, Filter } from "lucide-react";
 import { useState } from "react";
 import type { CheckboxDropdownOption } from "../common/CheckboxDropdown";
+import { CHECKBOX_CLASS } from "../common/control-styles";
 
 interface StatusFilterSheetProps {
   options: ReadonlyArray<CheckboxDropdownOption>;
@@ -75,7 +76,7 @@ export function StatusFilterSheet({ options, selected, onChange }: StatusFilterS
                       checked === true ? [...current, option.value] : current.filter((code) => code !== option.value),
                     )
                   }
-                  className="border-primary-500"
+                  className={CHECKBOX_CLASS}
                 />
                 {option.label}
               </label>

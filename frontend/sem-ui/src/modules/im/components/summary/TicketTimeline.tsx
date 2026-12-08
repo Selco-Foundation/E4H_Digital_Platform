@@ -7,7 +7,8 @@ import { fieldValue } from "./TicketDetailsGrid";
 
 /**
  * The timeline: steps on the left (newest first, first one picked), the picked step's details on the right.
- * Below lg the details open inline under the tapped step instead, as the mobile frame.
+ * Below lg the details open inline under the tapped step instead, as the mobile frame. The list is
+ * 380px wide with steps 84px apart, joined by a dotted blue line (Figma).
  */
 export function TicketTimeline({ entries }: { entries: TimelineEntry[] }) {
   const { t } = useTranslate();
@@ -20,12 +21,12 @@ export function TicketTimeline({ entries }: { entries: TimelineEntry[] }) {
   }
 
   return (
-    <div className="grid gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
-      <ol className="relative space-y-1">
+    <div className="grid gap-6 lg:grid-cols-[380px_minmax(0,1fr)]">
+      <ol className="relative space-y-[5px]">
         {entries.length > 1 ? (
           <span
             aria-hidden="true"
-            className="absolute top-10 bottom-10 left-7 border-l border-dashed border-primary-500"
+            className="absolute top-10 bottom-10 left-7 border-l-2 border-dotted border-primary-500"
           />
         ) : null}
         {entries.map((entry) => {
@@ -42,7 +43,7 @@ export function TicketTimeline({ entries }: { entries: TimelineEntry[] }) {
                   setOpenId(isOpen ? undefined : entry.id);
                 }}
                 className={cn(
-                  "flex w-full cursor-pointer items-center gap-4 rounded-lg px-4 py-4 text-left transition-colors",
+                  "flex w-full cursor-pointer items-center gap-4 rounded-lg px-4 py-5 text-left transition-colors",
                   isPicked ? "lg:bg-primary-50" : "lg:hover:bg-neutral-50",
                 )}
               >
@@ -67,7 +68,7 @@ export function TicketTimeline({ entries }: { entries: TimelineEntry[] }) {
                   >
                     {translateOr(t, entry.titleKey, entry.title)}
                   </span>
-                  <span className="block text-body-12 text-neutral-600">{entry.date}</span>
+                  <span className="block text-body-12 text-neutral-500">{entry.date}</span>
                 </span>
                 {isPicked ? (
                   <ChevronRight className="hidden size-4 shrink-0 text-primary-500 lg:block" aria-hidden="true" />
@@ -100,7 +101,7 @@ function TimelineDetails({ entry }: { entry: TimelineEntry }) {
   return (
     <section
       aria-label={translateOr(t, entry.titleKey, entry.title)}
-      className="min-w-0 border-l border-neutral-200 pl-8"
+      className="min-w-0 border-l border-neutral-200 pl-6"
     >
       <h3 className="text-h7 text-neutral-950">{translateOr(t, entry.titleKey, entry.title)}</h3>
       <div className="mt-4">

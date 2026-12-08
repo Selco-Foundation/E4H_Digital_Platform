@@ -79,8 +79,9 @@ describe("getActionForm", () => {
 });
 
 describe("commentRule", () => {
-  it("keeps Reopen's comment optional, as the backend does", () => {
-    expect(commentRule(getActionForm("REOPEN"), reason("CS_REOPEN_OPTION_ONE"))).toEqual({ show: true, required: false });
+  it("makes Reopen's comment required, as in the Figma", () => {
+    expect(commentRule(getActionForm("REOPEN"), reason("CS_REOPEN_OPTION_ONE"))).toEqual({ show: true, required: true });
+    expect(commentRule(getActionForm("REOPEN_RMS"))).toEqual({ show: true, required: true });
   });
 
   it("shows send back's comment only for a reason that asks for one, and then requires it", () => {
@@ -102,10 +103,13 @@ describe("commentRule", () => {
 });
 
 describe("validateAction", () => {
-  it("lets a reopen through with a reason and no comment", () => {
+  it("needs a reason, then a comment, before a reopen goes through", () => {
     const form = getActionForm("REOPEN");
     expect(validateAction(form, values())?.key).toBe("CS_REOPEN_REASON_MANDATORY");
-    expect(validateAction(form, values({ reason: reason("CS_REOPEN_OPTION_ONE") }))).toBeUndefined();
+    expect(validateAction(form, values({ reason: reason("CS_REOPEN_OPTION_ONE") }))?.key).toBe("CS_MANDATORY_COMMENTS");
+    expect(
+      validateAction(form, values({ reason: reason("CS_REOPEN_OPTION_ONE"), comments: "Still not charging" })),
+    ).toBeUndefined();
   });
 
   it("needs an assignee to assign, and 50 characters of comment on an out of scope ticket", () => {

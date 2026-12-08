@@ -141,12 +141,13 @@ describe("ComplaintDetailsPage", () => {
     const dialog = screen.getByRole("dialog");
     await user.click(within(dialog).getByRole("combobox", { name: /Reason/ }));
     await user.click(screen.getByRole("option", { name: "Not fixed" }));
+    await user.type(within(dialog).getByLabelText(/Comments/), "Still not charging");
     await user.click(within(dialog).getByRole("button", { name: "Submit" }));
 
     expect(mutate).toHaveBeenCalledWith(
       {
         action: "REOPEN",
-        input: expect.objectContaining({ comments: "", reason: expect.objectContaining({ label: "Not fixed" }) }),
+        input: expect.objectContaining({ comments: "Still not charging", reason: expect.objectContaining({ label: "Not fixed" }) }),
       },
       expect.any(Object),
     );

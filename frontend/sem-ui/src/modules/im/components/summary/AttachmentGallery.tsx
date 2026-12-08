@@ -7,7 +7,8 @@ interface AttachmentGalleryProps {
   videos: Array<{ master?: string | null; original?: string | null }>;
 }
 
-const TILE = "relative block size-36 shrink-0 overflow-hidden rounded-lg border border-neutral-200 bg-neutral-50 md:size-44";
+// 156px with 8px corners and no frame, as in the Figma.
+const TILE = "relative block size-36 shrink-0 overflow-hidden rounded-lg bg-neutral-50 md:size-[156px]";
 
 /** The photos, files and videos sent with the ticket, as tiles that open full size in a new tab. */
 export function AttachmentGallery({ images, videos }: AttachmentGalleryProps) {

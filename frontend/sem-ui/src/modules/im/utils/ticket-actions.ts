@@ -236,6 +236,9 @@ export function commentRule(form: ActionForm, reason?: ReasonOption) {
   const required =
     (["SENDBACK", "REJECT", "MARK_OUT_OF_SCOPE"].includes(action) && reasonWantsComment) ||
     ["RESOLVE", "REVISE", "STATUS_UPDATE"].includes(action) ||
+    // Reopen asks for a comment as well as the reason (the Figma's Reopen frame; micro-ui leaves it optional).
+    action === "REOPEN" ||
+    action === "REOPEN_RMS" ||
     (action === "ON_HOLD" && reason?.code === "ON_HOLD_REASON_OTHER");
   return { show, required };
 }
