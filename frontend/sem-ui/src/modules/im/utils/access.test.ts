@@ -1,12 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
   canCreateIncident,
-  defaultReporterType,
   defaultsToAssignedToMe,
   hasImAccess,
   hasRole,
   IM_ROLES,
-  isFacilityUser,
 } from "./access";
 
 describe("IM_ROLES", () => {
@@ -102,25 +100,5 @@ describe("canCreateIncident", () => {
 
   it("returns false when roles is undefined", () => {
     expect(canCreateIncident(undefined)).toBe(false);
-  });
-});
-
-describe("isFacilityUser / defaultReporterType", () => {
-  it("treats a complainant with no other IM role as a facility user, defaulting to By Me (HCR)", () => {
-    const roles = [{ code: "EMPLOYEE" }, { code: "COMPLAINANT" }];
-    expect(isFacilityUser(roles)).toBe(true);
-    expect(defaultReporterType(roles)).toBe("HCR");
-  });
-
-  it("does not treat a complainant who is also CRM as a facility user", () => {
-    const roles = [{ code: "COMPLAINANT" }, { code: "COMPLAINT_ASSESSOR" }];
-    expect(isFacilityUser(roles)).toBe(false);
-    expect(defaultReporterType(roles)).toBeUndefined();
-  });
-
-  it("needs the COMPLAINANT role", () => {
-    expect(isFacilityUser([{ code: "EMPLOYEE" }])).toBe(false);
-    expect(isFacilityUser([])).toBe(false);
-    expect(isFacilityUser(undefined)).toBe(false);
   });
 });

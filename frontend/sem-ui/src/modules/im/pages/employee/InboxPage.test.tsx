@@ -118,36 +118,13 @@ describe("InboxPage", () => {
     expect(screen.queryByRole("link", { name: /Raise Ticket/ })).not.toBeInTheDocument();
   });
 
-  it("opens a facility user on By Me and switches reporter type from page one", async () => {
-    const user = userEvent.setup();
+  it.each([
+    ["an end user", COMPLAINANT],
+    ["a CRM user", CRM_USER],
+  ])("shows %s no view tabs", (_, user) => {
+    useAuthStore.setState({ user });
     render(<InboxPage />);
-
-    expect(screen.getAllByRole("tab").map((tab) => tab.textContent)).toEqual(["By Me", "By CRM", "By RMS"]);
-    expect(screen.getByRole("tab", { name: "By Me" })).toHaveAttribute("aria-selected", "true");
-    await user.click(screen.getByRole("tab", { name: "By RMS" }));
-
-    const next = lastNavigatedSearch();
-    expect(next.pageOffset).toBe(0);
-    expect(next.filter?.pgrQuery?.reporterType).toBe("RMS");
-  });
-
-  it("shows the reporter tab picked in the URL and lets it be cleared", () => {
-    mockSearchState = { pageOffset: 0, pageSize: 10, filter: { pgrQuery: { reporterType: "CRM" } } };
-    render(<InboxPage />);
-
-    expect(screen.getByRole("tab", { name: "By CRM" })).toHaveAttribute("aria-selected", "true");
-    expect(screen.getByRole("button", { name: /clear all filters/i })).toBeEnabled();
-  });
-
-  it("opens CRM on assigned-to-me, without reporter tabs", async () => {
-    useAuthStore.setState({ user: CRM_USER });
-    const user = userEvent.setup();
-    render(<InboxPage />);
-
-    expect(screen.queryByRole("tab", { name: "By Me" })).not.toBeInTheDocument();
-    expect(screen.getByRole("tab", { name: "Assigned to me" })).toHaveAttribute("aria-selected", "true");
-    await user.click(screen.getByRole("tab", { name: "All" }));
-    expect(lastNavigatedSearch().filter?.wfFilters?.assignedToMe).toBe(false);
+    expect(screen.queryAllByRole("tab")).toHaveLength(0);
   });
 
   it("filters on every status behind the picked Status option", async () => {

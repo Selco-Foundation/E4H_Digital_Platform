@@ -23,8 +23,6 @@ export interface IncidentFilterInput {
   block?: string;
   isSystemFunctional?: string;
   wfStatus?: string;
-  /** Comma-separated reporter types (HCR, CRM, RMS). */
-  reporterType?: string;
   IncidentWrappers?: boolean;
   incidentId?: string;
   tenantId?: string;
@@ -70,7 +68,6 @@ export function buildIncidentInboxFilters(
     district,
     block,
     wfStatus,
-    reporterType,
   } = filtersArg ?? {};
 
   if (filtersArg?.IncidentWrappers) {
@@ -111,12 +108,6 @@ export function buildIncidentInboxFilters(
     searchFilters.district = splitCsv(district);
   } else if (state) {
     searchFilters.state = splitCsv(state);
-  }
-
-  // Needs the `reporterType` entry in the Incident inbox config (MDMS INBOX.InboxQueryConfiguration):
-  // the inbox rejects a moduleSearchCriteria key its config doesn't list.
-  if (reporterType) {
-    searchFilters.reporterType = splitCsv(reporterType);
   }
 
   if (assignee) {
