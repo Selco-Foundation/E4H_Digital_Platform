@@ -1,4 +1,4 @@
-import { LIVELIHOOD_INCIDENT_BUSINESS_SERVICE } from "../constants/workflow";
+import { INCIDENT_BUSINESS_SERVICE } from "../constants/inbox";
 
 const DAY = 24 * 60 * 60 * 1000;
 
@@ -23,6 +23,8 @@ export interface IncidentFilterInput {
   block?: string;
   isSystemFunctional?: string;
   wfStatus?: string;
+  /** Comma-separated reporter types (HCR, CRM, RMS). */
+  reporterType?: string;
   IncidentWrappers?: boolean;
   incidentId?: string;
   tenantId?: string;
@@ -68,6 +70,7 @@ export function buildIncidentInboxFilters(
     district,
     block,
     wfStatus,
+    reporterType,
   } = filtersArg ?? {};
 
   if (filtersArg?.IncidentWrappers) {
@@ -110,6 +113,12 @@ export function buildIncidentInboxFilters(
     searchFilters.state = splitCsv(state);
   }
 
+  // Needs the `reporterType` entry in the Incident inbox config (MDMS INBOX.InboxQueryConfiguration):
+  // the inbox rejects a moduleSearchCriteria key its config doesn't list.
+  if (reporterType) {
+    searchFilters.reporterType = splitCsv(reporterType);
+  }
+
   if (assignee) {
     workflowFilters.assignee = assignee;
   }
@@ -142,38 +151,6 @@ export function buildIncidentInboxFilters(
   };
 }
 
-export function buildFilterQueryFromState(filters: {
-  pgrfilters?: Record<string, Array<{ code: string }>>;
-  wfFilters?: Record<string, Array<{ code: string }>>;
-}): { pgrQuery: Record<string, string>; wfQuery: Record<string, string> } {
-  const pgrQuery: Record<string, string> = {};
-  const wfQuery: Record<string, string> = {};
-
-  for (const property of Object.keys(filters.pgrfilters ?? {})) {
-    const values = filters.pgrfilters?.[property];
-    if (!Array.isArray(values)) {
-      continue;
-    }
-    const params = values.map((item) => item.code).join(",");
-    if (params) {
-      pgrQuery[property] = params;
-    }
-  }
-
-  for (const property of Object.keys(filters.wfFilters ?? {})) {
-    const values = filters.wfFilters?.[property];
-    if (!Array.isArray(values)) {
-      continue;
-    }
-    const params = values.map((item) => item.code).join(",");
-    if (params) {
-      wfQuery[property] = params;
-    }
-  }
-
-  return { pgrQuery, wfQuery };
-}
-
 export function flattenInboxFilters(
   searchParams: {
     filters?: {
@@ -196,7 +173,7 @@ export function flattenInboxFilters(
     limit: searchParams.limit,
     offset: searchParams.offset,
     nearingSLA: searchParams.nearingSLA,
-    services: defaults.services ?? [LIVELIHOOD_INCIDENT_BUSINESS_SERVICE],
+    services: defaults.services ?? [INCIDENT_BUSINESS_SERVICE],
     sortOrder: defaults.sortOrder ?? "DESC",
   };
 }

@@ -17,13 +17,14 @@ import {
 } from "@/ui";
 import { Link } from "@tanstack/react-router";
 import { useEffect } from "react";
-import { EndUserAssetsList } from "./EndUserAssetsList";
 import { RESOLVED_APPLICATION_STATUSES } from "../constants/workflow";
-import { buildDefaultInboxRoleFilters } from "../hooks/inbox-defaults";
-import { useEndUserAssets } from "../hooks/use-end-user-assets";
 import { useImInboxSummary } from "../hooks/use-im-inbox-summary";
-import { canCreateIncident, hasImAccess, isEndUser } from "../utils/access";
-import { buildFilterQueryFromState } from "../utils/inbox-filters";
+import { canCreateIncident, hasImAccess } from "../utils/access";
+
+// All Tickets filtered to the statuses the Resolved tile counts (the router reads search values as JSON).
+const RESOLVED_FILTER = encodeURIComponent(
+  JSON.stringify({ pgrQuery: { applicationStatus: RESOLVED_APPLICATION_STATUSES.join(",") } }),
+);
 
 export function ImKpis() {
   const { t } = useTranslate();
@@ -38,19 +39,6 @@ export function ImKpis() {
   if (!hasImAccess(user?.roles)) {
     return null;
   }
-
-  // Same filter shape InboxFilter produces when the user ticks the resolved
-  // statuses, on top of the role defaults the inbox would otherwise apply.
-  const { wfFilters, pgrfilters: defaultPgrFilters } = buildDefaultInboxRoleFilters(user);
-  const pgrfilters = {
-    ...defaultPgrFilters,
-    applicationStatus: RESOLVED_APPLICATION_STATUSES.map((code) => ({ code })),
-  };
-  const resolvedFilter = {
-    ...buildFilterQueryFromState({ pgrfilters, wfFilters }),
-    wfFilters,
-    pgrfilters,
-  };
 
   return (
     <>
@@ -73,7 +61,7 @@ export function ImKpis() {
         iconClassName="bg-success text-success-foreground"
         label={translateOr(t, "CS_COMMON_RESOLVED", "Resolved")}
         value={isLoading ? "-" : (data?.resolvedCount ?? "-")}
-        link={`${basePath}/inbox?filter=${encodeURIComponent(JSON.stringify(resolvedFilter))}`}
+        link={`${basePath}/inbox?filter=${RESOLVED_FILTER}`}
       />
     </>
   );
@@ -130,17 +118,4 @@ export function ImOverviewActions() {
       )}
     </section>
   );
-}
-
-export function ImDetails() {
-  const user = useAuthStore((state) => state.user);
-  const hasAccess = hasImAccess(user?.roles);
-  const endUser = isEndUser(user?.roles);
-  const { assets, isLoading: isAssetsLoading } = useEndUserAssets({ enabled: hasAccess && endUser });
-
-  if (!hasAccess || !endUser) {
-    return null;
-  }
-
-  return <EndUserAssetsList assets={assets} isLoading={isAssetsLoading} />;
 }

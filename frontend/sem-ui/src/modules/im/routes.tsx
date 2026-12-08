@@ -1,8 +1,8 @@
 import { contextPath, employeeHomePath, translateOr, useAuthStore, useModuleI18n, useTranslate } from "@/shared";
 import type { AnyRoute } from "@tanstack/react-router";
 import { createRoute, notFound, Outlet, redirect } from "@tanstack/react-router";
-import { InboxIcon } from "@/ui";
-import { ImDetails, ImKpis, ImOverviewActions } from "./components/ImOverview";
+import { Inbox } from "lucide-react";
+import { ImKpis, ImOverviewActions } from "./components/ImOverview";
 import { IM_ROUTES } from "./constants/routes";
 import { ComplaintDetailsPage } from "./pages/employee/ComplaintDetailsPage";
 import { CreateIncidentPage } from "./pages/employee/CreateIncidentPage";
@@ -15,6 +15,8 @@ export interface InboxRouteSearch {
   pageOffset: number;
   pageSize: number;
   nearing?: string;
+  /** Ticket number typed into the inbox search box. */
+  search?: string;
 }
 
 function toFiniteNumber(value: unknown, fallback: number): number {
@@ -99,6 +101,11 @@ export function createImRoutes(rootRoute: AnyRoute, employeeLayoutRoute: AnyRout
         search.nearing === undefined || search.nearing === null
           ? undefined
           : String(search.nearing),
+      // The router JSON-parses search values, so a purely numeric query arrives as a number.
+      search:
+        search.search === undefined || search.search === null || search.search === ""
+          ? undefined
+          : String(search.search),
     }),
     component: InboxPage,
   });
@@ -129,7 +136,7 @@ export function createImRoutes(rootRoute: AnyRoute, employeeLayoutRoute: AnyRout
         label: "Inbox",
         labelKey: "ES_IM_INBOX",
         to: inboxPath,
-        icon: InboxIcon,
+        icon: Inbox,
         matchPrefixes: [`/${basePath}${IM_ROUTES.complaintDetails}`],
         roles: [...IM_ROLES],
       },
@@ -145,6 +152,6 @@ export function createImModule(rootRoute: AnyRoute, employeeLayoutRoute: AnyRout
     order: 1,
     routes,
     navItems,
-    overview: { kpis: ImKpis, details: ImDetails, actions: ImOverviewActions },
+    overview: { kpis: ImKpis, actions: ImOverviewActions },
   };
 }

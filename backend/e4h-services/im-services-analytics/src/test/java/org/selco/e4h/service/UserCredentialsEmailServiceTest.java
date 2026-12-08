@@ -11,8 +11,8 @@ import org.selco.e4h.config.ConsumerConfiguration;
 import org.selco.e4h.util.CommonUtility;
 import org.selco.e4h.web.models.UserCredentialsNotification;
 import org.springframework.kafka.core.KafkaTemplate;
-import org.springframework.test.util.ReflectionTestUtils;
 
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
@@ -42,7 +42,8 @@ class UserCredentialsEmailServiceTest {
         created = UserCredentialsNotification.builder()
                 .type(UserCredentialsNotification.ACCOUNT_CREATED)
                 .email("r@x.org").name("Ramesh").organisationName("Sunrise Solar")
-                .role("Vendor Administrator").userName("ramesh").password("Rame@3210").build();
+                .role("Vendor Administrator").platforms(List.of("E4H Management Hub", "Field Assist Application"))
+                .userName("ramesh").password("Rame@3210").build();
     }
 
     @SuppressWarnings("unchecked")
@@ -54,18 +55,17 @@ class UserCredentialsEmailServiceTest {
 
     @Test
     void publishesTheCreatedEmailWithEveryDetail() {
-        ReflectionTestUtils.setField(service, "loginUrl", "https://hub.example.org");
-
         service.send(created);
 
         Map<String, Object> email = sentEmail();
         assertEquals(Set.of("r@x.org"), email.get("emailTo"));
-        assertEquals("Your E4H Management Hub login details", email.get("subject"));
+        assertEquals("Your login details", email.get("subject"));
         assertEquals(true, email.get("isHTML"));
         String body = (String) email.get("body");
         assertTrue(body.contains("Hello Ramesh,"));
-        assertTrue(body.contains("An account has been created for you on the E4H Management Hub."));
-        for (String value : new String[]{"Sunrise Solar", "Vendor Administrator", "ramesh", "Rame@3210", "https://hub.example.org"}) {
+        assertTrue(body.contains("An account has been created for you<"), "the opening names no platform");
+        assertTrue(body.contains(">E4H Management Hub, Field Assist Application<"), "every platform in the Login row");
+        for (String value : new String[]{"Sunrise Solar", "Vendor Administrator", "ramesh", "Rame@3210"}) {
             assertTrue(body.contains(value), "missing " + value);
         }
         assertTrue(body.contains("Web users: please log in and set a new password when prompted."));
@@ -87,7 +87,23 @@ class UserCredentialsEmailServiceTest {
         String body = (String) email.get("body");
         assertTrue(body.contains("Your password has been reset by an administrator."));
         assertFalse(body.contains("Organization"));
-        assertTrue(body.contains("E4H Management Hub"), "no login URL configured falls back to the app name");
+        assertTrue(body.contains(">E4H Management Hub<"), "an event without platforms logs in to Management Hub");
+    }
+
+    @Test
+    void aSinglePlatformIsShownAlone() {
+        created.setPlatforms(List.of("Saura-eMitra"));
+        service.send(created);
+        String body = (String) sentEmail().get("body");
+        assertTrue(body.contains(">Saura-eMitra<"));
+        assertFalse(body.contains("E4H Management Hub"));
+    }
+
+    @Test
+    void repeatedPlatformsAreShownOnce() {
+        created.setPlatforms(List.of("Field Assist Application", "Field Assist Application"));
+        service.send(created);
+        assertTrue(((String) sentEmail().get("body")).contains(">Field Assist Application<"));
     }
 
     @Test

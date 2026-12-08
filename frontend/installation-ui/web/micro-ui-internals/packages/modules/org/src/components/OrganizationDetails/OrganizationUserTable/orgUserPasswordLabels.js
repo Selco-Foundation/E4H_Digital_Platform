@@ -8,9 +8,6 @@
  * what goes there.
  */
 const ORG_USER_PASSWORD_LABELS = {
-  // Row action (opens the edit form with the password fields focused)
-  ORG_RESET_PWD_ACTION: "Reset password",
-
   // Form fields
   ORG_USER_PASSWORD: "Password",
   ORG_USER_CONFIRM_PASSWORD: "Confirm Password",

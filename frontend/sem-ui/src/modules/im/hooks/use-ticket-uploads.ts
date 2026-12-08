@@ -1,0 +1,96 @@
+import { translateOr, useAuthStore, useTranslate } from "@/shared";
+import { useState } from "react";
+import { UPLOAD_LIMITS, type UploadKind, type UploadLimit } from "../constants/create-ticket";
+import { uploadIncidentFile, uploadIncidentVideo } from "../services/file-upload";
+import { buildUploadedDocuments } from "../utils/create-incident-documents";
+
+export interface TicketUpload {
+  id: string;
+  kind: UploadKind;
+  file: File;
+  status: "uploading" | "done" | "failed";
+  fileStoreId?: string;
+  masterFileStoreId?: string;
+}
+
+let nextId = 0;
+
+/**
+ * Photos, videos and FIR documents for a new ticket, or a Ticket Summary action's files: each file is
+ * checked against micro-ui's limits (or the caller's)
+ * and uploaded as soon as it is picked, so the ticket only carries file store ids.
+ */
+export function useTicketUploads(overrides: Partial<Record<UploadKind, UploadLimit>> = {}) {
+  const { t } = useTranslate();
+  const accessToken = useAuthStore((state) => state.accessToken);
+  const employeeTenantId = useAuthStore((state) => state.employeeTenantId);
+  const [uploads, setUploads] = useState<TicketUpload[]>([]);
+  const [errors, setErrors] = useState<Partial<Record<UploadKind, string>>>({});
+
+  const update = (id: string, patch: Partial<TicketUpload>) =>
+    setUploads((current) => current.map((upload) => (upload.id === id ? { ...upload, ...patch } : upload)));
+
+  const add = (kind: UploadKind, files: File[]) => {
+    const limits = { ...UPLOAD_LIMITS, ...overrides }[kind];
+    const room = limits.maxFiles - uploads.filter((upload) => upload.kind === kind).length;
+    let error: string | undefined;
+    if (files.length > room) {
+      error = translateOr(t, "IM_MAX_FILES_REACHED", "You have reached the maximum number of files");
+    }
+    const accepted = files.slice(0, Math.max(room, 0)).filter((file) => {
+      if (file.size > limits.maxBytes) {
+        error = translateOr(t, "CS_MAXIMUM_UPLOAD_SIZE_EXCEEDED", "File size exceeds the limit");
+        return false;
+      }
+      if (!limits.pattern.test(file.type || file.name)) {
+        error = translateOr(t, "NOT_SUPPORTED_FILE_TYPE", "This file type is not supported");
+        return false;
+      }
+      return true;
+    });
+    setErrors((current) => ({ ...current, [kind]: error }));
+    if (!accessToken || !employeeTenantId) {
+      return;
+    }
+
+    for (const file of accepted) {
+      nextId += 1;
+      const id = `upload-${nextId}`;
+      setUploads((current) => [...current, { id, kind, file, status: "uploading" }]);
+      const upload = kind === "video" ? uploadIncidentVideo : uploadIncidentFile;
+      upload(file, employeeTenantId, accessToken)
+        .then(({ fileStoreId, masterFileStoreId }) => update(id, { status: "done", fileStoreId, masterFileStoreId }))
+        .catch(() => {
+          update(id, { status: "failed" });
+          setErrors((current) => ({
+            ...current,
+            [kind]: translateOr(t, "CS_FILE_UPLOAD_ERROR", "File could not be uploaded"),
+          }));
+        });
+    }
+  };
+
+  const remove = (id: string) => setUploads((current) => current.filter((upload) => upload.id !== id));
+
+  const done = uploads.filter((upload) => upload.status === "done" && upload.fileStoreId);
+
+  return {
+    /** The limits in force, with the caller's overrides. */
+    limits: { ...UPLOAD_LIMITS, ...overrides } as Record<UploadKind, UploadLimit>,
+    uploads,
+    errors,
+    add,
+    remove,
+    isUploading: uploads.some((upload) => upload.status === "uploading"),
+    hasFir: done.some((upload) => upload.kind === "fir"),
+    /** What the ticket carries: the finished uploads, as micro-ui lists them. */
+    documents: buildUploadedDocuments(
+      done.map((upload) => ({
+        file: upload.file,
+        kind: upload.kind,
+        fileStoreId: upload.fileStoreId!,
+        masterFileStoreId: upload.masterFileStoreId,
+      })),
+    ),
+  };
+}

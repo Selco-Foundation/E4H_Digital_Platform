@@ -5,260 +5,109 @@ import { combineInboxResponses, normalizeInboxResponse, sumStatusCounts } from "
 
 const SLA_MS_PER_DAY = 8 * 60 * 60 * 1000;
 
-function makeItem(overrides: Partial<InboxItem> = {}): InboxItem {
+const END_USER = { uuid: "u-end", roles: [{ code: "EMPLOYEE" }, { code: "COMPLAINANT" }] } as AuthUser;
+const CRM_USER = { uuid: "u-crm", roles: [{ code: "EMPLOYEE" }, { code: "COMPLAINT_ASSESSOR" }] } as AuthUser;
+const VENDOR_USER = { uuid: "u-vendor", roles: [{ code: "COMPLAINT_RESOLVER" }] } as AuthUser;
+
+function makeItem({
+  status = "PENDINGRESOLUTION",
+  assigneeUuid,
+  slaRemaining,
+  totalSlaRemaining,
+  incident = {},
+}: {
+  status?: string;
+  assigneeUuid?: string;
+  slaRemaining?: number;
+  totalSlaRemaining?: number;
+  incident?: Partial<NonNullable<InboxItem["businessObject"]["incident"]>>;
+} = {}): InboxItem {
   return {
     businessObject: {
       incident: {
-        incidentId: "INC-1",
-        incidentType: "solar_light",
-        applicationStatus: "PENDING_FOR_RESOLUTION",
-        tenantId: "tenant-1",
+        incidentId: "KA-1",
+        incidentType: "Battery",
+        incidentSubType: "NotCharging",
+        applicationStatus: status,
+        tenantId: "ka",
+        ...incident,
       },
+      slaRemaining,
+      totalSlaRemaining,
     },
-    ...overrides,
+    ProcessInstance: assigneeUuid ? { assignes: [{ uuid: assigneeUuid }] } : {},
   };
 }
 
 describe("combineInboxResponses", () => {
-  it("returns a dash for sla when the incident status is a blank-sla status", () => {
-    const item = makeItem({
-      businessObject: {
-        incident: {
-          incidentId: "INC-1",
-          incidentType: "solar_light",
-          applicationStatus: "RESOLVED",
-          tenantId: "tenant-1",
-        },
-        slaRemaining: SLA_MS_PER_DAY,
-      },
+  it("maps the incident fields onto a row", () => {
+    const [row] = combineInboxResponses([makeItem()], CRM_USER);
+
+    expect(row).toMatchObject({
+      incidentId: "KA-1",
+      incidentType: "Battery",
+      status: "PENDINGRESOLUTION",
+      tenantId: "ka",
     });
-    const [row] = combineInboxResponses([item], undefined);
-    expect(row.sla).toBe("-");
   });
 
-  it("uses totalSlaRemaining for an end user", () => {
-    const item = makeItem({
-      businessObject: {
-        incident: {
-          incidentId: "INC-1",
-          incidentType: "solar_light",
-          applicationStatus: "PENDING_FOR_RESOLUTION",
-          tenantId: "tenant-1",
-        },
-        totalSlaRemaining: 2 * SLA_MS_PER_DAY,
-      },
-    });
-    const currentUser: AuthUser = { uuid: "u-1", roles: [{ code: "COMPLAINANT" }] };
-    const [row] = combineInboxResponses([item], currentUser);
-    expect(row.sla).toBe("2");
+  it.each(["RESOLVED", "CLOSEDAFTERRESOLUTION", "REJECTED", "CLOSEDAFTERREJECTION", "OUT_OF_WARRANTY_ON_HOLD"])(
+    "shows no SLA for %s",
+    (status) => {
+      const [row] = combineInboxResponses(
+        [makeItem({ status, totalSlaRemaining: SLA_MS_PER_DAY, slaRemaining: SLA_MS_PER_DAY })],
+        END_USER,
+      );
+      expect(row.sla).toBe("-");
+    },
+  );
+
+  it("gives an end user the total SLA in 8-hour days, rounded up", () => {
+    const [row] = combineInboxResponses([makeItem({ totalSlaRemaining: 2.5 * SLA_MS_PER_DAY })], END_USER);
+    expect(row.sla).toBe("3");
   });
 
-  it("uses slaRemaining when the current user is the assignee", () => {
-    const item = makeItem({
-      businessObject: {
-        incident: {
-          incidentId: "INC-1",
-          incidentType: "solar_light",
-          applicationStatus: "PENDING_FOR_RESOLUTION",
-          tenantId: "tenant-1",
-        },
-        slaRemaining: SLA_MS_PER_DAY,
-      },
-      ProcessInstance: { assignes: [{ uuid: "u-1", name: "Assignee One" }] },
-    });
-    const currentUser: AuthUser = { uuid: "u-1", roles: [{ code: "COMPLAINT_RESOLVER" }] };
-    const [row] = combineInboxResponses([item], currentUser);
-    expect(row.sla).toBe("1");
-    expect(row.taskOwner).toBe("Assignee One");
-  });
-
-  it("uses slaRemaining when the current user is a POC even if not the assignee", () => {
-    const item = makeItem({
-      businessObject: {
-        incident: {
-          incidentId: "INC-1",
-          incidentType: "solar_light",
-          applicationStatus: "PENDING_FOR_RESOLUTION",
-          tenantId: "tenant-1",
-        },
-        slaRemaining: SLA_MS_PER_DAY,
-      },
-      ProcessInstance: { assignes: [{ uuid: "someone-else", name: "Someone Else" }] },
-    });
-    const currentUser: AuthUser = { uuid: "u-1", roles: [{ code: "LIVELIHOOD_POC" }] };
-    const [row] = combineInboxResponses([item], currentUser);
-    expect(row.sla).toBe("1");
-  });
-
-  it("uses slaRemaining for an unassigned incident when the user holds a required role for that status", () => {
-    const item = makeItem({
-      businessObject: {
-        incident: {
-          incidentId: "INC-1",
-          incidentType: "solar_light",
-          applicationStatus: "PENDING_FOR_RESOLUTION",
-          tenantId: "tenant-1",
-        },
-        slaRemaining: SLA_MS_PER_DAY,
-      },
-    });
-    const currentUser: AuthUser = { uuid: "u-1", roles: [{ code: "COMPLAINT_RESOLVER" }] };
-    const [row] = combineInboxResponses([item], currentUser);
-    expect(row.sla).toBe("1");
-  });
-
-  it("returns a dash for sla for an unassigned incident when the user holds no required role", () => {
-    const item = makeItem();
-    const currentUser: AuthUser = { uuid: "u-1", roles: [{ code: "VIEWER" }] };
-    const [row] = combineInboxResponses([item], currentUser);
-    expect(row.sla).toBe("-");
-  });
-
-  it("reports OVERDUE when the remaining sla is negative", () => {
-    const item = makeItem({
-      businessObject: {
-        incident: {
-          incidentId: "INC-1",
-          incidentType: "solar_light",
-          applicationStatus: "PENDING_FOR_RESOLUTION",
-          tenantId: "tenant-1",
-        },
-        slaRemaining: -1000,
-      },
-    });
-    const currentUser: AuthUser = { uuid: "u-1", roles: [{ code: "COMPLAINT_RESOLVER" }] };
-    const [row] = combineInboxResponses([item], currentUser);
+  it("marks an end user's ticket overdue when the total SLA is negative", () => {
+    const [row] = combineInboxResponses([makeItem({ totalSlaRemaining: -1 })], END_USER);
     expect(row.sla).toBe("OVERDUE");
-    expect(row.slaUrgent).toBe(true);
   });
 
-  it("marks slaUrgent when the numeric sla value is 1 or less", () => {
-    const item = makeItem({
-      businessObject: {
-        incident: {
-          incidentId: "INC-1",
-          incidentType: "solar_light",
-          applicationStatus: "PENDING_FOR_RESOLUTION",
-          tenantId: "tenant-1",
-        },
-        slaRemaining: SLA_MS_PER_DAY,
-      },
-    });
-    const currentUser: AuthUser = { uuid: "u-1", roles: [{ code: "COMPLAINT_RESOLVER" }] };
-    const [row] = combineInboxResponses([item], currentUser);
-    expect(row.slaUrgent).toBe(true);
+  it("shows the assignee their own SLA", () => {
+    const [row] = combineInboxResponses(
+      [makeItem({ assigneeUuid: "u-vendor", slaRemaining: 4 * SLA_MS_PER_DAY })],
+      VENDOR_USER,
+    );
+    expect(row.sla).toBe("4");
   });
 
-  it("prefixes assetLabel with BOUNDARY_ when a boundaryCode is present", () => {
-    const item = makeItem({
-      businessObject: {
-        incident: {
-          incidentId: "INC-1",
-          incidentType: "solar_light",
-          applicationStatus: "PENDING_FOR_RESOLUTION",
-          tenantId: "tenant-1",
-          boundaryCode: "BC-1",
-        },
-      },
-    });
-    const [row] = combineInboxResponses([item], undefined);
-    expect(row.assetLabel).toBe("BOUNDARY_BC-1");
+  it("hides the SLA of a ticket assigned to someone else", () => {
+    const [row] = combineInboxResponses(
+      [makeItem({ assigneeUuid: "someone-else", slaRemaining: 4 * SLA_MS_PER_DAY })],
+      VENDOR_USER,
+    );
+    expect(row.sla).toBe("-");
   });
 
-  it("falls back to a dash for assetLabel when boundaryCode is missing", () => {
-    const [row] = combineInboxResponses([makeItem()], undefined);
-    expect(row.assetLabel).toBe("-");
+  it("shows an unassigned ticket's SLA to the role that owns its status", () => {
+    const [row] = combineInboxResponses(
+      [makeItem({ status: "PENDINGFORASSIGNMENT", slaRemaining: SLA_MS_PER_DAY })],
+      CRM_USER,
+    );
+    expect(row.sla).toBe("1");
   });
 
-  it("falls back to a dash for taskOwner when there is no assignee", () => {
-    const [row] = combineInboxResponses([makeItem()], undefined);
-    expect(row.taskOwner).toBe("-");
+  it("hides an unassigned ticket's SLA from other roles", () => {
+    const [row] = combineInboxResponses(
+      [makeItem({ status: "PENDINGFORASSIGNMENT", slaRemaining: SLA_MS_PER_DAY })],
+      VENDOR_USER,
+    );
+    expect(row.sla).toBe("-");
   });
 
-  it("shows the Program POC role as taskOwner for a POC-owned status, even when a named POC is assigned", () => {
-    const item = makeItem({
-      businessObject: {
-        incident: {
-          incidentId: "INC-1",
-          incidentType: "solar_light",
-          applicationStatus: "OUT_OF_SCOPE_PENDING_POC",
-          tenantId: "tenant-1",
-        },
-      },
-      ProcessInstance: { assignes: [{ uuid: "poc-1", name: "POC One" }] },
-    });
-    const [row] = combineInboxResponses([item], undefined);
-    expect(row.taskOwner).toBe("PROGRAM_POC");
-  });
-
-  it.each([
-    ["the vendor organisation when the inbox provides it", "PENDING_FOR_RESOLUTION", "Sunrise Solar", "Sunrise Solar"],
-    ["the assignee's name when there is no vendor organisation", "PENDING_FOR_RESOLUTION", undefined, "Abhishek"],
-    ["the unavailable marker when the organisation lookup failed", "PENDING_FOR_RESOLUTION", undefined, "OWNER_UNAVAILABLE", true],
-    ["the Program POC label for a POC-owned status", "OUT_OF_SCOPE_PENDING_POC", "Sunrise Solar", "PROGRAM_POC"],
-  ])("shows %s as taskOwner", (_case, applicationStatus, assigneeOrgName, expected, assigneeOrgUnavailable?: boolean) => {
-    const item = makeItem({
-      businessObject: {
-        incident: { incidentId: "INC-1", incidentType: "solar_light", applicationStatus, tenantId: "tenant-1" },
-        assigneeOrgName,
-        assigneeOrgUnavailable,
-      },
-      ProcessInstance: { assignes: [{ uuid: "vendor-1", name: "Abhishek" }] },
-    });
-    const [row] = combineInboxResponses([item], undefined);
-    expect(row.taskOwner).toBe(expected);
-  });
-
-  it("falls back to a dash for endUser when there is no reporter name", () => {
-    const [row] = combineInboxResponses([makeItem()], undefined);
-    expect(row.endUser).toBe("-");
-  });
-
-  it("uses the reporter's name for endUser when present", () => {
-    const item = makeItem({
-      businessObject: {
-        incident: {
-          incidentId: "INC-1",
-          incidentType: "solar_light",
-          applicationStatus: "PENDING_FOR_RESOLUTION",
-          tenantId: "tenant-1",
-          reporter: { name: "Reporter One" },
-        },
-      },
-    });
-    const [row] = combineInboxResponses([item], undefined);
-    expect(row.endUser).toBe("Reporter One");
-  });
-
-  it("flags potentialDuplicate only for a POC viewing an incident marked as a potential duplicate", () => {
-    const item = makeItem({
-      businessObject: {
-        incident: {
-          incidentId: "INC-1",
-          incidentType: "solar_light",
-          applicationStatus: "PENDING_FOR_RESOLUTION",
-          tenantId: "tenant-1",
-          isPotentialDuplicate: true,
-        },
-      },
-    });
-    const poc: AuthUser = { uuid: "u-1", roles: [{ code: "LIVELIHOOD_POC" }] };
-    const nonPoc: AuthUser = { uuid: "u-2", roles: [{ code: "COMPLAINT_RESOLVER" }] };
-
-    expect(combineInboxResponses([item], poc)[0].potentialDuplicate).toBe(true);
-    expect(combineInboxResponses([item], nonPoc)[0].potentialDuplicate).toBe(false);
-  });
-
-  it("defaults a missing businessObject.incident to an empty-shaped incident", () => {
-    const item: InboxItem = { businessObject: {} };
-    const [row] = combineInboxResponses([item], undefined);
-    expect(row.incidentId).toBe("");
-    expect(row.incidentType).toBe("");
-    expect(row.status).toBe("");
-  });
-
-  it("returns an empty array for no items", () => {
-    expect(combineInboxResponses([], undefined)).toEqual([]);
+  it("flags a potential duplicate only for CRM", () => {
+    const item = makeItem({ incident: { isPotentialDuplicate: true } });
+    expect(combineInboxResponses([item], CRM_USER)[0].potentialDuplicate).toBe(true);
+    expect(combineInboxResponses([item], VENDOR_USER)[0].potentialDuplicate).toBe(false);
   });
 });
 

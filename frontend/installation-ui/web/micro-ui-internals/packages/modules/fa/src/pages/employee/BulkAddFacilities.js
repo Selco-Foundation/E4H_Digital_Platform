@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { useQueryClient } from "react-query";
 import { FormComposerV2, Loader, Toast } from "@egovernments/digit-ui-react-components";
 import { IngestionService } from "../../services/Ingestion";
 import { FAService } from "../../services/FA";
@@ -9,6 +10,7 @@ import { buildBoundaryCodeSelection, EMPTY_GEOGRAPHY } from "../../utilities/Geo
 const BulkAddFacilities = () => {
 
   const { t } = useTranslation();
+  const queryClient = useQueryClient();
   const [mobileView, setMobileView] = useState(window.innerWidth <= 640);
   const [toast, setToast] = useState(null);
   const [blockUI, setBlockUI] = useState(null);
@@ -98,6 +100,11 @@ const BulkAddFacilities = () => {
         key: "error",
         label: t("FACILITY_DATA_UPLOAD_ERROR"),
       });
+    } finally {
+      // Always: the upload creates facilities row by row, so even a failed or partly failed run
+      // may have added some. Each new facility is also a boundary, as in Add Facility.
+      queryClient.invalidateQueries(["FACILITY"]);
+      queryClient.invalidateQueries(["BOUNDARY"]);
     }
 
     setFile(uploadedFile);
@@ -213,7 +220,6 @@ const BulkAddFacilities = () => {
               allowedFileTypes: [".xls", ".xlsx"],
               handleFileUpload: (file) => handleFacilityDataUpload(file, isOnmReady),
               invalidDataError: invalidDataError,
-              errorViewLabel: "CORE_COMMON_VIEW_ERRORS",
               heading: "PM_CREATE_PROJECT_HEAD_UPLOAD_FACILITY_DATA",
               description: "PM_CREATE_PROJECT_HEAD_UPLOAD_FACILITY_DATA_DESC",
               t,

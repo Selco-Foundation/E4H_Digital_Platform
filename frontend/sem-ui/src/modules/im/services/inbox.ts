@@ -11,18 +11,19 @@ export interface InboxSearchPayload {
   inbox: {
     tenantId: string;
     processSearchCriteria: Record<string, unknown>;
-    jurisdictionSearchCriteria: JurisdictionBoundaries;
+    /** Omitted to let the inbox derive the caller's scope from HRMS, as micro-ui does. */
+    jurisdictionSearchCriteria?: JurisdictionBoundaries;
     moduleSearchCriteria: Record<string, unknown>;
     limit?: number;
     offset?: number;
-    /** Tickets waiting on the caller's roles instead of a uuid match; see usesAssignedToMe. */
+    /** "Assigned to me": the backend decides per role which tickets that means. */
     assignedToMe?: boolean;
   };
 }
 
 export async function searchInbox(
   tenantId: string,
-  jurisdictionBoundaries: JurisdictionBoundaries,
+  jurisdictionBoundaries: JurisdictionBoundaries | undefined,
   filters: IncidentFilterInput,
   accessToken: string,
   user: AuthUser | null | undefined,
@@ -42,7 +43,7 @@ export async function searchInbox(
     inbox: {
       tenantId,
       processSearchCriteria: workflowFilters,
-      jurisdictionSearchCriteria: jurisdictionBoundaries,
+      ...(jurisdictionBoundaries ? { jurisdictionSearchCriteria: jurisdictionBoundaries } : {}),
       moduleSearchCriteria: {
         ...searchFilters,
         sortBy,

@@ -71,6 +71,12 @@ Use existing DIGIT components before writing your own:
 - **Multi-select filters:** a single-select `Dropdown` (always given an
   empty `selected` value) plus `RemoveableTag` chips below it. See
   `qc/.../FacilityTable/Filter.js`.
+  - In a toolbar row above a table, use `MultiSelectDropdown` from
+    `@egovernments/digit-ui-components` instead (checkboxes, count in the
+    field), so chips don't push the table down. Give it a no-op `onSelect`
+    and read the selection in `onClose`: state updates while it is open
+    re-render it. The `@egovernments/digit-ui-react-components` version has
+    no `onClose`. See the role filter in `org/.../OrganizationUserTable/index.js`.
 - **Modals:** `PopUp` as the backdrop, with a styled `<div>` dialog: title
   row with a close button, description, content, then right-aligned
   Cancel + primary buttons. Any action that can't be undone (approve,

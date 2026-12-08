@@ -20,15 +20,20 @@ import static org.egov.util.OrganisationConstant.MASTER_ORG_ROLE_GROUPS;
 import static org.egov.util.OrganisationConstant.MDMS_ORGANIZATION_MODULE_NAME;
 
 /**
- * A user's roles as the org screens name them.
+ * A user's roles as the org screens name them, and the platforms those roles log in to.
  *
  * The UI never shows role codes. It shows `Organisation.OrgRoleGroups` names: of the groups for
  * the org's type and subtype, every group whose `roleCodes` the user holds all of. This is the
  * same rule as the org users table, so an email names a role exactly as the admin saw it on screen.
+ * The same matched groups carry each group's `platform` ("E4H Management Hub", "Field Assist
+ * Application", "Saura-eMitra"); a user with several groups gets every distinct one.
  */
 @Component
 @Slf4j
 public class RoleDisplayNameResolver {
+
+    /** Where a user logs in when no matched group names a platform: what the email always said. */
+    public static final String DEFAULT_PLATFORM = "E4H Management Hub";
 
     private static final String GROUPS_PATH = "$.MdmsRes." + MDMS_ORGANIZATION_MODULE_NAME + "." + MASTER_ORG_ROLE_GROUPS + "[*]";
 
@@ -41,41 +46,59 @@ public class RoleDisplayNameResolver {
         this.configuration = configuration;
     }
 
+    /** The role line and the platforms for one user's email. */
+    public record RoleSummary(String roles, List<String> platforms) {
+    }
+
     /**
-     * The UI names of these roles, comma separated. Falls back to the roles' own names when MDMS
-     * cannot be read or no group matches: a missing role line must never stop an email.
+     * Role names and platforms for these roles. Falls back to the roles' own names and to
+     * {@link #DEFAULT_PLATFORM} when MDMS cannot be read or nothing matches: a missing line must
+     * never stop an email.
      */
-    public String describe(RequestInfo requestInfo, List<Role> roles, String orgType, String orgSubType) {
+    public RoleSummary resolve(RequestInfo requestInfo, List<Role> roles, String orgType, String orgSubType) {
+        List<Map<String, Object>> matched = List.of();
         try {
             List<Map<String, Object>> groups = JsonPath.read(
                     mdmsUtil.fetchOrgRoleGroups(requestInfo, configuration.getGlobalTenantId()), GROUPS_PATH);
-            String names = describe(groups, roles, orgType, orgSubType);
-            if (StringUtils.isNotBlank(names)) {
-                return names;
+            matched = matchingGroups(groups, roles, orgType, orgSubType);
+            if (matched.isEmpty()) {
+                log.warn("No OrgRoleGroups entry matches the roles of a {} org; naming roles directly", orgType);
             }
-            log.warn("No OrgRoleGroups entry matches the roles of a {} org; naming roles directly", orgType);
         } catch (Exception e) {
             log.warn("Could not read OrgRoleGroups from MDMS; naming roles directly", e);
         }
-        return fallback(roles);
+        String names = joinDistinct(matched, "name");
+        List<String> platforms = distinct(matched, "platform");
+        return new RoleSummary(
+                StringUtils.isNotBlank(names) ? names : fallback(roles),
+                platforms.isEmpty() ? List.of(DEFAULT_PLATFORM) : platforms);
     }
 
-    /** The matching rule on its own, given the groups. */
-    static String describe(List<Map<String, Object>> groups, List<Role> roles, String orgType, String orgSubType) {
+    /** The UI names of these roles, comma separated. See {@link #resolve}. */
+    public String describe(RequestInfo requestInfo, List<Role> roles, String orgType, String orgSubType) {
+        return resolve(requestInfo, roles, orgType, orgSubType).roles();
+    }
+
+    /** The groups the UI would show for these roles: right org type and subtype, every role code held. */
+    static List<Map<String, Object>> matchingGroups(List<Map<String, Object>> groups, List<Role> roles,
+                                                    String orgType, String orgSubType) {
         Set<String> held = roles == null ? Set.of() : roles.stream()
                 .filter(Objects::nonNull).map(Role::getCode).filter(Objects::nonNull).collect(Collectors.toSet());
         if (groups == null || held.isEmpty()) {
-            return null;
+            return List.of();
         }
         return groups.stream()
                 .filter(g -> Objects.equals(StringUtils.trimToNull(text(g, "orgType")), StringUtils.trimToNull(orgType)))
                 .filter(g -> Objects.equals(StringUtils.trimToNull(text(g, "orgSubType")), StringUtils.trimToNull(orgSubType)))
                 .filter(g -> g.get("roleCodes") instanceof Collection<?> codes && !codes.isEmpty()
                         && codes.stream().allMatch(code -> held.contains(String.valueOf(code))))
-                .map(g -> text(g, "name"))
-                .filter(StringUtils::isNotBlank)
-                .distinct()
-                .collect(Collectors.joining(", "));
+                .toList();
+    }
+
+    /** The matching rule for names on its own, given the groups. */
+    static String describe(List<Map<String, Object>> groups, List<Role> roles, String orgType, String orgSubType) {
+        String names = joinDistinct(matchingGroups(groups, roles, orgType, orgSubType), "name");
+        return StringUtils.isBlank(names) ? null : names;
     }
 
     /** Every role but the EMPLOYEE role every org user is given, by name where there is one. */
@@ -89,6 +112,18 @@ public class RoleDisplayNameResolver {
                 .map(r -> StringUtils.defaultIfBlank(r.getName(), r.getCode()))
                 .distinct()
                 .collect(Collectors.joining(", "));
+    }
+
+    private static List<String> distinct(List<Map<String, Object>> groups, String key) {
+        return groups.stream()
+                .map(g -> StringUtils.trimToNull(text(g, key)))
+                .filter(Objects::nonNull)
+                .distinct()
+                .toList();
+    }
+
+    private static String joinDistinct(List<Map<String, Object>> groups, String key) {
+        return String.join(", ", distinct(groups, key));
     }
 
     private static String text(Map<String, Object> group, String key) {

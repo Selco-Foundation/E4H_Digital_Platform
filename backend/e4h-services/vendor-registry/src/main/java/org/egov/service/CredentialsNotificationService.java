@@ -8,6 +8,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -37,9 +38,13 @@ public class CredentialsNotificationService {
         this.config = config;
     }
 
-    /** What the email needs to say. `organisationName` and `role` may be blank. */
+    /**
+     * What the email needs to say. `organisationName` and `role` may be blank. `platforms` are the
+     * distinct places the user's roles log in to ("E4H Management Hub", "Field Assist
+     * Application", "Saura-eMitra"); the email lists them all.
+     */
     public record Credentials(String email, String name, String organisationName, String role,
-                              String userName, String password, boolean reset) {
+                              List<String> platforms, String userName, String password, boolean reset) {
         @Override
         public String toString() {
             return "Credentials[userName=" + userName + "]";
@@ -81,6 +86,7 @@ public class CredentialsNotificationService {
         event.put("name", credentials.name());
         event.put("organisationName", credentials.organisationName());
         event.put("role", credentials.role());
+        event.put("platforms", credentials.platforms());
         event.put("userName", credentials.userName());
         event.put("password", credentials.password());
         return event;

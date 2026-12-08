@@ -7,7 +7,6 @@ import org.selco.e4h.config.ConsumerConfiguration;
 import org.selco.e4h.util.CommonUtility;
 import org.selco.e4h.util.EscalationEmailTemplateHelper;
 import org.selco.e4h.web.models.UserCredentialsNotification;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.stereotype.Service;
 
@@ -33,19 +32,13 @@ import java.util.regex.Pattern;
 public class UserCredentialsEmailService {
 
     static final String TEMPLATE_PATH = "templates/user_credentials_email.html";
-    static final String CREATED_SUBJECT = "Your E4H Management Hub login details";
+    static final String CREATED_SUBJECT = "Your login details";
     static final String RESET_SUBJECT = "Your password has been reset";
-    private static final String DEFAULT_LOGIN = "E4H Management Hub";
     private static final Pattern PLACEHOLDER = Pattern.compile("\\$\\{([A-Z_]+)}");
 
     private final CommonUtility commonUtility;
     private final ConsumerConfiguration consumerConfiguration;
     private final KafkaTemplate<String, Object> kafkaTemplate;
-
-    /** Where the email tells users to sign in; blank shows the app's name instead of a link. */
-    @Value("${user.credentials.email.login.url:}")
-    private String loginUrl;
-
 
     /** Renders and publishes the email. Throws when it cannot, so the caller can log the failure. */
     public void send(UserCredentialsNotification notification) {
@@ -79,7 +72,7 @@ public class UserCredentialsEmailService {
         variables.put("TITLE", notification.isReset() ? "Password reset" : "Your login details");
         variables.put("OPENING", notification.isReset()
                 ? "Your password has been reset by an administrator."
-                : "An account has been created for you on the E4H Management Hub.");
+                : "An account has been created for you");
         variables.put("DETAIL_ROWS", renderDetailRows(notification));
         return renderOnce(template, variables);
     }
@@ -102,19 +95,17 @@ public class UserCredentialsEmailService {
         return out.toString();
     }
 
-    /** Organisation and role are left out when not known, rather than shown empty. */
+    /**
+     * Organisation and role are left out when not known, rather than shown empty. Login lists
+     * every platform the user's roles log in to, as vendor-registry resolved them.
+     */
     private String renderDetailRows(UserCredentialsNotification notification) {
         StringBuilder rows = new StringBuilder();
         appendRow(rows, "Organization", notification.getOrganisationName());
         appendRow(rows, "Role", notification.getRole());
         appendRow(rows, "Username", notification.getUserName());
         appendRow(rows, "Password", notification.getPassword());
-        if (StringUtils.isNotBlank(loginUrl)) {
-            String url = commonUtility.escapeHtml(loginUrl);
-            rows.append(row("Login", "<a href=\"" + url + "\" target=\"_blank\" rel=\"noopener\" style=\"color:#f08400\">" + url + "</a>"));
-        } else {
-            appendRow(rows, "Login", DEFAULT_LOGIN);
-        }
+        appendRow(rows, "Login", String.join(", ", notification.platformsOrDefault()));
         return rows.toString();
     }
 

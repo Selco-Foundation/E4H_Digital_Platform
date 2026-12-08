@@ -1,6 +1,6 @@
 import { fetchFileUrls, fetchWorkflowBusinessService, useAuthStore } from "@/shared";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { LIVELIHOOD_INCIDENT_BUSINESS_SERVICE } from "../constants/workflow";
+import { INCIDENT_BUSINESS_SERVICE } from "../constants/inbox";
 import { searchIncidentById } from "../services/incident-details";
 import { searchWorkflowProcess } from "../services/workflow";
 import type {
@@ -32,7 +32,10 @@ export function useComplaintDetails(incidentId: string, tenantId: string) {
         throw new Error("COMPLAINT_NOT_FOUND");
       }
 
-      const documents = wrapper.incident.additionalDetail?.fileStoreId ?? [];
+      // E4H (micro-ui) reads the ticket's files from the workflow; older tickets only have them here.
+      const documents = wrapper.workflow?.verificationDocuments?.length
+        ? wrapper.workflow.verificationDocuments
+        : (wrapper.incident.additionalDetail?.fileStoreId ?? []);
       const fileIds = documents.map((doc) => doc.fileStoreId).filter(Boolean);
       const fileUrlResponse = await fetchFileUrls(
         fileIds,
@@ -76,7 +79,7 @@ export function useComplaintDetails(incidentId: string, tenantId: string) {
 
       const currentInstance = processInstances[0];
       const businessServiceName =
-        currentInstance.businessService ?? LIVELIHOOD_INCIDENT_BUSINESS_SERVICE;
+        currentInstance.businessService ?? INCIDENT_BUSINESS_SERVICE;
 
       const businessServiceResponse = await fetchWorkflowBusinessService(
         tenantId,

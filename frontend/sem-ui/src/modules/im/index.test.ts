@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import {
-  ImDetails as OriginalImDetails,
   ImKpis as OriginalImKpis,
   ImOverviewActions as OriginalImOverviewActions,
 } from "./components/ImOverview";
@@ -10,15 +9,12 @@ import {
   createImModule,
   createImRoutes,
   IM_ROUTES,
-  ImDetails,
   ImKpis,
   ImOverviewActions,
 } from "./index";
 
 describe("im module barrel exports", () => {
-  it("re-exports ImDetails, ImKpis, and ImOverviewActions from components/ImOverview", () => {
-    expect(ImDetails).toBeDefined();
-    expect(ImDetails).toBe(OriginalImDetails);
+  it("re-exports ImKpis and ImOverviewActions from components/ImOverview", () => {
     expect(ImKpis).toBeDefined();
     expect(ImKpis).toBe(OriginalImKpis);
     expect(ImOverviewActions).toBeDefined();

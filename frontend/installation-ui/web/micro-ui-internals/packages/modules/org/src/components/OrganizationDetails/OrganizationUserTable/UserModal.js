@@ -2,7 +2,7 @@ import React from "react";
 import { PopUp, Button } from "@egovernments/digit-ui-react-components";
 import UserForm from "./UserForm";
 
-const UserModal = ({ t, title, onClose, onSubmit, createdUser, organizationType, organizationSubType, formToast, setFormToast, allowPasswordChange, focusPassword }) => {
+const UserModal = ({ t, title, onClose, onSubmit, createdUser, organizationType, organizationSubType, formToast, setFormToast, allowPasswordChange }) => {
   return (
     <PopUp>
       <div
@@ -66,7 +66,6 @@ const UserModal = ({ t, title, onClose, onSubmit, createdUser, organizationType,
           organizationType={organizationType}
           organizationSubType={organizationSubType}
           allowPasswordChange={allowPasswordChange}
-          focusPassword={focusPassword}
         />
       </div>
     </PopUp>

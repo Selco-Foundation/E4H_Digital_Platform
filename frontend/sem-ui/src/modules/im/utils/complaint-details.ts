@@ -1,6 +1,5 @@
 import { translateOr } from "@/shared";
 import type { ComplaintDetailsData, ComplaintDetailsRow, Incident, IncidentWorkflow } from "../types/incident-details";
-import { TERMINAL_APPLICATION_STATUSES } from "../constants/workflow";
 import { formatEpochToDate } from "./date-format";
 
 export function buildComplaintDetailRows(
@@ -62,8 +61,4 @@ export function buildComplaintDetailsData(
     videos: media.videos,
     thumbnails: media.thumbnails,
   };
-}
-
-export function isClosedTicket(status?: string): boolean {
-  return (TERMINAL_APPLICATION_STATUSES as readonly string[]).includes(status ?? "");
 }

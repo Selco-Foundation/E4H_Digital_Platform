@@ -1,8 +1,14 @@
+import { ROLES_WITH_OWN_INBOX_WORK, type ReporterType } from "../constants/inbox";
+
+/** E4H IM roles, as in micro-ui's `Digit.Utils.pgrAccess`. */
 export const IM_ROLES = [
   "COMPLAINT_RESOLVER",
-  "LIVELIHOOD_POC",
+  "COMPLAINT_ASSESSOR",
   "COMPLAINANT",
-  "LIVELIHOOD_VENDOR",
+  "COMPLAINT_CLOSER",
+  "COMPLAINT",
+  "COMPLAINT_FACILITATOR_1",
+  "COMPLAINT_FACILITATOR_2",
   "VIEWER",
 ] as const;
 
@@ -22,28 +28,30 @@ export function hasImAccess(roles: Array<{ code?: string }> | undefined): boolea
   );
 }
 
-export function isEndUser(roles: Array<{ code?: string }> | undefined): boolean {
-  return (
-    roles?.every((role) => role.code === "EMPLOYEE" || role.code === "COMPLAINANT") ?? false
-  );
-}
-
-const INCIDENT_CREATE_ROLES = ["COMPLAINANT", "LIVELIHOOD_POC"] as const;
+// In E4H only the complainant raises tickets (micro-ui ComplaintLinks: accessTo COMPLAINANT).
+const INCIDENT_CREATE_ROLES = ["COMPLAINANT"] as const;
 
 export function canCreateIncident(roles: Array<{ code?: string }> | undefined): boolean {
   return INCIDENT_CREATE_ROLES.some((role) => hasRole(roles, role));
 }
 
-export function isAssigneeScopedUser(
-  roles: Array<{ code?: string }> | undefined,
-): boolean {
-  return hasRole(roles, "LIVELIHOOD_VENDOR") || hasRole(roles, "COMPLAINT_RESOLVER");
+/**
+ * A facility user (reporter type HCR): COMPLAINANT with no other IM role. Their inbox splits
+ * tickets By Me / By CRM / By RMS instead of Assigned to me / All.
+ */
+export function isFacilityUser(roles: Array<{ code?: string }> | undefined): boolean {
+  return (
+    hasRole(roles, "COMPLAINANT") &&
+    (roles ?? []).every((role) => role.code === "EMPLOYEE" || role.code === "COMPLAINANT")
+  );
 }
 
-/**
- * Program POC tickets carry no assignee, so "My Tickets" cannot match the user's uuid. These users
- * ask the inbox for `assignedToMe` instead and the backend returns the tickets their role can act on.
- */
-export function usesAssignedToMe(roles: Array<{ code?: string }> | undefined): boolean {
-  return hasRole(roles, "LIVELIHOOD_POC") && !isAssigneeScopedUser(roles);
+/** The reporter type the inbox filters on when none is picked: "By Me" for a facility user. */
+export function defaultReporterType(roles: Array<{ code?: string }> | undefined): ReporterType | undefined {
+  return isFacilityUser(roles) ? "HCR" : undefined;
+}
+
+/** Whether the inbox opens on the "Assigned to me" tab for this user. */
+export function defaultsToAssignedToMe(roles: Array<{ code?: string }> | undefined): boolean {
+  return ROLES_WITH_OWN_INBOX_WORK.some((role) => hasRole(roles, role));
 }

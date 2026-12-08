@@ -1,17 +1,11 @@
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { InboxRouteSearch } from "../../routes";
-import type { InboxRow } from "../../types/inbox";
+import type { InboxDataResult, InboxRow } from "../../types/inbox";
 
 const mockNavigate = vi.fn();
-let mockSearchState: InboxRouteSearch = {
-  pageOffset: 0,
-  pageSize: 10,
-  filter: undefined,
-  nearing: undefined,
-};
+let mockSearchState: InboxRouteSearch = { pageOffset: 0, pageSize: 10 };
 
 vi.mock("@tanstack/react-router", () => ({
   useNavigate: () => mockNavigate,
@@ -32,161 +26,203 @@ vi.mock("@tanstack/react-router", () => ({
   ),
 }));
 
-vi.mock("@/shared", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("@/shared")>();
-  return { ...actual, useBoundary: vi.fn(), useFacility: vi.fn() };
-});
+vi.mock("../../hooks/use-im-inbox-summary", () => ({ useImInboxData: vi.fn() }));
 
-vi.mock("../../hooks/use-im-inbox-summary", () => ({
-  useImInboxData: vi.fn(),
-  useImAssetTypes: vi.fn(),
-}));
-
-import { useAuthStore, useBoundary, useFacility } from "@/shared";
-import { useImAssetTypes, useImInboxData } from "../../hooks/use-im-inbox-summary";
+import { useAuthStore } from "@/shared";
+import { useImInboxData } from "../../hooks/use-im-inbox-summary";
 import { InboxPage } from "./InboxPage";
 
-const POC_USER = { uuid: "user-1", roles: [{ code: "LIVELIHOOD_POC" }] };
-const RESOLVER_USER = { uuid: "user-2", roles: [{ code: "COMPLAINT_RESOLVER" }] };
+const COMPLAINANT = { uuid: "user-1", roles: [{ code: "EMPLOYEE" }, { code: "COMPLAINANT" }] };
+const CRM_USER = { uuid: "user-2", roles: [{ code: "EMPLOYEE" }, { code: "COMPLAINT_ASSESSOR" }] };
 
 function makeRow(overrides: Partial<InboxRow> = {}): InboxRow {
   return {
-    incidentId: "inc-1",
-    incidentType: "SOLAR",
-    assetLabel: "PANEL",
-    status: "PENDING_FOR_RESOLUTION",
-    taskOwner: "Agent Smith",
+    incidentId: "KA-1",
+    incidentType: "Battery",
+    status: "PENDINGRESOLUTION",
     sla: "3",
-    slaUrgent: false,
-    endUser: "John Doe",
-    tenantId: "tenant-1",
+    tenantId: "ka",
     potentialDuplicate: false,
     ...overrides,
   };
 }
 
+function mockInbox(data: Partial<InboxDataResult> = {}, state: Record<string, unknown> = {}) {
+  vi.mocked(useImInboxData).mockReturnValue({
+    data: { combinedRes: [makeRow()], total: 1, statusArray: [], ...data },
+    isLoading: false,
+    isError: false,
+    ...state,
+  } as never);
+}
+
+/** The search object the page's last navigate call would produce from `prev`. */
+function lastNavigatedSearch(prev: InboxRouteSearch = { pageOffset: 10, pageSize: 10 }) {
+  const lastCall = mockNavigate.mock.calls.at(-1)![0];
+  return lastCall.search(prev) as InboxRouteSearch;
+}
+
 beforeEach(() => {
-  mockSearchState = { pageOffset: 0, pageSize: 10, filter: undefined, nearing: undefined };
+  mockSearchState = { pageOffset: 0, pageSize: 10 };
   mockNavigate.mockReset();
   mockNavigate.mockReturnValue(Promise.resolve());
-
-  useAuthStore.setState({ user: POC_USER, accessToken: "token-1", employeeTenantId: "tenant-1" });
-  vi.mocked(useBoundary).mockReturnValue({
-    data: { blocks: [], facilities: [], districts: [], states: [] },
-    isLoading: false,
-  } as never);
-  vi.mocked(useFacility).mockReturnValue({ data: { facilities: [] }, isLoading: false } as never);
-  vi.mocked(useImAssetTypes).mockReturnValue({ data: [] } as never);
-  vi.mocked(useImInboxData).mockReturnValue({
-    data: { combinedRes: [makeRow()], total: 1, statusArray: [] },
-    isLoading: false,
-  } as never);
+  useAuthStore.setState({ user: COMPLAINANT, accessToken: "token-1", employeeTenantId: "ka" });
+  mockInbox();
 });
 
 afterEach(() => {
   useAuthStore.setState({ accessToken: null, employeeTenantId: null, user: null });
 });
 
-// TopBar renders LanguageSwitcher, which calls useLanguages -> useQuery, so every
-// render needs a real QueryClient in context even though useImInboxData itself
-// is mocked above.
-function renderPage() {
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  return render(
-    <QueryClientProvider client={queryClient}>
-      <InboxPage />
-    </QueryClientProvider>,
-  );
-}
-
 describe("InboxPage", () => {
-  it("renders the fetched tickets", () => {
-    renderPage();
-    expect(screen.getAllByText("John Doe").length).toBeGreaterThan(0);
-    expect(screen.getAllByText("inc-1").length).toBeGreaterThan(0);
+  it.each([
+    ["an end user", COMPLAINANT],
+    ["a CRM user", CRM_USER],
+  ])("shows %s only the Figma columns", (_, user) => {
+    useAuthStore.setState({ user });
+    render(<InboxPage />);
+
+    expect(screen.getByRole("heading", { name: "All Tickets" })).toBeInTheDocument();
+    for (const header of ["Ticket No.", "Component", "Current Status", "Days Pending for Resolution"]) {
+      expect(screen.getAllByText(header).length).toBeGreaterThan(0);
+    }
+    for (const header of ["Sub Type", "Facility", "Current Owner", "SLA Days Remaining"]) {
+      expect(screen.queryByText(header)).not.toBeInTheDocument();
+    }
+    expect(screen.getAllByText("KA-1").length).toBeGreaterThan(0);
   });
 
   it("shows a loading skeleton while the inbox is loading", () => {
-    vi.mocked(useImInboxData).mockReturnValue({ data: undefined, isLoading: true } as never);
-    renderPage();
+    mockInbox({}, { data: undefined, isLoading: true });
+    render(<InboxPage />);
     expect(document.querySelector('[data-slot="skeleton"]')).toBeInTheDocument();
   });
 
-  it("shows the Raise New Ticket action for a user permitted to create incidents", () => {
-    renderPage();
-    const links = screen.getAllByRole("link", { name: /Raise New Ticket/ });
-    expect(links.length).toBeGreaterThan(0);
-    for (const link of links) {
-      expect(link).toHaveAttribute("href", "/livelihood-ui/employee/im/incident/create");
-    }
+  it("says so when there are no tickets", () => {
+    mockInbox({ combinedRes: [], total: 0 });
+    render(<InboxPage />);
+    expect(screen.getByText("No Tickets Found")).toBeInTheDocument();
   });
 
-  it("hides the Raise New Ticket action for a user not permitted to create incidents", () => {
-    useAuthStore.setState({ user: RESOLVER_USER });
-    renderPage();
-    expect(screen.queryByRole("link", { name: /Raise New Ticket/ })).not.toBeInTheDocument();
+  it("links Raise Ticket to ticket creation for a complainant", () => {
+    render(<InboxPage />);
+    expect(screen.getByRole("link", { name: /Raise Ticket/ })).toHaveAttribute(
+      "href",
+      "/livelihood-ui/employee/im/incident/create",
+    );
+  });
+
+  it("hides Raise Ticket from a role that cannot raise tickets", () => {
+    useAuthStore.setState({ user: CRM_USER });
+    render(<InboxPage />);
+    expect(screen.queryByRole("link", { name: /Raise Ticket/ })).not.toBeInTheDocument();
+  });
+
+  it("opens a facility user on By Me and switches reporter type from page one", async () => {
+    const user = userEvent.setup();
+    render(<InboxPage />);
+
+    expect(screen.getAllByRole("tab").map((tab) => tab.textContent)).toEqual(["By Me", "By CRM", "By RMS"]);
+    expect(screen.getByRole("tab", { name: "By Me" })).toHaveAttribute("aria-selected", "true");
+    await user.click(screen.getByRole("tab", { name: "By RMS" }));
+
+    const next = lastNavigatedSearch();
+    expect(next.pageOffset).toBe(0);
+    expect(next.filter?.pgrQuery?.reporterType).toBe("RMS");
+  });
+
+  it("shows the reporter tab picked in the URL and lets it be cleared", () => {
+    mockSearchState = { pageOffset: 0, pageSize: 10, filter: { pgrQuery: { reporterType: "CRM" } } };
+    render(<InboxPage />);
+
+    expect(screen.getByRole("tab", { name: "By CRM" })).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByRole("button", { name: /clear all filters/i })).toBeEnabled();
+  });
+
+  it("opens CRM on assigned-to-me, without reporter tabs", async () => {
+    useAuthStore.setState({ user: CRM_USER });
+    const user = userEvent.setup();
+    render(<InboxPage />);
+
+    expect(screen.queryByRole("tab", { name: "By Me" })).not.toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: "Assigned to me" })).toHaveAttribute("aria-selected", "true");
+    await user.click(screen.getByRole("tab", { name: "All" }));
+    expect(lastNavigatedSearch().filter?.wfFilters?.assignedToMe).toBe(false);
+  });
+
+  it("filters on every status behind the picked Status option", async () => {
+    const user = userEvent.setup();
+    mockInbox({ statusArray: [{ statusid: "PENDINGFORASSIGNMENT_THEFT", count: 2 }] });
+    render(<InboxPage />);
+
+    await user.click(screen.getByRole("button", { name: "Status" }));
+    await user.click(screen.getByText("PENDINGFORASSIGNMENT (2)"));
+
+    expect(lastNavigatedSearch().filter?.pgrQuery?.applicationStatus).toBe(
+      "PENDINGFORASSIGNMENT,PENDINGFORASSIGNMENT_THEFT,PENDINGFORASSIGNMENT_RMS_DEVICE",
+    );
+  });
+
+  it("searches by ticket number once typing settles", async () => {
+    const user = userEvent.setup();
+    render(<InboxPage />);
+
+    await user.type(screen.getByLabelText("Search by ticket number"), "KA-9");
+
+    await waitFor(() => expect(lastNavigatedSearch()).toMatchObject({ search: "KA-9", pageOffset: 0 }));
+  });
+
+  it("clears the search and filters together", async () => {
+    const user = userEvent.setup();
+    mockSearchState = {
+      pageOffset: 0,
+      pageSize: 10,
+      search: "KA-1",
+      filter: { pgrQuery: { applicationStatus: "RESOLVED" } },
+    };
+    render(<InboxPage />);
+
+    await user.click(screen.getByRole("button", { name: "clear all filters" }));
+
+    const next = lastNavigatedSearch(mockSearchState);
+    expect(next.filter).toBeUndefined();
+    expect(next.search).toBeUndefined();
+  });
+
+  it("disables clear all filters when nothing is filtered", () => {
+    render(<InboxPage />);
+    expect(screen.getByRole("button", { name: "clear all filters" })).toBeDisabled();
   });
 
   it("requests the next page through navigate when Next is clicked", async () => {
     const user = userEvent.setup();
-    vi.mocked(useImInboxData).mockReturnValue({
-      data: { combinedRes: [makeRow()], total: 25, statusArray: [] },
-      isLoading: false,
-    } as never);
-    renderPage();
+    mockInbox({ total: 25 });
+    render(<InboxPage />);
 
     await user.click(screen.getByText("Next"));
 
-    const lastCall = mockNavigate.mock.calls.at(-1)![0];
-    const result = lastCall.search({ pageOffset: 0, pageSize: 10 });
-    expect(result).toMatchObject({ pageOffset: 10 });
-    expect(lastCall.replace).toBe(true);
-  });
-
-  it("requests the previous page through navigate when Previous is clicked", async () => {
-    const user = userEvent.setup();
-    mockSearchState = { pageOffset: 10, pageSize: 10, filter: undefined, nearing: undefined };
-    vi.mocked(useImInboxData).mockReturnValue({
-      data: { combinedRes: [makeRow()], total: 25, statusArray: [] },
-      isLoading: false,
-    } as never);
-    renderPage();
-
-    await user.click(screen.getByText("Previous"));
-
-    const lastCall = mockNavigate.mock.calls.at(-1)![0];
-    const result = lastCall.search({ pageOffset: 10, pageSize: 10 });
-    expect(result).toMatchObject({ pageOffset: 0 });
+    expect(lastNavigatedSearch({ pageOffset: 0, pageSize: 10 })).toMatchObject({ pageOffset: 10 });
   });
 
   it("resets to the first page when the page size changes", async () => {
     const user = userEvent.setup();
-    mockSearchState = { pageOffset: 10, pageSize: 10, filter: undefined, nearing: undefined };
-    vi.mocked(useImInboxData).mockReturnValue({
-      data: { combinedRes: [makeRow()], total: 25, statusArray: [] },
-      isLoading: false,
-    } as never);
-    renderPage();
+    mockInbox({ total: 25 });
+    render(<InboxPage />);
 
     await user.selectOptions(screen.getByLabelText("Items per Page"), "20");
 
-    const lastCall = mockNavigate.mock.calls.at(-1)![0];
-    const result = lastCall.search({ pageOffset: 10, pageSize: 10 });
-    expect(result).toMatchObject({ pageSize: 20, pageOffset: 0 });
+    expect(lastNavigatedSearch()).toMatchObject({ pageSize: 20, pageOffset: 0 });
   });
 
-  it("switching to 'My Tickets' scopes the filter to the current user and resets pagination", async () => {
+  it("opens a ticket's details when its row is clicked", async () => {
     const user = userEvent.setup();
-    mockSearchState = { pageOffset: 10, pageSize: 10, filter: undefined, nearing: undefined };
-    renderPage();
+    render(<InboxPage />);
 
-    await user.click(screen.getByLabelText("My Tickets"));
+    const table = screen.getByRole("table");
+    await user.click(within(table).getByText("Battery"));
 
-    await waitFor(() => {
-      const lastCall = mockNavigate.mock.calls.at(-1)![0];
-      const result = lastCall.search({ pageOffset: 10, pageSize: 10 });
-      expect(result.pageOffset).toBe(0);
-      expect(result.filter.wfFilters.assignee).toEqual([{ code: "user-1" }]);
+    expect(mockNavigate).toHaveBeenCalledWith({
+      to: "/livelihood-ui/employee/im/complaint/details/KA-1/ka",
     });
   });
 });
