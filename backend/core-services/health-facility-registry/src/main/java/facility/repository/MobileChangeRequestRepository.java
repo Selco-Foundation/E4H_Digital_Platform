@@ -126,7 +126,7 @@ public class MobileChangeRequestRepository {
                 encryptedPhone, updatedBy, updatedAt, facilityId, tenantId);
     }
 
-    private static String buildWhere(MobileChangeRequestSearchCriteria criteria, List<Object> params) {
+    static String buildWhere(MobileChangeRequestSearchCriteria criteria, List<Object> params) {
         StringBuilder where = new StringBuilder(" WHERE 1=1");
         if (criteria == null) {
             return where.toString();
@@ -156,6 +156,17 @@ public class MobileChangeRequestRepository {
             // renders as {} and matches nothing, which is the right answer for no jurisdiction.
             where.append(" AND boundary_code = ANY (?::text[])");
             params.add(QueryBuilderUtil.toPgTextArrayLiteral(criteria.getBoundaryCodeCeiling()));
+        }
+        // One search box, partial and case-insensitive, bracketed so the ORs never widen the
+        // filters (or the jurisdiction ceiling) above. Mobile numbers are encrypted, so not searched.
+        String searchText = criteria.getSearchText() == null ? "" : criteria.getSearchText().trim();
+        if (!searchText.isEmpty()) {
+            where.append(" AND (id ILIKE ? ESCAPE '\\' OR facility_name ILIKE ? ESCAPE '\\'"
+                    + " OR user_name ILIKE ? ESCAPE '\\')");
+            String pattern = "%" + QueryBuilderUtil.escapeLike(searchText) + "%";
+            params.add(pattern);
+            params.add(pattern);
+            params.add(pattern);
         }
         return where.toString();
     }

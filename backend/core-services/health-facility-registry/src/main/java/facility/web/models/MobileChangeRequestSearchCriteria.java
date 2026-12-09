@@ -36,6 +36,13 @@ public class MobileChangeRequestSearchCriteria {
     @JsonProperty("status")
     private List<MobileChangeRequestStatus> status;
 
+    /**
+     * Free-text "contains" search, case-insensitive, over the request id, the facility name and
+     * the username. Optional; when blank no condition is added.
+     */
+    @JsonProperty("searchText")
+    private String searchText;
+
     @JsonProperty("limit")
     private Integer limit;
 
