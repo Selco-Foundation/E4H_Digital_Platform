@@ -100,9 +100,9 @@ Only these size/weight pairs exist; don't invent others.
   write `shadow-(--shadow-floating)` (same token, merged correctly) and `border-0` where the spec
   surface has no border.
 
-- **Stock Tailwind sizes break the 1.5× rule.** `text-xs` (12/16), `text-sm` (14/20), `text-xl` (20/28),
-  `text-2xl` (24/32) and `text-3xl` (30/36) have line heights under 1.5×. Use the tokens. If you must use a
-  stock size, set the line height explicitly, as in the table above.
+- **Stock Tailwind sizes.** `globals.css` sets `text-xs` to 12/18, `text-sm` to 14/21, `text-lg` to
+  18/27, `text-xl` to 20/30 and `text-2xl` to 24/36, matching the spec's pairs. `text-3xl` and larger
+  stock sizes aren't in the spec; don't use them. In app code, prefer the tokens anyway.
 
 ## 02. Colors
 
@@ -334,11 +334,6 @@ States: **Default, Selected (focused), Filled, Disabled, Error**, for both input
 Found on 2026-12-04. Fix as screens are touched, or as a dedicated cleanup:
 
 - `src/ui/lib/utils.ts`: `cn` drops the size tokens (see [Known pitfalls](#known-pitfalls)).
-- Stock Tailwind sizes with line heights under 1.5×: `text-sm` (~148 uses), `text-xs` (~37),
-  `text-xl` (4), `text-2xl` (1), mostly through shadcn components (`Input` uses `md:text-sm`, `Button`
-  small/medium use `text-sm`). One global fix is to set `--text-xs--line-height: 18px`,
-  `--text-sm--line-height: 21px`, `--text-xl--line-height: 30px` and `--text-2xl--line-height: 36px` in
-  `@theme`.
 - `ink-*` aliases are still used in copied livelihood-ui code. They have the same values as `neutral-*`,
   so this is naming only.
 - Dialog backdrops use `bg-black/50` (shadcn) or `bg-black/20` + blur (hand-rolled dialogs). The spec

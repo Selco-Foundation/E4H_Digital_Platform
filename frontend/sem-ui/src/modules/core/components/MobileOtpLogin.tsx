@@ -348,7 +348,7 @@ export function MobileOtpLogin({ onAuthenticated }: MobileOtpLoginProps) {
     <button
       type="button"
       onClick={handleChangeNumber}
-      className="self-center cursor-pointer text-sm leading-[21px] font-medium text-primary hover:underline"
+      className="self-center cursor-pointer text-body-10 text-primary hover:underline"
     >
       {translateOr(t, "CORE_LOGIN_CHANGE_MOBILE_NUMBER", "Change mobile number")}
     </button>
@@ -359,7 +359,7 @@ export function MobileOtpLogin({ onAuthenticated }: MobileOtpLoginProps) {
       <Form {...form}>
         <form
           onSubmit={form.handleSubmit(handleSendOtp)}
-          className="flex w-full flex-col gap-5"
+          className="flex w-full flex-col gap-4"
           noValidate
         >
           <FormField
@@ -367,12 +367,12 @@ export function MobileOtpLogin({ onAuthenticated }: MobileOtpLoginProps) {
             name="mobileNumber"
             render={({ field }) => (
               <FormItem>
-                <FormLabel className="text-sm leading-[21px] font-medium text-ink-950">
+                <FormLabel className="text-sm leading-[21px] font-medium text-foreground">
                   {translateOr(t, "CORE_LOGIN_MOBILE_NUMBER", "Mobile number")}{" "}
                   <span className="text-destructive">*</span>
                 </FormLabel>
                 <div className="relative">
-                  <span className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-sm leading-[21px] text-ink-950">
+                  <span className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-body-9 text-foreground">
                     +91
                   </span>
                   <FormControl>
@@ -387,7 +387,7 @@ export function MobileOtpLogin({ onAuthenticated }: MobileOtpLoginProps) {
                         "CORE_LOGIN_MOBILE_PLACEHOLDER",
                         "Enter your mobile number",
                       )}
-                      className="h-9 rounded border-ink-300 py-2 pr-3 pl-11 text-sm leading-[21px] text-ink-950 placeholder:text-ink-400"
+                      className="h-9 rounded border-input py-2 pr-3 pl-11 text-sm leading-[21px] text-foreground placeholder:text-neutral-400"
                       {...field}
                       onChange={(event) => field.onChange(sanitizeMobileInput(event.target.value))}
                     />
@@ -410,15 +410,15 @@ export function MobileOtpLogin({ onAuthenticated }: MobileOtpLoginProps) {
 
   if (step === "otp") {
     return (
-      <form onSubmit={handleVerifyOtp} className="flex w-full flex-col gap-5" noValidate>
+      <form onSubmit={handleVerifyOtp} className="flex w-full flex-col gap-4" noValidate>
         <div className="flex flex-col gap-2">
-          <p className="text-sm leading-[21px] text-ink-600">
+          <p className="text-body-9 text-muted-foreground">
             {translateOr(t, "CORE_LOGIN_OTP_SENT_TO", "OTP sent to")} +91 {maskMobile(sentTo)}
             {otpValiditySeconds > 0
               ? `. ${translateOr(t, "CORE_LOGIN_OTP_VALID_FOR", "It is valid for")} ${formatValidity(otpValiditySeconds)}.`
               : null}
           </p>
-          <span className="text-sm leading-[21px] font-medium text-ink-950">
+          <span className="text-body-10 text-foreground">
             {translateOr(t, "CORE_LOGIN_ENTER_OTP", "Enter OTP")}{" "}
             <span className="text-destructive">*</span>
           </span>
@@ -427,7 +427,7 @@ export function MobileOtpLogin({ onAuthenticated }: MobileOtpLoginProps) {
             type="button"
             onClick={() => void handleResendOtp()}
             disabled={resendSecondsLeft > 0 || Boolean(pending)}
-            className="self-start cursor-pointer text-sm leading-[21px] font-medium text-primary hover:underline disabled:cursor-not-allowed disabled:text-ink-400 disabled:no-underline"
+            className="self-start cursor-pointer text-body-10 text-primary hover:underline disabled:cursor-not-allowed disabled:text-neutral-400 disabled:no-underline"
           >
             {resendSecondsLeft > 0
               ? `${translateOr(t, "CORE_LOGIN_RESEND_OTP_IN", "Resend OTP in")} ${resendSecondsLeft}s`
@@ -455,9 +455,9 @@ export function MobileOtpLogin({ onAuthenticated }: MobileOtpLoginProps) {
   const showTenant = new Set(accounts.map((account) => account.tenantId)).size > 1;
 
   return (
-    <form onSubmit={handleAccountLogin} className="flex w-full flex-col gap-5" noValidate>
+    <form onSubmit={handleAccountLogin} className="flex w-full flex-col gap-4" noValidate>
       <fieldset disabled={Boolean(pending)} className="flex min-w-0 flex-col gap-2">
-        <legend className="mb-2 text-sm leading-[21px] text-ink-600">
+        <legend className="mb-2 text-body-9 text-muted-foreground">
           {accounts.length > 1
             ? translateOr(t, "CORE_LOGIN_MULTIPLE_ACCOUNTS", "Choose the account to log in with.")
             : translateOr(t, "CORE_LOGIN_CONFIRM_ACCOUNT", "Log in with this account.")}
@@ -480,8 +480,8 @@ export function MobileOtpLogin({ onAuthenticated }: MobileOtpLoginProps) {
               key={account.key}
               title={allDetails}
               className={cn(
-                "flex cursor-pointer items-start gap-2.5 rounded border px-3 py-2",
-                isSelected ? "border-primary bg-primary/5" : "border-ink-300",
+                "flex cursor-pointer items-start gap-2 rounded border px-3 py-2",
+                isSelected ? "border-primary bg-primary/5" : "border-input",
               )}
             >
               <input
@@ -490,16 +490,16 @@ export function MobileOtpLogin({ onAuthenticated }: MobileOtpLoginProps) {
                 value={account.key}
                 checked={isSelected}
                 onChange={() => setSelectedKey(account.key)}
-                className="mt-[3px] shrink-0 accent-primary"
+                className="mt-1 shrink-0 accent-primary"
               />
-              <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+              <span className="flex min-w-0 flex-1 flex-col gap-1">
                 {/* Names can repeat across accounts, so the username leads. */}
-                <span className="truncate text-sm leading-5 text-ink-950">
+                <span className="truncate text-body-9 text-foreground">
                   <strong>{account.userName}</strong>
-                  {account.name ? <span className="text-ink-600"> · {account.name}</span> : null}
+                  {account.name ? <span className="text-muted-foreground"> · {account.name}</span> : null}
                 </span>
                 {details ? (
-                  <span className="truncate text-xs leading-[18px] text-ink-600">{details}</span>
+                  <span className="truncate text-body-12 text-muted-foreground">{details}</span>
                 ) : null}
               </span>
             </label>
@@ -510,8 +510,8 @@ export function MobileOtpLogin({ onAuthenticated }: MobileOtpLoginProps) {
       {ticketExpiresAt > 0 ? (
         <p
           className={cn(
-            "-mt-3 text-right text-xs",
-            ticketSecondsLeft <= TICKET_WARNING_SECONDS ? "text-destructive" : "text-ink-600",
+            "-mt-3 text-right text-xs leading-[18px]",
+            ticketSecondsLeft <= TICKET_WARNING_SECONDS ? "text-destructive" : "text-muted-foreground",
           )}
         >
           {translateOr(t, "CORE_LOGIN_CHOOSE_WITHIN", "Expires in")} {formatCountdown(ticketSecondsLeft)}

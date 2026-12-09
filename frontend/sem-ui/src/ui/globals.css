@@ -92,6 +92,14 @@
   --text-pretitle-sm--line-height: 1.4;
   --text-pretitle-sm--font-weight: 300;
 
+  /* Stock Tailwind sizes, kept at least 1.5x line height (style guide 01). shadcn components use
+     these (Input, Button, Tabs...), so this brings them onto the spec without editing each one. */
+  --text-xs--line-height: 18px;
+  --text-sm--line-height: 21px;
+  --text-lg--line-height: 27px;
+  --text-xl--line-height: 30px;
+  --text-2xl--line-height: 36px;
+
   /* ---------- 02. Colors ---------- */
   /* Brand primary scale (500 = brand color) */
   --color-primary-25: #f7fbff;

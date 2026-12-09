@@ -96,7 +96,7 @@ export function LoginCarousel({ slides }: LoginCarouselProps) {
         </>
       ) : (
         <div className="flex h-full w-full items-center justify-center">
-          <ImageIcon className="size-16 text-ink-400" aria-hidden="true" />
+          <ImageIcon className="size-6 text-neutral-400" aria-hidden="true" />
         </div>
       )}
 
@@ -108,7 +108,7 @@ export function LoginCarousel({ slides }: LoginCarouselProps) {
             type="button"
             aria-label={translateOr(t, "CORE_LOGIN_CAROUSEL_PREVIOUS", "Previous slide")}
             onClick={goToPrevious}
-            className="flex size-9 cursor-pointer items-center justify-center text-ink-950 transition-colors hover:text-primary"
+            className="flex size-9 cursor-pointer items-center justify-center text-foreground transition-colors hover:text-primary"
           >
             <ChevronLeftIcon className="size-6" strokeWidth={2} />
           </button>
@@ -126,7 +126,7 @@ export function LoginCarousel({ slides }: LoginCarouselProps) {
                 onClick={() => goToSlide(index)}
                 className={cn(
                   "size-3 cursor-pointer rounded-full transition-colors",
-                  index === activeIndex ? "bg-white" : "bg-primary",
+                  index === activeIndex ? "bg-card" : "bg-primary",
                 )}
               />
             ))}
@@ -136,7 +136,7 @@ export function LoginCarousel({ slides }: LoginCarouselProps) {
             type="button"
             aria-label={translateOr(t, "CORE_LOGIN_CAROUSEL_NEXT", "Next slide")}
             onClick={goToNext}
-            className="flex size-9 cursor-pointer items-center justify-center text-ink-950 transition-colors hover:text-primary"
+            className="flex size-9 cursor-pointer items-center justify-center text-foreground transition-colors hover:text-primary"
           >
             <ChevronRightIcon className="size-6" strokeWidth={2} />
           </button>

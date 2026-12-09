@@ -47,7 +47,7 @@ export function OtpInput({ value, onChange, length = 4 }: OtpInputProps) {
           inputMode="numeric"
           autoComplete="one-time-code"
           maxLength={1}
-          className="h-12 w-12 rounded border-ink-300 text-center text-lg font-medium text-ink-950"
+          className="h-12 w-12 rounded border-input text-center text-lg leading-[27px] font-semibold text-foreground"
         />
       ))}
     </div>

@@ -88,17 +88,8 @@ function getUsernameInput() {
   return screen.getByRole("textbox", { name: /^Username/ });
 }
 
-// PasswordFormField wraps its <input> in a "show/hide" <div> inside
-// FormControl, so FormControl's id/aria-* land on that wrapper div instead
-// of the input — breaking the label's `for` association (a real a11y bug,
-// noted in the final report). Querying by react-hook-form's `name` attribute
-// works around it for these tests.
 function getPasswordInput() {
-  const input = document.querySelector<HTMLInputElement>('input[name="password"]');
-  if (!input) {
-    throw new Error('input[name="password"] not found');
-  }
-  return input;
+  return screen.getByLabelText(/^Password/, { selector: "input" });
 }
 
 const initialAuthState = useAuthStore.getState();
@@ -278,7 +269,7 @@ describe("LoginPage", () => {
 
     it("redirects to a 'from' path containing an encoded id segment without further decoding it", async () => {
       const user = userEvent.setup();
-      mockSearch = { from: "/livelihood-ui/employee/eu/facilities/ED%2F2026%2F0013" };
+      mockSearch = { from: "/sem-ui/employee/eu/facilities/ED%2F2026%2F0013" };
       mockSuccessfulLogin();
       renderPage();
 
@@ -288,7 +279,7 @@ describe("LoginPage", () => {
 
       await vi.waitFor(() =>
         expect(mockNavigate).toHaveBeenCalledWith({
-          to: "/livelihood-ui/employee/eu/facilities/ED%2F2026%2F0013",
+          to: "/sem-ui/employee/eu/facilities/ED%2F2026%2F0013",
         }),
       );
     });

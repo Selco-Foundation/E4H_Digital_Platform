@@ -181,50 +181,53 @@ export function LoginPage() {
 
   const passwordForm = (
     <Form {...form}>
-      <form onSubmit={form.handleSubmit(onSubmit)} className="flex w-full flex-col gap-5">
-        <div className="flex flex-col gap-4">
-          <FormField
-            control={form.control}
-            name="username"
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel className="text-sm leading-[21px] font-medium text-ink-950">
-                  {translateOr(t, "CORE_LOGIN_USERNAME_LABEL", "Username")}{" "}
-                  <span className="text-destructive">*</span>
-                </FormLabel>
-                <FormControl>
-                  <Input
-                    autoComplete="username"
-                    disabled={isResolvingQr}
-                    placeholder={translateOr(
-                      t,
-                      "CORE_LOGIN_USERNAME_PLACEHOLDER",
-                      "Enter your username",
-                    )}
-                    className="h-9 rounded border-ink-300 px-3 py-2 text-sm leading-[21px] text-ink-950 placeholder:text-ink-400"
-                    {...field}
-                  />
-                </FormControl>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
-          <PasswordFormField
-            control={form.control}
-            name="password"
-            disabled={isResolvingQr}
-            label={translateOr(t, "CORE_LOGIN_PASSWORD_LABEL", "Password")}
-            placeholder={translateOr(t, "CORE_LOGIN_PASSWORD_PLACEHOLDER", "Enter your password")}
-            autoComplete="current-password"
-            headerExtra={
-              <Link
-                to={employeeForgotPasswordPath()}
-                className="text-sm leading-[21px] font-medium text-primary hover:underline"
-              >
-                {translateOr(t, "CORE_LOGIN_FORGOT_PASSWORD", "Forgot Password?")}
-              </Link>
-            }
-          />
+      <form onSubmit={form.handleSubmit(onSubmit)} className="flex w-full flex-col gap-4">
+        {/* Design: 12px between the fields and to Remember me, 16px from there to the button. */}
+        <div className="flex flex-col gap-3">
+          <div className="flex flex-col gap-3">
+            <FormField
+              control={form.control}
+              name="username"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel className="text-sm leading-[21px] font-medium text-foreground">
+                    {translateOr(t, "CORE_LOGIN_USERNAME_LABEL", "Username")}{" "}
+                    <span className="text-destructive">*</span>
+                  </FormLabel>
+                  <FormControl>
+                    <Input
+                      autoComplete="username"
+                      disabled={isResolvingQr}
+                      placeholder={translateOr(
+                        t,
+                        "CORE_LOGIN_USERNAME_PLACEHOLDER",
+                        "Enter your username",
+                      )}
+                      className="h-9 rounded border-input px-3 py-2 text-sm leading-[21px] text-foreground placeholder:text-neutral-400"
+                      {...field}
+                    />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+            <PasswordFormField
+              control={form.control}
+              name="password"
+              disabled={isResolvingQr}
+              label={translateOr(t, "CORE_LOGIN_PASSWORD_LABEL", "Password")}
+              placeholder={translateOr(t, "CORE_LOGIN_PASSWORD_PLACEHOLDER", "Enter your password")}
+              autoComplete="current-password"
+              headerExtra={
+                <Link
+                  to={employeeForgotPasswordPath()}
+                  className="text-body-10 text-primary hover:underline"
+                >
+                  {translateOr(t, "CORE_LOGIN_FORGOT_PASSWORD", "Forgot Password?")}
+                </Link>
+              }
+            />
+          </div>
           <div className="flex min-h-6 items-center gap-2">
             <Checkbox
               id="login-remember-me"
@@ -234,7 +237,7 @@ export function LoginPage() {
             />
             <Label
               htmlFor="login-remember-me"
-              className="cursor-pointer text-sm leading-[21px] font-normal text-ink-950"
+              className="cursor-pointer text-sm leading-[21px] font-normal text-foreground"
             >
               {translateOr(t, "CORE_LOGIN_REMEMBER_ME", "Remember me")}
             </Label>
@@ -263,24 +266,24 @@ export function LoginPage() {
     >
 
       {isResolvingQr ? (
-        <div className="flex items-center gap-2 rounded border border-ink-300 bg-card px-3 py-2 text-sm text-ink-600">
+        <div className="flex items-center gap-2 rounded border border-input bg-card px-3 py-2 text-body-9 text-muted-foreground">
           <Loader2Icon className="size-4 shrink-0 animate-spin" />
           {translateOr(t, "CORE_QR_LOGIN_RESOLVING", "Reading QR code details...")}
         </div>
       ) : null}
 
       {otpLoginEnabled ? (
-        <Tabs defaultValue="username" className="w-full gap-5">
-          <TabsList variant="line" className="w-full gap-0 border-b border-ink-200 p-0">
+        <Tabs defaultValue="username" className="w-full gap-3">
+          <TabsList variant="line" className="w-full gap-0 border-b border-border p-0">
             <TabsTrigger
               value="username"
-              className="text-ink-400 after:bg-primary data-[state=active]:text-primary"
+              className="text-neutral-400 after:bg-primary data-[state=active]:text-primary"
             >
               {translateOr(t, "CORE_LOGIN_TAB_USERNAME", "Username")}
             </TabsTrigger>
             <TabsTrigger
               value="mobile"
-              className="text-ink-400 after:bg-primary data-[state=active]:text-primary"
+              className="text-neutral-400 after:bg-primary data-[state=active]:text-primary"
             >
               {translateOr(t, "CORE_LOGIN_TAB_MOBILE", "Mobile number")}
             </TabsTrigger>

@@ -44,36 +44,37 @@ export function PasswordFormField<TFieldValues extends FieldValues>({
       render={({ field }) => (
         <FormItem>
           <div className={headerExtra ? "flex items-baseline justify-between" : undefined}>
-            <FormLabel className="text-sm leading-[21px] font-medium text-ink-950">
+            <FormLabel className="text-sm leading-[21px] font-medium text-foreground">
               {label} <span className="text-destructive">*</span>
             </FormLabel>
             {headerExtra}
           </div>
-          <FormControl>
-            <div className="relative">
+          {/* FormControl wraps the <input> itself, so the label's htmlFor and aria-* land on it. */}
+          <div className="relative">
+            <FormControl>
               <Input
                 type={showPassword ? "text" : "password"}
                 autoComplete={autoComplete}
                 placeholder={placeholder}
                 disabled={disabled}
-                className="h-9 rounded border-ink-300 px-3 py-2 pr-10 text-sm leading-[21px] text-ink-950 placeholder:text-ink-400"
+                className="h-9 rounded border-input px-3 py-2 pr-10 text-sm leading-[21px] text-foreground placeholder:text-neutral-400"
                 {...field}
               />
-              <button
-                type="button"
-                onClick={() => setShowPassword((current) => !current)}
-                disabled={disabled}
-                aria-label={
-                  showPassword
-                    ? translateOr(t, "CORE_LOGIN_PASSWORD_HIDE", "Hide password")
-                    : translateOr(t, "CORE_LOGIN_PASSWORD_SHOW", "Show password")
-                }
-                className="absolute inset-y-0 right-3 flex cursor-pointer items-center text-ink-400 disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                {showPassword ? <EyeOffIcon className="size-5" /> : <EyeIcon className="size-5" />}
-              </button>
-            </div>
-          </FormControl>
+            </FormControl>
+            <button
+              type="button"
+              onClick={() => setShowPassword((current) => !current)}
+              disabled={disabled}
+              aria-label={
+                showPassword
+                  ? translateOr(t, "CORE_LOGIN_PASSWORD_HIDE", "Hide password")
+                  : translateOr(t, "CORE_LOGIN_PASSWORD_SHOW", "Show password")
+              }
+              className="absolute inset-y-0 right-3 flex cursor-pointer items-center text-neutral-400 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              {showPassword ? <EyeOffIcon className="size-5" /> : <EyeIcon className="size-5" />}
+            </button>
+          </div>
           {reserveMessageSpace ? (
             <div className="min-h-5">
               <FormMessage />

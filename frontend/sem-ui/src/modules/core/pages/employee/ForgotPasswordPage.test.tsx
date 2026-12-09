@@ -60,17 +60,8 @@ function renderPage() {
   return render(<ForgotPasswordPage />);
 }
 
-// The mobile number field wraps its <input> in a "+91" prefix <div> inside
-// FormControl, so FormControl's id/aria-* land on that wrapper div instead of
-// the input — breaking the label's `for` association (a real a11y bug, noted
-// in the final report). Querying by the field's react-hook-form `name` works
-// around it for these tests.
 function getMobileNumberInput() {
-  const input = document.querySelector<HTMLInputElement>('input[name="mobileNumber"]');
-  if (!input) {
-    throw new Error('input[name="mobileNumber"] not found');
-  }
-  return input;
+  return screen.getByLabelText(/^Mobile Number/, { selector: "input" });
 }
 
 describe("ForgotPasswordPage", () => {
