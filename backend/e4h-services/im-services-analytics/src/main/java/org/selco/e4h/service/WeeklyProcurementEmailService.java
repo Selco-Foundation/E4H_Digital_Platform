@@ -23,7 +23,7 @@ public class WeeklyProcurementEmailService {
     private final CommonUtility commonUtility;
 
     public String generateEmailSubject(WeeklyEscalationAnalytics analytics) {
-        return String.format("[Weekly Summary] Vendor SLA Performance - Central O&M Team | Week of %s", analytics.getWeekRangeLabel());
+        return String.format("[Weekly Summary] Vendor SLA Performance - Procurement Team | Week of %s", analytics.getWeekRangeLabel());
     }
 
     public String generateEmailHtml(WeeklyEscalationAnalytics analytics, String recipientName, String downloadUrl) {
@@ -41,7 +41,7 @@ public class WeeklyProcurementEmailService {
             return EscalationEmailTemplateHelper.render(template, variables);
         } catch (Exception e) {
             log.error("Failed to generate weekly Procurement email HTML", e);
-            return "<html><body><p>Weekly Central O&amp;M email could not be generated.</p></body></html>";
+            return "<html><body><p>Weekly Procurement email could not be generated.</p></body></html>";
         }
     }
 

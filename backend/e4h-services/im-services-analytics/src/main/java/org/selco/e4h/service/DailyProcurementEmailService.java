@@ -23,7 +23,7 @@ public class DailyProcurementEmailService {
     private final CommonUtility commonUtility;
 
     public String generateEmailSubject(DailyProcurementSummary summary) {
-        return String.format("[Urgent] Vendor SLA Escalation - Central O&M Action Required | %s", summary.getAsOfDate());
+        return String.format("[Urgent] Vendor SLA Escalation - Procurement Action Required | %s", summary.getAsOfDate());
     }
 
     public String generateEmailHtml(DailyProcurementSummary summary, String downloadUrl) {
@@ -39,7 +39,7 @@ public class DailyProcurementEmailService {
             return EscalationEmailTemplateHelper.render(template, variables);
         } catch (Exception e) {
             log.error("Failed to generate daily Procurement email HTML", e);
-            return "<html><body><p>Daily Central O&amp;M escalation email could not be generated.</p></body></html>";
+            return "<html><body><p>Daily Procurement escalation email could not be generated.</p></body></html>";
         }
     }
 
