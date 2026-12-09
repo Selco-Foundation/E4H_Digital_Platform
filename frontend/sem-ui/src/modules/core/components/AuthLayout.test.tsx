@@ -35,6 +35,23 @@ describe("AuthLayout", () => {
     expect(screen.getByText("Child Content")).toBeInTheDocument();
   });
 
+  it("renders the footer when given, and nothing extra when not", () => {
+    mockUseLoginBannerImages.mockReturnValue([]);
+    const { rerender } = render(
+      <AuthLayout title="Welcome" subtitle="Sub" footer={<div>Footer Content</div>}>
+        <div>Child Content</div>
+      </AuthLayout>,
+    );
+    expect(screen.getByText("Footer Content")).toBeInTheDocument();
+
+    rerender(
+      <AuthLayout title="Welcome" subtitle="Sub">
+        <div>Child Content</div>
+      </AuthLayout>,
+    );
+    expect(screen.queryByText("Footer Content")).not.toBeInTheDocument();
+  });
+
   it("renders both logo images with the fallback alt text when no translation exists", () => {
     mockUseLoginBannerImages.mockReturnValue([]);
     render(

@@ -37,6 +37,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { AuthLayout } from "../../components/AuthLayout";
+import { LoginTollFreeHelp } from "../../components/LoginTollFreeHelp";
 import { MobileOtpLogin } from "../../components/MobileOtpLogin";
 import { PasswordFormField } from "../../components/PasswordFormField";
 import type { LoginRouteSearch } from "../../routes";
@@ -258,6 +259,7 @@ export function LoginPage() {
     <AuthLayout
       title={translateOr(t, "CORE_LOGIN_WELCOME_TITLE", "Welcome")}
       subtitle={translateOr(t, "CORE_LOGIN_SUBTITLE", "Please enter your details to login.")}
+      footer={<LoginTollFreeHelp />}
     >
 
       {isResolvingQr ? (

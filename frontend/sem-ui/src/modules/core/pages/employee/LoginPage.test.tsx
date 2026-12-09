@@ -135,6 +135,13 @@ describe("LoginPage", () => {
     expect(screen.getByRole("link", { name: "Forgot Password?" })).toBeInTheDocument();
   });
 
+  it("shows the toll-free help in the footer", () => {
+    renderPage();
+
+    expect(screen.getByText(/Unable to log in\?/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Call toll-free" })).toBeInTheDocument();
+  });
+
   it("shows required-field validation messages and does not call loginUser when submitted empty", async () => {
     const user = userEvent.setup();
     renderPage();

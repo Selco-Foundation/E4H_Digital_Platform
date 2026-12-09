@@ -156,3 +156,15 @@ export function toHelpFaqs(rawRows: unknown, moduleKey: string): HelpFaq[] {
     return question ? [{ question, answer: cleanText(faq?.answer) }] : [];
   });
 }
+
+/**
+ * Splits micro-ui's single "Unable to log in? Call toll-free" label (CORE_LOGIN_UNABLE_TO_LOGIN_CALL_TOLL_FREE)
+ * after its question mark, so the question can be plain text and the rest the link. When a translation
+ * has no question mark, or nothing after it, the whole label becomes the link.
+ */
+export function splitTollFreeHelpLabel(label: string): { prompt: string; action: string } {
+  const index = label.search(/[?？]/);
+  const prompt = index < 0 ? "" : label.slice(0, index + 1).trim();
+  const action = index < 0 ? label.trim() : label.slice(index + 1).trim();
+  return action ? { prompt, action } : { prompt: "", action: label.trim() };
+}

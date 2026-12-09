@@ -7,9 +7,11 @@ interface AuthLayoutProps {
   readonly title: string;
   readonly subtitle: ReactNode;
   readonly children: ReactNode;
+  /** Pinned to the bottom of the form panel (e.g. the login page's toll-free help). */
+  readonly footer?: ReactNode;
 }
 
-export function AuthLayout({ title, subtitle, children }: AuthLayoutProps) {
+export function AuthLayout({ title, subtitle, children, footer }: AuthLayoutProps) {
   const bannerImages = useLoginBannerImages();
   const logoUrl = getConfigString("LOGO_COLORED");
   const { t } = useTranslate();
@@ -47,6 +49,12 @@ export function AuthLayout({ title, subtitle, children }: AuthLayoutProps) {
 
           {children}
         </div>
+
+        {footer ? (
+          <div className="mt-auto pt-10 text-center lg:absolute lg:inset-x-8 lg:bottom-8 lg:mt-0 lg:pt-0">
+            {footer}
+          </div>
+        ) : null}
       </div>
 
       <div className="hidden py-6 pr-6 lg:block lg:w-[40%] lg:min-w-[520px]">

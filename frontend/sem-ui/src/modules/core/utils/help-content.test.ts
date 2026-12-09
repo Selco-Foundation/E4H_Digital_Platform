@@ -1,4 +1,8 @@
-import { filterTollFreeStatesByCodes, type TollFreeState } from "./help-content";
+import {
+  filterTollFreeStatesByCodes,
+  splitTollFreeHelpLabel,
+  type TollFreeState,
+} from "./help-content";
 
 function state(stateCode: string): TollFreeState {
   return {
@@ -40,5 +44,19 @@ describe("filterTollFreeStatesByCodes", () => {
   it("drops states without a stateCode and returns nothing for no boundary codes", () => {
     expect(filterTollFreeStatesByCodes([state("")], ["INDIA_KARNATAKA"])).toEqual([]);
     expect(filterTollFreeStatesByCodes(states, [])).toEqual([]);
+  });
+});
+
+describe("splitTollFreeHelpLabel", () => {
+  it("splits after the question mark", () => {
+    expect(splitTollFreeHelpLabel("Unable to log in? Call toll-free")).toEqual({
+      prompt: "Unable to log in?",
+      action: "Call toll-free",
+    });
+  });
+
+  it("makes the whole label the link when there is no question mark or nothing after it", () => {
+    expect(splitTollFreeHelpLabel("Call toll-free")).toEqual({ prompt: "", action: "Call toll-free" });
+    expect(splitTollFreeHelpLabel("Need help?")).toEqual({ prompt: "", action: "Need help?" });
   });
 });

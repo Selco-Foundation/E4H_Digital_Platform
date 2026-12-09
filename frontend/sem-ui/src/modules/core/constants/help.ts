@@ -7,6 +7,11 @@
 export const HELP_MDMS_MODULE = "common-masters";
 export const TOLL_FREE_MDMS_MASTER = "CRMTollFreeContact";
 export const FAQS_MDMS_MASTER = "faqs";
+/**
+ * Optional globalConfigs fallback for the login page's toll-free popup, same row shape as
+ * CRMTollFreeContact. Used only when MDMS returns nothing (as micro-ui does).
+ */
+export const TOLL_FREE_GLOBAL_CONFIG_KEY = "CRM_TOLL_FREE_CONTACTS";
 export const HELP_MDMS_MODULE_KEY = "IM";
 
 export interface WalkthroughVideo {
