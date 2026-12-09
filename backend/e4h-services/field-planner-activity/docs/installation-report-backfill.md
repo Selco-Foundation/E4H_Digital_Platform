@@ -78,40 +78,8 @@ Nothing in the regeneration changes: the workflow search joins documents on `pro
 without filtering on `active`, so once the rows exist on the process instance that carries the
 report, `_regenerate` reads them and prints them.
 
-Lay the images out one directory per activity facility, named so their alphabetical order is the
-order they should appear in:
-
-```
-warranty-images/
-    <activityFacilityId>/
-        1-warranty-front.jpg
-        2-warranty-back.jpg
-```
-
-Then run, feeding it the export from step 1:
-
-```bash
-python3 docs/attach_warranty_cards.py \
-    --images-dir ./warranty-images \
-    --documents ./dba-export.csv \
-    --filestore-host https://<env> \
-    --user-uuid <uuid of the operator> \
-    --existing ./existing_warranty_cards.csv \
-    --out-dir ./warranty-run
-```
-
-`--existing` takes an export of the `WARRANTY_CARD` rows already in the table:
-
-```sql
-SELECT id, tenantid, documenttype, documentuid, filestoreid, processinstanceid, createdtime
-  FROM eg_wf_document_v2
- WHERE documenttype = 'WARRANTY_CARD';
-```
-
-Facilities listed there are left alone — inserting a second set would print every warranty image
-twice in the regenerated PDF. The script is resumable: images already in `warranty_cards.csv` with
-status `UPLOADED` are not uploaded again, and each run appends its own self-contained block to
-`warranty_cards.sql`.
+[attach-warranty-cards.md](attach-warranty-cards.md) has the exports to ask the DBA for, the
+directory layout the images go in, the flags and the behaviour on a re-run.
 
 Hand `warranty_cards.sql` to the DBA and have it run **before** the regeneration of step 2 — the
 rows have to exist when the PDF is rebuilt. Its rollback is a plain `DELETE` on the inserted ids;
