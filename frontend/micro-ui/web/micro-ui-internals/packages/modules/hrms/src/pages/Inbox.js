@@ -80,8 +80,12 @@ const Inbox = ({ parentRoute, businessService = "HRMS", initialStates = {}, filt
         componentInFront: "+91",
       },
       {
+        // Partial, case-insensitive match on the employee code, also run while typing (see
+        // search.js). Name and mobile stay exact and run on Search only: both are encrypted in
+        // egov-user, so they cannot be matched in part.
         label: t("HR_EMPLOYEE_ID_LABEL"),
-        name: "codes",
+        name: "searchText",
+        searchOnType: true,
       },
     ];
   };
