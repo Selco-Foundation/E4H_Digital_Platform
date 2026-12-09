@@ -54,8 +54,10 @@ const useVisit = (projectQueryFilter, pageSize, pageOffset) => {
     filter.searchCriteria.statuses = facilityFilterQuery.status;
   }
 
-  if (facilitySearchQuery?.name) {
-    filter.searchCriteria.facilityName = facilitySearchQuery.name;
+  // Partial, case-insensitive match. `name` is how filters saved in the URL before searchText kept it.
+  const searchText = facilitySearchQuery?.searchText || facilitySearchQuery?.name;
+  if (searchText) {
+    filter.searchCriteria.searchText = searchText;
   }
 
   const limit = pageSize || 10;

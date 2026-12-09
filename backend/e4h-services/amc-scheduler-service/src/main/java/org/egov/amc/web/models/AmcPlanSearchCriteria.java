@@ -13,5 +13,6 @@ public class AmcPlanSearchCriteria {
     private List<String> ids;
     private List<String> projectIds;
     private List<String> statuses;
+    private String searchText;
     private boolean isCountQuery;
 }
