@@ -21,6 +21,7 @@ vi.mock("../hooks/use-im-inbox-summary", () => ({ useImInboxSummary: vi.fn() }))
 import { useImInboxSummary } from "../hooks/use-im-inbox-summary";
 
 const endUser = { roles: [{ code: "COMPLAINANT" }] };
+const crmUser = { roles: [{ code: "COMPLAINANT" }, { code: "COMPLAINT_ASSESSOR" }] };
 const nonEndUserWithAccess = { roles: [{ code: "COMPLAINT_RESOLVER" }] };
 const noAccessUser = { roles: [{ code: "OTHER" }] };
 
@@ -80,12 +81,29 @@ describe("ImKpis", () => {
 });
 
 describe("ImOverviewActions", () => {
-  it("renders nothing until IM has home-page actions", () => {
+  it("renders nothing for a facility user, who gets the banner instead", () => {
     useAuthStore.setState({ user: endUser });
 
     const { container } = render(<ImOverviewActions />);
 
     expect(container).toBeEmptyDOMElement();
+  });
+
+  it("renders nothing when the user has IM access but cannot create an incident", () => {
+    useAuthStore.setState({ user: nonEndUserWithAccess });
+
+    const { container } = render(<ImOverviewActions />);
+
+    expect(container).toBeEmptyDOMElement();
+  });
+
+  it("renders a raise-ticket link for CRM", () => {
+    useAuthStore.setState({ user: crmUser });
+
+    render(<ImOverviewActions />);
+
+    expect(screen.getByRole("link")).toHaveAttribute("href", "/sem-ui/employee/im/incident/create");
+    expect(screen.getByText("Raise Ticket")).toBeInTheDocument();
   });
 });
 
@@ -106,7 +124,15 @@ describe("ImOverviewBanner", () => {
     expect(container).toBeEmptyDOMElement();
   });
 
-  it("renders a raise-ticket link when the user can create an incident", () => {
+  it("renders nothing for CRM, who get the raise-ticket action instead", () => {
+    useAuthStore.setState({ user: crmUser });
+
+    const { container } = render(<ImOverviewBanner />);
+
+    expect(container).toBeEmptyDOMElement();
+  });
+
+  it("renders a raise-ticket link for a facility user", () => {
     useAuthStore.setState({ user: endUser });
 
     render(<ImOverviewBanner />);

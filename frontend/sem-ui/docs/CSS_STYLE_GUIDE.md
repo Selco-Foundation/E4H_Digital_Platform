@@ -176,6 +176,7 @@ never justifies a color outside the spec: see [Ground rules](#ground-rules).
 |---|---|
 | Linear, top → bottom: `#EDF5FB` → `#4084B5` → `#047BBD` | `bg-gradient-brand` |
 | Linear, left → right: `#FFFFFF` → `#ADCCE5`, stroke `#EDF5FB` | `bg-gradient-mist` |
+| Not in the spec (home raise-ticket banner design): left → right `#1272A8` → `#014F7C` | `bg-gradient-banner` |
 
 ## 03. Grid system
 
@@ -323,6 +324,8 @@ States: **Default, Selected (focused), Filled, Disabled, Error**, for both input
 
 - **Input border color**: the export doesn't state it. `--input` is Neutral_300.
 - **Navigation bar fill**: assumed brand blue `#047BBD` with white text.
+- **Banner gradient** (`bg-gradient-banner`, `#1272A8` → Primary_700): taken from the home banner
+  design; the spec's two gradients don't cover it.
 - **Dark theme**: the spec defines none. `.dark` in `globals.css` is a placeholder.
 - **Tinted surfaces** for info/warning/success tiles (`--info`, `--warning`, `--success`) are derived
   tints, not spec colors.

@@ -139,6 +139,8 @@
   --color-gradient-sky: #edf5fb;
   --color-gradient-mid: #4084b5;
   --color-gradient-mist: #adcce5;
+  /* Raise-ticket banner start stop (from the design, not the spec palette); ends at primary-700. */
+  --color-gradient-banner: #1272a8;
 
   /* ---------- Shadows ---------- */
   --shadow-default: 0 1px 3px 0 rgb(0 0 0 / 0.2);
@@ -299,6 +301,11 @@
     var(--color-gradient-mid),
     var(--color-primary-500)
   );
+}
+
+@utility bg-gradient-banner {
+  /* Linear, left → right; the home raise-ticket banner. Not in the spec, taken from the design. */
+  background-image: linear-gradient(to right, var(--color-gradient-banner), var(--color-primary-700));
 }
 
 @utility bg-gradient-mist {
