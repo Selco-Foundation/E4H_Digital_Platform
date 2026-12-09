@@ -92,8 +92,8 @@ def main():
     parser.set_defaults(dry_run=True)
     args = parser.parse_args()
 
-    if not args.auth_token:
-        parser.error("no auth token: pass --auth-token or set E4H_AUTH_TOKEN")
+#     if not args.auth_token:
+#         parser.error("no auth token: pass --auth-token or set E4H_AUTH_TOKEN")
 
     os.makedirs(args.out_dir, exist_ok=True)
     results_csv = os.path.join(args.out_dir, "results.csv")
