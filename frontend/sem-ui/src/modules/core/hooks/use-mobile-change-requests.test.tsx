@@ -29,7 +29,7 @@ afterEach(() => {
 });
 
 describe("useMobileChangeRequests", () => {
-  it("reads the user's latest request under their own tenant", async () => {
+  it("reads the user's own latest request under their own tenant", async () => {
     vi.mocked(searchMobileChangeRequests).mockResolvedValue({
       MobileChangeRequests: [{ id: "r1", status: "PENDING", newMobileNumber: "9123456789" }],
     });
@@ -39,7 +39,7 @@ describe("useMobileChangeRequests", () => {
     await waitFor(() => expect(result.current.latest?.id).toBe("r1"));
     expect(result.current.latest?.isPending).toBe(true);
     expect(searchMobileChangeRequests).toHaveBeenCalledWith(
-      { tenantId: "user-tenant", limit: 1, offset: 0 },
+      { tenantId: "user-tenant", userUuid: "u1", limit: 1, offset: 0 },
       "token-1",
       authedUser,
     );

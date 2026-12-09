@@ -33,6 +33,8 @@ export interface SearchMobileChangeRequestCriteria {
   tenantId: string;
   /** Only requests in these statuses; omit for all. */
   status?: string[];
+  /** Only this user's requests. Needed for a CRM, whose search otherwise returns everyone's in their area. */
+  userUuid?: string;
   limit?: number;
   offset?: number;
 }

@@ -12,14 +12,21 @@ export const MOBILE_CHANGE_REQUESTS_KEY = "core-mobile-change-requests";
 /**
  * The signed-in user's latest mobile number change request, as micro-ui's
  * profile reads it (`useMobileChangeRequests({ criteria: { limit: 1, offset: 0 } })`).
- * The backend returns only the caller's own requests, newest first; a pending
- * one is always the newest because a second can't be raised while one is pending.
+ * Results are newest first; a pending one is always the newest because a second
+ * can't be raised while one is pending. `userUuid` keeps it to the caller's own
+ * requests: the backend does that by itself for everyone but a CRM, whose search
+ * returns every request in their area.
  * Pass `enabled: false` for users who can't raise requests.
  */
 export function useMobileChangeRequests({ enabled }: { enabled: boolean }) {
   const user = useAuthStore((state) => state.user);
   const accessToken = useAuthStore((state) => state.accessToken);
-  const criteria = { tenantId: user?.tenantId || tenantId(), limit: 1, offset: 0 };
+  const criteria = {
+    tenantId: user?.tenantId || tenantId(),
+    userUuid: user?.uuid,
+    limit: 1,
+    offset: 0,
+  };
 
   const query = useQuery({
     queryKey: [MOBILE_CHANGE_REQUESTS_KEY, criteria],
