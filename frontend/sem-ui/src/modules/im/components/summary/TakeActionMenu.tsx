@@ -1,6 +1,6 @@
 import { translateOr, useTranslate } from "@/shared";
 import { Button, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/ui";
-import { ChevronDown } from "lucide-react";
+import { ChevronUp } from "lucide-react";
 import { actionMenuLabel, type TicketAction } from "../../utils/ticket-actions";
 
 interface TakeActionMenuProps {
@@ -8,17 +8,21 @@ interface TakeActionMenuProps {
   onSelect: (action: TicketAction) => void;
 }
 
-/** "Take action | ⌄": opens the user's workflow actions upwards, as micro-ui's action bar menu. */
+/** "Take action | ⌃": opens the user's workflow actions upwards, as micro-ui's action bar menu. */
 export function TakeActionMenu({ actions, onSelect }: TakeActionMenuProps) {
   const { t } = useTranslate();
 
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button className="h-10 gap-3 rounded-lg pr-4 pl-6 text-body-7">
+        <Button className="group h-10 gap-3 rounded-lg pr-4 pl-6 text-body-7">
           {translateOr(t, "WF_TAKE_ACTION", "Take action")}
           <span className="h-6 w-px bg-neutral-25/70" aria-hidden="true" />
-          <ChevronDown className="size-4" aria-hidden="true" />
+          {/* The menu opens upwards: the arrow points up while closed and down while open. */}
+          <ChevronUp
+            className="size-4 transition-transform group-data-[state=open]:rotate-180"
+            aria-hidden="true"
+          />
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent
