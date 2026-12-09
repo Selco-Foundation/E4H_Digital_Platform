@@ -231,7 +231,7 @@ public class EscalationController {
                 return;
             }
 
-            if ("daily".equals(escalationType) && EscalationTemplateType.DAILY_CENTRAL_ONM.equals(escalationRecipient.getTemplateType())) {
+            if ("daily".equals(escalationType) && EscalationTemplateType.DAILY_PROCUREMENT.equals(escalationRecipient.getTemplateType())) {
                 processDailyProcurementEscalation(requestInfo, escalationRecipient);
                 return;
             }
@@ -578,7 +578,7 @@ public class EscalationController {
         String role = recipient.getRecipientRole();
 
         if (EscalationTemplateType.WEEKLY_LEADERSHIP.equals(templateType)
-                || EscalationTemplateType.WEEKLY_CENTRAL_ONM.equals(templateType)) {
+                || EscalationTemplateType.WEEKLY_PROCUREMENT.equals(templateType)) {
             Set<String> allStateCodes = activeTenantIds.stream()
                     .map(activeTenantIdsName::get)
                     .filter(s -> s != null && !s.isBlank())
@@ -650,7 +650,7 @@ public class EscalationController {
         if (EscalationTemplateType.WEEKLY_SENIOR_PROGRAM_MANAGER.equals(templateType)) {
             subject = weeklySeniorProgramManagerEmailService.generateEmailSubject(analytics, user.getName());
             body = weeklySeniorProgramManagerEmailService.generateEmailHtml(analytics, user.getName(), downloadUrl);
-        } else if (EscalationTemplateType.WEEKLY_CENTRAL_ONM.equals(templateType)) {
+        } else if (EscalationTemplateType.WEEKLY_PROCUREMENT.equals(templateType)) {
             subject = weeklyProcurementEmailService.generateEmailSubject(analytics);
             body = weeklyProcurementEmailService.generateEmailHtml(analytics, user.getName(), downloadUrl);
         } else {
@@ -684,7 +684,7 @@ public class EscalationController {
 
     private boolean isWeeklyTemplate(String templateType) {
         return EscalationTemplateType.WEEKLY_SENIOR_PROGRAM_MANAGER.equals(templateType)
-                || EscalationTemplateType.WEEKLY_CENTRAL_ONM.equals(templateType)
+                || EscalationTemplateType.WEEKLY_PROCUREMENT.equals(templateType)
                 || EscalationTemplateType.WEEKLY_LEADERSHIP.equals(templateType);
     }
 

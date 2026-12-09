@@ -606,7 +606,7 @@ public class WeeklyEscalationAnalyticsService {
             int[] counts = acc.effectivenessByLevel.getOrDefault(level, new int[2]);
             double rate = counts[0] > 0 ? (counts[1] * 100.0 / counts[0]) : 0;
             rows.add(WeeklyEscalationEffectivenessRow.builder()
-                    .levelLabel("LEVEL_TWO".equals(level) ? "Level 2 - SPM" : "Level 3 - Central O&M")
+                    .levelLabel("LEVEL_TWO".equals(level) ? "Level 2 - SPM" : "Level 3 - Procurement")
                     .escalatedCount(counts[0])
                     .resolvedCount(counts[1])
                     .resolutionRatePct(Math.round(rate * 10.0) / 10.0)
