@@ -150,6 +150,7 @@ public class V1ApiController {
                 .serialNumberSearch(criteria.getSerialNumber())
                 .modelNumber(criteria.getModelNumber())
                 .brandID(criteria.getBrandID())
+                .searchText(criteria.getSearchText())
                 .build();
         List<Asset> searchResponse = assetService.fetchAssetsWithDocuments(asset,limit, offset);
         Integer count = assetService.getAssetsCount(asset);
