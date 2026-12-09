@@ -185,6 +185,19 @@ describe("CreateIncidentPage", () => {
     expect(mockNavigate).toHaveBeenCalledWith({ to: "/sem-ui/employee/im/inbox" });
   });
 
+  it("covers the screen while the ticket is being submitted", () => {
+    mockTicket({ step: 4, submit: { isPending: true } as Ticket["submit"] });
+    render(<CreateIncidentPage />);
+    expect(screen.getByRole("alertdialog", { name: "Submitting your ticket" })).toBeInTheDocument();
+    expect(screen.getByText("Please wait. Don't refresh or close this page.")).toBeInTheDocument();
+  });
+
+  it("leaves the screen alone while the wizard checks for existing tickets", () => {
+    mockTicket({ step: 2, isCheckingDuplicates: true });
+    render(<CreateIncidentPage />);
+    expect(screen.queryByText("Submitting your ticket")).not.toBeInTheDocument();
+  });
+
   it("confirms the ticket number once submitted", () => {
     mockTicket({ step: 4, submittedTicketId: "KA-9" });
     render(<CreateIncidentPage />);

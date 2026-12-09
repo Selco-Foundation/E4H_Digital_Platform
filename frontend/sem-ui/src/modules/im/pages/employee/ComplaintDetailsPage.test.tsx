@@ -173,6 +173,12 @@ describe("ComplaintDetailsPage", () => {
     expect(screen.queryByRole("button", { name: "Reopen" })).not.toBeInTheDocument();
   });
 
+  it("covers the screen while an action is being saved", () => {
+    vi.mocked(useTicketAction).mockReturnValue({ mutate, isPending: true } as never);
+    render(<ComplaintDetailsPage />);
+    expect(screen.getByRole("alertdialog", { name: "Updating the ticket" })).toBeInTheDocument();
+  });
+
   it("shows placeholders while loading", () => {
     mockDetails({ complaintDetails: undefined, workflowDetails: undefined, isLoading: true });
     render(<ComplaintDetailsPage />);

@@ -10,6 +10,7 @@ import { Navigate, useNavigate } from "@tanstack/react-router";
 import { ClipboardList, Eye, Factory, Info, type LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { PageHeader } from "../../components/common/PageHeader";
+import { SubmittingOverlay } from "../../components/common/SubmittingOverlay";
 import { ExistingTicketDialog } from "../../components/raise/ExistingTicketDialog";
 import { RaiseTicketForm } from "../../components/raise/RaiseTicketForm";
 import { TicketSubmittedDialog } from "../../components/raise/TicketSubmittedDialog";
@@ -133,6 +134,13 @@ export function CreateIncidentPage() {
         tickets={ticket.existingTickets}
         onContinue={ticket.continueDespiteExisting}
         onLeave={goToInbox}
+      />
+
+      {/* The form's Submit also runs the existing-ticket check, so it covers that wait too. */}
+      <SubmittingOverlay
+        open={singleForm ? busy : ticket.submit.isPending}
+        title={translateOr(t, "IM_SUBMITTING_TICKET", "Submitting your ticket")}
+        description={translateOr(t, "IM_SUBMITTING_DESC", "Please wait. Don't refresh or close this page.")}
       />
 
       <TicketSubmittedDialog ticketId={ticket.submittedTicketId} />

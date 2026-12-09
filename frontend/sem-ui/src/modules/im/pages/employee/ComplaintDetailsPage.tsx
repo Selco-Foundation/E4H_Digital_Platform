@@ -4,6 +4,7 @@ import { Link } from "@tanstack/react-router";
 import { Clock, FileText, Info } from "lucide-react";
 import { useMemo, useState } from "react";
 import { PageHeader } from "../../components/common/PageHeader";
+import { SubmittingOverlay } from "../../components/common/SubmittingOverlay";
 import { StepCard } from "../../components/raise/StepCard";
 import { AttachmentGallery } from "../../components/summary/AttachmentGallery";
 import { TakeActionMenu } from "../../components/summary/TakeActionMenu";
@@ -154,6 +155,12 @@ export function ComplaintDetailsPage() {
           }
         />
       ) : null}
+
+      <SubmittingOverlay
+        open={takeAction.isPending}
+        title={translateOr(t, "IM_UPDATING_TICKET", "Updating the ticket")}
+        description={translateOr(t, "IM_SUBMITTING_DESC", "Please wait. Don't refresh or close this page.")}
+      />
     </div>
   );
 }
