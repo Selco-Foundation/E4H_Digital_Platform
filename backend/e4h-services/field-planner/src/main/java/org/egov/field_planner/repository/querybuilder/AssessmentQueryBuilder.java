@@ -3,6 +3,7 @@ package org.egov.field_planner.repository.querybuilder;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 import org.egov.field_planner.util.AssessmentConstants;
+import org.egov.field_planner.util.SearchTextUtil;
 import org.springframework.stereotype.Component;
 import org.springframework.util.CollectionUtils;
 
@@ -37,7 +38,18 @@ public class AssessmentQueryBuilder {
                     + "JOIN field_plans fp ON fp.id = fa.field_plan_id "
                     + "WHERE fp.plan_type = 'ASSESSMENT' ";
 
+    /** Columns matched by the optional searchText on assessment plan _search. */
+    static final List<String> PLAN_SEARCH_TEXT_COLUMNS = List.of("fp.name");
+
+    /** Columns matched by the optional searchText on assessment plan facility _search. */
+    static final List<String> PLAN_FACILITY_SEARCH_TEXT_COLUMNS = List.of("fa.additional_details ->> 'facilityName'");
+
     public String getAssessmentPlanSearchQuery(List<Object> params, String tenantId, String projectId, List<String> ids) {
+        return getAssessmentPlanSearchQuery(params, tenantId, projectId, ids, null);
+    }
+
+    public String getAssessmentPlanSearchQuery(List<Object> params, String tenantId, String projectId, List<String> ids,
+                                               String searchText) {
         StringBuilder query = new StringBuilder(ASSESSMENT_PLAN_SELECT);
         appendTenantFilter(params, query, tenantId);
         if (StringUtils.isNotBlank(projectId)) {
@@ -48,12 +60,18 @@ public class AssessmentQueryBuilder {
             query.append(" AND fp.id IN (").append(String.join(",", ids.stream().map(id -> "?").toList())).append(") ");
             params.addAll(ids);
         }
+        appendSearchText(params, query, searchText, PLAN_SEARCH_TEXT_COLUMNS);
         query.append(" AND COALESCE(fp.isdeleted, false) = false ");
         query.append(" ORDER BY fp.last_modified_time DESC ");
         return query.toString();
     }
 
     public String getAssessmentPlanCountQuery(List<Object> params, String tenantId, String projectId, List<String> ids) {
+        return getAssessmentPlanCountQuery(params, tenantId, projectId, ids, null);
+    }
+
+    public String getAssessmentPlanCountQuery(List<Object> params, String tenantId, String projectId, List<String> ids,
+                                              String searchText) {
         StringBuilder query = new StringBuilder(ASSESSMENT_PLAN_COUNT);
         appendTenantFilter(params, query, tenantId);
         if (StringUtils.isNotBlank(projectId)) {
@@ -64,8 +82,17 @@ public class AssessmentQueryBuilder {
             query.append(" AND fp.id IN (").append(String.join(",", ids.stream().map(id -> "?").toList())).append(") ");
             params.addAll(ids);
         }
+        appendSearchText(params, query, searchText, PLAN_SEARCH_TEXT_COLUMNS);
         query.append(" AND COALESCE(fp.isdeleted, false) = false ");
         return query.toString();
+    }
+
+    /* Optional "contains" search: a single bracketed OR group ANDed with the other filters. */
+    private void appendSearchText(List<Object> params, StringBuilder query, String searchText, List<String> columns) {
+        if (StringUtils.isNotBlank(searchText)) {
+            query.append(" AND");
+            SearchTextUtil.appendSearchTextClause(searchText, columns, query, params);
+        }
     }
 
     private void appendTenantFilter(List<Object> params, StringBuilder query, String tenantId) {
@@ -213,17 +240,30 @@ public class AssessmentQueryBuilder {
 
     public String getPlanFacilitySearchQuery(List<Object> params, String planId,
                                               org.egov.field_planner.web.models.PlanFacilityFilters filters) {
+        return getPlanFacilitySearchQuery(params, planId, filters, null);
+    }
+
+    public String getPlanFacilitySearchQuery(List<Object> params, String planId,
+                                              org.egov.field_planner.web.models.PlanFacilityFilters filters,
+                                              String searchText) {
         StringBuilder query = new StringBuilder(ASSESSMENT_FACILITY_SELECT);
         params.add(AssessmentConstants.ACTIVITY_CODE_ASSESSMENT);
         query.append(" AND fa.field_plan_id = ? ");
         params.add(planId);
         appendFacilityFilters(params, query, filters);
+        appendSearchText(params, query, searchText, PLAN_FACILITY_SEARCH_TEXT_COLUMNS);
         query.append(" ORDER BY fa.last_modified_time DESC ");
         return query.toString();
     }
 
     public String getPlanFacilityCountQuery(List<Object> params, String planId,
                                              org.egov.field_planner.web.models.PlanFacilityFilters filters) {
+        return getPlanFacilityCountQuery(params, planId, filters, null);
+    }
+
+    public String getPlanFacilityCountQuery(List<Object> params, String planId,
+                                             org.egov.field_planner.web.models.PlanFacilityFilters filters,
+                                             String searchText) {
         StringBuilder query = new StringBuilder(
                 """
                 SELECT COUNT(*) FROM facility_activities fa
@@ -234,6 +274,7 @@ public class AssessmentQueryBuilder {
         params.add(AssessmentConstants.ACTIVITY_CODE_ASSESSMENT);
         params.add(planId);
         appendFacilityFilters(params, query, filters);
+        appendSearchText(params, query, searchText, PLAN_FACILITY_SEARCH_TEXT_COLUMNS);
         return query.toString();
     }
 
