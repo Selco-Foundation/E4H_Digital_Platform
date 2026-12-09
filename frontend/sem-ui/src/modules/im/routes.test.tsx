@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 import { ImKpis, ImOverviewActions, ImOverviewBanner } from "./components/ImOverview";
 import { IM_ROUTES } from "./constants/routes";
 import { createImModule, createImRoutes } from "./routes";
-import { IM_ROLES } from "./utils/access";
+import { IM_ROLES, MOBILE_CHANGE_REVIEWER_ROLES } from "./utils/access";
 
 vi.mock("@/shared", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/shared")>();
@@ -20,13 +20,14 @@ import { employeeHomePath, useAuthStore, useModuleI18n } from "@/shared";
 
 const rootRoute = createRootRoute();
 const { routes, navItems } = createImRoutes(rootRoute, rootRoute);
-const [imParentRoute, imIndexRoute, inboxRoute, createIncidentRoute, complaintDetailsRoute] =
+const [imParentRoute, imIndexRoute, inboxRoute, createIncidentRoute, complaintDetailsRoute, mobileChangeRequestsRoute] =
   routes;
 
 const imRootPath = `/sem-ui${IM_ROUTES.imRoot}`;
 const inboxPath = `/sem-ui${IM_ROUTES.inbox}`;
 const createPath = `/sem-ui${IM_ROUTES.createIncident}`;
 const complaintDetailsPath = `/sem-ui${IM_ROUTES.complaintDetails}/$incidentId/$tenantId`;
+const mobileChangeRequestsPath = `/sem-ui${IM_ROUTES.mobileChangeRequests}`;
 
 function pathOf(route: (typeof routes)[number]): string | undefined {
   return (route.options as { path?: string }).path;
@@ -58,6 +59,27 @@ describe("createImRoutes", () => {
     expect(pathOf(inboxRoute)).toBe(inboxPath);
     expect(pathOf(createIncidentRoute)).toBe(createPath);
     expect(pathOf(complaintDetailsRoute)).toBe(complaintDetailsPath);
+    expect(pathOf(mobileChangeRequestsRoute)).toBe(mobileChangeRequestsPath);
+  });
+
+  describe("mobileChangeRequestsRoute.beforeLoad", () => {
+    const beforeLoad = () => (mobileChangeRequestsRoute.options.beforeLoad as () => void)();
+
+    it("redirects to Overview when the signed-in user is not a CRM", () => {
+      useAuthStore.setState({ user: { roles: [{ code: "COMPLAINANT" }] } });
+
+      expect(captureRedirect(beforeLoad).options?.to).toBe(employeeHomePath());
+
+      useAuthStore.setState({ user: null });
+    });
+
+    it("lets a CRM through", () => {
+      useAuthStore.setState({ user: { roles: [{ code: "COMPLAINT_ASSESSOR" }] } });
+
+      expect(beforeLoad).not.toThrow();
+
+      useAuthStore.setState({ user: null });
+    });
   });
 
   describe("imIndexRoute", () => {
@@ -145,7 +167,7 @@ describe("createImRoutes", () => {
   });
 
   describe("navItems", () => {
-    it("builds the inbox nav item with IM_ROLES and the complaint-details match prefix", () => {
+    it("builds the inbox nav item for IM_ROLES and the mobile change requests item for CRM only", () => {
       expect(navItems).toEqual([
         expect.objectContaining({
           id: "im-inbox",
@@ -154,6 +176,12 @@ describe("createImRoutes", () => {
           to: inboxPath,
           matchPrefixes: [`/sem-ui${IM_ROUTES.complaintDetails}`],
           roles: [...IM_ROLES],
+        }),
+        expect.objectContaining({
+          id: "im-mobile-change-requests",
+          labelKey: "MOBILE_CHANGE_CRM_LINK",
+          to: mobileChangeRequestsPath,
+          roles: [...MOBILE_CHANGE_REVIEWER_ROLES],
         }),
       ]);
     });

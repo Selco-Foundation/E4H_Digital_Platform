@@ -44,6 +44,17 @@ export {
 } from "./api/boundary";
 export { fetchFacilities, type FacilitySummary } from "./api/facility";
 export {
+  approveMobileChangeRequest,
+  cancelMobileChangeRequest,
+  createMobileChangeRequest,
+  rejectMobileChangeRequest,
+  searchMobileChangeRequests,
+  type CancelMobileChangeRequestBody,
+  type CreateMobileChangeRequestCriteria,
+  type MobileChangeDecisionBody,
+  type SearchMobileChangeRequestCriteria,
+} from "./api/mobile-change-request";
+export {
   fetchFileUrls,
   uploadFile,
   type FileStoreUploadResponse,
@@ -166,4 +177,21 @@ export {
   type AmcFieldStaffResult,
   type AmcFieldStaffUpdateResponse,
 } from "./utils/amc-field-staff-change";
+export {
+  APPROVED_NOTE_DAYS,
+  canRequestMobileChange,
+  createMobileChangeSchema,
+  formatMobileChangeDate,
+  formatMobileNumber,
+  INDIAN_MOBILE_REGEX,
+  isWithinDays,
+  MOBILE_CHANGE_REQUESTER_ROLE,
+  MOBILE_CHANGE_STATUS,
+  mobileChangeErrorMessage,
+  sanitizeNewMobileInput,
+  toMobileChangeRequestPage,
+  toMobileChangeRequestView,
+  toMobileChangeRequestViews,
+  type MobileChangeRequestView,
+} from "./utils/mobile-change-request";
 export type { ModuleDefinition, ModuleOverview, NavItem } from "./modules/types";

@@ -131,11 +131,14 @@ export function AppShell() {
                       <SidebarMenuButton
                         asChild
                         isActive={isActive}
-                        className="justify-center rounded-lg hover:bg-transparent hover:text-sidebar-foreground hover:underline active:bg-transparent active:text-sidebar-foreground md:justify-start"
+                        // Long labels wrap instead of truncating: h-auto with a 32px minimum keeps
+                        // one-line items at their usual height and lets a two-line one grow.
+                        className="h-auto min-h-8 justify-center rounded-lg py-1 hover:bg-transparent hover:text-sidebar-foreground hover:underline active:bg-transparent active:text-sidebar-foreground md:justify-start"
                       >
                         <Link to={item.to} aria-label={label}>
                           {Icon ? <Icon /> : null}
-                          <span className="hidden md:inline">{label}</span>
+                          {/* whitespace-normal! beats the menu button's own [&>span:last-child]:truncate. */}
+                          <span className="hidden whitespace-normal! md:inline">{label}</span>
                         </Link>
                       </SidebarMenuButton>
                     </SidebarMenuItem>

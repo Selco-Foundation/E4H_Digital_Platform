@@ -3,6 +3,7 @@ import {
   formatMobileChangeDate,
   formatMobileNumber,
   isWithinDays,
+  toMobileChangeRequestPage,
   toMobileChangeRequestViews,
   canRequestMobileChange,
   createMobileChangeSchema,
@@ -22,6 +23,7 @@ describe("canRequestMobileChange", () => {
     expect(canRequestMobileChange({ roles: [{ code: "COMPLAINT_ASSESSOR" }] })).toBe(false);
     expect(canRequestMobileChange(null)).toBe(false);
   });
+
 });
 
 describe("sanitizeNewMobileInput", () => {
@@ -108,6 +110,37 @@ describe("toMobileChangeRequestViews", () => {
 
   it("returns an empty list for a response without requests", () => {
     expect(toMobileChangeRequestViews(undefined)).toEqual([]);
+  });
+
+  it("keeps the requester and facility the CRM queue shows", () => {
+    const [view] = toMobileChangeRequestViews({
+      MobileChangeRequests: [
+        { id: "r1", userName: "Ravi", facilityId: "F1", facilityName: "PHC One", boundaryCode: "B1" },
+      ],
+    });
+
+    expect(view).toMatchObject({
+      userName: "Ravi",
+      facilityId: "F1",
+      facilityName: "PHC One",
+      boundaryCode: "B1",
+    });
+  });
+});
+
+describe("toMobileChangeRequestPage", () => {
+  it("returns the requests with the total count", () => {
+    const page = toMobileChangeRequestPage({
+      MobileChangeRequests: [{ id: "r1", status: "APPROVED" }],
+      totalCount: 12,
+    });
+
+    expect(page.totalCount).toBe(12);
+    expect(page.requests.map((request) => request.id)).toEqual(["r1"]);
+  });
+
+  it("returns an empty page for an empty response", () => {
+    expect(toMobileChangeRequestPage(undefined)).toEqual({ requests: [], totalCount: 0 });
   });
 });
 

@@ -1,14 +1,16 @@
 import { contextPath, employeeHomePath, translateOr, useAuthStore, useModuleI18n, useTranslate } from "@/shared";
 import type { AnyRoute } from "@tanstack/react-router";
 import { createRoute, notFound, Outlet, redirect } from "@tanstack/react-router";
+import { PhoneIcon } from "@/ui";
 import { Inbox } from "lucide-react";
 import { ImKpis, ImOverviewActions, ImOverviewBanner } from "./components/ImOverview";
 import { IM_ROUTES } from "./constants/routes";
 import { ComplaintDetailsPage } from "./pages/employee/ComplaintDetailsPage";
 import { CreateIncidentPage } from "./pages/employee/CreateIncidentPage";
 import { InboxPage } from "./pages/employee/InboxPage";
+import { MobileChangeRequestsPage } from "./pages/employee/MobileChangeRequestsPage";
 import type { ImInboxFilters } from "./types/inbox";
-import { hasImAccess, IM_ROLES } from "./utils/access";
+import { canReviewMobileChanges, hasImAccess, IM_ROLES, MOBILE_CHANGE_REVIEWER_ROLES } from "./utils/access";
 
 export interface InboxRouteSearch {
   filter?: ImInboxFilters;
@@ -50,6 +52,7 @@ export function createImRoutes(rootRoute: AnyRoute, employeeLayoutRoute: AnyRout
   const inboxPath = `/${basePath}${IM_ROUTES.inbox}`;
   const createPath = `/${basePath}${IM_ROUTES.createIncident}`;
   const complaintDetailsPath = `/${basePath}${IM_ROUTES.complaintDetails}/$incidentId/$tenantId`;
+  const mobileChangeRequestsPath = `/${basePath}${IM_ROUTES.mobileChangeRequests}`;
 
   // Parent route — loads rainmaker-im translations and gates the whole IM
   // subtree behind IM_ROLES before any IM page renders. Without this, a
@@ -122,6 +125,19 @@ export function createImRoutes(rootRoute: AnyRoute, employeeLayoutRoute: AnyRout
     component: ComplaintDetailsPage,
   });
 
+  // CRM only, as in micro-ui, where the route exists only for a CRM.
+  const mobileChangeRequestsRoute = createRoute({
+    getParentRoute: () => imParentRoute,
+    path: mobileChangeRequestsPath,
+    beforeLoad: () => {
+      const user = useAuthStore.getState().user;
+      if (!canReviewMobileChanges(user?.roles)) {
+        throw redirect({ to: employeeHomePath() });
+      }
+    },
+    component: MobileChangeRequestsPage,
+  });
+
   return {
     routes: [
       imParentRoute,
@@ -129,6 +145,7 @@ export function createImRoutes(rootRoute: AnyRoute, employeeLayoutRoute: AnyRout
       inboxRoute,
       createIncidentRoute,
       complaintDetailsRoute,
+      mobileChangeRequestsRoute,
     ],
     navItems: [
       {
@@ -139,6 +156,14 @@ export function createImRoutes(rootRoute: AnyRoute, employeeLayoutRoute: AnyRout
         icon: Inbox,
         matchPrefixes: [`/${basePath}${IM_ROUTES.complaintDetails}`],
         roles: [...IM_ROLES],
+      },
+      {
+        id: "im-mobile-change-requests",
+        label: "Mobile Number Change Requests",
+        labelKey: "MOBILE_CHANGE_CRM_LINK",
+        to: mobileChangeRequestsPath,
+        icon: PhoneIcon,
+        roles: [...MOBILE_CHANGE_REVIEWER_ROLES],
       },
     ],
   };

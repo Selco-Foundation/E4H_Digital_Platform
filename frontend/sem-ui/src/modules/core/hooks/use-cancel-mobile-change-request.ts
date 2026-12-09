@@ -1,6 +1,5 @@
-import { tenantId, useAuthStore } from "@/shared";
+import { cancelMobileChangeRequest, tenantId, useAuthStore } from "@/shared";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { cancelMobileChangeRequest } from "../services/mobile-change-request";
 import { MOBILE_CHANGE_REQUESTS_KEY } from "./use-mobile-change-requests";
 
 /**

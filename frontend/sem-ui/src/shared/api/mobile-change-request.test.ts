@@ -1,15 +1,16 @@
-import { apiClient } from "@/shared";
+import { apiClient } from "./client";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  approveMobileChangeRequest,
   cancelMobileChangeRequest,
   createMobileChangeRequest,
+  rejectMobileChangeRequest,
   searchMobileChangeRequests,
 } from "./mobile-change-request";
 
-vi.mock("@/shared", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("@/shared")>();
-  return { ...actual, apiClient: { post: vi.fn(), get: vi.fn() } };
-});
+vi.mock("./client", () => ({
+  apiClient: { post: vi.fn(), get: vi.fn() },
+}));
 
 beforeEach(() => {
   vi.mocked(apiClient.post).mockReset();
@@ -75,6 +76,30 @@ describe("cancelMobileChangeRequest", () => {
         RequestInfo: { apiId: "Rainmaker", authToken: "token-1", userInfo: user },
         id: "r1",
         tenantId: "tenant-1",
+      },
+    );
+    expect(result).toBe(raw);
+  });
+});
+
+describe.each([
+  ["approveMobileChangeRequest", approveMobileChangeRequest, "_approve", "APPROVED"],
+  ["rejectMobileChangeRequest", rejectMobileChangeRequest, "_reject", "REJECTED"],
+] as const)("%s", (_name, call, action, status) => {
+  it(`posts the id, comment and tenant at the top level to ${action} and returns the response verbatim`, async () => {
+    const raw = { MobileChangeRequests: [{ id: "r1", status }] };
+    vi.mocked(apiClient.post).mockResolvedValue({ data: raw });
+    const user = { uuid: "u1" };
+
+    const result = await call({ id: "r1", tenantId: "tenant-1", comment: "checked" }, "token-1", user);
+
+    expect(apiClient.post).toHaveBeenCalledWith(
+      `/facility-service/v2/facility/mobile-change-request/${action}`,
+      {
+        RequestInfo: { apiId: "Rainmaker", authToken: "token-1", userInfo: user },
+        id: "r1",
+        tenantId: "tenant-1",
+        comment: "checked",
       },
     );
     expect(result).toBe(raw);

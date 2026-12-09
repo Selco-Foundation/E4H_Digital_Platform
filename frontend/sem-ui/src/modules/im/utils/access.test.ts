@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   canCreateIncident,
+  canReviewMobileChanges,
   defaultReporterType,
   defaultsToAssignedToMe,
   hasImAccess,
@@ -137,5 +138,13 @@ describe("isFacilityUser / defaultReporterType", () => {
     expect(isFacilityUser([{ code: "EMPLOYEE" }])).toBe(false);
     expect(isFacilityUser([])).toBe(false);
     expect(isFacilityUser(undefined)).toBe(false);
+  });
+});
+
+describe("canReviewMobileChanges", () => {
+  it("is true only for a CRM (COMPLAINT_ASSESSOR)", () => {
+    expect(canReviewMobileChanges([{ code: "COMPLAINANT" }, { code: "COMPLAINT_ASSESSOR" }])).toBe(true);
+    expect(canReviewMobileChanges([{ code: "COMPLAINANT" }])).toBe(false);
+    expect(canReviewMobileChanges(undefined)).toBe(false);
   });
 });

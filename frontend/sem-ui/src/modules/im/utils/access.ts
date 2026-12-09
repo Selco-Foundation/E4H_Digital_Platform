@@ -63,3 +63,10 @@ export function usesSingleRaiseForm(roles: Array<{ code?: string }> | undefined)
 export function defaultsToAssignedToMe(roles: Array<{ code?: string }> | undefined): boolean {
   return ROLES_WITH_OWN_INBOX_WORK.some((role) => hasRole(roles, role));
 }
+
+/** Who reviews registered-mobile-number change requests: the CRM (micro-ui's isCrmUser). */
+export const MOBILE_CHANGE_REVIEWER_ROLES = ["COMPLAINT_ASSESSOR"] as const;
+
+export function canReviewMobileChanges(roles: Array<{ code?: string }> | undefined): boolean {
+  return MOBILE_CHANGE_REVIEWER_ROLES.some((role) => hasRole(roles, role));
+}

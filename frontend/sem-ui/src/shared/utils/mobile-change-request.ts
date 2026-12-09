@@ -1,4 +1,5 @@
-import { translateOr, type AuthUser } from "@/shared";
+import { translateOr } from "../i18n/translate-or";
+import type { AuthUser } from "../stores/auth-store";
 import { z } from "zod";
 
 /**
@@ -121,6 +122,11 @@ export const APPROVED_NOTE_DAYS = 2;
 
 export interface MobileChangeRequestView {
   id?: string;
+  /** The requester's name, for the CRM queue. */
+  userName?: string;
+  facilityId?: string;
+  facilityName?: string;
+  boundaryCode?: string;
   currentMobileNumber?: string;
   newMobileNumber?: string;
   status?: string;
@@ -135,6 +141,10 @@ export interface MobileChangeRequestView {
 
 interface RawMobileChangeRequest {
   id?: string;
+  userName?: string;
+  facilityId?: string;
+  facilityName?: string;
+  boundaryCode?: string;
   currentMobileNumber?: string;
   newMobileNumber?: string;
   status?: string;
@@ -143,10 +153,14 @@ interface RawMobileChangeRequest {
   auditDetails?: { createdDate?: number };
 }
 
-/** micro-ui's normalizeMobileChangeRequest, limited to the fields the profile uses. */
+/** micro-ui's normalizeMobileChangeRequest, limited to the fields the profile and CRM queue use. */
 export function toMobileChangeRequestView(request: RawMobileChangeRequest): MobileChangeRequestView {
   return {
     id: request.id,
+    userName: request.userName,
+    facilityId: request.facilityId,
+    facilityName: request.facilityName,
+    boundaryCode: request.boundaryCode,
     currentMobileNumber: request.currentMobileNumber,
     newMobileNumber: request.newMobileNumber,
     status: request.status,
@@ -162,6 +176,17 @@ export function toMobileChangeRequestViews(response: unknown): MobileChangeReque
   const requests = (response as { MobileChangeRequests?: RawMobileChangeRequest[] } | undefined)
     ?.MobileChangeRequests;
   return (requests ?? []).map(toMobileChangeRequestView);
+}
+
+/** A page of requests and the total matching the search, as micro-ui's normalizeMobileChangeResponse. */
+export function toMobileChangeRequestPage(response: unknown): {
+  requests: MobileChangeRequestView[];
+  totalCount: number;
+} {
+  return {
+    requests: toMobileChangeRequestViews(response),
+    totalCount: (response as { totalCount?: number } | undefined)?.totalCount || 0,
+  };
 }
 
 /** True when the timestamp is within the last `days` days; a missing timestamp counts as not recent. */

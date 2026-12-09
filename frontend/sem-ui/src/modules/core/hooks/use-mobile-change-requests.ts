@@ -1,7 +1,10 @@
-import { tenantId, useAuthStore } from "@/shared";
+import {
+  searchMobileChangeRequests,
+  tenantId,
+  toMobileChangeRequestViews,
+  useAuthStore,
+} from "@/shared";
 import { useQuery } from "@tanstack/react-query";
-import { searchMobileChangeRequests } from "../services/mobile-change-request";
-import { toMobileChangeRequestViews } from "../utils/mobile-change-request";
 
 /** Shared cache key: every mobile-change mutation invalidates it so the profile tile refetches. */
 export const MOBILE_CHANGE_REQUESTS_KEY = "core-mobile-change-requests";

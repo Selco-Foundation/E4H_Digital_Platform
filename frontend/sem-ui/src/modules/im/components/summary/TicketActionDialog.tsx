@@ -33,6 +33,7 @@ import {
   type SparePartAnswers,
   type TicketAction,
 } from "../../utils/ticket-actions";
+import { DIALOG_FOOTER_BUTTON, TEXTAREA_CLASS } from "../common/control-styles";
 import { Field } from "../raise/StepCard";
 import { UploadField } from "../raise/UploadField";
 
@@ -57,11 +58,6 @@ interface TicketActionDialogProps {
   onSubmit: (input: ActionInput) => void;
 }
 
-// The Figma's text box: 3.5px corners, no resize handle, a faint placeholder.
-const TEXTAREA =
-  "w-full resize-none rounded-[3.5px] border border-neutral-300 bg-neutral-25 px-3 py-2 text-body-9 text-neutral-950 outline-none placeholder:text-neutral-300 focus-visible:border-primary-500 focus-visible:ring-2 focus-visible:ring-primary-100";
-// The Reopen frame's buttons: 40px, 16px text, 8px corners; full width side by side on phones.
-const FOOTER_BUTTON = "h-10 flex-1 rounded-lg px-4 text-body-7 sm:flex-none";
 const SELECT_TRIGGER = "h-10 w-full rounded-md border-neutral-300 bg-neutral-25 text-body-9 text-neutral-950";
 
 const EMPTY_OOW: OutOfWarrantyAnswers = {
@@ -134,7 +130,7 @@ export function TicketActionDialog({ action, incident, context, isSubmitting, on
     id: string,
   ) => (
     <Field label={say(label)} required htmlFor={id}>
-      <textarea id={id} rows={3} value={value} onChange={(event) => onChange(event.target.value)} className={TEXTAREA} />
+      <textarea id={id} rows={3} value={value} onChange={(event) => onChange(event.target.value)} className={TEXTAREA_CLASS} />
     </Field>
   );
 
@@ -252,7 +248,7 @@ export function TicketActionDialog({ action, incident, context, isSubmitting, on
                 maxLength={1000}
                 onChange={(event) => setComments(event.target.value)}
                 placeholder={translateOr(t, "IM_DESCRIBE_ISSUE_PLACEHOLDER", "Describe the issue in detail...")}
-                className={cn(TEXTAREA, "h-[119px]")}
+                className={cn(TEXTAREA_CLASS, "h-[119px]")}
               />
             </Field>
           ) : null}
@@ -279,10 +275,10 @@ export function TicketActionDialog({ action, incident, context, isSubmitting, on
         ) : null}
 
         <DialogFooter className="flex-row justify-center gap-3 pt-1 sm:justify-center">
-          <Button type="button" variant="outline" className={FOOTER_BUTTON} onClick={onClose} disabled={isSubmitting}>
+          <Button type="button" variant="outline" className={DIALOG_FOOTER_BUTTON} onClick={onClose} disabled={isSubmitting}>
             {translateOr(t, "CORE_COMMON_CANCEL", "Cancel")}
           </Button>
-          <Button type="button" className={FOOTER_BUTTON} onClick={submit} disabled={isSubmitting || uploads.isUploading}>
+          <Button type="button" className={DIALOG_FOOTER_BUTTON} onClick={submit} disabled={isSubmitting || uploads.isUploading}>
             {/* Not CS_COMMON_SUBMIT: micro-ui's message for it is "Submit Revision". */}
             {translateOr(t, "IM_SUBMIT", "Submit")}
           </Button>

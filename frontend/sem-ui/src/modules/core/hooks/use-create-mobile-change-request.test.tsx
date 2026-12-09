@@ -1,14 +1,14 @@
-import { tenantId, useAuthStore } from "@/shared";
+import { createMobileChangeRequest, tenantId, useAuthStore } from "@/shared";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { renderHook, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("../services/mobile-change-request", () => ({
-  createMobileChangeRequest: vi.fn(),
-}));
+vi.mock("@/shared", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/shared")>();
+  return { ...actual, createMobileChangeRequest: vi.fn() };
+});
 
-import { createMobileChangeRequest } from "../services/mobile-change-request";
 import { useCreateMobileChangeRequest } from "./use-create-mobile-change-request";
 
 const authedUser = { uuid: "u1", tenantId: "user-tenant", roles: [{ code: "COMPLAINANT" }] };

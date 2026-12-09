@@ -1,5 +1,6 @@
-import { apiClient, type AuthUser } from "@/shared";
-import { createRequestInfo } from "@/shared/api/request-info";
+import type { AuthUser } from "../stores/auth-store";
+import { apiClient } from "./client";
+import { createRequestInfo } from "./request-info";
 
 const MOBILE_CHANGE_REQUEST_BASE = "/facility-service/v2/facility/mobile-change-request";
 
@@ -30,6 +31,8 @@ export async function createMobileChangeRequest(
 
 export interface SearchMobileChangeRequestCriteria {
   tenantId: string;
+  /** Only requests in these statuses; omit for all. */
+  status?: string[];
   limit?: number;
   offset?: number;
 }
@@ -37,8 +40,9 @@ export interface SearchMobileChangeRequestCriteria {
 /**
  * POST .../mobile-change-request/_search -> { MobileChangeRequests: [...], totalCount }
  *
- * A non-CRM caller always gets only their own requests, newest first. Same
- * contract as micro-ui's `FacilityService.searchMobileChangeRequests`.
+ * A non-CRM caller always gets only their own requests, newest first; a CRM
+ * (COMPLAINT_ASSESSOR) gets everyone's. Same contract as micro-ui's
+ * `FacilityService.searchMobileChangeRequests`.
  */
 export async function searchMobileChangeRequests(
   criteria: SearchMobileChangeRequestCriteria,
@@ -70,6 +74,48 @@ export async function cancelMobileChangeRequest(
   user?: AuthUser | null,
 ): Promise<unknown> {
   const { data } = await apiClient.post(`${MOBILE_CHANGE_REQUEST_BASE}/_cancel`, {
+    RequestInfo: createRequestInfo(accessToken, user),
+    ...body,
+  });
+  return data;
+}
+
+export interface MobileChangeDecisionBody {
+  id: string;
+  tenantId: string;
+  comment?: string;
+}
+
+/**
+ * POST .../mobile-change-request/_approve -> { MobileChangeRequests: [...] }
+ *
+ * A CRM approves a PENDING request; the backend updates the user's number.
+ * Same contract as micro-ui's `FacilityService.approveMobileChangeRequest`.
+ */
+export async function approveMobileChangeRequest(
+  body: MobileChangeDecisionBody,
+  accessToken: string,
+  user?: AuthUser | null,
+): Promise<unknown> {
+  const { data } = await apiClient.post(`${MOBILE_CHANGE_REQUEST_BASE}/_approve`, {
+    RequestInfo: createRequestInfo(accessToken, user),
+    ...body,
+  });
+  return data;
+}
+
+/**
+ * POST .../mobile-change-request/_reject -> { MobileChangeRequests: [...] }
+ *
+ * A CRM rejects a PENDING request; the user's number stays as it is.
+ * Same contract as micro-ui's `FacilityService.rejectMobileChangeRequest`.
+ */
+export async function rejectMobileChangeRequest(
+  body: MobileChangeDecisionBody,
+  accessToken: string,
+  user?: AuthUser | null,
+): Promise<unknown> {
+  const { data } = await apiClient.post(`${MOBILE_CHANGE_REQUEST_BASE}/_reject`, {
     RequestInfo: createRequestInfo(accessToken, user),
     ...body,
   });

@@ -1,13 +1,15 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import {
+  canRequestMobileChange,
   employeeHomePath,
+  type EmployeeProfile,
   extractApiErrorMessage,
+  MOBILE_CHANGE_STATUS,
   searchCurrentUser,
   translateOr,
   updateUserProfile,
   useAuthStore,
   useTranslate,
-  type EmployeeProfile,
 } from "@/shared";
 import {
   Button,
@@ -30,7 +32,6 @@ import { MobileChangeRequestDialog } from "../../components/MobileChangeRequestD
 import { MobileChangeRequestStatus } from "../../components/MobileChangeRequestStatus";
 import { ProfilePhotoField } from "../../components/ProfilePhotoField";
 import { useMobileChangeRequests } from "../../hooks/use-mobile-change-requests";
-import { canRequestMobileChange, MOBILE_CHANGE_STATUS } from "../../utils/mobile-change-request";
 import { profilePhotoUrl } from "../../utils/profile-photo";
 
 function createProfileSchema(t: (key: string) => string) {
