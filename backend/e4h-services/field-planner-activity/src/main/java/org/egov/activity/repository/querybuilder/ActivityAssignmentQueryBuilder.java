@@ -4,6 +4,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 import org.egov.activity.config.ActivityConfiguration;
+import org.egov.activity.util.SearchTextUtil;
 import org.egov.activity.web.models.*;
 import org.egov.common.models.core.URLParams;
 import org.egov.tracer.model.CustomException;
@@ -37,6 +38,8 @@ public class ActivityAssignmentQueryBuilder {
             "({})" +
             " result) result_offset " +
             "WHERE offset_ > ? AND offset_ <= ?";
+
+    private static final List<String> SEARCH_TEXT_COLUMNS = List.of("fp.name");
 
     private final ActivityConfiguration config;
 
@@ -156,6 +159,14 @@ public class ActivityAssignmentQueryBuilder {
             addClauseIfRequired(preparedStmtList, queryBuilder);
             queryBuilder.append(" LOWER(fp.name) LIKE ? ");
             preparedStmtList.add("%" + activityAssignment.getFieldPlanCode().toLowerCase() + "%");
+        }
+
+        // Free-text "contains" search. field_plans is joined by both the fetch and the count query.
+        if (StringUtils.isNotBlank(activityAssignment.getSearchText())) {
+            addClauseIfRequired(preparedStmtList, queryBuilder);
+            queryBuilder.append(SearchTextUtil.containsClause(SEARCH_TEXT_COLUMNS));
+            String pattern = SearchTextUtil.containsPattern(activityAssignment.getSearchText());
+            SEARCH_TEXT_COLUMNS.forEach(column -> preparedStmtList.add(pattern));
         }
     }
 
