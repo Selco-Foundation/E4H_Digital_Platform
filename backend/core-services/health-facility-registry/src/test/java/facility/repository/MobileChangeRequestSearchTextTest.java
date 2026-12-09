@@ -3,19 +3,41 @@ package facility.repository;
 import facility.web.models.MobileChangeRequestSearchCriteria;
 import facility.web.models.MobileChangeRequestStatus;
 import org.junit.jupiter.api.Test;
+import org.springframework.jdbc.core.JdbcTemplate;
 
-import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 
-/** The CRM mobile change request queue search box: one text over request id, facility name and username. */
+/**
+ * The CRM mobile change request queue search box: one text over request id, facility name and
+ * username. Driven through the public {@code count} so the WHERE builder can stay private.
+ */
 class MobileChangeRequestSearchTextTest {
 
+    private static final String COUNT = "SELECT COUNT(1) FROM facility_mobile_change_request";
     private static final String GROUP = " AND (id ILIKE ? ESCAPE '\\' OR facility_name ILIKE ? ESCAPE '\\'"
             + " OR user_name ILIKE ? ESCAPE '\\')";
+
+    /** Records the SQL and arguments the repository hands to JDBC instead of running them. */
+    private static class RecordingJdbcTemplate extends JdbcTemplate {
+        String sql;
+        List<Object> args;
+
+        @Override
+        @SuppressWarnings("unchecked")
+        public <T> T queryForObject(String sql, Class<T> requiredType, Object... args) {
+            this.sql = sql;
+            this.args = Arrays.asList(args);
+            return (T) Integer.valueOf(0);
+        }
+    }
+
+    private final RecordingJdbcTemplate jdbc = new RecordingJdbcTemplate();
+    private final MobileChangeRequestRepository repository = new MobileChangeRequestRepository(jdbc);
 
     private static MobileChangeRequestSearchCriteria.MobileChangeRequestSearchCriteriaBuilder base() {
         return MobileChangeRequestSearchCriteria.builder().tenantId("in")
@@ -24,34 +46,32 @@ class MobileChangeRequestSearchTextTest {
 
     @Test
     void noSearchTextLeavesTheWhereAndParamsUnchanged() {
-        List<Object> params = new ArrayList<>();
-        String where = MobileChangeRequestRepository.buildWhere(base().build(), params);
-        List<Object> blankParams = new ArrayList<>();
-        String blank = MobileChangeRequestRepository.buildWhere(base().searchText("  ").build(), blankParams);
+        repository.count(base().build());
+        String sql = jdbc.sql;
+        List<Object> params = jdbc.args;
 
-        assertEquals(" WHERE 1=1 AND tenant_id = ? AND status IN (?)", where);
-        assertEquals(where, blank);
+        repository.count(base().searchText("  ").build());
+
+        assertEquals(COUNT + " WHERE 1=1 AND tenant_id = ? AND status IN (?)", sql);
+        assertEquals(sql, jdbc.sql);
         assertEquals(List.of("in", "PENDING"), params);
-        assertEquals(params, blankParams);
-        assertFalse(where.contains("ILIKE"));
+        assertEquals(params, jdbc.args);
+        assertFalse(sql.contains("ILIKE"));
     }
 
     @Test
     void searchTextAddsOneBracketedOrGroupAfterTheCeiling() {
-        List<Object> params = new ArrayList<>();
-        String where = MobileChangeRequestRepository.buildWhere(
-                base().boundaryCodeCeiling(Set.of("B1")).searchText("  Ravi ").build(), params);
+        repository.count(base().boundaryCodeCeiling(Set.of("B1")).searchText("  Ravi ").build());
 
-        assertEquals(" WHERE 1=1 AND tenant_id = ? AND status IN (?) AND boundary_code = ANY (?::text[])" + GROUP, where);
-        assertEquals(List.of("in", "PENDING", "{\"B1\"}", "%Ravi%", "%Ravi%", "%Ravi%"), params);
+        assertEquals(COUNT + " WHERE 1=1 AND tenant_id = ? AND status IN (?) AND boundary_code = ANY (?::text[])"
+                + GROUP, jdbc.sql);
+        assertEquals(List.of("in", "PENDING", "{\"B1\"}", "%Ravi%", "%Ravi%", "%Ravi%"), jdbc.args);
     }
 
     @Test
     void wildcardsAndBackslashAreMatchedLiterally() {
-        List<Object> params = new ArrayList<>();
-        MobileChangeRequestRepository.buildWhere(
-                MobileChangeRequestSearchCriteria.builder().searchText("50%_a\\b").build(), params);
+        repository.count(MobileChangeRequestSearchCriteria.builder().searchText("50%_a\\b").build());
 
-        assertEquals(List.of("%50\\%\\_a\\\\b%", "%50\\%\\_a\\\\b%", "%50\\%\\_a\\\\b%"), params);
+        assertEquals(List.of("%50\\%\\_a\\\\b%", "%50\\%\\_a\\\\b%", "%50\\%\\_a\\\\b%"), jdbc.args);
     }
 }

@@ -52,7 +52,7 @@ class AssessmentQueryBuilderSearchTextTest {
     @Test
     void planCount_blankSearchText_unchanged() {
         List<Object> legacyParams = new ArrayList<>();
-        String legacy = queryBuilder.getAssessmentPlanCountQuery(legacyParams, "od", null, null);
+        String legacy = queryBuilder.getAssessmentPlanCountQuery(legacyParams, "od", null, null, null);
         List<Object> params = new ArrayList<>();
         String query = queryBuilder.getAssessmentPlanCountQuery(params, "od", null, null, "  ");
 
@@ -61,15 +61,16 @@ class AssessmentQueryBuilderSearchTextTest {
     }
 
     @Test
-    void planFacilitySearch_noSearchText_matchesLegacySignature() {
-        List<Object> legacyParams = new ArrayList<>();
-        String legacy = queryBuilder.getPlanFacilitySearchQuery(legacyParams, "plan-1", null);
+    void planFacilitySearch_noSearchText_addsNoClause() {
         List<Object> params = new ArrayList<>();
         String query = queryBuilder.getPlanFacilitySearchQuery(params, "plan-1", null, null);
+        List<Object> blankParams = new ArrayList<>();
+        String blank = queryBuilder.getPlanFacilitySearchQuery(blankParams, "plan-1", null, "  ");
 
-        assertEquals(legacy, query);
-        assertEquals(legacyParams, params);
+        assertEquals(query, blank);
+        assertEquals(params, blankParams);
         assertFalse(query.contains("ILIKE"));
+        assertEquals(List.of(AssessmentConstants.ACTIVITY_CODE_ASSESSMENT, "plan-1"), params);
     }
 
     @Test

@@ -66,10 +66,6 @@ public class AssessmentQueryBuilder {
         return query.toString();
     }
 
-    public String getAssessmentPlanCountQuery(List<Object> params, String tenantId, String projectId, List<String> ids) {
-        return getAssessmentPlanCountQuery(params, tenantId, projectId, ids, null);
-    }
-
     public String getAssessmentPlanCountQuery(List<Object> params, String tenantId, String projectId, List<String> ids,
                                               String searchText) {
         StringBuilder query = new StringBuilder(ASSESSMENT_PLAN_COUNT);
@@ -239,11 +235,6 @@ public class AssessmentQueryBuilder {
     }
 
     public String getPlanFacilitySearchQuery(List<Object> params, String planId,
-                                              org.egov.field_planner.web.models.PlanFacilityFilters filters) {
-        return getPlanFacilitySearchQuery(params, planId, filters, null);
-    }
-
-    public String getPlanFacilitySearchQuery(List<Object> params, String planId,
                                               org.egov.field_planner.web.models.PlanFacilityFilters filters,
                                               String searchText) {
         StringBuilder query = new StringBuilder(ASSESSMENT_FACILITY_SELECT);
@@ -254,11 +245,6 @@ public class AssessmentQueryBuilder {
         appendSearchText(params, query, searchText, PLAN_FACILITY_SEARCH_TEXT_COLUMNS);
         query.append(" ORDER BY fa.last_modified_time DESC ");
         return query.toString();
-    }
-
-    public String getPlanFacilityCountQuery(List<Object> params, String planId,
-                                             org.egov.field_planner.web.models.PlanFacilityFilters filters) {
-        return getPlanFacilityCountQuery(params, planId, filters, null);
     }
 
     public String getPlanFacilityCountQuery(List<Object> params, String planId,

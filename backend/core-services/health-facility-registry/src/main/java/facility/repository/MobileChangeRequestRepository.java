@@ -126,7 +126,7 @@ public class MobileChangeRequestRepository {
                 encryptedPhone, updatedBy, updatedAt, facilityId, tenantId);
     }
 
-    static String buildWhere(MobileChangeRequestSearchCriteria criteria, List<Object> params) {
+    private static String buildWhere(MobileChangeRequestSearchCriteria criteria, List<Object> params) {
         StringBuilder where = new StringBuilder(" WHERE 1=1");
         if (criteria == null) {
             return where.toString();

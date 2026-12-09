@@ -105,10 +105,6 @@ public class AssessmentFacilityRepository {
         return facilities.isEmpty() ? Optional.empty() : Optional.of(facilities.get(0));
     }
 
-    public List<PlanFacility> searchByPlan(String planId, PlanFacilityFilters filters, int limit, int offset) {
-        return searchByPlan(planId, filters, null, limit, offset);
-    }
-
     public List<PlanFacility> searchByPlan(String planId, PlanFacilityFilters filters, String searchText,
                                            int limit, int offset) {
         List<Object> params = new ArrayList<>();
@@ -117,10 +113,6 @@ public class AssessmentFacilityRepository {
         params.add(limit);
         params.add(offset);
         return jdbcTemplate.query(query, facilityRowMapper, params.toArray());
-    }
-
-    public int countByPlan(String planId, PlanFacilityFilters filters) {
-        return countByPlan(planId, filters, null);
     }
 
     public int countByPlan(String planId, PlanFacilityFilters filters, String searchText) {
