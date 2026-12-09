@@ -228,4 +228,49 @@ class ActivityQueryBuilderTest {
         request.getCriteria().setCountQuery(true);
         assertTrue(query(request, new ArrayList<>()).contains(ROLE_CLAUSE));
     }
+
+    private static final String SEARCH_TEXT_CLAUSE = "( fac.facility_name ILIKE ? ESCAPE '\\' OR fac.hfr_id ILIKE ? ESCAPE '\\'"
+            + " OR fac.nin_id ILIKE ? ESCAPE '\\' OR ac.name ILIKE ? ESCAPE '\\' )";
+
+    @Test
+    @DisplayName("no searchText leaves the query and binds exactly as before")
+    void noSearchTextUnchanged() {
+        List<Object> without = new ArrayList<>();
+        String baseline = query(request(UUID, "PROJECT_MANAGER"), without);
+
+        ActivityFacilitySearchRequest blank = request(UUID, "PROJECT_MANAGER");
+        blank.getCriteria().setSearchText("   ");
+        List<Object> withBlank = new ArrayList<>();
+
+        assertEquals(baseline, query(blank, withBlank));
+        assertEquals(without, withBlank);
+        assertFalse(baseline.contains("ILIKE"));
+    }
+
+    @Test
+    @DisplayName("searchText adds one bracketed OR group with a trimmed contains pattern per column")
+    void searchTextAddsContainsClause() {
+        ActivityFacilitySearchRequest request = request(UUID, "PROJECT_MANAGER");
+        request.getCriteria().setSearchText("  phc ");
+        List<Object> binds = new ArrayList<>();
+        String sql = query(request, binds);
+
+        assertTrue(sql.contains(SEARCH_TEXT_CLAUSE), sql);
+        assertFalse(sql.contains("phc"), "user text is bound, never concatenated");
+        assertEquals(4, binds.stream().filter("%phc%"::equals).count());
+    }
+
+    @Test
+    @DisplayName("searchText escapes LIKE wildcards and applies to the count query too")
+    void searchTextEscapedOnCountQuery() {
+        ActivityFacilitySearchRequest request = request(UUID, "PROJECT_MANAGER");
+        request.getCriteria().setSearchText("50%_a\\b");
+        request.getCriteria().setCountQuery(true);
+        List<Object> binds = new ArrayList<>();
+        String sql = query(request, binds);
+
+        assertTrue(sql.startsWith("SELECT COUNT(*)"));
+        assertTrue(sql.contains(SEARCH_TEXT_CLAUSE));
+        assertTrue(binds.contains("%50\\%\\_a\\\\b%"));
+    }
 }

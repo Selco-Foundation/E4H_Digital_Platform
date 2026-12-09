@@ -20,6 +20,10 @@ public class PlanFacilitySearchCriteria {
     @JsonProperty("filters")
     private PlanFacilityFilters filters;
 
+    /** Optional case-insensitive "contains" search over the facility name. */
+    @JsonProperty("searchText")
+    private String searchText;
+
     @JsonProperty("exportAll")
     private Boolean exportAll;
 

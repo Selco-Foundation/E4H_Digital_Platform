@@ -1,7 +1,9 @@
 import { ActionBar, CloseSvg, DatePicker, Label, LinkLabel, SubmitBar, TextInput } from "@selco/digit-ui-react-components";
-import React from "react";
+import React, { useEffect, useRef } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { useTranslation } from "react-i18next";
+
+const SEARCH_ON_TYPE_DELAY_MS = 500;
 
 const SearchApplication = ({ onSearch, type, onClose, searchFields, searchParams, isInboxPage, defaultSearchParams }) => {
   const { t } = useTranslation();
@@ -9,7 +11,45 @@ const SearchApplication = ({ onSearch, type, onClose, searchFields, searchParams
     defaultValues: searchParams,
   });
   const mobileView = innerWidth <= 640;
+
+  // Fields marked searchOnType also search while the user types, after a short pause. Only that
+  // field is sent; the others still apply on Search, as before.
+  const typeSearchFields = (searchFields || []).filter((field) => field.searchOnType).map((field) => field.name);
+  const typedValues = watch(typeSearchFields);
+  const typeTimerRef = useRef(null);
+  const cancelTypeSearch = () => {
+    if (typeTimerRef.current) {
+      clearTimeout(typeTimerRef.current);
+      typeTimerRef.current = null;
+    }
+  };
+  const typedKey = typeSearchFields.map((name) => (typedValues?.[name] || "").trim()).join("\u0000");
+  useEffect(() => {
+    const changed = typeSearchFields.filter((name) => (typedValues?.[name] || "").trim() !== (searchParams?.[name] || "").trim());
+    if (!changed.length) return;
+    cancelTypeSearch();
+    const apply = () => {
+      const params = { delete: [] };
+      changed.forEach((name) => {
+        const value = (typedValues?.[name] || "").trim();
+        if (value) params[name] = value;
+        else params.delete.push(name);
+      });
+      onSearch(params);
+    };
+    // Emptying the box resets at once; typing waits for a pause.
+    const cleared = changed.every((name) => !(typedValues?.[name] || "").trim());
+    if (cleared) apply();
+    else typeTimerRef.current = setTimeout(apply, SEARCH_ON_TYPE_DELAY_MS);
+    return cancelTypeSearch;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [typedKey]);
+
   const onSubmitInput = (data) => {
+    cancelTypeSearch();
+    searchFields.forEach((field) => {
+      if (field.searchOnType && typeof data[field.name] === "string") data[field.name] = data[field.name].trim();
+    });
     if (!data.mobileNumber) {
       delete data.mobileNumber;
     }
@@ -24,6 +64,7 @@ const SearchApplication = ({ onSearch, type, onClose, searchFields, searchParams
   };
 
   function clearSearch() {
+    cancelTypeSearch();
     const resetValues = searchFields.reduce((acc, field) => ({ ...acc, [field?.name]: "" }), {});
     reset(resetValues);
     const _newParams = { ...searchParams };
@@ -70,7 +111,7 @@ const SearchApplication = ({ onSearch, type, onClose, searchFields, searchParams
                               {input?.componentInFront}
                             </span>
                           ) : null}
-                          <TextInput {...input} inputRef={register} watch={watch} shouldUpdate={true} />
+                          <TextInput {...input} searchOnType={undefined} inputRef={register} watch={watch} shouldUpdate={true} />
                         </div>
                       ) : (
                         <Controller
