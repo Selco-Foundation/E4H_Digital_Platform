@@ -4,6 +4,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const mockNavigate = vi.fn();
 
+// TopBar's language switcher reads the languages from MDMS; these tests render without a QueryClient.
+vi.mock("@/shared", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/shared")>()),
+  useLanguages: () => [{ code: "en_IN", label: "English", nativeLabel: "English" }],
+}));
 vi.mock("@tanstack/react-router", () => ({
   useNavigate: () => mockNavigate,
   Navigate: ({ to }: { to: string }) => <p>redirected to {to}</p>,

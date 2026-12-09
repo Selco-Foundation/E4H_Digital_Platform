@@ -1,9 +1,8 @@
 import { contextPath, employeeHomePath, translateOr, useAuthStore, useTranslate } from "@/shared";
-import { Button, Skeleton } from "@/ui";
+import { Button, Skeleton, TopBar } from "@/ui";
 import { Link } from "@tanstack/react-router";
 import { Clock, FileText, Info } from "lucide-react";
 import { useMemo, useState } from "react";
-import { PageHeader } from "../../components/common/PageHeader";
 import { SubmittingOverlay } from "../../components/common/SubmittingOverlay";
 import { StepCard } from "../../components/raise/StepCard";
 import { AttachmentGallery } from "../../components/summary/AttachmentGallery";
@@ -58,7 +57,7 @@ export function ComplaintDetailsPage() {
   const takeAction = useTicketAction(complaintDetails);
 
   const header = (
-    <PageHeader
+    <TopBar
       title={translateOr(t, "IM_TICKET_SUMMARY", "Ticket Summary")}
       breadcrumbs={[
         { label: translateOr(t, "CS_COMMON_HOME", "Home"), to: employeeHomePath() },

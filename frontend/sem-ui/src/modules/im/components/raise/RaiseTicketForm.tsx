@@ -93,32 +93,29 @@ export function RaiseTicketForm({ ticket, onCancel }: RaiseTicketFormProps) {
         </div>
       </StepCard>
 
-      <StepCard
-        icon={Info}
-        title={translateOr(t, "ADDITIONAL_DETAILS", "Additional Details")}
-        footer={
-          <>
-            <Button
-              type="button"
-              variant="outline"
-              className="h-10 rounded-lg px-4 text-body-7"
-              onClick={onCancel}
-              disabled={busy}
-            >
-              {translateOr(t, "CORE_COMMON_CANCEL", "Cancel")}
-            </Button>
-            <Button
-              type="submit"
-              className="h-10 rounded-lg px-4 text-body-7"
-              disabled={!ticket.canContinue || busy}
-            >
-              {translateOr(t, "IM_SUBMIT_TICKET", "Submit Ticket")}
-            </Button>
-          </>
-        }
-      >
+      <StepCard icon={Info} title={translateOr(t, "ADDITIONAL_DETAILS", "Additional Details")}>
         <DetailsStep ticket={ticket} />
       </StepCard>
+
+      {/* Below the cards, not inside the last one: the buttons act on the whole form. */}
+      <div className="flex justify-end gap-3">
+        <Button
+          type="button"
+          variant="outline"
+          className="h-10 flex-1 rounded-lg px-4 text-body-7 sm:flex-none"
+          onClick={onCancel}
+          disabled={busy}
+        >
+          {translateOr(t, "CORE_COMMON_CANCEL", "Cancel")}
+        </Button>
+        <Button
+          type="submit"
+          className="h-10 flex-1 rounded-lg px-4 text-body-7 sm:flex-none"
+          disabled={!ticket.canContinue || busy}
+        >
+          {translateOr(t, "IM_SUBMIT_TICKET", "Submit Ticket")}
+        </Button>
+      </div>
     </form>
   );
 }

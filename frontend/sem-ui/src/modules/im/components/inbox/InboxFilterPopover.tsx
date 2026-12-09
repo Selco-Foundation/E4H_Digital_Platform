@@ -171,33 +171,36 @@ export function InboxFilterPopover({
           className="h-8 rounded-md border-neutral-300 bg-neutral-25 pl-8 text-body-9 placeholder:text-neutral-400"
         />
       </div>
-      {visible.length ? (
-        <ul className="max-h-60 space-y-1 overflow-y-auto pr-1 [scrollbar-color:var(--color-neutral-300)_transparent] [scrollbar-width:thin]">
-          {visible.map((option) => (
-            <li key={option.value}>
-              <label
-                className={cn(
-                  "flex items-center gap-2 rounded-md px-2 py-1.5 text-body-9 text-neutral-950",
-                  active.locked ? "cursor-default" : "cursor-pointer hover:bg-primary-50",
-                )}
-              >
-                <Checkbox
-                  checked={active.selected.includes(option.value)}
-                  onCheckedChange={(checked) => toggle(active, option.value, checked === true)}
-                  disabled={active.locked}
-                  className={CHECKBOX_CLASS}
-/>
-                {option.label}
-              </label>
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <p className="px-2 py-1.5 text-body-9 text-neutral-500">
-          {(!search && active.emptyHint) ||
-            translateOr(t, "IM_FILTER_NO_OPTIONS", "No options found")}
-        </p>
-      )}
+      {/* A fixed height, so the box is the same size for every category, short list or long. */}
+      <div className="h-60 overflow-y-auto pr-1 [scrollbar-color:var(--color-neutral-300)_transparent] [scrollbar-width:thin]">
+        {visible.length ? (
+          <ul className="space-y-1">
+            {visible.map((option) => (
+              <li key={option.value}>
+                <label
+                  className={cn(
+                    "flex items-center gap-2 rounded-md px-2 py-1.5 text-body-9 text-neutral-950",
+                    active.locked ? "cursor-default" : "cursor-pointer hover:bg-primary-50",
+                  )}
+                >
+                  <Checkbox
+                    checked={active.selected.includes(option.value)}
+                    onCheckedChange={(checked) => toggle(active, option.value, checked === true)}
+                    disabled={active.locked}
+                    className={CHECKBOX_CLASS}
+                  />
+                  {option.label}
+                </label>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="px-2 py-1.5 text-body-9 text-neutral-500">
+            {(!search && active.emptyHint) ||
+              translateOr(t, "IM_FILTER_NO_OPTIONS", "No options found")}
+          </p>
+        )}
+      </div>
     </div>
   );
 

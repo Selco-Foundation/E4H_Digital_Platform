@@ -5,10 +5,9 @@ import {
   useAuthStore,
   useTranslate,
 } from "@/shared";
-import { Button, Pagination, Skeleton } from "@/ui";
+import { Button, Pagination, Skeleton, TopBar } from "@/ui";
 import { Link, useNavigate, useSearch } from "@tanstack/react-router";
 import { Plus } from "lucide-react";
-import { PageHeader } from "../../components/common/PageHeader";
 import { UnderlineTabs } from "../../components/common/UnderlineTabs";
 import { InboxFilterPopover } from "../../components/inbox/InboxFilterPopover";
 import { InboxToolbar } from "../../components/inbox/InboxToolbar";
@@ -177,7 +176,7 @@ export function InboxPage() {
 
   return (
     <div className="space-y-4 md:space-y-6">
-      <PageHeader
+      <TopBar
         title={translateOr(t, "ES_IM_ALL_TICKETS", "All Tickets")}
         breadcrumbs={[
           { label: translateOr(t, "CS_COMMON_HOME", "Home"), to: employeeHomePath() },
@@ -185,9 +184,10 @@ export function InboxPage() {
         ]}
         actions={
           canCreateIncident(user?.roles) ? (
-            <Button asChild className="h-10 gap-2 rounded-lg px-4 text-body-11">
+            // The TopBar's small size, the same as the language switcher beside it.
+            <Button asChild size="sm">
               <Link to={`${basePath}/incident/create`}>
-                <Plus className="size-5" aria-hidden="true" />
+                <Plus className="size-4" aria-hidden="true" />
                 {translateOr(t, "IM_RAISE_TICKET", "Raise Ticket")}
               </Link>
             </Button>

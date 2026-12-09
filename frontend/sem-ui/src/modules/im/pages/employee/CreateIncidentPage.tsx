@@ -5,11 +5,10 @@ import {
   useAuthStore,
   useTranslate,
 } from "@/shared";
-import { Button, Skeleton } from "@/ui";
+import { Button, Skeleton, TopBar } from "@/ui";
 import { Navigate, useNavigate } from "@tanstack/react-router";
 import { ClipboardList, Eye, Factory, Info, type LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
-import { PageHeader } from "../../components/common/PageHeader";
 import { SubmittingOverlay } from "../../components/common/SubmittingOverlay";
 import { ExistingTicketDialog } from "../../components/raise/ExistingTicketDialog";
 import { RaiseTicketForm } from "../../components/raise/RaiseTicketForm";
@@ -83,7 +82,7 @@ export function CreateIncidentPage() {
 
   return (
     <div className="space-y-4 md:space-y-6">
-      <PageHeader
+      <TopBar
         title={translateOr(t, "IM_RAISE_A_TICKET", "Raise a Ticket")}
         breadcrumbs={[
           { label: translateOr(t, "CS_COMMON_HOME", "Home"), to: employeeHomePath() },

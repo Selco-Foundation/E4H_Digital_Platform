@@ -10,7 +10,8 @@ export function SlaBadge({ value }: { value: string }) {
   }
 
   return (
-    <span className="sem-sla-badge-urgent text-body-12">
+    // 21px tall, the same as a line of table text, so a row with a pill is no taller than one without.
+    <span className="sem-sla-badge-urgent h-[21px] py-0 align-middle text-body-12">
       {value === SLA_OVERDUE_MARKER ? translateOr(t, "SLA_OVERDUE", "Overdue") : value}
     </span>
   );

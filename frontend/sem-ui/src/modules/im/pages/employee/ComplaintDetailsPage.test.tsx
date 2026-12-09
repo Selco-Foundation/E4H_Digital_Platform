@@ -3,6 +3,11 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ComplaintDetailsData, WorkflowDetailsData } from "../../types/incident-details";
 
+// TopBar's language switcher reads the languages from MDMS; these tests render without a QueryClient.
+vi.mock("@/shared", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/shared")>()),
+  useLanguages: () => [{ code: "en_IN", label: "English", nativeLabel: "English" }],
+}));
 vi.mock("@tanstack/react-router", () => ({
   Link: ({ to, children, ...rest }: { to: string; children: React.ReactNode }) => (
     <a href={to} {...rest}>

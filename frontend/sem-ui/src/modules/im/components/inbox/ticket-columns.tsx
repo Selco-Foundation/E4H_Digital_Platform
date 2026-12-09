@@ -6,9 +6,11 @@ import { SlaBadge } from "./SlaBadge";
 export interface TicketColumn {
   key: string;
   header: string;
-  /** Share of the desktop table's width, from the Figma (the table lays out fixed). */
+  /** Share of the desktop table's width (the table lays out fixed); with Ticket No.'s, adds to 100%. */
   width: string;
   render: (row: InboxRow) => ReactNode;
+  /** The cell's plain text, shown on hover when the table cuts it short with "…". */
+  text?: (row: InboxRow) => string;
 }
 
 /**
@@ -17,26 +19,30 @@ export interface TicketColumn {
  */
 export function useTicketColumns(): TicketColumn[] {
   const { t } = useTranslate();
+  const componentLabel = (row: InboxRow) =>
+    row.incidentType
+      ? translateOr(t, `SERVICEDEFS.${row.incidentType.toUpperCase()}`, row.incidentType)
+      : "-";
+  const statusLabel = (row: InboxRow) => translateOr(t, `CS_COMMON_${row.status}`, row.status);
 
   return [
     {
       key: "type",
-      width: "19%",
+      width: "21%",
       header: translateOr(t, "IM_INBOX_HEADER_COMPONENT", "Component"),
-      render: (row) =>
-        row.incidentType
-          ? translateOr(t, `SERVICEDEFS.${row.incidentType.toUpperCase()}`, row.incidentType)
-          : "-",
+      render: (row) => componentLabel(row),
+      text: (row) => componentLabel(row),
     },
     {
       key: "status",
-      width: "32%",
+      width: "33%",
       header: translateOr(t, "CS_TICKET_DETAILS_CURRENT_STATUS", "Current Status"),
-      render: (row) => translateOr(t, `CS_COMMON_${row.status}`, row.status),
+      render: (row) => statusLabel(row),
+      text: (row) => statusLabel(row),
     },
     {
       key: "sla",
-      width: "28%",
+      width: "22%",
       header: translateOr(t, "IM_INBOX_HEADER_DAYS_PENDING", "Days Pending for Resolution"),
       render: (row) => <SlaBadge value={row.sla} />,
     },

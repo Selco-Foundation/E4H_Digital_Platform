@@ -7,6 +7,11 @@ import type { InboxDataResult, InboxRow } from "../../types/inbox";
 const mockNavigate = vi.fn();
 let mockSearchState: InboxRouteSearch = { pageOffset: 0, pageSize: 10 };
 
+// TopBar's language switcher reads the languages from MDMS; these tests render without a QueryClient.
+vi.mock("@/shared", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/shared")>()),
+  useLanguages: () => [{ code: "en_IN", label: "English", nativeLabel: "English" }],
+}));
 vi.mock("@tanstack/react-router", () => ({
   useNavigate: () => mockNavigate,
   useSearch: () => mockSearchState,
@@ -116,10 +121,10 @@ describe("InboxPage", () => {
 
   it("links Raise Ticket to ticket creation for a complainant", () => {
     render(<InboxPage />);
-    expect(screen.getByRole("link", { name: /Raise Ticket/ })).toHaveAttribute(
-      "href",
-      "/sem-ui/employee/im/incident/create",
-    );
+    // TopBar renders its actions twice, beside the title on desktop and the trail on phones.
+    for (const link of screen.getAllByRole("link", { name: /Raise Ticket/ })) {
+      expect(link).toHaveAttribute("href", "/sem-ui/employee/im/incident/create");
+    }
   });
 
   it("hides Raise Ticket from a role that cannot raise tickets", () => {
