@@ -34,21 +34,9 @@ public class OrgUserSearchCriteria {
     private String tenantId;
 
     /**
-     * Partial, case-insensitive match on the user's name. The name lives on the HRMS user, not in
-     * eg_org_user, so it is resolved against HRMS before paging - see OrganisationUserService.
-     */
-    @JsonProperty("name")
-    private String name;
-
-    /** Role codes; a user matches when they hold any of them. Resolved against HRMS before paging. */
-    @JsonProperty("roles")
-    private List<String> roles;
-
-    /**
      * Optional free-text "contains" search, case-insensitive, over the name and code of the
      * organisation the user belongs to. eg_org_user stores no plain-text user name, username or
-     * mobile (those live on the HRMS/egov-user record), so they are not covered - use `name` for
-     * the user's name.
+     * mobile (those live on the HRMS/egov-user record), so they are not covered.
      */
     @JsonProperty("searchText")
     private String searchText;
