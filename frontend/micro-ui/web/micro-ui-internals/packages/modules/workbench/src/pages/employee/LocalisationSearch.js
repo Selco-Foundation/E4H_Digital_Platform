@@ -1,11 +1,11 @@
-import { AddFilled, Button, Header, InboxSearchComposer, WorkflowModal,ActionBar,SubmitBar, InfoBanner } from "@egovernments/digit-ui-react-components";
+import { AddFilled, Button, Header, InboxSearchComposer, ActionBar,SubmitBar, InfoBanner } from "@egovernments/digit-ui-react-components";
 import { Toast } from "@egovernments/digit-ui-components";
 import React, { useState, useEffect, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { useHistory, useParams } from "react-router-dom";
 import _, { drop } from "lodash";
 import { Config } from "../../configs/LocalisationSearchConfig";
-import getEditModalConfig from "../../configs/EditModalConfig";
+import LocalisationEditModal from "../../components/LocalisationEditModal";
 import { useQueryClient } from "react-query";
 import { AlertCard } from "@egovernments/digit-ui-components";
 
@@ -15,8 +15,8 @@ const LocalisationSearch = () => {
   const history = useHistory();
   const tenantId = Digit.ULBService.getCurrentTenantId();
   const [showToast, setShowToast] = useState(false);
-  const [modalConfig, setModalConfig] = useState(null);
   const [showModal, setShowModal] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
   const [editRow,setEditRow] = useState(null)
   const [formData,setFormData] = useState(null)
   const [callRefetch,setCallRefetch] = useState(false)
@@ -80,7 +80,6 @@ const LocalisationSearch = () => {
       setShowToast({ label: `${t("WBH_LOC_UPDATE_SUCCESS")}` });
       setShowModal(null)
       setEditRow(null)
-      setModalConfig(null)
       // const queryCache = queryClient.getQueryCache()
       // const queryKeys = queryCache.getAll().map(cache => cache.queryKey) // QueryKey[]
       // queryClient.invalidateQueries([`/localization/messages/v1/_upsert`,`Random`])
@@ -97,45 +96,32 @@ const LocalisationSearch = () => {
         label = label + t(Digit.Utils.locale.getTransformedLocale(err?.code)) + ', '
         }
       })
-      setShowToast({ label, type:"error" });
-      setShowModal(null)
-      setEditRow(null)
+      // Selco: the dialog stays open, so the typed and suggested texts are not lost
+      setShowToast({ label, type:"error", style:{ zIndex:"10000" } });
       closeToast();
     };
 
 
-    mutation.mutate(
-      {
-        params: {},
-        body: {
-          tenantId,
-          messages,
-        },
-      },
-      {
-        onError,
-        onSuccess,
+    // Selco: one call per language, because _upsert refuses the same keycode twice in one request (DUPLICATE_RECORDS)
+    setIsSaving(true)
+    let savedCount = 0
+    try {
+      for (const message of messages) {
+        await mutation.mutateAsync({ params: {}, body: { tenantId, messages: [message] } })
+        savedCount++
       }
-    );
-
+      onSuccess()
+    } catch (error) {
+      onError(error)
+      if (savedCount) setCallRefetch(true)
+    }
+    setIsSaving(false)
   }
 
   const onClickSvg = (row) => {
     setEditRow(row.original)
     setShowModal(true)
   }
-  
-  useEffect(() => {
-    if(editRow) {
-      setModalConfig(
-        getEditModalConfig({
-          t,
-          editRow,
-          languages
-        })
-      );
-    }
-  }, [editRow]);
 
   return (
     <React.Fragment>
@@ -174,7 +160,7 @@ const LocalisationSearch = () => {
           }
         }}></InboxSearchComposer>
       </div>}
-      {showModal && modalConfig && <WorkflowModal closeModal={() => setShowModal(false)} onSubmit={onModalSubmit} config={modalConfig} popupModuleActionBarStyles={{marginTop:"-1rem"}} popupModuleMianStyles={{marginTop:"-2rem"}} />}
+      {showModal && editRow && languages && <LocalisationEditModal row={editRow} languages={languages} isSaving={isSaving} closeModal={() => setShowModal(false)} onSubmit={onModalSubmit} />}
       {showToast && <Toast label={showToast?.label} type={showToast?.type} isDleteBtn={true} onClose={() => setShowToast(null)} style={showToast?.style}></Toast>}
     </React.Fragment>
   );
