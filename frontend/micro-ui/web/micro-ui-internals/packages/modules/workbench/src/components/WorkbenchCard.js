@@ -1,6 +1,7 @@
 import { EmployeeModuleCard, ArrowRightInbox, WorksMgmtIcon } from "@egovernments/digit-ui-react-components";
 import React from "react";
 import { useTranslation } from "react-i18next";
+import { TRANSLATE_ROLES } from "../utils/localisationTranslate";
 
 const ROLES = {
   LOCALISATION: ["EMPLOYEE", "SUPERUSER","EMPLOYEE_COMMON","LOC_ADMIN"],
@@ -26,6 +27,11 @@ const WorkbenchCard = () => {
       label: t("ACTION_TEST_LOCALISATION"),
       link: `/${window?.contextPath}/employee/workbench/localisation-search`,
       roles: ROLES.LOCALISATION,
+    },
+    {
+      label: t("WBH_LOC_MISSING_TRANSLATIONS"),
+      link: `/${window?.contextPath}/employee/workbench/localisation-missing`,
+      roles: TRANSLATE_ROLES,
     },
     // {
     //   label: t("ACTION_TEST_UPLOAD_BOUNDARY"),
