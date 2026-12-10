@@ -1,8 +1,9 @@
 import { translateOr, useTranslate } from "@/shared";
 import { cn } from "@/ui";
-import { Check, ChevronDown, ChevronRight, CircleDot, Download, File } from "lucide-react";
+import { Check, ChevronDown, ChevronRight, CircleDot, Download, File, Loader2Icon } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import type { TimelineDocument, TimelineEntry } from "../../utils/ticket-summary";
+import { downloadFile, getUrlExtension } from "../../utils/download";
 import { fieldValue } from "./TicketDetailsGrid";
 
 /**
@@ -153,7 +154,19 @@ function Detail({ label, children }: { label: string; children: ReactNode }) {
 
 function DocumentRow({ document }: { document: TimelineDocument }) {
   const { t } = useTranslate();
-  const extension = document.kind === "video" ? "VIDEO" : (document.name.split(".").pop() ?? "").toUpperCase();
+  const [downloading, setDownloading] = useState(false);
+  // The file's own extension (MP4, PNG, PDF); "VIDEO" used to be cut to "VIDE" in the badge.
+  const extension = getUrlExtension(document.name, document.kind === "video" ? "mp4" : "").toUpperCase();
+  const label = `${translateOr(t, "CS_COMMON_DOWNLOAD", "Download")} ${document.name}`;
+  const iconClass = "shrink-0 text-neutral-500 hover:text-primary-500";
+
+  // Videos are saved, never played in the app (micro-ui); a cross-origin link would just open the player.
+  const saveVideo = () => {
+    setDownloading(true);
+    downloadFile(document.url, document.name)
+      .catch((error: unknown) => console.error("Video download failed", error))
+      .finally(() => setDownloading(false));
+  };
 
   return (
     <li className="flex items-center gap-3">
@@ -166,16 +179,26 @@ function DocumentRow({ document }: { document: TimelineDocument }) {
         ) : null}
       </span>
       <span className="min-w-0 text-body-9 text-neutral-700 wrap-anywhere">{document.name}</span>
-      <a
-        href={document.url}
-        target="_blank"
-        rel="noreferrer"
-        download
-        aria-label={`${translateOr(t, "CS_COMMON_DOWNLOAD", "Download")} ${document.name}`}
-        className="shrink-0 text-neutral-500 hover:text-primary-500"
-      >
-        <Download className="size-4" aria-hidden="true" />
-      </a>
+      {document.kind === "video" ? (
+        <button
+          type="button"
+          onClick={saveVideo}
+          disabled={downloading}
+          aria-busy={downloading}
+          aria-label={label}
+          className={`${iconClass} cursor-pointer disabled:cursor-wait disabled:opacity-60`}
+        >
+          {downloading ? (
+            <Loader2Icon className="size-4 animate-spin" aria-hidden="true" />
+          ) : (
+            <Download className="size-4" aria-hidden="true" />
+          )}
+        </button>
+      ) : (
+        <a href={document.url} target="_blank" rel="noreferrer" download aria-label={label} className={iconClass}>
+          <Download className="size-4" aria-hidden="true" />
+        </a>
+      )}
     </li>
   );
 }

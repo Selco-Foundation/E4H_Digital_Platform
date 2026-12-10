@@ -51,8 +51,22 @@ describe("useTicketUploads", () => {
     expect(result.current.errors.image).toBe("This file type is not supported");
 
     act(() => result.current.add("fir", [file("fir.pdf", "application/pdf", 6 * 1024 * 1024)]));
-    expect(result.current.errors.fir).toBe("File size exceeds the limit");
+    expect(result.current.errors.fir).toBe("Please upload file of less than 5MB");
     expect(uploadIncidentFile).not.toHaveBeenCalled();
+  });
+
+  it("names each kind's own size limit", () => {
+    const { result } = renderHook(() => useTicketUploads());
+    // Claims a size without allocating it.
+    const sized = (name: string, type: string, mb: number) =>
+      Object.defineProperty(file(name, type), "size", { value: mb * 1024 * 1024 });
+
+    act(() => result.current.add("video", [sized("clip.mp4", "video/mp4", 51)]));
+    expect(result.current.errors.video).toBe("Please upload file of less than 50MB");
+
+    act(() => result.current.add("image", [sized("panel.png", "image/png", 11)]));
+    expect(result.current.errors.image).toBe("Please upload file of less than 10MB");
+    expect(uploadIncidentVideo).not.toHaveBeenCalled();
   });
 
   it("stops at the most files a kind allows", () => {

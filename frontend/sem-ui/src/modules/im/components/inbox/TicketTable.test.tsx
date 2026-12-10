@@ -37,4 +37,17 @@ describe("TicketTable", () => {
     expect(tag.previousElementSibling).toHaveTextContent("KA-1");
     expect(screen.getAllByTitle("PENDINGFORASSIGNMENT")).toHaveLength(2);
   });
+
+  it("centers the data of a centered column only", () => {
+    render(
+      <TicketTable
+        rows={[row("KA-1", false)]}
+        columns={[...columns, { key: "sla", width: "22%", header: "Days Pending", center: true, render: (r) => r.sla }]}
+        detailsPath={(r) => `/details/${r.incidentId}`}
+      />,
+    );
+
+    expect(screen.getByText("1")).toHaveClass("text-center");
+    expect(screen.getByText("PENDINGFORASSIGNMENT")).not.toHaveClass("text-center");
+  });
 });

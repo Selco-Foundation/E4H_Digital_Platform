@@ -1,6 +1,13 @@
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+vi.mock("../../utils/download", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../../utils/download")>()),
+  downloadFile: vi.fn().mockResolvedValue(undefined),
+}));
+
+import { downloadFile } from "../../utils/download";
 import type { TimelineEntry } from "../../utils/ticket-summary";
 import { TicketTimeline } from "./TicketTimeline";
 
@@ -24,7 +31,36 @@ const entries = [
   }),
 ];
 
+afterEach(() => vi.clearAllMocks());
+
 describe("TicketTimeline", () => {
+  it("labels each file with its own extension and downloads videos instead of opening them", async () => {
+    const user = userEvent.setup();
+    render(
+      <TicketTimeline
+        entries={[
+          entry({
+            id: "1",
+            title: "FILED",
+            documents: [
+              { url: "https://files/1796uC.png", name: "1796uC.png", kind: "image" },
+              { url: "https://files/1796jq.mp4", name: "1796jq.mp4", kind: "video" },
+            ],
+          }),
+        ]}
+      />,
+    );
+
+    const panel = screen.getByRole("region", { name: "FILED" });
+    expect(within(panel).getByText("PNG")).toBeInTheDocument();
+    expect(within(panel).getByText("MP4")).toBeInTheDocument();
+    expect(within(panel).queryByText("VIDE")).not.toBeInTheDocument();
+    expect(within(panel).queryByRole("link", { name: "Download 1796jq.mp4" })).not.toBeInTheDocument();
+
+    await user.click(within(panel).getByRole("button", { name: "Download 1796jq.mp4" }));
+    expect(downloadFile).toHaveBeenCalledWith("https://files/1796jq.mp4", "1796jq.mp4");
+  });
+
   it("opens on the newest step and shows who updated it, the comments and the documents", () => {
     render(<TicketTimeline entries={entries} />);
 

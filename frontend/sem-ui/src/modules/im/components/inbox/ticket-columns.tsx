@@ -11,6 +11,8 @@ export interface TicketColumn {
   render: (row: InboxRow) => ReactNode;
   /** The cell's plain text, shown on hover when the table cuts it short with "…". */
   text?: (row: InboxRow) => string;
+  /** Centers the cell's data in the desktop table (the header stays left, like the others). */
+  center?: boolean;
 }
 
 /**
@@ -44,6 +46,7 @@ export function useTicketColumns(): TicketColumn[] {
       key: "sla",
       width: "22%",
       header: translateOr(t, "IM_INBOX_HEADER_DAYS_PENDING", "Days Pending for Resolution"),
+      center: true,
       render: (row) => <SlaBadge value={row.sla} />,
     },
   ];

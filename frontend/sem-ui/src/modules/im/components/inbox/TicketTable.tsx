@@ -76,7 +76,7 @@ export function TicketTable({ rows, columns, detailsPath }: TicketTableProps) {
                 </td>
                 {columns.map((column) => (
                   <td key={column.key} className="px-5 py-0 align-middle">
-                    <div className="truncate" title={column.text?.(row)}>
+                    <div className={cn("truncate", column.center && "text-center")} title={column.text?.(row)}>
                       {column.render(row)}
                     </div>
                   </td>

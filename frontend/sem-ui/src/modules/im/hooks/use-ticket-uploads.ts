@@ -3,6 +3,7 @@ import { useState } from "react";
 import { UPLOAD_LIMITS, type UploadKind, type UploadLimit } from "../constants/create-ticket";
 import { uploadIncidentFile, uploadIncidentVideo } from "../services/file-upload";
 import { buildUploadedDocuments } from "../utils/create-incident-documents";
+import { fillPlaceholders } from "../utils/mobile-change-review";
 
 export interface TicketUpload {
   id: string;
@@ -39,7 +40,12 @@ export function useTicketUploads(overrides: Partial<Record<UploadKind, UploadLim
     }
     const accepted = files.slice(0, Math.max(room, 0)).filter((file) => {
       if (file.size > limits.maxBytes) {
-        error = translateOr(t, "CS_MAXIMUM_UPLOAD_SIZE_EXCEEDED", "File size exceeds the limit");
+        // Its own limit (videos 50 MB, photos 10 MB, documents 5 MB). The shared
+        // CS_MAXIMUM_UPLOAD_SIZE_EXCEEDED message always says 5MB.
+        error = fillPlaceholders(
+          translateOr(t, "IM_UPLOAD_SIZE_EXCEEDED", "Please upload file of less than {{size}}MB"),
+          { size: Math.round(limits.maxBytes / (1024 * 1024)) },
+        );
         return false;
       }
       if (!limits.pattern.test(file.type || file.name)) {
