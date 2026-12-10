@@ -70,6 +70,24 @@ SECTION_TEMPLATE_HEADERS = {
     "Bill Of Material": "Bill Of Material(For Solar System)",
 }
 
+# Per-BOM-section Yes/No toggle deciding whether the mobile app shows that section. The key is
+# fixed per section rather than slugified from the header text: the wording already differs
+# between formats ("Bill of material*s* (For RMS)", ac_on_grid's unqualified "Bill Of Material"),
+# and slugify() can emit digit-leading keys, which JSONPath only addresses in bracket notation.
+SECTION_VISIBILITY_KEYS = {
+    "Bill Of Material (For Solar System)": "bom_solar_system_applicable",
+    "Bill Of Material": "bom_solar_system_applicable",
+    "Bill of material (For Luminaries & Fans)": "bom_luminaries_fans_applicable",
+    "Bill of materials (For RMS)": "bom_rms_applicable",
+    "Bill Of Material (For Load Wiring)": "bom_load_wiring_applicable",
+}
+
+# Field Label of the Data_Ingestion_Map row pointing at a section's Yes/No toggle cell.
+SECTION_VISIBILITY_LABEL = "Include this section"
+
+SECTION_VISIBILITY_YES = "Yes"
+SECTION_VISIBILITY_NO = "No"
+
 SERIAL_RE = re.compile(r"^\d+[a-z]?$")
 PLACEHOLDER_RE = re.compile(r"\{\{\s*([a-zA-Z0-9_]+)\s*\}\}")
 
@@ -592,6 +610,37 @@ def make_fallback_key(section, label, idx, cell_count):
     return key if cell_count == 1 else f"{key}_{idx + 1}"
 
 
+def normalize_section_visibility(value):
+    """A section toggle cell's value, as stored in the converted JSON.
+
+    Anything that is not an explicit "No" - a blank cell, a missing toggle row, an ICC workbook
+    predating the toggle - reads as "Yes", so a section is shown unless it was deliberately
+    switched off. That is also why no migration is needed for BOMs already in the database.
+    """
+    if value is not None and str(value).strip().lower() == "no":
+        return SECTION_VISIBILITY_NO
+    return SECTION_VISIBILITY_YES
+
+
+def pop_section_visibility(ws, section_instances):
+    """Splits a BOM section's Data_Ingestion_Map instances into (bom_rows, visibility_value).
+
+    The toggle row has no counterpart in the pdf-service template, so it has to come out before
+    align_bom_rows() pairs template rows with Excel rows - left in, it shifts every row of the
+    section by one and ends up in unmatched_excel_fields.
+    """
+    bom_rows = []
+    raw = None
+    toggle_label = normalize_label(SECTION_VISIBILITY_LABEL)
+    for inst in section_instances:
+        if normalize_label(inst["label"]) == toggle_label:
+            row_no, col_no = inst["cells"][0]
+            raw = ws.cell(row=row_no, column=col_no).value
+        else:
+            bom_rows.append(inst)
+    return bom_rows, normalize_section_visibility(raw)
+
+
 def strip_label_role_suffix(label):
     return LABEL_ROLE_SUFFIX_RE.sub("", label).strip()
 
@@ -907,6 +956,13 @@ def validate_bom_editable_fields_filled(wb, detected_type, enforce_mandatory_com
             # Image / Annexure) - out of scope for this check.
             continue
 
+        section_instances, visibility = pop_section_visibility(ws, section_instances)
+        if visibility == SECTION_VISIBILITY_NO:
+            # Section switched off in the workbook: its rows are meant to be left empty, so
+            # neither the mandatory Make/Capacity/Quantity check nor the numeric Quantity
+            # check applies to it.
+            continue
+
         rows = extract_section_rows(template, header_text)
         template_entries = extract_bom_entries(rows)
 
@@ -1015,6 +1071,11 @@ def convert_icc_report(wb, detected_type):
                         fallback_fields.append((section, inst["label"], key))
                     output[key] = None
             continue
+
+        section_instances, visibility = pop_section_visibility(ws, section_instances)
+        visibility_key = SECTION_VISIBILITY_KEYS.get(section)
+        if visibility_key:
+            output[visibility_key] = visibility
 
         rows = extract_section_rows(template, header_text)
         template_entries = extract_bom_entries(rows)
