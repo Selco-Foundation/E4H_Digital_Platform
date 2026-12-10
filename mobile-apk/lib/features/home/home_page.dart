@@ -1,0 +1,316 @@
+import 'dart:async';
+
+import 'package:field_ui/field_ui.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+
+import '../../blocs/activity_facility/activity_facility.dart';
+import '../../blocs/app_init/app_init.dart';
+import '../../blocs/asset_submission/asset_submission.dart';
+import '../../blocs/cache_sync_record/cache_sync_record.dart';
+import '../../blocs/user_type/user_type.dart';
+import '../../pages/sync_loading.dart';
+import '../../router/app_router.dart';
+import '../../utils/extensions.dart';
+import '../../utils/sync_popup_guard.dart';
+import '../../utils/utils.dart';
+import '../../widgets/mdms/mdms_gate.dart';
+import '../i18n/shell_text.dart';
+import '../installations/installation_item.dart';
+import '../installations/installations_page.dart';
+import '../i18n/ui_text.dart';
+import '../shell/app_languages.dart';
+import '../shell/bottom_nav.dart';
+import '../shell/side_menu.dart';
+import '../shell/user_modules.dart';
+import 'home_counts.dart';
+
+enum _HomeTab { installation, amc }
+
+/// New Home. Installation numbers are live; AMC rows fill in at P14.
+/// Installation rows open the new list on their tab; AMC opens the old
+/// screens until P14.
+@RoutePage(name: 'FieldHomeRoute')
+class FieldHomePage extends StatefulWidget {
+  const FieldHomePage({super.key});
+
+  @override
+  State<FieldHomePage> createState() => _FieldHomePageState();
+}
+
+class _FieldHomePageState extends State<FieldHomePage> with AutoRouteAwareStateMixin<FieldHomePage> {
+  late final UserModules _modules = UserModules.of(context);
+  late _HomeTab _tab = _modules.installation != null ? _HomeTab.installation : _HomeTab.amc;
+  InstallationCounts? _counts;
+  bool _routeActive = false;
+  bool _popupShown = false;
+  Route<void>? _syncRoute;
+
+  USER_TYPES get _installType => _modules.installation ?? USER_TYPES.FIELD_STAFF;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _selectUserType();
+      unawaited(_refresh());
+    });
+  }
+
+  @override
+  void didPush() => _onVisible();
+
+  @override
+  void didPopNext() => _onVisible();
+
+  @override
+  void didPushNext() => _routeActive = false;
+
+  @override
+  void didPop() => _routeActive = false;
+
+  void _onVisible() {
+    _routeActive = true;
+    _selectUserType();
+    unawaited(_refresh());
+  }
+
+  /// Old screens read the user type; keep it in step with the open tab.
+  void _selectUserType() {
+    if (!mounted) return;
+    final type = _tab == _HomeTab.amc ? USER_TYPES.AMC : _installType;
+    context.read<UserTypeBloc>().add(UserTypeEvent.typeSelected(type.name.toLowerCase()));
+  }
+
+  Future<void> _refresh() async {
+    if (!mounted || _modules.installation == null) return;
+    context.read<CacheSyncRecordBloc>().add(CacheSyncRecordEvent.fetch(_installType.name));
+    final marks = installationBookmarksFor(context, _installType);
+    final counts = await fetchInstallationCounts(
+      context.read<ActivityFacilityBloc>().isar,
+      _installType,
+      bookmarks: marks.repo.count,
+    );
+    marks.dispose();
+    if (mounted) setState(() => _counts = counts);
+  }
+
+  void _openInstallations([InstallationTab? tab]) {
+    _tab = _HomeTab.installation;
+    openInstallationsList(context, tab: tab?.name);
+  }
+
+  void _openBookmarked() {
+    _tab = _HomeTab.installation;
+    _selectUserType();
+    context.router.push(const FieldBookmarkedRoute());
+  }
+
+  void _openAmc() {
+    _tab = _HomeTab.amc;
+    openAmcModule(context);
+  }
+
+  // ---- unsent reports (kept from the old Home until P10) ----
+
+  void _maybeAskToSend(CacheSyncRecordState state) {
+    if (!_routeActive || _popupShown || !mounted) return;
+    final pending = state.maybeWhen(loaded: (_, n) => n, notFound: (n) => n, orElse: () => 0);
+    if (pending <= 0 || SyncPopupGuard.consumeSuppression()) return;
+    _popupShown = true;
+    unawaited(_askToSend(pending));
+  }
+
+  Future<void> _askToSend(int pending) async {
+    final send = await showFieldModal<bool>(
+      context,
+      builder:
+          (dialogContext) => FieldModal(
+            icon: FieldModalIcon.warning,
+            iconName: FieldIcons.upload,
+            title: context.ui(HomeText.unsentTitle),
+            body: context.uiArgs(HomeText.unsentBody, {'count': pending}),
+            actions: [
+              FieldButton.secondary(
+                label: context.ui(HomeText.later),
+                onPressed: () => Navigator.of(dialogContext).pop(false),
+              ),
+              FieldButton(label: context.ui(HomeText.sendNow), onPressed: () => Navigator.of(dialogContext).pop(true)),
+            ],
+          ),
+    );
+    _popupShown = false;
+    if (send == true && mounted) {
+      context.read<AssetSubmissionBloc>().add(AssetSubmissionEvent.submitAllDrafts(userType: _installType.name));
+    }
+  }
+
+  void _onSubmission(BuildContext context, AssetSubmissionState state) {
+    void closeProgress() {
+      if (_syncRoute != null) {
+        Navigator.of(context).removeRoute(_syncRoute!);
+        _syncRoute = null;
+      }
+    }
+
+    state.whenOrNull(
+      bulkProgress: (_) {
+        if (_syncRoute != null) return;
+        _syncRoute = MaterialPageRoute(fullscreenDialog: true, builder: (_) => const SyncLoadingPage());
+        Navigator.of(context).push(_syncRoute!);
+      },
+      bulkFailure: (error) {
+        closeProgress();
+        if (isSessionExpiredMessage(error)) {
+          handleSessionExpired(context);
+          return;
+        }
+        showFieldToast(
+          context,
+          title: context.ui(HomeText.sendFailed),
+          body: context.localizeError(error),
+          tone: FieldTone.error,
+        );
+      },
+      success: () {
+        closeProgress();
+        if (!_routeActive) return;
+        showFieldToast(context, title: context.ui(HomeText.allSent), tone: FieldTone.success);
+        unawaited(_refresh());
+      },
+    );
+  }
+
+  // ---- build ----
+
+  List<Widget> _installationRows() {
+    final c = _counts;
+    final sup = _installType == USER_TYPES.SUPERVISOR;
+    FieldStatusCard row(UiText label, String icon, int? n, FieldStatusTone tone, VoidCallback onTap) =>
+        FieldStatusCard(label: context.ui(label), icon: icon, count: n, tone: tone, onTap: onTap);
+    VoidCallback open(InstallationTab t) => () => _openInstallations(t);
+    return [
+      row(
+        HomeText.assigned,
+        FieldIcons.stAssigned,
+        c?.assigned,
+        FieldStatusTone.primary,
+        open(InstallationTab.assigned),
+      ),
+      if (sup)
+        row(
+          HomeText.forReview,
+          FieldIcons.clipboardList,
+          c?.forReview,
+          FieldStatusTone.warning,
+          open(InstallationTab.review),
+        ),
+      row(
+        HomeText.approved,
+        FieldIcons.stApproved,
+        c?.approved,
+        FieldStatusTone.success,
+        open(InstallationTab.approved),
+      ),
+      row(
+        HomeText.pendingApproval,
+        FieldIcons.stPending,
+        c?.pending,
+        FieldStatusTone.warning,
+        open(InstallationTab.pending),
+      ),
+      row(HomeText.rejected, FieldIcons.stRejected, c?.rejected, FieldStatusTone.error, open(InstallationTab.rejected)),
+      row(
+        HomeText.projects,
+        FieldIcons.stProjects,
+        c?.projects,
+        FieldStatusTone.primary,
+        () => showComingSoon(context),
+      ),
+      row(HomeText.bookmarked, FieldIcons.stBookmarked, c?.bookmarked, FieldStatusTone.success, _openBookmarked),
+    ];
+  }
+
+  List<Widget> _amcRows() {
+    // AMC numbers arrive with the AMC part (P14); rows show a dash until then.
+    FieldStatusCard row(UiText label, String icon, FieldStatusTone tone) =>
+        FieldStatusCard(label: context.ui(label), icon: icon, count: null, tone: tone, onTap: _openAmc);
+    return [
+      row(HomeText.assigned, FieldIcons.stAssigned, FieldStatusTone.primary),
+      row(HomeText.delayed, FieldIcons.stPending, FieldStatusTone.error),
+      row(HomeText.pendingApproval, FieldIcons.stPending, FieldStatusTone.warning),
+      row(HomeText.pendingCode, FieldIcons.stCode, FieldStatusTone.primary),
+      row(HomeText.rejected, FieldIcons.stRejected, FieldStatusTone.error),
+      row(HomeText.approved, FieldIcons.stApproved, FieldStatusTone.success),
+    ];
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final m = _modules;
+    final dueCards = [
+      if (m.installation != null)
+        FieldDueCard(
+          label: context.ui(HomeText.dueInstallations),
+          icon: FieldIcons.wrench,
+          count: _counts?.due,
+          full: !m.both,
+          onTap: () => _openInstallations(),
+        ),
+      if (m.amc)
+        FieldDueCard(
+          label: context.ui(HomeText.dueAmcs),
+          icon: FieldIcons.cogs,
+          count: null,
+          full: !m.both,
+          onTap: _openAmc,
+        ),
+    ];
+
+    return MultiBlocListener(
+      listeners: [
+        BlocListener<AssetSubmissionBloc, AssetSubmissionState>(listener: _onSubmission),
+        BlocListener<CacheSyncRecordBloc, CacheSyncRecordState>(listener: (_, s) => _maybeAskToSend(s)),
+      ],
+      child: MdmsGate(
+        module: m.installation != null ? MdmsModule.installation : MdmsModule.amc,
+        child: FieldHomeScreen(
+          header: FieldAppHeader(
+            elevated: false,
+            onMenu: () => openSideMenu(context),
+            menuLabel: context.ui(ShellText.menu),
+            languages: appLanguages(context),
+            currentLanguage: currentLanguage(context),
+            onLanguageChanged: (code) => switchLanguage(context, code),
+            languageLabel: context.ui(ShellText.changeLanguage),
+          ),
+          title: context.ui(HomeText.welcomeBack),
+          dueCards: dueCards,
+          // "Continue where you left" needs the report steps (P6).
+          tabs:
+              m.both
+                  ? FieldTabs<_HomeTab>(
+                    variant: FieldTabsVariant.header,
+                    value: _tab,
+                    onChanged:
+                        (t) => setState(() {
+                          _tab = t;
+                          _selectUserType();
+                        }),
+                    items: [
+                      FieldTabItem(value: _HomeTab.installation, label: context.ui(HomeText.tabInstallation)),
+                      FieldTabItem(value: _HomeTab.amc, label: context.ui(HomeText.tabAmc)),
+                    ],
+                  )
+                  : null,
+          attentionTitle: context.ui(HomeText.needsAttention),
+          viewAllLabel: context.ui(HomeText.viewAll),
+          onViewAll: _tab == _HomeTab.amc ? _openAmc : () => _openInstallations(),
+          statusCards: _tab == _HomeTab.amc ? _amcRows() : _installationRows(),
+          onRefresh: _refresh,
+          bottomNav: appBottomNav(context, AppNavTab.home),
+        ),
+      ),
+    );
+  }
+}

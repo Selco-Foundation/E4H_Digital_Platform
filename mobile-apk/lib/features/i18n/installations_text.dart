@@ -1,0 +1,79 @@
+import 'ui_text.dart';
+
+/// Installations list and Bookmarked texts (P5).
+abstract final class InstallationsText {
+  static const title = UiText('NEW_UI_INST_TITLE', 'Installations');
+  static const search = UiText('NEW_UI_INST_SEARCH', 'Search end users');
+  static const clearSearch = UiText('NEW_UI_INST_CLEAR_SEARCH', 'Clear search');
+  static const sort = UiText('NEW_UI_INST_SORT', 'Sort');
+  static const filter = UiText('NEW_UI_INST_FILTER', 'Filter');
+  static const count = UiText('NEW_UI_INST_COUNT', '{n} installations');
+  static const countOne = UiText('NEW_UI_INST_COUNT_ONE', '1 installation');
+  static const download = UiText('NEW_UI_INST_DOWNLOAD', 'Download');
+  static const offline = UiText('NEW_UI_INST_OFFLINE', 'No network. Showing what is saved on this phone.');
+  static const loadFailed = UiText('NEW_UI_INST_LOAD_FAILED', 'Could not load installations');
+  static const retry = UiText('NEW_UI_RETRY', 'Try again');
+
+  static const emptyTitle = UiText('NEW_UI_INST_EMPTY', 'No installations here');
+  static const noMatchTitle = UiText('NEW_UI_INST_NO_MATCH', 'No installations match');
+  static const clearAll = UiText('NEW_UI_INST_CLEAR_ALL', 'Clear search and filters');
+
+  static const statusNew = UiText('NEW_UI_STATUS_NEW', 'New');
+  static const statusProgress = UiText('NEW_UI_STATUS_IN_PROGRESS', 'In progress');
+  static const statusSync = UiText('NEW_UI_STATUS_WAITING_SYNC', 'Waiting to sync');
+
+  static const solarSystem = UiText('NEW_UI_INST_SOLAR_SYSTEM', 'Solar System:');
+  static const state = UiText('NEW_UI_INST_STATE', 'State:');
+  static const startDate = UiText('NEW_UI_INST_START_DATE', 'Start Date:');
+  static const project = UiText('NEW_UI_INST_PROJECT', 'Project:');
+  static const filled = UiText('NEW_UI_INST_FILLED', 'Filled');
+
+  static const startInstallation = UiText('NEW_UI_INST_START', 'Start Installation');
+  static const continueInstallation = UiText('NEW_UI_INST_CONTINUE', 'Continue Installation');
+  static const openReport = UiText('NEW_UI_INST_OPEN_REPORT', 'Open Report');
+  static const submitNow = UiText('NEW_UI_INST_SUBMIT_NOW', 'Submit Now');
+  static const sending = UiText('NEW_UI_INST_SENDING', 'Sending');
+  static const fixAndResubmit = UiText('NEW_UI_INST_FIX', 'Fix and resubmit');
+  static const viewSummary = UiText('NEW_UI_INST_VIEW_SUMMARY', 'View Summary');
+  static const review = UiText('NEW_UI_INST_REVIEW', 'Review report');
+  static const sent = UiText('NEW_UI_INST_SENT', 'Report sent');
+  static const notSent = UiText('NEW_UI_INST_NOT_SENT', 'Report not sent');
+  static const notSentBody = UiText(
+    'NEW_UI_INST_NOT_SENT_BODY',
+    'It is saved on this phone. Try again when you have network.',
+  );
+
+  static const expand = UiText('NEW_UI_EXPAND', 'Expand');
+  static const collapse = UiText('NEW_UI_COLLAPSE', 'Collapse');
+  static const bookmark = UiText('NEW_UI_BOOKMARK', 'Bookmark');
+  static const removeBookmark = UiText('NEW_UI_REMOVE_BOOKMARK', 'Remove bookmark');
+  static const bookmarkOnline = UiText('NEW_UI_BOOKMARK_ONLINE', 'Connect to the internet to bookmark');
+  static const bookmarkFailed = UiText('NEW_UI_BOOKMARK_FAILED', 'Could not save the bookmark');
+
+  static const sortTitle = UiText('NEW_UI_SORT_TITLE', 'Sort by');
+  static const sortNewest = UiText('NEW_UI_SORT_NEWEST', 'Start date: newest first');
+  static const sortOldest = UiText('NEW_UI_SORT_OLDEST', 'Start date: oldest first');
+  static const sortName = UiText('NEW_UI_SORT_NAME', 'End user name: A to Z');
+  static const sortPlace = UiText('NEW_UI_SORT_PLACE', 'Place: district, block, village');
+  static const apply = UiText('NEW_UI_APPLY', 'Apply');
+  static const cancel = UiText('NEW_UI_CANCEL', 'Cancel');
+
+  static const filterTitle = UiText('NEW_UI_FILTER_TITLE', 'Filter reports by');
+  static const filterClear = UiText('NEW_UI_FILTER_CLEAR', 'clear all filters');
+  static const filterApply = UiText('NEW_UI_FILTER_APPLY', 'Show reports');
+  static const filterSearch = UiText('NEW_UI_FILTER_SEARCH', 'Search');
+  static const filterNoMatch = UiText('NEW_UI_FILTER_NO_MATCH', 'No matches');
+  static const fProject = UiText('NEW_UI_FILTER_PROJECT', 'Project');
+  static const fDistrict = UiText('NEW_UI_FILTER_DISTRICT', 'District');
+  static const fBlock = UiText('NEW_UI_FILTER_BLOCK', 'Block');
+  static const fDate = UiText('NEW_UI_FILTER_DATE', 'Date');
+  static const last7 = UiText('NEW_UI_FILTER_LAST_7', 'Last 7 days');
+  static const last30 = UiText('NEW_UI_FILTER_LAST_30', 'Last 30 days');
+  static const last3m = UiText('NEW_UI_FILTER_LAST_3M', 'Last 3 months');
+
+  static const bookmarkedTitle = UiText('NEW_UI_BM_TITLE', 'Bookmarked');
+  static const bookmarkedHint = UiText(
+    'NEW_UI_BM_HINT',
+    'Bookmarked work opens and submits with no network. Remove the bookmark when you are done.',
+  );
+}

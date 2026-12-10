@@ -1,0 +1,56 @@
+name: field_ui
+description: Design system and screen templates for the field-staff app. Pure UI - no API, no bloc, no app names.
+publish_to: 'none'
+version: 0.1.0
+
+environment:
+  sdk: '>=3.7.0 <4.0.0'
+  flutter: '>=3.29.3'
+
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_svg: ^2.0.10
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^4.0.0
+
+flutter:
+  assets:
+    - assets/icons/
+  # Telugu/Tamil are commented out until their TTFs are added (see assets/fonts/README.md).
+  fonts:
+    - family: Poppins
+      fonts:
+        - asset: assets/fonts/Poppins-Regular.ttf
+          weight: 400
+        - asset: assets/fonts/Poppins-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/Poppins-SemiBold.ttf
+          weight: 600
+    - family: NotoSansKannada
+      fonts:
+        - asset: assets/fonts/NotoSansKannada-Regular.ttf
+          weight: 400
+        - asset: assets/fonts/NotoSansKannada-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/NotoSansKannada-SemiBold.ttf
+          weight: 600
+#   - family: NotoSansTelugu
+#     fonts:
+#       - asset: assets/fonts/NotoSansTelugu-Regular.ttf
+#         weight: 400
+#       - asset: assets/fonts/NotoSansTelugu-Medium.ttf
+#         weight: 500
+#       - asset: assets/fonts/NotoSansTelugu-SemiBold.ttf
+#         weight: 600
+#   - family: NotoSansTamil
+#     fonts:
+#       - asset: assets/fonts/NotoSansTamil-Regular.ttf
+#         weight: 400
+#       - asset: assets/fonts/NotoSansTamil-Medium.ttf
+#         weight: 500
+#       - asset: assets/fonts/NotoSansTamil-SemiBold.ttf
+#         weight: 600
