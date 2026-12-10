@@ -175,7 +175,6 @@ const UploadBoundaryData = () => {
               handleFileUpload: handleBoundaryFileSelect,
 
               invalidDataError,
-              errorViewLabel: "CORE_COMMON_VIEW_ERRORS",
 
               heading: "FA_UPLOAD_BOUNDARY_DATA_PAGE_TITLE",
               description: "FA_UPLOAD_BOUNDARY_DATA_PAGE_DESC",

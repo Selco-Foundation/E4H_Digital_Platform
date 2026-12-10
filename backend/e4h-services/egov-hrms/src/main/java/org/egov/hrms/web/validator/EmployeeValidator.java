@@ -56,17 +56,26 @@ public class EmployeeValidator {
 	 * @param request
 	 */
 	public void validateCreateEmployee(EmployeeRequest request) {
+		log.trace("EmployeeValidator.validateCreateEmployee invoked");
+		String tenantId = request.getEmployees().get(0).getTenantId();
+		log.info("Validating employee create request for tenant: {}", tenantId);
 		Map<String, String> errorMap = new HashMap<>();
 		validateExistingDuplicates(request ,errorMap);
-		if(!CollectionUtils.isEmpty(errorMap.keySet()))
+		if(!CollectionUtils.isEmpty(errorMap.keySet())) {
+			log.warn("Validation failed: duplicate data found for tenant: {}", tenantId);
 			throw new CustomException(errorMap);
+		}
 		// Map<String, List<String>> boundaryMap = getBoundaryList(request.getRequestInfo(),request.getEmployees().get(0));
-		Map<String, List<String>> mdmsData = mdmsService.getMDMSData(request.getRequestInfo(), request.getEmployees().get(0).getTenantId());
+		log.debug("Fetching MDMS data for validation");
+		Map<String, List<String>> mdmsData = mdmsService.getMDMSData(request.getRequestInfo(), tenantId);
 		if(!CollectionUtils.isEmpty(mdmsData.keySet())){
 			request.getEmployees().stream().forEach(employee -> validateMdmsData(employee, errorMap, mdmsData,null));
 		}
-		if(!CollectionUtils.isEmpty(errorMap.keySet()))
+		if(!CollectionUtils.isEmpty(errorMap.keySet())) {
+			log.warn("Validation failed: MDMS validation errors found for tenant: {}", tenantId);
 			throw new CustomException(errorMap);
+		}
+		log.info("Employee create request validation completed successfully for tenant: {}", tenantId);
 	}
 
 	public Map<String, List<String>> getBoundaryList(RequestInfo requestInfo,Employee employee){
@@ -113,6 +122,9 @@ public class EmployeeValidator {
 	 * @param criteria
 	 */
 	public void validateSearchRequest(RequestInfo requestInfo, EmployeeSearchCriteria criteria) {
+		log.trace("EmployeeValidator.validateSearchRequest invoked");
+		String tenantId = criteria.getTenantId();
+		log.info("Validating employee search request for tenant: {}", tenantId);
 		Map<String, String> errorMap = new HashMap<>();
 
 		if(requestInfo.getUserInfo() != null && requestInfo.getUserInfo().getType().equalsIgnoreCase(CITIZEN_TYPE_CODE) && !CollectionUtils.isEmpty(criteria.getIds()))
@@ -145,8 +157,11 @@ public class EmployeeValidator {
 				StringUtils.isEmpty(criteria.getTenantId())) {
 			errorMap.put(ErrorConstants.HRMS_INVALID_SEARCH_USER_CODE, ErrorConstants.HRMS_INVALID_SEARCH_USER_MSG);
 		}
-		if(!CollectionUtils.isEmpty(errorMap.keySet()))
+		if(!CollectionUtils.isEmpty(errorMap.keySet())) {
+			log.warn("Search request validation failed for tenant: {}", tenantId);
 			throw new CustomException(errorMap);
+		}
+		log.info("Employee search request validation completed successfully for tenant: {}", tenantId);
 	}
 
 	/**
@@ -241,6 +256,7 @@ public class EmployeeValidator {
 		validateAssignments(employee, errorMap, mdmsData);
 		validateServiceHistory(employee, errorMap, mdmsData);
 		validateJurisdicton(employee, errorMap, mdmsData, boundaryMap);
+		validateJurisdictionRoles(employee, errorMap);
 		validateEducationalDetails(employee, errorMap, mdmsData);
 		validateDepartmentalTest(employee, errorMap, mdmsData);
 	}
@@ -485,6 +501,61 @@ public class EmployeeValidator {
 
 
 	/**
+	 * Validates the roles a jurisdiction is scoped to. Checks the following:
+	 * 1. Every role carries a code.
+	 * 2. No code appears twice on the same jurisdiction.
+	 * 3. Every code is one the employee actually holds in user.roles.
+	 *
+	 * A jurisdiction with no roles is not an error: that is the "applies to every role the
+	 * employee holds" case, and it is what every pre-existing jurisdiction looks like.
+	 *
+	 * Null roles are skipped rather than rejected. On update that means "unchanged", and the
+	 * merge in EmployeeService restores the stored roles - which runs after this, so there is
+	 * nothing here to validate yet. An explicit empty list is the way to clear them.
+	 *
+	 * Rule 3 is the one worth keeping. Scoping a jurisdiction to a role the employee does not
+	 * hold produces a row that can never match anything, so the jurisdiction silently grants no
+	 * access at all; rejecting it turns a confusing no-op into a clear error. The employee's own
+	 * roles are already checked against MDMS in validateEmployee, so checking against them is
+	 * strictly stronger than checking against MDMS again.
+	 *
+	 * @param employee
+	 * @param errorMap
+	 */
+	private void validateJurisdictionRoles(Employee employee, Map<String, String> errorMap) {
+		if(CollectionUtils.isEmpty(employee.getJurisdictions()))
+			return;
+
+		Set<String> heldRoleCodes = new HashSet<>();
+		if(null != employee.getUser() && !CollectionUtils.isEmpty(employee.getUser().getRoles())) {
+			for(org.egov.hrms.model.Role role : employee.getUser().getRoles()) {
+				if(!StringUtils.isEmpty(role.getCode()))
+					heldRoleCodes.add(role.getCode());
+			}
+		}
+
+		for(Jurisdiction jurisdiction : employee.getJurisdictions()) {
+			if(CollectionUtils.isEmpty(jurisdiction.getRoles()))
+				continue;
+			Set<String> seenCodes = new HashSet<>();
+			for(JurisdictionRole role : jurisdiction.getRoles()) {
+				if(StringUtils.isBlank(role.getCode())) {
+					errorMap.put(ErrorConstants.HRMS_INVALID_JURISDICTION_ROLE_CODE_CODE,
+							ErrorConstants.HRMS_INVALID_JURISDICTION_ROLE_CODE_MSG);
+					continue;
+				}
+				if(!seenCodes.add(role.getCode()))
+					errorMap.put(ErrorConstants.HRMS_DUPLICATE_JURISDICTION_ROLE_CODE,
+							ErrorConstants.HRMS_DUPLICATE_JURISDICTION_ROLE_MSG);
+				if(!heldRoleCodes.contains(role.getCode()))
+					errorMap.put(ErrorConstants.HRMS_JURISDICTION_ROLE_NOT_HELD_CODE,
+							ErrorConstants.HRMS_JURISDICTION_ROLE_NOT_HELD_MSG);
+			}
+		}
+	}
+
+
+	/**
 	 * Checks the follwing:
 	 * 1. If the dept test is valid.
 	 * 2. If the year of passing is valid.
@@ -556,11 +627,16 @@ public class EmployeeValidator {
 	 * @param request
 	 */
 	public void validateUpdateEmployee(EmployeeRequest request) {
+		log.trace("EmployeeValidator.validateUpdateEmployee invoked");
+		String tenantId = request.getEmployees().get(0).getTenantId();
+		log.info("Validating employee update request for tenant: {}", tenantId);
 		Map<String, String> errorMap = new HashMap<>();
 		// Map<String, List<String>> boundaryMap = getBoundaryList(request.getRequestInfo(),request.getEmployees().get(0));
-		Map<String, List<String>> mdmsData = mdmsService.getMDMSData(request.getRequestInfo(), request.getEmployees().get(0).getTenantId());
+		log.debug("Fetching MDMS data for validation");
+		Map<String, List<String>> mdmsData = mdmsService.getMDMSData(request.getRequestInfo(), tenantId);
 		List <String> uuidList = request.getEmployees().stream().map(Employee :: getUuid).collect(Collectors.toList()); 
-		EmployeeResponse existingEmployeeResponse = employeeService.search(EmployeeSearchCriteria.builder().uuids(uuidList).tenantId(request.getEmployees().get(0).getTenantId()).build(),request.getRequestInfo());
+		log.debug("Fetching existing employee data for validation");
+		EmployeeResponse existingEmployeeResponse = employeeService.search(EmployeeSearchCriteria.builder().uuids(uuidList).tenantId(tenantId).build(),request.getRequestInfo());
 		List <Employee> existingEmployees = existingEmployeeResponse.getEmployees();
 		for(Employee employee: request.getEmployees()){
 			if(validateEmployeeForUpdate(employee, errorMap)){
@@ -573,11 +649,11 @@ public class EmployeeValidator {
 			}
 			validateMdmsData(employee, errorMap, mdmsData,null);
 		}
-		if(!CollectionUtils.isEmpty(errorMap.keySet())) {	
+		if(!CollectionUtils.isEmpty(errorMap.keySet())) {
+			log.warn("Validation failed: update validation errors found for tenant: {}", tenantId);
 			throw new CustomException(errorMap);
 		}
-
-
+		log.info("Employee update request validation completed successfully for tenant: {}", tenantId);
 	}
 
 	/**
@@ -762,9 +838,12 @@ public class EmployeeValidator {
 	}
 
 	public void validateEmployeeCountRequest(String tenantId){
+		log.trace("EmployeeValidator.validateEmployeeCountRequest invoked for tenant: {}", tenantId);
 		Map<String, String> errorMap = new HashMap<>();
-		if(StringUtils.isEmpty(tenantId))
+		if(StringUtils.isEmpty(tenantId)) {
+			log.warn("Validation failed: tenant ID is empty");
 			errorMap.put(ErrorConstants.HRMS_EMPLOYEE_COUNT_ERROR_CODE, ErrorConstants.HRMS_EMPLOYEE_COUNT_ERROR_MSG);
+		}
 
 		if(!CollectionUtils.isEmpty(errorMap.keySet())) {
 			throw new CustomException(errorMap);

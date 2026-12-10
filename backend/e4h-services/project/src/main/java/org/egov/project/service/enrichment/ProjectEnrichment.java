@@ -64,7 +64,7 @@ public class ProjectEnrichment {
         for (int i = 0; i < projects.size(); i++) {
             if (projectNumbers != null && !projectNumbers.isEmpty()) {
                 projects.get(i).setProjectNumber(projectNumbers.get(i));
-                log.info("Project numbers set for projects");
+                log.debug("Set project number: {} for project index: {}", projectNumbers.get(i), i);
             } else {
                 log.error("Error occurred while generating project numbers from IdGen service");
                 throw new CustomException("PROJECT_NUMBER_NOT_GENERATED",
@@ -92,7 +92,8 @@ public class ProjectEnrichment {
             log.info("Enriched documents with id and Audit details");
 
         }
-
+        log.info("Successfully completed project enrichment for create request");
+        log.trace("Exiting enrichProjectOnCreate");
     }
 
     /* Enrich Project on Update Request */
@@ -103,26 +104,27 @@ public class ProjectEnrichment {
         //Updating lastModifiedTime and lastModifiedBy for Project
         log.debug("Enriching project audit details");
         enrichProjectRequestOnUpdate(project, projectFromDB, requestInfo);
-        log.info("Enriched project in update project request");
 
         //Add address if id is empty or update lastModifiedTime and lastModifiedBy if id exists
+        log.debug("Enriching project address");
         enrichProjectAddressOnUpdate(project, projectFromDB, requestInfo);
-        log.info("Enriched address in update project request");
 
         //Add new target if id is empty or update lastModifiedTime and lastModifiedBy if id exists
+        log.debug("Enriching project targets");
         enrichProjectTargetOnUpdate(project, projectFromDB, requestInfo);
-        log.info("Enriched target in update project request");
 
         //Add new document if id is empty or update lastModifiedTime and lastModifiedBy if id exists
+        log.debug("Enriching project documents");
         enrichProjectDocumentOnUpdate(project, projectFromDB, requestInfo);
-        log.info("Enriched document in update project request");
+        log.info("Successfully enriched project for update request");
+        log.trace("Exiting enrichProjectOnUpdate");
     }
 
     /* Enrich Project with id and audit details */
     private void enrichProjectRequestOnCreate(Project projectRequest, RequestInfo requestInfo, List<Project> parentProjects) {
         log.trace("Entering enrichProjectRequestOnCreate for project");
         projectRequest.setId(UUID.randomUUID().toString());
-        log.info("Project id set to " + projectRequest.getId());
+        log.debug("Project ID set: {}", projectRequest.getId());
         AuditDetails auditDetails = projectServiceUtil.getAuditDetails(requestInfo.getUserInfo().getUuid(), null, true);
         projectRequest.setAuditDetails(auditDetails);
         log.debug("Audit details set for project");
@@ -140,7 +142,8 @@ public class ProjectEnrichment {
         projectRequest.setAuditDetails(projectFromDB.getAuditDetails());
         AuditDetails auditDetails = projectServiceUtil.getAuditDetails(requestInfo.getUserInfo().getUuid(), projectFromDB.getAuditDetails(), false);
         projectRequest.setAuditDetails(auditDetails);
-        log.info("Enriched project audit details for project " + projectRequest.getId());
+        log.debug("Audit details updated successfully");
+        log.trace("Exiting enrichProjectRequestOnUpdate");
     }
 
     public void enrichProjectCascadingDatesOnUpdate(Project project, Project projectFromDB) {

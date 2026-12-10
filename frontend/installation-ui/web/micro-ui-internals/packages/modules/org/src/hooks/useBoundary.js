@@ -42,6 +42,12 @@ const fetchBoundaries = async (queryFilter) => {
   };
 };
 
+/**
+ * The boundaries the org user form may assign.
+ *
+ * Not narrowed to the caller's own jurisdictions: a vendor administrator is bound to their
+ * organisation rather than an area, so every boundary is on offer. Pass `codes` to narrow it.
+ */
 const useBoundary = (codes) => {
 
   const queryFilter = {
