@@ -12,7 +12,7 @@ if (!rootElement) {
 
 const FAVICON_MIME_TYPES: Record<string, string> = {
   svg: "image/svg+xml",
-  png: "image/png",
+  png: "image/png", 
   ico: "image/x-icon",
   jpg: "image/jpeg",
   jpeg: "image/jpeg",
