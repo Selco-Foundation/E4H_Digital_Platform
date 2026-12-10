@@ -1,12 +1,10 @@
 package org.egov.inbox.repository.builder.V2;
 
-import org.egov.inbox.util.RoleJurisdictionScope;
 import org.egov.inbox.web.model.V2.SearchParam;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
-import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.test.util.ReflectionTestUtils;
 
@@ -26,9 +24,6 @@ class InboxContainsSearchTest {
     private static final String KEY = "searchText";
     private static final String ID_PATH = "Data.incident.incidentId.keyword";
     private static final String NAME_PATH = "Data.incident.facilityName.keyword";
-
-    @Mock
-    private RoleJurisdictionScope roleJurisdictionScope;
 
     @InjectMocks
     private InboxQueryBuilder queryBuilder;

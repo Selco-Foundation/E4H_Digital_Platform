@@ -1,7 +1,6 @@
 package org.egov.amc.repository.querybuilder;
 
 import org.egov.amc.config.AMCServiceConfiguration;
-import org.egov.amc.util.SystemRequestInfo;
 import org.egov.amc.web.models.AmcConfigurationSearchCriteria;
 import org.egov.amc.web.models.AmcPlanSearchCriteria;
 import org.egov.amc.web.models.AssetAmcSearchCriteria;
@@ -131,11 +130,11 @@ class SearchTextQueryBuilderTest {
                 AssetAmcSearchCriteria.builder().tenantId("in").searchText(text).isCountQuery(true).build(), params(), binds), cols);
     }
 
-    private static RequestInfo systemCaller() {
+    /** A project manager is not narrowed to their own assignments, so the query under test is unscoped. */
+    private static RequestInfo projectManager() {
         User user = new User();
-        user.setUuid("system-uuid");
-        user.setType(SystemRequestInfo.SYSTEM_USER_TYPE);
-        user.setRoles(List.of(Role.builder().code(SystemRequestInfo.SYSTEM_USER_ROLE).build()));
+        user.setUuid("pm-uuid");
+        user.setRoles(List.of(Role.builder().code("PROJECT_MANAGER").build()));
         RequestInfo requestInfo = new RequestInfo();
         requestInfo.setUserInfo(user);
         return requestInfo;
@@ -143,7 +142,7 @@ class SearchTextQueryBuilderTest {
 
     private static ScheduledVisitSearchRequest visitRequest(String text, boolean count) {
         return ScheduledVisitSearchRequest.builder()
-                .RequestInfo(systemCaller())
+                .RequestInfo(projectManager())
                 .searchCriteria(ScheduledVisitSearchCriteria.builder().tenantId("in").searchText(text).isCountQuery(count).build())
                 .build();
     }

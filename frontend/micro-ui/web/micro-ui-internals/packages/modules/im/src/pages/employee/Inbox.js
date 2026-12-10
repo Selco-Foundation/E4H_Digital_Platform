@@ -4,7 +4,6 @@ import { Loader, Header } from "@selco/digit-ui-react-components";
 import DesktopInbox from "../../components/DesktopInbox";
 import MobileInbox from "../../components/MobileInbox";
 import { Link, useHistory, useLocation } from "react-router-dom";
-import { defaultsToAssignedToMe } from "../../constants/Inbox";
 
 const Inbox = () => {
   const { t } = useTranslation();
@@ -28,13 +27,6 @@ const Inbox = () => {
         const filterParam = queryParams.get("filter");
         if (!filterParam) return null;
         const restored = JSON.parse(filterParam);
-        // A URL bookmarked before the backend took over "assigned to me" still carries the
-        // role-derived statuses and an assignee. Honouring them would resurrect the behaviour this
-        // replaced - including the empty-intersection case that emptied the inbox.
-        if (restored?.filters?.wfFilters) {
-          const { wfStatus, assignee, ...rest } = restored.filters.wfFilters;
-          restored.filters.wfFilters = rest;
-        }
         // The search box used to send the ticket number as `applicationNumber` (exact-ish match);
         // it now sends `searchText` (contains). Carry an old bookmark's text over to the new key.
         if (restored?.search?.applicationNumber && !restored.search.searchText) {

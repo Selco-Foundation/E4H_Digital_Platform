@@ -63,9 +63,9 @@ class OrganisationUserQueryBuilderSearchTextTest {
         OrgUserSearchCriteria criteria = OrgUserSearchCriteria.builder().searchText("abc").build();
         List<Object> preparedStmtList = new ArrayList<>();
 
-        String query = builder.getOrganisationUserIdsQuery(request(criteria), params(), preparedStmtList);
+        String query = builder.getOrganisationUserSearchQuery(request(criteria), params(), preparedStmtList, true);
 
-        assertTrue(query.contains("FROM eg_org_user ou WHERE  EXISTS ("), query);
+        assertTrue(query.contains("eg_org_user ou  WHERE  EXISTS ("), query);
         assertEquals(List.of("%abc%", "%abc%"), preparedStmtList);
     }
 
