@@ -1,0 +1,2 @@
+documentUid,activityFacilityId,facilityName,systemType,processInstanceId,oldFileStoreId,newFileStoreId,status,error
+BOM-c2f7e036-c871-4746-b848-27e68a4e721e-1796116270543,c2f7e036-c871-4746-b848-27e68a4e721e,Centre 5,AC_ON_GRID_SINGLE_PHASE,e9bb01ac-858a-4c06-a834-49e7d9c4d13d,594e35a3-82d7-43c2-ac23-79ad1b2b0c4b,be437fdd-b4f1-4cf1-94f9-0e71de403c42,REGENERATED,
