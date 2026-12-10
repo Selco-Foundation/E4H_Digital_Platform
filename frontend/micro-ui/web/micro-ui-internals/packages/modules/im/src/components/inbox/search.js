@@ -125,6 +125,9 @@ const SearchComplaint = ({ onSearch, type, onClose, searchParams }) => {
                   name="serviceRequestId"
                   value={complaintNo}
                   onChange={setComplaint}
+                  // The box matches more than the ticket number (see the inbox searchText config),
+                  // so say what it searches.
+                  placeholder={t("CS_INBOX_SEARCH_PLACEHOLDER")}
                   inputRef={register({
                     pattern: /(?!^$)([^\s])/,
                   })}
