@@ -264,7 +264,7 @@ public class QueryBuilderUtil {
      * {@code HC_1} finds those characters rather than treating them as patterns. Postgres' default
      * LIKE escape character is the backslash, so it is escaped first.
      */
-    static String escapeLike(String text) {
+    public static String escapeLike(String text) {
         return text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_");
     }
 

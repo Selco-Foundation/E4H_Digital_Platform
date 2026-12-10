@@ -935,10 +935,53 @@ public class InboxQueryBuilder implements QueryBuilderInterface {
             Map<String, Object> parent = new HashMap<>();
             parent.put("multi_match", multiMatch);
             return parent;
+        } else if (operator.equals(SearchParam.Operator.CONTAINS)) {
+            return prepareContainsClause(params.get(key), key, nameToPathMap);
         } else {
             log.error("❌ Unsupported operator '{}' for key='{}'", operator, key);
             throw new CustomException(ErrorConstants.INVALID_OPERATOR_DATA, "Unsupported Operator : " + operator);
         }
+    }
+
+    /**
+     * Builds the clause for a CONTAINS param: a bool/should of case-insensitive {@code *text*}
+     * wildcards, one per configured field, any one of which is enough. An empty map (the clause is
+     * then left out) is returned for blank text or a param with no configured fields.
+     */
+    private Map<String, Object> prepareContainsClause(Object value, String key, Map<String, String> nameToPathMap) {
+        String text = value == null ? "" : value.toString().trim();
+        String paths = nameToPathMap.get(key);
+        if (text.isEmpty() || StringUtils.isEmpty(paths)) {
+            log.debug("📌 Skipping CONTAINS clause for key='{}': blank text or no configured path", key);
+            return new HashMap<>();
+        }
+
+        String pattern = "*" + escapeWildcard(text) + "*";
+        List<Map<String, Object>> shouldClauses = new ArrayList<>();
+        for (String path : paths.split(",")) {
+            if (path.trim().isEmpty()) {
+                continue;
+            }
+            Map<String, Object> wildcardValue = new HashMap<>();
+            wildcardValue.put("value", pattern);
+            wildcardValue.put("case_insensitive", true);
+            shouldClauses.add(Collections.singletonMap("wildcard",
+                    Collections.singletonMap(path.trim(), wildcardValue)));
+        }
+        if (shouldClauses.isEmpty()) {
+            return new HashMap<>();
+        }
+
+        Map<String, Object> bool = new HashMap<>();
+        bool.put("should", shouldClauses);
+        bool.put("minimum_should_match", 1);
+        log.debug("📌 Adding CONTAINS clause for key='{}' over {} field(s)", key, shouldClauses.size());
+        return Collections.singletonMap("bool", bool);
+    }
+
+    /** Escapes the ES wildcard metacharacters so typed text is matched literally. */
+    static String escapeWildcard(String text) {
+        return text.replace("\\", "\\\\").replace("*", "\\*").replace("?", "\\?");
     }
 
     private List<Map<String, Object>> prepareMustClauseWildCardChild(Map<String, Object> params, String key,
