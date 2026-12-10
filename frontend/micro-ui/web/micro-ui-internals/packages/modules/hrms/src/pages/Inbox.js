@@ -47,13 +47,16 @@ const Inbox = ({ parentRoute, businessService = "HRMS", initialStates = {}, filt
     setPageOffset((prevState) => prevState - pageSize);
   };
 
+  // Functional update: the search box calls this from a typing-pause timer too, and a captured
+  // `searchParams` would undo filter changes made while the timer was waiting.
   const handleFilterChange = (filterParam) => {
     let keys_to_delete = filterParam.delete;
-    let _new = { ...searchParams, ...filterParam };
-    if (keys_to_delete) keys_to_delete.forEach((key) => delete _new[key]);
-    filterParam.delete;
-    delete _new.delete;
-    setSearchParams({ ..._new });
+    setSearchParams((prev) => {
+      let _new = { ...prev, ...filterParam };
+      if (keys_to_delete) keys_to_delete.forEach((key) => delete _new[key]);
+      delete _new.delete;
+      return _new;
+    });
   };
 
   const handleSort = useCallback((args) => {
@@ -80,8 +83,12 @@ const Inbox = ({ parentRoute, businessService = "HRMS", initialStates = {}, filt
         componentInFront: "+91",
       },
       {
+        // Partial, case-insensitive match on the employee code, also run while typing (see
+        // search.js). Name and mobile stay exact and run on Search only: both are encrypted in
+        // egov-user, so they cannot be matched in part.
         label: t("HR_EMPLOYEE_ID_LABEL"),
-        name: "codes",
+        name: "searchText",
+        searchOnType: true,
       },
     ];
   };

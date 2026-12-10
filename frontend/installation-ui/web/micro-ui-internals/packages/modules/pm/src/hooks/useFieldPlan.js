@@ -12,7 +12,7 @@ const fetchProject = async (filter, limit, offset) => {
 
 const useFieldPlan = (queryFilter = {}, limit = 10, offset = 0, sortBy = null, sortDir = "DESC") => {
 
-  const { tenantId, ids, projectIds, name } = queryFilter;
+  const { tenantId, ids, projectIds, name, search } = queryFilter;
 
   const filter = {
     FieldPlans : {
@@ -34,6 +34,11 @@ const useFieldPlan = (queryFilter = {}, limit = 10, offset = 0, sortBy = null, s
 
   if (name) {
     filter.FieldPlans.name = name;
+  }
+
+  // The list's search box: a partial, case-insensitive match, unlike `name`.
+  if (search) {
+    filter.FieldPlans.searchText = search;
   }
 
   const queryClient = useQueryClient();

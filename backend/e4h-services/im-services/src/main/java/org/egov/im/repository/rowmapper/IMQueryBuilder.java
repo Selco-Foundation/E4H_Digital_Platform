@@ -226,6 +226,20 @@ public class IMQueryBuilder {
             }
         }
 
+        // One search box over the complaint number, the comments and the facility name: partial and
+        // case-insensitive. Bracketed so the ORs stay inside this condition. The facility name is
+        // matched through EXISTS so the search can never multiply incident rows.
+        String searchText = criteria.getSearchText() == null ? "" : criteria.getSearchText().trim();
+        if (!searchText.isEmpty()) {
+            addClauseIfRequired(preparedStmtList, builder);
+            builder.append(" ( ser.incidentid ILIKE ? ESCAPE '\\' OR ser.comments ILIKE ? ESCAPE '\\'")
+                   .append(" OR EXISTS (SELECT 1 FROM {schema}.facility fac WHERE fac.id = ser.facilityid")
+                   .append(" AND fac.facility_name ILIKE ? ESCAPE '\\') ) ");
+            String pattern = "%" + escapeLike(searchText) + "%";
+            preparedStmtList.add(pattern);
+            preparedStmtList.add(pattern);
+            preparedStmtList.add(pattern);
+        }
 
         addOrderByClause(builder, criteria);
 
@@ -277,6 +291,14 @@ public class IMQueryBuilder {
         else {
             queryString.append(" AND");
         }
+    }
+
+    /**
+     * Escapes LIKE wildcards so the text is matched literally: backslash first (it is the escape
+     * character), then % and _.
+     */
+    static String escapeLike(String text) {
+        return text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_");
     }
 
     private String createQuery(Collection<String> ids) {

@@ -99,8 +99,11 @@ export const ActivityService = {
         }
       }
 
-      if (filters.facilitySearch.name) {
-        currentFilters.searchCriteria.facilityName = filters.facilitySearch.name;
+      // The same term, and the same match, as the list (useFacility), so "select all" approves
+      // exactly the rows the search lists.
+      const searchText = filters.facilitySearchQuery?.searchText || filters.facilitySearchQuery?.name;
+      if (searchText) {
+        currentFilters.searchCriteria.searchText = searchText;
       }
 
       if (filters.facilityFilterQuery.boundary?.length) {
