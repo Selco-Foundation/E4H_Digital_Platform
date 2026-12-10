@@ -1,24 +1,11 @@
 import { translateOr, useTranslate } from "@/shared";
-import {
-  Button,
-  Checkbox,
-  Input,
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetFooter,
-  SheetHeader,
-  SheetTitle,
-  SheetTrigger,
-  cn,
-} from "@/ui";
+import { Checkbox, Input, Popover, PopoverContent, PopoverTrigger, Sheet, SheetTrigger, cn } from "@/ui";
 import { ChevronDown, Filter, Search } from "lucide-react";
 import { useState } from "react";
 import { useInboxFilterOptions } from "../../hooks/use-inbox-filter-options";
 import { CHECKBOX_CLASS } from "../common/control-styles";
+import { OptionText, optionTitle } from "../common/OptionText";
+import { FilterSheetContent, SHEET_CHECKBOX_CLASS, SHEET_OPTION_ROW } from "./FilterSheetContent";
 import { splitCodes, type FilterOption, type InboxFilterKey } from "../../utils/inbox-filter-options";
 
 interface InboxFilterPopoverProps {
@@ -155,9 +142,11 @@ export function InboxFilterPopover({
     // Ticked options first, so a pick isn't lost further down a long list.
     .sort((a, b) => Number(active.selected.includes(b.value)) - Number(active.selected.includes(a.value)));
 
-  const optionList = (
-    <div className="space-y-3">
-      <div className="relative">
+  // Phones: the sheet has a fixed height, so the list takes the space left and scrolls; rows are one
+  // line each. Desktop: a fixed 240px box.
+  const optionList = (phone: boolean) => (
+    <div className={phone ? "flex h-full flex-col gap-3 px-4 pt-4" : "space-y-3"}>
+      <div className="relative shrink-0">
         <Search
           className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-neutral-400"
           aria-hidden="true"
@@ -172,14 +161,21 @@ export function InboxFilterPopover({
         />
       </div>
       {/* A fixed height, so the box is the same size for every category, short list or long. */}
-      <div className="h-60 overflow-y-auto pr-1 [scrollbar-color:var(--color-neutral-300)_transparent] [scrollbar-width:thin]">
+      <div
+        className={cn(
+          "overflow-y-auto pr-1 [scrollbar-color:var(--color-neutral-300)_transparent] [scrollbar-width:thin]",
+          phone ? "min-h-0 flex-1" : "h-60",
+        )}
+      >
         {visible.length ? (
           <ul className="space-y-1">
             {visible.map((option) => (
               <li key={option.value}>
                 <label
+                  title={optionTitle(option.label, option.count)}
                   className={cn(
-                    "flex items-center gap-2 rounded-md px-2 py-1.5 text-body-9 text-neutral-950",
+                    "rounded-md px-2",
+                    phone ? SHEET_OPTION_ROW : "flex items-center gap-2 py-1.5 text-body-9 text-neutral-950",
                     active.locked ? "cursor-default" : "cursor-pointer hover:bg-primary-50",
                   )}
                 >
@@ -187,9 +183,9 @@ export function InboxFilterPopover({
                     checked={active.selected.includes(option.value)}
                     onCheckedChange={(checked) => toggle(active, option.value, checked === true)}
                     disabled={active.locked}
-                    className={CHECKBOX_CLASS}
+                    className={phone ? SHEET_CHECKBOX_CLASS : CHECKBOX_CLASS}
                   />
-                  {option.label}
+                  <OptionText label={option.label} count={option.count} />
                 </label>
               </li>
             ))}
@@ -215,60 +211,49 @@ export function InboxFilterPopover({
       <div className="md:hidden">
         <Sheet open={mobileOpen} onOpenChange={onOpenChange(setMobileOpen)}>
           <SheetTrigger asChild>
-            <button type="button" aria-label={buttonLabel} className={cn(triggerClass(mobileOpen), "h-9 gap-1.5 px-2")}>
+            <button type="button" aria-label={buttonLabel} className={cn(triggerClass(mobileOpen), "h-8 gap-1 px-1")}>
               <Filter className="size-4" aria-hidden="true" />
               {appliedCount ? <span className="text-body-12">{appliedCount}</span> : null}
               <span className="h-4 w-px bg-primary-500/40" aria-hidden="true" />
               <ChevronDown className="size-4" aria-hidden="true" />
             </button>
           </SheetTrigger>
-          <SheetContent side="bottom" showCloseButton={false} className="max-h-[85dvh] gap-0 rounded-t-2xl bg-neutral-25 pb-6">
-            <div className="mx-auto mt-3 h-1 w-16 rounded-full bg-neutral-300" aria-hidden="true" />
-            <SheetHeader className="px-4 pt-4 pb-2">
-              <SheetTitle className="text-body-11 text-neutral-950">{buttonLabel}</SheetTitle>
-              <SheetDescription className="sr-only">
-                {translateOr(t, "IM_FILTERS_DESC", "Pick what the ticket list shows")}
-              </SheetDescription>
-            </SheetHeader>
-            <div className="flex shrink-0 gap-5 overflow-x-auto border-b border-neutral-200 px-4" role="tablist">
-              {categories.map((category) => (
-                <button
-                  key={category.key}
-                  type="button"
-                  role="tab"
-                  aria-selected={category.key === active.key}
-                  onClick={() => openCategory(category.key)}
-                  className={cn(
-                    "shrink-0 cursor-pointer border-b-2 py-2 text-body-10 whitespace-nowrap",
-                    category.key === active.key
-                      ? "border-primary-500 text-primary-500"
-                      : "border-transparent text-neutral-500",
-                  )}
-                >
-                  {category.label}
-                  {category.selected.length && !category.locked ? ` (${category.selected.length})` : ""}
-                </button>
-              ))}
-            </div>
-            <div className="min-h-0 flex-1 overflow-y-auto px-4 pt-4">{optionList}</div>
-            <SheetFooter className="mt-4 flex-row gap-3 border-t border-neutral-200 px-4 pt-4 pb-0">
-              <Button
-                type="button"
-                variant="outline"
-                className="h-10 flex-1"
-                disabled={!canClear}
-                onClick={() => {
-                  onClearAll();
-                  setMobileOpen(false);
-                }}
-              >
-                {translateOr(t, "IM_CLEAR", "Clear")}
-              </Button>
-              <Button type="button" className="h-10 flex-1" onClick={() => setMobileOpen(false)}>
-                {translateOr(t, "IM_APPLY_FILTERS", "Apply filters")}
-              </Button>
-            </SheetFooter>
-          </SheetContent>
+          <FilterSheetContent
+            title={buttonLabel}
+            description={translateOr(t, "IM_FILTERS_DESC", "Pick what the ticket list shows")}
+            // The status sheet's 258px plus the tabs (40px) and search (60px): the same list space, on every tab.
+            heightClass="h-[358px]"
+            top={
+              <div className="flex shrink-0 gap-5 overflow-x-auto border-b border-neutral-200 px-4" role="tablist">
+                {categories.map((category) => (
+                  <button
+                    key={category.key}
+                    type="button"
+                    role="tab"
+                    aria-selected={category.key === active.key}
+                    onClick={() => openCategory(category.key)}
+                    className={cn(
+                      "shrink-0 cursor-pointer border-b-2 py-2 text-body-10 whitespace-nowrap",
+                      category.key === active.key
+                        ? "border-primary-500 text-primary-500"
+                        : "border-transparent text-neutral-500",
+                    )}
+                  >
+                    {category.label}
+                    {category.selected.length && !category.locked ? ` (${category.selected.length})` : ""}
+                  </button>
+                ))}
+              </div>
+            }
+            clearDisabled={!canClear}
+            onClear={() => {
+              onClearAll();
+              setMobileOpen(false);
+            }}
+            onApply={() => setMobileOpen(false)}
+          >
+            {optionList(true)}
+          </FilterSheetContent>
         </Sheet>
       </div>
 
@@ -312,7 +297,7 @@ export function InboxFilterPopover({
                   </button>
                 ))}
               </nav>
-              <div className="w-72 shrink-0 p-3">{optionList}</div>
+              <div className="w-72 shrink-0 p-3">{optionList(false)}</div>
             </div>
           </PopoverContent>
         </Popover>

@@ -202,7 +202,8 @@ export function getActionForm(action: TicketAction, currentState?: string): Acti
         ? { key: "CS_ON_HOLD_FILE_DESC", fallback: "Upload a supporting document, up to 5 MB" }
         : action === "RESUME"
           ? { key: "CS_RESUME_FILE_DESC", fallback: "Upload a supporting document, up to 5 MB" }
-          : { key: "CS_FILE_LIMIT", fallback: "PDF, JPG or PNG, up to 5 MB each" };
+          : // Its own key: the shared CS_FILE_LIMIT text says only .jpg and .pdf, but PNG is taken too.
+            { key: "IM_FILE_LIMIT", fallback: "Only .jpg, .jpeg, .png and .pdf files. 5 MB max file size." };
     documents = {
       label: UPLOAD_FILES,
       hint,
@@ -226,8 +227,11 @@ export function getActionForm(action: TicketAction, currentState?: string): Acti
   };
 }
 
-/** Whether the comment box shows, and whether it must be filled, for the reason picked so far. */
-export function commentRule(form: ActionForm, reason?: ReasonOption) {
+/**
+ * Whether the comment box shows, and whether it must be filled (its label gets a *), for the reason
+ * picked so far and the ticket's current status.
+ */
+export function commentRule(form: ActionForm, reason?: ReasonOption, currentState?: string) {
   const { action } = form;
   const reasonWantsComment = Boolean(reason?.wantsComment);
   const show =
@@ -239,7 +243,10 @@ export function commentRule(form: ActionForm, reason?: ReasonOption) {
     // Reopen asks for a comment as well as the reason (the Figma's Reopen frame; micro-ui leaves it optional).
     action === "REOPEN" ||
     action === "REOPEN_RMS" ||
-    (action === "ON_HOLD" && reason?.code === "ON_HOLD_REASON_OTHER");
+    (action === "ON_HOLD" && reason?.code === "ON_HOLD_REASON_OTHER") ||
+    // validateAction asks these for a minimum length, so they can't be left empty either.
+    (action === "ASSIGN" && currentState === OPEN_STATES.outOfScope) ||
+    (action === "RESOLVE" && currentState === OPEN_STATES.rmsTechPoc);
   return { show, required };
 }
 
@@ -258,7 +265,7 @@ const tooLong = (value: string, max: number) => !value.trim() || value.length > 
 export function validateAction(form: ActionForm, values: ActionValues, currentState?: string): LocalizedText | undefined {
   const { action } = form;
   const comments = values.comments.trim();
-  const { required: commentsRequired } = commentRule(form, values.reason);
+  const { required: commentsRequired } = commentRule(form, values.reason, currentState);
   const isTechPocResolution = action === "RESOLVE" && currentState === OPEN_STATES.rmsTechPoc;
   const isRejectOutOfScope = action === "REJECT" && currentState === OPEN_STATES.outOfScope;
   const isAssignOutOfScope = action === "ASSIGN" && currentState === OPEN_STATES.outOfScope;

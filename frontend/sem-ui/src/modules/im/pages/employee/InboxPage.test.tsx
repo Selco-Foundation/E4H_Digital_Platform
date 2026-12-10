@@ -231,11 +231,21 @@ describe("InboxPage", () => {
     render(<InboxPage />);
 
     await user.click(screen.getByRole("button", { name: "Status" }));
-    await user.click(screen.getByText("PENDINGFORASSIGNMENT (2)"));
+    // The count sits beside the name, never cut off with it.
+    const option = screen.getByTitle("PENDINGFORASSIGNMENT (2)");
+    expect(within(option).getByText("(2)")).toBeInTheDocument();
+    await user.click(within(option).getByText("PENDINGFORASSIGNMENT"));
 
     expect(lastNavigatedSearch().filter?.pgrQuery?.applicationStatus).toBe(
       "PENDINGFORASSIGNMENT,PENDINGFORASSIGNMENT_THEFT,PENDINGFORASSIGNMENT_RMS_DEVICE",
     );
+  });
+
+  it("finds tickets whatever case the ticket number is typed in", () => {
+    mockSearchState = { pageOffset: 0, pageSize: 10, search: "ka-31" };
+    render(<InboxPage />);
+
+    expect(useImInboxData).toHaveBeenLastCalledWith(expect.objectContaining({ applicationNumber: "KA-31" }));
   });
 
   it("searches by ticket number once typing settles", async () => {
@@ -279,14 +289,16 @@ describe("InboxPage", () => {
     expect(lastNavigatedSearch({ pageOffset: 0, pageSize: 10 })).toMatchObject({ pageOffset: 10 });
   });
 
-  it("resets to the first page when the page size changes", async () => {
-    const user = userEvent.setup();
+  it("lists 10 tickets a page, with no page-size control, whatever the link asks for", () => {
+    mockSearchState = { pageOffset: 0, pageSize: 50 };
     mockInbox({ total: 25 });
     render(<InboxPage />);
 
-    await user.selectOptions(screen.getByLabelText("Items per Page"), "20");
-
-    expect(lastNavigatedSearch()).toMatchObject({ pageSize: 20, pageOffset: 0 });
+    expect(useImInboxData).toHaveBeenLastCalledWith(expect.objectContaining({ limit: 10, offset: 0 }));
+    // label → its group → the shared Pagination → the page's wrapper that hides the group.
+    expect(screen.getByText("Items per Page").parentElement?.parentElement?.parentElement).toHaveClass(
+      "[&_div:has(>label[for=pagination-page-size])]:hidden",
+    );
   });
 
   it("opens a ticket's details when its row is clicked", async () => {

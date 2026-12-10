@@ -96,6 +96,14 @@ describe("commentRule", () => {
     expect(commentRule(getActionForm("ON_HOLD"), reason("ON_HOLD_REASON_OTHER")).required).toBe(true);
   });
 
+  it("marks the comment required where a minimum length is asked for", () => {
+    expect(commentRule(getActionForm("ASSIGN", "OUT_OF_SCOPE"), undefined, "OUT_OF_SCOPE").required).toBe(true);
+    expect(commentRule(getActionForm("ASSIGN"), undefined, "PENDINGFORASSIGNMENT").required).toBe(false);
+    expect(
+      commentRule(getActionForm("RESOLVE", "RMS_DEVICE_PENDING_TECH_POC"), undefined, "RMS_DEVICE_PENDING_TECH_POC").required,
+    ).toBe(true);
+  });
+
   it("hides the comment for out of warranty and spare part, which have their own answers", () => {
     expect(commentRule(getActionForm("OUT_OF_WARRANTY")).show).toBe(false);
     expect(commentRule(getActionForm("SPARE_PART_NEEDED")).show).toBe(false);

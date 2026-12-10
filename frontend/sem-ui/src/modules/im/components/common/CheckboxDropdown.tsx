@@ -1,10 +1,13 @@
 import { Checkbox, Popover, PopoverContent, PopoverTrigger, cn } from "@/ui";
 import { ChevronDown } from "lucide-react";
 import { CHECKBOX_CLASS } from "./control-styles";
+import { OptionText, optionTitle } from "./OptionText";
 
 export interface CheckboxDropdownOption {
   value: string;
   label: string;
+  /** Shown after the label, never cut off. */
+  count?: number;
 }
 
 interface CheckboxDropdownProps {
@@ -45,17 +48,17 @@ export function CheckboxDropdown({
         </button>
       </PopoverTrigger>
       {/* Figma: left-aligned to the button, 245px wide, opening just below the filter card (the
-          card's 16px below the button plus a 12px gap). */}
+          card's 16px below the button plus a 12px gap). A fixed height, whatever the option count. */}
       <PopoverContent align="start" sideOffset={28} className="w-[245px] rounded-lg p-1 shadow-floating">
         {options.length ? (
           // A thin scrollbar without the browser's arrow buttons when the list is long.
-          <ul className="max-h-72 overflow-y-auto [scrollbar-color:var(--color-neutral-300)_transparent] [scrollbar-width:thin]">
+          <ul className="h-72 overflow-y-auto [scrollbar-color:var(--color-neutral-300)_transparent] [scrollbar-width:thin]">
             {options.map((option) => (
               <li key={option.value}>
-                {/* One line per option (the Figma's 37px rows); a long label ends in "…" and shows
-                    in full on hover. */}
+                {/* One line per option (the Figma's 37px rows); a long label ends in "…" (its count
+                    stays) and shows in full on hover. */}
                 <label
-                  title={option.label}
+                  title={optionTitle(option.label, option.count)}
                   className="flex cursor-pointer items-center gap-2 rounded-md px-2 py-2 text-body-9 text-neutral-950 hover:bg-primary-50"
                 >
                   <Checkbox
@@ -63,7 +66,7 @@ export function CheckboxDropdown({
                     onCheckedChange={(checked) => toggle(option.value, checked === true)}
                     className={CHECKBOX_CLASS}
                   />
-                  <span className="min-w-0 truncate">{option.label}</span>
+                  <OptionText label={option.label} count={option.count} />
                 </label>
               </li>
             ))}

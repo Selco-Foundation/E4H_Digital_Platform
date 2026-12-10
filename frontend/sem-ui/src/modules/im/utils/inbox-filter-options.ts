@@ -8,6 +8,8 @@ import { translateOr, type BoundaryNode } from "@/shared";
 export interface FilterOption {
   value: string;
   label: string;
+  /** Tickets with this value, shown after the label (Status options only). */
+  count?: number;
 }
 
 type Translate = (key: string) => string;

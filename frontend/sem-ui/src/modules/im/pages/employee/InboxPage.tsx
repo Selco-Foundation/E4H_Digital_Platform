@@ -33,6 +33,11 @@ import {
 
 type AssignmentTab = "ASSIGNED_TO_ME" | "ASSIGNED_TO_ALL";
 
+// Written out in full so Tailwind finds them.
+const PHONE_TOP_BAR =
+  "max-md:[&_h1]:sr-only max-md:[&_[data-slot=breadcrumb-separator]>svg]:hidden max-md:[&_[data-slot=breadcrumb-separator]]:after:content-['/']";
+const NO_PAGE_SIZE = "[&_div:has(>label[for=pagination-page-size])]:hidden [&>div]:justify-end";
+
 export function InboxPage() {
   const { t } = useTranslate();
   const user = useAuthStore((state) => state.user);
@@ -48,7 +53,8 @@ export function InboxPage() {
 
   const filters = search.filter;
   const pageOffset = search.pageOffset ?? 0;
-  const pageSize = search.pageSize ?? 10;
+  // Fixed: the page-size control is gone, so an old ?pageSize= link can't strand the list.
+  const pageSize = 10;
   const defaultAssignedToMe = defaultsToAssignedToMe(user?.roles);
   const assignedToMe = filters?.wfFilters?.assignedToMe ?? defaultAssignedToMe;
   const selectedStatuses = splitCodes(filters?.pgrQuery?.applicationStatus);
@@ -61,7 +67,8 @@ export function InboxPage() {
     filters,
     limit: pageSize,
     offset: pageOffset,
-    applicationNumber: search.search,
+    // Ticket numbers are upper case (KA-...) and the search matches case exactly, so "ka" finds them too.
+    applicationNumber: search.search?.toUpperCase(),
     ...(search.nearing === "1" ? { nearingSLA: true } : {}),
   });
   const rows = data?.combinedRes ?? [];
@@ -113,8 +120,10 @@ export function InboxPage() {
 
   const clearAll = () => updateSearch({ filter: undefined, search: undefined });
   const statusFilterOptions = statusOptions.map((option) => {
-    const label = translateOr(t, `CS_COMMON_${option.code}`, option.code);
-    return { value: option.code, label: option.count ? `${label} (${option.count})` : label };
+    const label = option.label
+      ? translateOr(t, option.label.key, option.label.fallback)
+      : translateOr(t, `CS_COMMON_${option.code}`, option.code);
+    return { value: option.code, label, count: option.count || undefined };
   });
   const selectedStatusCodes = selectedStatusOptionCodes(statusOptions, selectedStatuses);
 
@@ -175,25 +184,31 @@ export function InboxPage() {
   }
 
   return (
-    <div className="space-y-4 md:space-y-6">
-      <TopBar
-        title={translateOr(t, "ES_IM_ALL_TICKETS", "All Tickets")}
-        breadcrumbs={[
-          { label: translateOr(t, "CS_COMMON_HOME", "Home"), to: employeeHomePath() },
-          { label: translateOr(t, "IM_VIEW_ALL_TICKETS", "View all tickets") },
-        ]}
-        actions={
-          canCreateIncident(user?.roles) ? (
-            // The TopBar's small size, the same as the language switcher beside it.
-            <Button asChild size="sm">
-              <Link to={`${basePath}/incident/create`}>
-                <Plus className="size-4" aria-hidden="true" />
-                {translateOr(t, "IM_RAISE_TICKET", "Raise Ticket")}
-              </Link>
-            </Button>
-          ) : null
-        }
-      />
+    // Phones: 24px side margins (the shell gives 16px), as the mobile design.
+    <div className="space-y-4 max-md:px-2 md:space-y-6">
+      {/* Phones follow the mobile design without changing the shared TopBar: no page title on screen
+          (kept for screen readers) and "Home / View all tickets" with a slash. */}
+      <div className={PHONE_TOP_BAR}>
+        <TopBar
+          title={translateOr(t, "ES_IM_ALL_TICKETS", "All Tickets")}
+          breadcrumbs={[
+            { label: translateOr(t, "CS_COMMON_HOME", "Home"), to: employeeHomePath() },
+            { label: translateOr(t, "IM_VIEW_ALL_TICKETS", "View all tickets") },
+          ]}
+          actions={
+            canCreateIncident(user?.roles) ? (
+              // The TopBar's small size, as tall as the language switcher beside it; phones get the
+              // design's 16px label, which also makes it as wide as the design (137px).
+              <Button asChild size="sm" className="max-lg:text-base">
+                <Link to={`${basePath}/incident/create`}>
+                  <Plus className="size-4" aria-hidden="true" />
+                  {translateOr(t, "IM_RAISE_TICKET", "Raise Ticket")}
+                </Link>
+              </Button>
+            ) : null
+          }
+        />
+      </div>
 
       <InboxToolbar
         search={search.search ?? ""}
@@ -223,20 +238,18 @@ export function InboxPage() {
 
       {list}
 
-      <Pagination
-        currentPage={Math.floor(pageOffset / pageSize)}
-        totalRecords={totalRecords}
-        pageSizeLimit={pageSize}
-        onNextPage={() => goToOffset(pageOffset + pageSize)}
-        onPrevPage={() => goToOffset(pageOffset - pageSize)}
-        onPageChange={(page) => goToOffset(page * pageSize)}
-        onPageSizeChange={(size) =>
-          void navigate({
-            search: (prev) => ({ ...prev, pageSize: size, pageOffset: 0 }),
-            replace: true,
-          })
-        }
-      />
+      {/* No "Items per Page": the list stays at 10 a page. Hidden here so the shared Pagination is unchanged. */}
+      <div className={NO_PAGE_SIZE}>
+        <Pagination
+          currentPage={Math.floor(pageOffset / pageSize)}
+          totalRecords={totalRecords}
+          pageSizeLimit={pageSize}
+          onNextPage={() => goToOffset(pageOffset + pageSize)}
+          onPrevPage={() => goToOffset(pageOffset - pageSize)}
+          onPageChange={(page) => goToOffset(page * pageSize)}
+          onPageSizeChange={() => undefined}
+        />
+      </div>
     </div>
   );
 }

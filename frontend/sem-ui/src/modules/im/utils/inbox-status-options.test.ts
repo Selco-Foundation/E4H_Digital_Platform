@@ -22,8 +22,31 @@ describe("buildInboxStatusOptions", () => {
   });
 
   it("appends a reported status that no group covers", () => {
-    const options = buildInboxStatusOptions([{ statusid: "OUT_OF_SCOPE", count: 4 }]);
-    expect(options.at(-1)).toEqual({ code: "OUT_OF_SCOPE", statuses: ["OUT_OF_SCOPE"], count: 4 });
+    const options = buildInboxStatusOptions([{ statusid: "SOME_NEW_STATUS", count: 4 }]);
+    expect(options.at(-1)).toEqual({ code: "SOME_NEW_STATUS", statuses: ["SOME_NEW_STATUS"], count: 4 });
+  });
+
+  it("always lists RMS device, even before any ticket is in that step", () => {
+    const rms = buildInboxStatusOptions([]).find((option) => option.code === "RMS_DEVICE");
+    expect(rms).toMatchObject({ statuses: ["RMS_DEVICE_PENDING_TECH_POC"], count: 0, label: { fallback: "RMS device" } });
+  });
+
+  it("lists every out-of-warranty, out-of-scope and spare-part step as one named option each", () => {
+    const options = buildInboxStatusOptions([
+      { statusid: "OUT_OF_WARRANTY_PENDING_TECH_POC", count: 1 },
+      { statusid: "OUT_OF_WARRANTY_ON_HOLD", count: 2 },
+      { statusid: "PENDING_RESOLUTION_OUT_OF_SCOPE", count: 3 },
+      { statusid: "PENDING_RESOLUTION_SPARE_PART_NEEDED", count: 4 },
+    ]);
+    const byCode = new Map(options.map((option) => [option.code, option]));
+
+    expect(byCode.get("OUT_OF_WARRANTY")).toMatchObject({
+      count: 3,
+      label: { key: "IM_STATUS_GROUP_OUT_OF_WARRANTY", fallback: "Out of warranty" },
+    });
+    expect(byCode.get("OUT_OF_SCOPE")).toMatchObject({ count: 3, label: { fallback: "Out of scope" } });
+    expect(byCode.get("SPARE_PART_CHANGE")).toMatchObject({ count: 4, label: { fallback: "Spare part change" } });
+    expect(options.map((option) => option.code)).toEqual(INBOX_STATUS_GROUPS.map((group) => group.code));
   });
 });
 
@@ -45,10 +68,10 @@ describe("selectedStatusOptionCodes", () => {
 describe("statusesForOptionCodes", () => {
   it("expands the picked options into their workflow statuses", () => {
     const options = buildInboxStatusOptions([]);
-    expect(statusesForOptionCodes(options, ["RESOLVED", "OUT_OF_WARRANTY_PENDING_TECH_POC"])).toEqual([
+    expect(statusesForOptionCodes(options, ["RESOLVED", "SPARE_PART_CHANGE"])).toEqual([
       "RESOLVED",
-      "OUT_OF_WARRANTY_PENDING_TECH_POC",
-      "OUT_OF_WARRANTY_PENDING_TECH_POC_ROUND_2",
+      "PENDING_ASSIGNMENT_SPARE_PART_NEEDED",
+      "PENDING_RESOLUTION_SPARE_PART_NEEDED",
     ]);
   });
 });

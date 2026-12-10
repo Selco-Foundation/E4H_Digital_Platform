@@ -62,7 +62,7 @@ export function InboxToolbar({
           onChange={(event) => setDraft(event.target.value)}
           placeholder={translateOr(t, "IM_SEARCH_BY_TICKET_NUMBER", "Search by ticket number")}
           aria-label={translateOr(t, "IM_SEARCH_BY_TICKET_NUMBER", "Search by ticket number")}
-          className="h-9 rounded-md border-neutral-300 bg-neutral-25 pl-8 text-body-9 placeholder:text-neutral-400 md:h-8"
+          className="h-8 rounded-md border-neutral-300 bg-neutral-25 pl-8 text-body-9 placeholder:text-neutral-400"
         />
       </div>
 

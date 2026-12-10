@@ -97,7 +97,7 @@ export function TicketActionDialog({ action, incident, context, isSubmitting, on
   // Spare part photos only; every other action takes documents as well.
   const imagesOnly = !/pdf/i.test(form.documents.accept);
   const reason = options.reasons.find((option) => option.code === reasonCode);
-  const comment = commentRule(form, reason);
+  const comment = commentRule(form, reason, context.currentState);
 
   const submit = () => {
     const values = {

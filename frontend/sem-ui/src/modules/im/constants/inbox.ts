@@ -28,7 +28,12 @@ export const ROLES_WITH_OWN_INBOX_WORK = [
 ] as const;
 
 /** Status filter options, in display order. One option can cover several workflow statuses. */
-export const INBOX_STATUS_GROUPS: ReadonlyArray<{ code: string; statuses: readonly string[] }> = [
+export const INBOX_STATUS_GROUPS: ReadonlyArray<{
+  code: string;
+  statuses: readonly string[];
+  /** The option's own label, for a group that isn't named after one of its statuses. */
+  label?: { key: string; fallback: string };
+}> = [
   {
     code: "PENDINGFORASSIGNMENT",
     statuses: ["PENDINGFORASSIGNMENT", "PENDINGFORASSIGNMENT_THEFT", "PENDINGFORASSIGNMENT_RMS_DEVICE"],
@@ -41,14 +46,34 @@ export const INBOX_STATUS_GROUPS: ReadonlyArray<{ code: string; statuses: readon
   { code: "CLOSEDAFTERRESOLUTION", statuses: ["CLOSEDAFTERRESOLUTION"] },
   { code: "REJECTED", statuses: ["REJECTED"] },
   { code: "CLOSEDAFTERREJECTION", statuses: ["CLOSEDAFTERREJECTION"] },
-  { code: "PENDING_ASSIGNMENT_SPARE_PART_NEEDED", statuses: ["PENDING_ASSIGNMENT_SPARE_PART_NEEDED"] },
-  { code: "PENDING_ASSIGNMENT_OUT_OF_WARRANTY", statuses: ["PENDING_ASSIGNMENT_OUT_OF_WARRANTY"] },
-  { code: "OUT_OF_WARRANTY_ON_HOLD", statuses: ["OUT_OF_WARRANTY_ON_HOLD"] },
-  { code: "PENDING_RESOLUTION_SPARE_PART_NEEDED", statuses: ["PENDING_RESOLUTION_SPARE_PART_NEEDED"] },
-  { code: "PENDING_RESOLUTION_OUT_OF_WARRANTY", statuses: ["PENDING_RESOLUTION_OUT_OF_WARRANTY"] },
+  // Every step of a path as one short option, so the phone filter stays compact.
   {
-    code: "OUT_OF_WARRANTY_PENDING_TECH_POC",
-    statuses: ["OUT_OF_WARRANTY_PENDING_TECH_POC", "OUT_OF_WARRANTY_PENDING_TECH_POC_ROUND_2"],
+    code: "OUT_OF_WARRANTY",
+    statuses: [
+      "PENDING_ASSIGNMENT_OUT_OF_WARRANTY",
+      "OUT_OF_WARRANTY_PENDING_TECH_POC",
+      "OUT_OF_WARRANTY_PENDING_TECH_POC_ROUND_2",
+      "OUT_OF_WARRANTY_ON_HOLD",
+      "PENDING_RESOLUTION_OUT_OF_WARRANTY",
+    ],
+    label: { key: "IM_STATUS_GROUP_OUT_OF_WARRANTY", fallback: "Out of warranty" },
+  },
+  {
+    code: "OUT_OF_SCOPE",
+    statuses: ["OUT_OF_SCOPE", "PENDING_RESOLUTION_OUT_OF_SCOPE"],
+    label: { key: "IM_STATUS_GROUP_OUT_OF_SCOPE", fallback: "Out of scope" },
+  },
+  {
+    code: "SPARE_PART_CHANGE",
+    statuses: ["PENDING_ASSIGNMENT_SPARE_PART_NEEDED", "PENDING_RESOLUTION_SPARE_PART_NEEDED"],
+    label: { key: "IM_STATUS_GROUP_SPARE_PART_CHANGE", fallback: "Spare part change" },
+  },
+  // RMS device tickets waiting on the Tech POC; the other RMS steps sit with Pending For Assignment
+  // and Pending Resolution, as in micro-ui.
+  {
+    code: "RMS_DEVICE",
+    statuses: ["RMS_DEVICE_PENDING_TECH_POC"],
+    label: { key: "IM_STATUS_GROUP_RMS_DEVICE", fallback: "RMS device" },
   },
 ];
 

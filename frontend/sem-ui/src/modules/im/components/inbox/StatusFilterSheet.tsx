@@ -1,20 +1,10 @@
 import { translateOr, useTranslate } from "@/shared";
-import {
-  Button,
-  Checkbox,
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetFooter,
-  SheetHeader,
-  SheetTitle,
-  SheetTrigger,
-  cn,
-} from "@/ui";
+import { Checkbox, Sheet, SheetTrigger, cn } from "@/ui";
 import { ChevronDown, Filter } from "lucide-react";
 import { useState } from "react";
 import type { CheckboxDropdownOption } from "../common/CheckboxDropdown";
-import { CHECKBOX_CLASS } from "../common/control-styles";
+import { OptionText, optionTitle } from "../common/OptionText";
+import { FilterSheetContent, SHEET_CHECKBOX_CLASS, SHEET_OPTION_ROW } from "./FilterSheetContent";
 
 interface StatusFilterSheetProps {
   options: ReadonlyArray<CheckboxDropdownOption>;
@@ -48,7 +38,7 @@ export function StatusFilterSheet({ options, selected, onChange }: StatusFilterS
           type="button"
           aria-label={title}
           className={cn(
-            "inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-md border border-primary-500 px-2 text-primary-500",
+            "inline-flex h-8 shrink-0 cursor-pointer items-center gap-1 rounded-md border border-primary-500 px-1 text-primary-500",
             selected.length ? "bg-primary-50" : "bg-neutral-25",
           )}
         >
@@ -57,18 +47,18 @@ export function StatusFilterSheet({ options, selected, onChange }: StatusFilterS
           <ChevronDown className="size-4" aria-hidden="true" />
         </button>
       </SheetTrigger>
-      <SheetContent side="bottom" showCloseButton={false} className="gap-0 rounded-t-2xl bg-neutral-25 pb-6">
-        <div className="mx-auto mt-3 h-1 w-16 rounded-full bg-neutral-300" aria-hidden="true" />
-        <SheetHeader className="px-4 pt-4 pb-2">
-          <SheetTitle className="text-body-11 text-neutral-950">{title}</SheetTitle>
-          <SheetDescription className="sr-only">
-            {translateOr(t, "IM_FILTER_BY_STATUS_DESC", "Pick the statuses to show")}
-          </SheetDescription>
-        </SheetHeader>
-        <ul className="max-h-[50vh] overflow-y-auto px-4">
+      <FilterSheetContent
+        title={title}
+        description={translateOr(t, "IM_FILTER_BY_STATUS_DESC", "Pick the statuses to show")}
+        // The design's 258px, about a third of a phone screen; the list scrolls inside.
+        heightClass="h-[258px]"
+        onClear={() => apply([])}
+        onApply={() => apply(draft)}
+      >
+        <ul className="h-full overflow-y-auto px-4">
           {options.map((option) => (
             <li key={option.value}>
-              <label className="flex cursor-pointer items-center gap-2 py-2 text-body-9 text-neutral-950">
+              <label className={cn(SHEET_OPTION_ROW, "cursor-pointer")} title={optionTitle(option.label, option.count)}>
                 <Checkbox
                   checked={draft.includes(option.value)}
                   onCheckedChange={(checked) =>
@@ -76,22 +66,14 @@ export function StatusFilterSheet({ options, selected, onChange }: StatusFilterS
                       checked === true ? [...current, option.value] : current.filter((code) => code !== option.value),
                     )
                   }
-                  className={CHECKBOX_CLASS}
+                  className={SHEET_CHECKBOX_CLASS}
                 />
-                {option.label}
+                <OptionText label={option.label} count={option.count} />
               </label>
             </li>
           ))}
         </ul>
-        <SheetFooter className="mt-4 flex-row gap-3 border-t border-neutral-200 px-4 pt-4 pb-0">
-          <Button type="button" variant="outline" className="h-10 flex-1" onClick={() => apply([])}>
-            {translateOr(t, "IM_CLEAR", "Clear")}
-          </Button>
-          <Button type="button" className="h-10 flex-1" onClick={() => apply(draft)}>
-            {translateOr(t, "IM_APPLY_FILTERS", "Apply filters")}
-          </Button>
-        </SheetFooter>
-      </SheetContent>
+      </FilterSheetContent>
     </Sheet>
   );
 }

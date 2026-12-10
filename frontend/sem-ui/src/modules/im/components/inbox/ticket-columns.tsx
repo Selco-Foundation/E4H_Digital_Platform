@@ -13,6 +13,8 @@ export interface TicketColumn {
   text?: (row: InboxRow) => string;
   /** Centers the cell's data in the desktop table (the header stays left, like the others). */
   center?: boolean;
+  /** Lines the phone card gives this field, every card alike so all cards are one height (default 1). */
+  cardLines?: 1 | 2;
 }
 
 /**
@@ -39,6 +41,7 @@ export function useTicketColumns(): TicketColumn[] {
       key: "status",
       width: "33%",
       header: translateOr(t, "CS_TICKET_DETAILS_CURRENT_STATUS", "Current Status"),
+      cardLines: 2,
       render: (row) => statusLabel(row),
       text: (row) => statusLabel(row),
     },
