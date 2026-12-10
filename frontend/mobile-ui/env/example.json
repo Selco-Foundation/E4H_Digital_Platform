@@ -1,0 +1,17 @@
+{
+  "ENV_NAME": "dev",
+  "BASE_URL": "https://<server>/",
+  "TENANT_ID": "<tenant>",
+  "MDMS_API_PATH": "",
+  "ACTIONS_API_PATH": "",
+  "CHECK_BANDWIDTH_API": "",
+  "MOBILE_APP_GLOBAL": "",
+  "PRIVACY_POLICY_URL": "",
+  "TERMS_AND_CONDITIONS_URL": "",
+  "CONNECT_TIMEOUT": "60000",
+  "RECEIVE_TIMEOUT": "60000",
+  "SEND_TIMEOUT": "60000",
+  "SYNC_DOWN_RETRY_COUNT": "3",
+  "RETRY_TIME_INTERVAL": "30",
+  "DUMMY_BACKEND": "true"
+}
