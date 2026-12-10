@@ -4,6 +4,7 @@ import {
   buildRaiseTicketPayload,
   installationPreset,
   needsFirUpload,
+  serviceDefsForReporter,
   toComponentOptions,
   toExistingTickets,
   toFacilityChoices,
@@ -23,6 +24,36 @@ const SERVICE_DEFS = [
   { menuPath: "Others", serviceCode: "Others" },
   { menuPath: "", serviceCode: "Misc" },
 ];
+
+// Cables as dev MDMS has it: the facility users' (HF) issues beside CRM's own.
+const CABLES = [
+  { menuPath: "CABLES", serviceCode: "CableCutDamage" },
+  { menuPath: "CABLES", serviceCode: "CableLooseDisconnected", channel: "CRM" },
+  { menuPath: "CABLES", serviceCode: "LoadWiringIssue" },
+  { menuPath: "CABLES", serviceCode: "CABLE_OTHER_ISSUE", channel: "HF", order: 3 },
+  { menuPath: "CABLES", serviceCode: "CABLE_DAMAGED", channel: "HF", order: 1 },
+  { menuPath: "CABLES", serviceCode: "CABLE_LOOSE_DISCONNECTED", channel: "HF", order: 2 },
+];
+
+describe("serviceDefsForReporter", () => {
+  it("gives facility users only the HF issues, in their order", () => {
+    const defs = serviceDefsForReporter(CABLES, true);
+    expect(toObservationOptions(defs, "CABLES", tr).map((option) => option.value)).toEqual([
+      "CABLE_DAMAGED",
+      "CABLE_LOOSE_DISCONNECTED",
+      "CABLE_OTHER_ISSUE",
+    ]);
+  });
+
+  it("gives everyone else the issues that aren't HF", () => {
+    const defs = serviceDefsForReporter(CABLES, false);
+    expect(toObservationOptions(defs, "CABLES", tr).map((option) => option.value)).toEqual([
+      "CableCutDamage",
+      "CableLooseDisconnected",
+      "LoadWiringIssue",
+    ]);
+  });
+});
 
 describe("toComponentOptions", () => {
   it("lists each active component once, sorted, with Others last", () => {

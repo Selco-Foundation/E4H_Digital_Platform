@@ -54,10 +54,13 @@ beforeEach(() => {
     user: { uuid: "u1", tenantId: "ka", roles: [{ code: "COMPLAINANT" }] },
   });
   vi.mocked(fetchMdmsMasters).mockResolvedValue({
+    // The signed-in complainant is a facility user, who gets the HF issues; CRM gets the others.
     ServiceDefs: [
-      { menuPath: "Battery", serviceCode: "NotCharging" },
-      { menuPath: "Theft", serviceCode: "Stolen" },
-      { menuPath: "Reinstall", serviceCode: "ReinstallSolarSystem" },
+      { menuPath: "Battery", serviceCode: "NotCharging", channel: "HF" },
+      { menuPath: "Theft", serviceCode: "Stolen", channel: "HF" },
+      { menuPath: "Reinstall", serviceCode: "ReinstallSolarSystem", channel: "HF" },
+      { menuPath: "Battery", serviceCode: "BatteryDead", channel: "CRM" },
+      { menuPath: "Grid", serviceCode: "NoPower" },
     ],
     SystemFunctionality: [
       { code: "FUNCTIONAL", name: "Yes", active: true },
@@ -76,6 +79,23 @@ afterEach(() => {
 });
 
 describe("useRaiseTicket", () => {
+  it("offers a facility user only the HF issue types and sub types", async () => {
+    const { result } = await renderReady();
+
+    expect(result.current.options.components.map((option) => option.value)).toEqual(["Battery", "Reinstall", "Theft"]);
+    act(() => result.current.set.component("Battery"));
+    expect(result.current.options.observations.map((option) => option.value)).toEqual(["NotCharging"]);
+  });
+
+  it("offers CRM only the issue types and sub types that aren't HF", async () => {
+    useAuthStore.setState({ user: { uuid: "u2", tenantId: "ka", roles: [{ code: "COMPLAINT_ASSESSOR" }] } });
+    const { result } = await renderReady("form");
+
+    expect(result.current.options.components.map((option) => option.value)).toEqual(["Battery", "Grid"]);
+    act(() => result.current.set.component("Battery"));
+    expect(result.current.options.observations.map((option) => option.value)).toEqual(["BatteryDead"]);
+  });
+
   it("fills in the location for a complainant with one facility", async () => {
     const { result } = await renderReady();
 

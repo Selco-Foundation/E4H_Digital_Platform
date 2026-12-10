@@ -120,9 +120,7 @@ export function InboxPage() {
 
   const clearAll = () => updateSearch({ filter: undefined, search: undefined });
   const statusFilterOptions = statusOptions.map((option) => {
-    const label = option.label
-      ? translateOr(t, option.label.key, option.label.fallback)
-      : translateOr(t, `CS_COMMON_${option.code}`, option.code);
+    const label = translateOr(t, `CS_COMMON_${option.code}`, option.code);
     return { value: option.code, label, count: option.count || undefined };
   });
   const selectedStatusCodes = selectedStatusOptionCodes(statusOptions, selectedStatuses);

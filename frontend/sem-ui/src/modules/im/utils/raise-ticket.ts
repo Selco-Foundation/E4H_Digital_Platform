@@ -30,6 +30,19 @@ interface ServiceDef {
   deprecated?: boolean;
   menuPath?: string;
   serviceCode?: string;
+  /** "HF" for the issues facility users report; CRM's have "CRM" or none. */
+  channel?: string;
+  /** Display order of an HF issue under its component. */
+  order?: number;
+}
+
+/**
+ * The ServiceDefs meant for whoever is raising the ticket: facility users get the HF ones, everyone
+ * else the rest, so neither sees the other's copy of an issue ("Damaged" twice). The same split as
+ * micro-ui's feature/facility-user-tk-3201 (CRM: channel != 'HF'; facility users: channel == 'HF').
+ */
+export function serviceDefsForReporter(serviceDefs: unknown[] | undefined, facilityUser: boolean): ServiceDef[] {
+  return ((serviceDefs ?? []) as ServiceDef[]).filter((def) => (def.channel === "HF") === facilityUser);
 }
 
 const byLabel = (a: ChoiceOption, b: ChoiceOption) => a.label.localeCompare(b.label);
@@ -70,10 +83,15 @@ export function toObservationOptions(
   if (component === "Others") {
     return [{ value: "Others", label: serviceDefLabel("Others", t) }];
   }
-  const options = ((serviceDefs ?? []) as ServiceDef[])
-    .filter((def) => !def.deprecated && def.menuPath === component && def.serviceCode)
-    .map((def) => ({ value: def.serviceCode!, label: serviceDefLabel(def.serviceCode!, t) }));
-  return sortWithLast(options, "Other");
+  const defs = ((serviceDefs ?? []) as ServiceDef[]).filter(
+    (def) => !def.deprecated && def.menuPath === component && def.serviceCode,
+  );
+  const toOption = (def: ServiceDef) => ({ value: def.serviceCode!, label: serviceDefLabel(def.serviceCode!, t) });
+  // HF issues come with their order (their "Other Issue" already last); the rest sort by name.
+  if (defs.length && defs.every((def) => typeof def.order === "number")) {
+    return [...defs].sort((a, b) => a.order! - b.order!).map(toOption);
+  }
+  return sortWithLast(defs.map(toOption), "Other");
 }
 
 /** "Is your solar system working right now?": the active SystemFunctionality rows. */

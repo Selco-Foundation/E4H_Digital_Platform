@@ -17,6 +17,7 @@ import {
   UNINSTALLED_FACILITY_STATUS,
 } from "../constants/create-ticket";
 import { searchComplainantFacilities } from "../services/complainant-facility";
+import { isFacilityUser } from "../utils/access";
 import { searchInbox } from "../services/inbox";
 import { submitIncident } from "../services/incident";
 import type { ExistingTicket } from "../utils/raise-ticket";
@@ -25,6 +26,7 @@ import {
   buildRaiseTicketPayload,
   installationPreset,
   needsFirUpload,
+  serviceDefsForReporter,
   toComponentOptions,
   toExistingTickets,
   toFacilityChoices,
@@ -109,8 +111,9 @@ export function useRaiseTicket(layout: RaiseTicketLayout = "wizard") {
   const observation = preset?.observation ?? picks.observation;
   const working = preset?.systemFunctional ?? picks.working;
 
-  const components = toComponentOptions(masters.data?.ServiceDefs, t);
-  let observations = toObservationOptions(masters.data?.ServiceDefs, component, t);
+  const serviceDefs = serviceDefsForReporter(masters.data?.ServiceDefs, isFacilityUser(user?.roles));
+  const components = toComponentOptions(serviceDefs, t);
+  let observations = toObservationOptions(serviceDefs, component, t);
   if (preset && !observations.some((option) => option.value === preset.observation)) {
     observations = [
       ...observations,

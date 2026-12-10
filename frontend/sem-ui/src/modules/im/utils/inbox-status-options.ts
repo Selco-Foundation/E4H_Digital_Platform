@@ -6,8 +6,6 @@ export interface InboxStatusOption {
   /** Workflow statuses this option filters on. */
   statuses: readonly string[];
   count: number;
-  /** Set for a group with its own name; otherwise the label is the status's CS_COMMON_ one. */
-  label?: { key: string; fallback: string };
 }
 
 /**
@@ -24,7 +22,6 @@ export function buildInboxStatusOptions(
     code: group.code,
     statuses: group.statuses,
     count: group.statuses.reduce((sum, status) => sum + (counts.get(status) ?? 0), 0),
-    ...(group.label ? { label: group.label } : {}),
   }));
   const otherOptions = [...counts.entries()]
     .filter(([status]) => status && !grouped.has(status))
