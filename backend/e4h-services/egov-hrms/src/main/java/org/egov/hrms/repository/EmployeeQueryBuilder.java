@@ -96,6 +96,27 @@ public class EmployeeQueryBuilder {
 			builder.append(" and employee.active = ?");
 			preparedStmtList.add(criteria.getIsActive());
 		}
+		addSearchTextClause(criteria, builder, preparedStmtList);
+	}
+
+	/**
+	 * Case-insensitive "contains" match of searchText. Only employee.code is searched: it is the
+	 * one user-visible text column hrms stores in plain text. Name and mobile are on the egov-user
+	 * record and encrypted there, so a LIKE against them would never match.
+	 *
+	 * The user's text is always a bound parameter, with LIKE wildcards escaped so "%" and "_" are
+	 * matched literally. Kept as a bracketed group so further columns can be OR'd in safely.
+	 */
+	private void addSearchTextClause(EmployeeSearchCriteria criteria, StringBuilder builder, List<Object> preparedStmtList) {
+		if(StringUtils.isBlank(criteria.getSearchText()))
+			return;
+		builder.append(" and (employee.code ILIKE ? ESCAPE '\\')");
+		preparedStmtList.add("%" + escapeLikeWildcards(criteria.getSearchText().trim()) + "%");
+	}
+
+	/** Backslash first, so the escapes added for % and _ are not themselves escaped again. */
+	static String escapeLikeWildcards(String text) {
+		return text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_");
 	}
 	
 	public String paginationClause(EmployeeSearchCriteria criteria, StringBuilder builder) {

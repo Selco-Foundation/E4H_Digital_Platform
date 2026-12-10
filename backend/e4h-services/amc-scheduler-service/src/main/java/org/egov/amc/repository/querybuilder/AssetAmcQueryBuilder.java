@@ -4,6 +4,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 import org.egov.amc.config.AMCServiceConfiguration;
+import org.egov.amc.util.SearchTextUtil;
 import org.egov.amc.web.models.AssetAmcSearchCriteria;
 import org.egov.amc.web.models.AssetAmcSearchRequest;
 import org.egov.common.models.core.URLParams;
@@ -33,6 +34,8 @@ public class AssetAmcQueryBuilder {
             " " +
             "FROM asset_amc aa LEFT JOIN asset a ON aa.asset_id = a.asset_id LEFT JOIN amc_configuration ac ON aa.amc_configuration_id = ac.id ";
     private static final String ASSET_AMC_COUNT_QUERY = "SELECT COUNT(*) FROM asset_amc aa LEFT JOIN asset a ON aa.asset_id = a.asset_id LEFT JOIN amc_configuration ac ON aa.amc_configuration_id = ac.id ";
+
+    static final String[] SEARCH_TEXT_COLUMNS = {"aa.asset_id", "a.serial_number"};
 
     private final String paginationWrapper = "SELECT * FROM " +
             "(SELECT *, DENSE_RANK() OVER (ORDER BY asset_amc_last_modified_time DESC , asset_amc_id) offset_ FROM " +
@@ -133,6 +136,17 @@ public class AssetAmcQueryBuilder {
             addClauseIfRequired(preparedStmtList, queryBuilder);
             queryBuilder.append(" aa.amc_end_date <= ? ");
             preparedStmtList.add(criteria.getEndDateTo());
+        }
+
+        // Free-text "contains" search over asset id and serial number. The asset join is already
+        // part of both the fetch and the count query.
+        String searchPattern = SearchTextUtil.containsPattern(criteria.getSearchText());
+        if (searchPattern != null) {
+            addClauseIfRequired(preparedStmtList, queryBuilder);
+            queryBuilder.append(SearchTextUtil.ilikeAnyClause(SEARCH_TEXT_COLUMNS));
+            for (int i = 0; i < SEARCH_TEXT_COLUMNS.length; i++) {
+                preparedStmtList.add(searchPattern);
+            }
         }
 
         if (lastChangedSince != null && lastChangedSince != 0) {

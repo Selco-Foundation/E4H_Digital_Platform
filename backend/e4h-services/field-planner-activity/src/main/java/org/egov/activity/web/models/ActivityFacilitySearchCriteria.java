@@ -48,6 +48,13 @@ public class ActivityFacilitySearchCriteria {
     @JsonProperty("facilityName")
     private @Valid String facilityName = null;
 
+    /**
+     * Free text matched (contains, case-insensitive) against facility name, HFR ID, NIN ID and
+     * activity name. Absent or blank means no text filter.
+     */
+    @JsonProperty("searchText")
+    private String searchText = null;
+
     @JsonProperty("boundaryCodes")
     private @Valid List<String> boundaryCodes = null;
 
