@@ -7,10 +7,14 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import lombok.extern.slf4j.Slf4j;
 import org.egov.activity.config.ActivityConfiguration;
+import org.egov.activity.service.ActivityFacilityOtpService;
 import org.egov.activity.service.ActivityFacilityUsersService;
 import org.egov.activity.service.ActivityService;
 import org.egov.activity.service.FacilityWorkflowService;
 import org.egov.activity.web.models.*;
+import org.egov.activity.web.models.otp.ActivityFacilityOtpRequest;
+import org.egov.activity.web.models.otp.OtpGenerateResponse;
+import org.egov.activity.web.models.otp.OtpValidateResponse;
 import org.egov.common.contract.models.RequestInfoWrapper;
 import org.egov.common.contract.response.ResponseInfo;
 import org.egov.common.models.core.URLParams;
@@ -39,15 +43,52 @@ public class ActivityApiController {
     private final ActivityFacilityUsersService facilityUsersService;
     private final FacilityWorkflowService facilityWorkflowService;
     private final KafkaTemplate<String, Object> kafkaTemplate;
+    private final ActivityFacilityOtpService otpService;
 
     @Autowired
     public ActivityApiController(HttpServletRequest httpServletRequest,
-                                 ActivityService activityService, ActivityFacilityUsersService facilityUsersService, FacilityWorkflowService facilityWorkflowService, KafkaTemplate<String, Object> kafkaTemplate) {
+                                 ActivityService activityService, ActivityFacilityUsersService facilityUsersService, FacilityWorkflowService facilityWorkflowService, KafkaTemplate<String, Object> kafkaTemplate,
+                                 ActivityFacilityOtpService otpService) {
         this.httpServletRequest = httpServletRequest;
         this.activityService = activityService;
         this.facilityUsersService = facilityUsersService;
         this.facilityWorkflowService = facilityWorkflowService;
         this.kafkaTemplate = kafkaTemplate;
+        this.otpService = otpService;
+    }
+
+    /**
+     * Sends an OTP by SMS to the facility POC (facility_details.pocContact) of the activity facility.
+     * Returns 429 with sent=false, an errorCode and the wait in resendAfterSeconds when rate-limited.
+     */
+    @PostMapping("/_generate-otp")
+    public ResponseEntity<OtpGenerateResponse> generateOtp(@Valid @RequestBody ActivityFacilityOtpRequest request) {
+        log.info("Received request to generate OTP for activityFacilityId: {}", request.getActivityFacilityId());
+        return otpResponse(request, otpService.sendOtp(request));
+    }
+
+    /** Same as _generate-otp, under the same rate limit. */
+    @PostMapping("/_resend-otp")
+    public ResponseEntity<OtpGenerateResponse> resendOtp(@Valid @RequestBody ActivityFacilityOtpRequest request) {
+        log.info("Received request to resend OTP for activityFacilityId: {}", request.getActivityFacilityId());
+        return otpResponse(request, otpService.sendOtp(request));
+    }
+
+    /**
+     * Checks the OTP of the activity facility. valid=false comes with errorCode OTP_INVALID,
+     * OTP_EXPIRED or OTP_TOO_MANY_ATTEMPTS, and remainingAttempts.
+     */
+    @PostMapping("/_validate-otp")
+    public ResponseEntity<OtpValidateResponse> validateOtp(@Valid @RequestBody ActivityFacilityOtpRequest request) {
+        log.info("Received request to validate OTP for activityFacilityId: {}", request.getActivityFacilityId());
+        OtpValidateResponse response = otpService.validateOtp(request);
+        response.setResponseInfo(ResponseInfoFactory.createResponseInfo(request.getRequestInfo(), true));
+        return ResponseEntity.ok(response);
+    }
+
+    private ResponseEntity<OtpGenerateResponse> otpResponse(ActivityFacilityOtpRequest request, OtpGenerateResponse response) {
+        response.setResponseInfo(ResponseInfoFactory.createResponseInfo(request.getRequestInfo(), response.isSent()));
+        return ResponseEntity.status(response.isSent() ? HttpStatus.OK : HttpStatus.TOO_MANY_REQUESTS).body(response);
     }
 
     @RequestMapping(value = "/_create", method = RequestMethod.POST)
