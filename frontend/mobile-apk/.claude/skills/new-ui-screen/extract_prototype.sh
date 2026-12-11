@@ -4,7 +4,7 @@
 # Usage: extract_prototype.sh [prototype.html] [out_dir]
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
-src="${1:-$here/../../../../../E4H-Design/E4H/E4H-Prototype.html}"
+src="${1:-$here/../../../../../../E4H-Design/E4H/E4H-Prototype.html}"
 out="${2:-${TMPDIR:-/tmp}/new-ui-prototype}"
 mkdir -p "$out"
 sed -E 's#data:[a-z0-9/+.-]+;base64,[A-Za-z0-9+/=]+#DATAURI#g; s/d:"M[^"]{200,}"/d:"PATH"/g' "$src" \

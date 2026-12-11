@@ -16,6 +16,7 @@ Foundation: `FieldColors`, `FieldText`, `FieldSpace`, `FieldRadius`, `FieldSize`
 | `FieldIconButton` | `icon`, `label` (required), `onPressed`, `variant` primary/secondary/tertiary/round, `size` sm/md/lg, `active`, `color`, `processing`, `compactHitArea` |
 | `FieldLabel`, `FieldHelperText` | label with required `*`; helper/error line |
 | `FieldInput` | `label`, `controller`/`initialValue`, `onChanged`, `placeholder`, `required`, `helper`, `error`, `suffix`, `enabled`, `prefilled` ("Filled for you"), `endIcon`+`onEndIcon`+`endIconLabel`, `action: FieldInputAction`, `onTap` (picker fields), `maxLines`, `keyboardType`, `inputFormatters` |
+| `FieldCodeInput` | 4 code boxes (OTP, completion code): `onChanged`, `onCompleted`, `length`, `label`, `error`, `controller`, `autofocus`; paste and SMS autofill work |
 | `FieldSearchBar` | `controller`, `onChanged`, `placeholder`, `semanticLabel`, `clearLabel`, `enabled` |
 | `FieldDropdown<T>` | `options: [FieldOption(value, label)]`, `value`, `onChanged` (null = disabled), `placeholder`, `label`, `searchPlaceholder` (shows search row), `noMatchText`, `error` |
 | `FieldCheckbox` | `value` (null = indeterminate), `onChanged`, `label`, `dense` |
@@ -27,6 +28,7 @@ Foundation: `FieldColors`, `FieldText`, `FieldSpace`, `FieldRadius`, `FieldSize`
 | `FieldToast` / `showFieldToast(ctx, title:, body:, tone:)` | `FieldTone` info/success/warning/error |
 | `FieldAlert` | consequence warning text |
 | `FieldNotice` / `FieldNotice.hint` | info box (or tone) / plain hint line |
+| `FieldHelpCard` / `FieldContactButton` / `FieldAccordion` | Help Section card (round icon, title, grey line, children) / tinted "label + blue value" button / FAQ rows `items: [(question, answer)]`, one open at a time |
 | `FieldModal` / `showFieldModal(ctx, builder:)` | `title`, `icon` success/warning/error, `meta`, `body`, `actions`, `compact` (default true) |
 | `FieldBottomSheet` / `showFieldBottomSheet(ctx, builder:)` | `title`, `headerActionLabel`+`onHeaderAction`, `child`, `actions` (equal width) |
 | `FieldSpinner` | `size`, `color` |
@@ -54,7 +56,7 @@ Foundation: `FieldColors`, `FieldText`, `FieldSpace`, `FieldRadius`, `FieldSize`
 | `FieldResumeCard` | `title`, `subtitle`, `step`, `total`, `stepCaption`, `continueLabel`, `onContinue` |
 | `FieldPageScaffold` | `header`, `body`, `footer`, `bottomNav`, `scrollable`, `padding`, `onRefresh` |
 | `FieldSplashScreen` | `onFinished`, `poweredByLabel`, `duration`; logo from `FieldBrand.splashLogo` |
-| `FieldLoginScreen` | `strings: FieldLoginStrings`, `onSubmit(userId, password, remember)`, `loading`, `serverError`, `onEdited`, `initialUserId`, `initialRemember`, `canSubmit`, `consent`, `onHelp`, `onForgotPassword`, languages |
+| `FieldLoginScreen` | `strings: FieldLoginStrings`, `onSubmit(userId, password)`, `loading`, `serverError`, `onEdited`, `initialUserId`, `canSubmit`, `consent`, `onHelp`, `onForgotPassword`, languages |
 | `FieldHomeScreen` | `header`, `title`, `dueCards`, `resume`, `tabs`, `attentionTitle`, `viewAllLabel`, `onViewAll`, `statusCards`, `notice`, `bottomNav`, `onRefresh` |
 | `FieldInstallationCard` | `title`, `place`, `statusLabel`+`statusTone`, `expanded`+`onToggle` (+labels), `bookmarked`, `bookmarkBusy`, `onBookmark` (+labels), `details [(k, v)]`, `progress`+`progressCaption`, `alert`, `actions` |
 | `showFieldSortSheet<T>(ctx, title:, options:, current:, cancelLabel:, applyLabel:)` | radio list; returns the new value (Apply only when changed) |
