@@ -63,10 +63,13 @@ review and fixes. Data and sync parts are counted at half the UI pace.
   - `go_router` with a temporary start page that shows the env in use, bloc observer, stricter lints, one smoke test.
   - CLAUDE.md, `.claude/settings.json` (format hook, secret files blocked), rule `app-code.md`, skills `new-screen`, `grill-me`, `github`. `DUMMY_BACKEND.md`.
   - Not done: app icon and splash (M5, with the design's assets). CI build: the `frontend` Jenkinsfile builds the web app only; mobile CI to be agreed with whoever owns Jenkins.
-- [ ] **M1 Design system port** (~6,000 lines, 5,500 reused · build 1 h · test 0.5 d)
-  - Copy `field_ui` from the `poc-mobile-ui` branch (tokens, fonts, 35 components, screen templates, tests).
-  - Swap icons to lucide, add skeleton loading.
-  - Component catalogue page (debug only) to check every component on a device.
+- [x] **M1 Design system port** (~6,000 lines, 5,500 reused · build 1 h · test 0.5 d)
+  - `packages/field_ui` copied from the `poc-mobile-ui` branch: tokens, fonts (Poppins, Noto Sans Kannada), 64 icons, about 35 components, screen templates (splash, login, home, list) and their 12 tests. Brought up to this app's lint rules (trailing commas, braces); no behaviour changes.
+  - Icons: the design system's own SVGs stay (Lucide shapes redrawn with the design's stroke weight; the icon font would look different). `lucide_icons_flutter` is the fallback for icons the design lacks: `FieldIcon.lucide(LucideIcons.x)`; `LucideIcons` is re-exported by `field_ui`.
+  - New: `FieldSkeleton` (shimmer placeholder over the real layout, `skeletonizer`). 2 new package tests.
+  - App: `buildFieldTheme()` and `FieldBrandScope` (logos in `assets/images/brand/`, `lib/features/brand/app_brand.dart`) around the router.
+  - Debug-only catalogue screen at `/catalogue` (`lib/features/catalogue/`), opened from the start page; app test scrolls through it.
+  - Telugu/Tamil fonts still waiting for their files (unchanged from the POC).
 - [ ] **M2 Core services** (~1,500 lines · build 2 h · test 0.5 d)
   - dio client: base URL from env, RequestInfo, auth token, 401 → logout, error mapping to user messages.
   - Secure token storage, preferences, connectivity + real internet check.
@@ -181,4 +184,4 @@ What makes it longer:
 
 Update this line at the end of each session.
 
-- 2026-12-10: M0 done (debug APK builds, analyze clean, tests pass). Next: M1 design system port (waiting for go). shadcn_ui skipped, Assessment on hold.
+- 2026-12-10: M0 and M1 done (debug APK builds, analyze clean, 2 app + 14 field_ui tests pass). Next: M2 core services. shadcn_ui skipped, Assessment on hold.

@@ -19,6 +19,7 @@ Use the pinned SDK: `.fvm/flutter_sdk/bin/flutter` (the system `flutter` is too 
 .fvm/flutter_sdk/bin/dart run build_runner build --delete-conflicting-outputs
 .fvm/flutter_sdk/bin/flutter analyze
 .fvm/flutter_sdk/bin/flutter test
+(cd packages/field_ui && ../../.fvm/flutter_sdk/bin/flutter test)
 .fvm/flutter_sdk/bin/flutter run --dart-define-from-file=env/dev.json
 .fvm/flutter_sdk/bin/flutter build apk --release --dart-define-from-file=env/prod.json
 ```
@@ -34,7 +35,9 @@ Use the pinned SDK: `.fvm/flutter_sdk/bin/flutter` (the system `flutter` is too 
 | `lib/core/bloc/` | Bloc observer and shared bloc helpers. |
 | `lib/data/` | API clients, drift database, repositories, sync queue (from M2). |
 | `lib/features/<feature>/` | Pages, blocs and widgets of one feature. |
-| `packages/field_ui/` | Design system: tokens, components, screen templates. Pure UI (from M1). |
+| `packages/field_ui/` | Design system: tokens, icons, fonts, components, screen templates. Pure UI: no bloc, API or app names. Its README is the component catalogue; read it instead of the source. |
+| `lib/features/brand/` | Logos and app name passed to `field_ui` through `FieldBrandScope`. |
+| `lib/features/catalogue/` | Debug-only screen showing every component (`/catalogue`). |
 
 ## Stack rules
 

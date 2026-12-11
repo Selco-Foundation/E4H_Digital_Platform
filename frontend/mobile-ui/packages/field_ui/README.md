@@ -1,0 +1,68 @@
+# field_ui
+
+Pure UI package for the new field app design. No bloc, API, i18n keys or app
+names: screens take plain data, callbacks and already-translated strings.
+
+## Catalogue (read this instead of the source)
+
+Foundation: `FieldColors`, `FieldText`, `FieldSpace`, `FieldRadius`, `FieldSize`,
+`FieldShadows`, `FieldIcons` + `FieldIcon(name)` (`FieldIcon.lucide(LucideIcons.x)` only for icons the design system lacks), `FieldBrand`/`FieldBrandScope`,
+`buildFieldTheme()`.
+
+| Widget | Key params |
+| --- | --- |
+| `FieldPressable` | `onTap` (null = disabled), `builder(ctx, pressed)`, `semanticLabel`, `selected` |
+| `FieldButton` / `.secondary` / `.tertiary` | `label`, `onPressed` (null = disabled), `size` sm/md/lg (default sm), `processing`, `iconLeft`, `iconRight`, `fullWidth` |
+| `FieldIconButton` | `icon`, `label` (required), `onPressed`, `variant` primary/secondary/tertiary/round, `size` sm/md/lg, `active`, `color`, `processing`, `compactHitArea` |
+| `FieldLabel`, `FieldHelperText` | label with required `*`; helper/error line |
+| `FieldInput` | `label`, `controller`/`initialValue`, `onChanged`, `placeholder`, `required`, `helper`, `error`, `suffix`, `enabled`, `prefilled` ("Filled for you"), `endIcon`+`onEndIcon`+`endIconLabel`, `action: FieldInputAction`, `onTap` (picker fields), `maxLines`, `keyboardType`, `inputFormatters` |
+| `FieldSearchBar` | `controller`, `onChanged`, `placeholder`, `semanticLabel`, `clearLabel`, `enabled` |
+| `FieldDropdown<T>` | `options: [FieldOption(value, label)]`, `value`, `onChanged` (null = disabled), `placeholder`, `label`, `searchPlaceholder` (shows search row), `noMatchText`, `error` |
+| `FieldCheckbox` | `value` (null = indeterminate), `onChanged`, `label`, `dense` |
+| `FieldRadio<T>` | `value`, `groupValue`, `onChanged`, `label` |
+| `FieldSwitch` | `value`, `onChanged`, `label`, `labelFirst` |
+| `FieldChip` | text, `tone` success/warning/failed/neutral/count, `icon` |
+| `FieldStepNumberChip` | number on a warning disc |
+| `FieldTag` | text, `tone` success/error/warning/disabled, `onRemove`, `removeLabel` |
+| `FieldToast` / `showFieldToast(ctx, title:, body:, tone:)` | `FieldTone` info/success/warning/error |
+| `FieldAlert` | consequence warning text |
+| `FieldNotice` / `FieldNotice.hint` | info box (or tone) / plain hint line |
+| `FieldModal` / `showFieldModal(ctx, builder:)` | `title`, `icon` success/warning/error, `meta`, `body`, `actions`, `compact` (default true) |
+| `FieldBottomSheet` / `showFieldBottomSheet(ctx, builder:)` | `title`, `headerActionLabel`+`onHeaderAction`, `child`, `actions` (equal width) |
+| `FieldSkeleton` | `loading`, `child` (real layout with sample data; shimmers while loading) |
+| `FieldSpinner` | `size`, `color` |
+| `FieldProgressBar` | `value` 0..1, `caption`, `onDark` |
+| `FieldStepper` | `step`, `total`, `caption`, `onDark` |
+| `FieldEmptyState` | `title`, `body`, `icon`, `actionLabel`+`onAction` |
+| `FieldResultState` | `kind` success/error/progress, `title`, `body`, `progress` |
+| `FieldStatusSteps` | `steps: [FieldStatusStep(title, state done/current/pending/waiting, detail)]` |
+| `FieldAppHeader` | `onMenu` or `onBack` (+labels), `languages: [FieldLanguage(code, nativeName, englishName)]`, `currentLanguage`, `onLanguageChanged`, `title`, `bottom` (header tabs), `trailing`. Logo from `FieldBrandScope`; paints under the status bar |
+| `FieldLanguageMenu` / `showFieldLanguageMenu(anchorCtx, languages:, selected:)` | returns the code |
+| `FieldBottomNav<T>` | `items: [FieldNavItem(value, label, icon)]`, `value`, `onChanged`, `showLabels`; 2 items share the width |
+| `FieldSideNav` / `showFieldSideNav(ctx, builder:)` | `items: [FieldSideNavItem(icon, label, onTap, current)]`, `userName`, `avatar`, `onLogout`, `logoutLabel` |
+| `FieldPageTitle` | title, `onBack` (null hides), `backLabel`, `trailing` |
+| `FieldSectionHeading` | title, `actionLabel`, `onAction` |
+| `FieldTabs<T>` | `items: [FieldTabItem(value, label, count)]`, `value`, `onChanged`, `variant` primary/secondary/header, `expand` |
+| `FieldCard` | `child`, `variant` normal/accent/done, `onTap`, `padding` |
+| `FieldCardTitle`, `FieldKeyValues([(k, v)])` | card text helpers |
+| `FieldSectionCard` | `icon`, `title`, `description`, `child`, `collapsible`, `initiallyOpen`, `trailing` |
+| `FieldPickerField` | `valueText`, `placeholder`, `onTap`, `icon` (calendar/clock), `label`, `required`, `error` |
+| `FieldCalendar` / `showFieldDatePicker(ctx, initial:, firstDate:, lastDate:, title:, cancelLabel:, selectLabel:)` | month + year view; names from MaterialLocalizations |
+| `FieldTimeWheel` / `showFieldTimePicker(ctx, initial:, title:, cancelLabel:, selectLabel:, amLabel:, pmLabel:)` | 5-minute steps |
+| `fieldDateText(d)`, `fieldTimeText(t)` | "dd-mm-yyyy", "11:30 AM" |
+| `FieldDueCard` | `label`, `icon`, `count` (null = dash), `onTap`, `full`; only on the blue band |
+| `FieldStatusCard` | `label`, `icon`, `count`, `tone` primary/success/warning/error, `onTap` |
+| `FieldResumeCard` | `title`, `subtitle`, `step`, `total`, `stepCaption`, `continueLabel`, `onContinue` |
+| `FieldPageScaffold` | `header`, `body`, `footer`, `bottomNav`, `scrollable`, `padding`, `onRefresh` |
+| `FieldSplashScreen` | `onFinished`, `poweredByLabel`, `duration`; logo from `FieldBrand.splashLogo` |
+| `FieldLoginScreen` | `strings: FieldLoginStrings`, `onSubmit(userId, password, remember)`, `loading`, `serverError`, `onEdited`, `initialUserId`, `initialRemember`, `canSubmit`, `consent`, `onHelp`, `onForgotPassword`, languages |
+| `FieldHomeScreen` | `header`, `title`, `dueCards`, `resume`, `tabs`, `attentionTitle`, `viewAllLabel`, `onViewAll`, `statusCards`, `notice`, `bottomNav`, `onRefresh` |
+| `FieldInstallationCard` | `title`, `place`, `statusLabel`+`statusTone`, `expanded`+`onToggle` (+labels), `bookmarked`, `bookmarkBusy`, `onBookmark` (+labels), `details [(k, v)]`, `progress`+`progressCaption`, `alert`, `actions` |
+| `showFieldSortSheet<T>(ctx, title:, options:, current:, cancelLabel:, applyLabel:)` | radio list; returns the new value (Apply only when changed) |
+| `showFieldFilterSheet(ctx, categories: [FieldFilterCategory(key, label, options)], selected:, strings: FieldFilterStrings)` | category list + searchable checkboxes; returns `Map<key, Set<value>>` |
+| `FieldTabbedListScreen<T>` | `header`, `title`, `onBack`, `search`, `tools`, `tabs`, `value`, `onTabChanged`, `paneBuilder(ctx, tab)`, `bottomNav`; swipeable panes kept alive |
+| `FieldListPane` | `items`, `empty`, `countText`, `trailing`, `loading`, `loadingMore`, `hasMore`, `onLoadMore`, `onRefresh`, `notice` |
+
+`FieldBrand` also takes `splashLogo`, `loginLogo`, `loginHero`. `FieldAppHeader(elevated: false)` when a blue band follows; `FieldModal(iconName:)` swaps the glyph. `FieldIconButton(badge: n)` shows a count bubble.
+
+Tests: `test/components_smoke_test.dart`, `test/navigation_layout_test.dart`, `test/screens_test.dart` and `test/list_test.dart` render every component; add new ones there.

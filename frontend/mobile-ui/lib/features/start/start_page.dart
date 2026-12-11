@@ -1,7 +1,11 @@
+import 'package:field_ui/field_ui.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../core/config/env.dart';
 import '../../core/monitoring/crash_reporting.dart';
+import '../../core/router/app_router.dart';
 
 /// Temporary first screen until splash and login arrive in M5. Shows which
 /// environment the build points at, so a wrong env file is easy to spot.
@@ -37,6 +41,13 @@ class StartPage extends StatelessWidget {
                 const _Row('Tenant', Env.tenantId),
               ],
               _Row('Crash reporting', CrashReporting.enabled ? 'on' : 'off'),
+              if (kDebugMode) ...[
+                const SizedBox(height: 24),
+                FieldButton.secondary(
+                  label: 'Component catalogue',
+                  onPressed: () => context.push(AppRoutes.catalogue),
+                ),
+              ],
             ],
           ),
         ),
