@@ -160,9 +160,16 @@ public class ActivityQueryBuilder {
         }
 
         if (!CollectionUtils.isEmpty(activityFacility.getBoundaryCodes())) {
+            // A facility's boundary_code is its own leaf node under the block
+            // (e.g. India_Karnataka_Tumkur_Kunigal_FAC/2026/16548), so a filter on a
+            // block or district code must match that code itself or any code below it.
             addClauseIfRequired(preparedStmtList, queryBuilder);
-            queryBuilder.append(" fac.boundary_code IN (").append(createQuery(activityFacility.getBoundaryCodes())).append(")");
+            queryBuilder.append(" (fac.boundary_code IN (").append(createQuery(activityFacility.getBoundaryCodes())).append(")")
+                    .append(" OR fac.boundary_code LIKE ANY (ARRAY[").append(createQuery(activityFacility.getBoundaryCodes())).append("]))");
             preparedStmtList.addAll(activityFacility.getBoundaryCodes());
+            for (String boundaryCode : activityFacility.getBoundaryCodes()) {
+                preparedStmtList.add(escapeLikePattern(boundaryCode) + "\\_%");
+            }
         }
 
         // Check if not project manager or facility admin role
@@ -242,6 +249,14 @@ public class ActivityQueryBuilder {
         criteria.setCountQuery(true);
         URLParams urlParams = URLParams.builder().tenantId(tenantId).includeDeleted(includeDeleted).lastChangedSince(lastChangedSince).build();
         return getActivityFacilitySearchQuery(activityFacilities, urlParams, preparedStatement);
+    }
+
+    /* Escapes LIKE wildcards so '_' in boundary codes matches a literal underscore (PostgreSQL's default escape is '\'). */
+    private static String escapeLikePattern(String value) {
+        if (value == null) {
+            return "";
+        }
+        return value.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_");
     }
 
     private String createQuery(Collection<String> ids) {
