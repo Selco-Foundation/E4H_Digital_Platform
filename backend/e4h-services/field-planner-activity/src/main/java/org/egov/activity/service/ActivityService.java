@@ -807,6 +807,10 @@ public class ActivityService {
         reviewerActionGuard.requireAssignedReviewer(request.getRequestInfo(), existingActivityFacitlity,
                 request.getWorkflow().getAction());
 
+        // Stored before the PDF is generated so the report header can print it; persisted with the
+        // rest of additionalDetails in step 6.
+        storeInvoiceNumber(request.getInvoiceNumber(), existingActivityFacitlity);
+
         // On every (re)submission, the BOM installation report PDF is regenerated and attached to
         // the workflow's documents BEFORE the transition call - that call is the only place
         // documents travel to workflow-v2. Regenerating every time (rather than skipping when one
@@ -893,6 +897,21 @@ public class ActivityService {
 
         log.info("Workflow update completed for activity facility: {}, new status: {}", request.getActivityFacilityId(), updatedWorkflow.getState().getState());
         return new FacilityStatusWrapper(updatedActivityFacility, updatedWorkflow.getState().getState(), null, null);
+    }
+
+    /**
+     * Puts the manufacturer invoice number on the activity facility's additionalDetails under
+     * {@code invoiceNumber}. A null or blank value leaves any previously stored number untouched.
+     */
+    static void storeInvoiceNumber(String invoiceNumber, ActivityFacility activityFacility) {
+        if (invoiceNumber == null || invoiceNumber.isBlank()) {
+            return;
+        }
+        Map<String, Object> additionalDetails = activityFacility.getAdditionalDetails() != null
+                ? new HashMap<>(activityFacility.getAdditionalDetails())
+                : new HashMap<>();
+        additionalDetails.put(BomPdfService.INVOICE_NUMBER_KEY, invoiceNumber.trim());
+        activityFacility.setAdditionalDetails(additionalDetails);
     }
 
     /**
