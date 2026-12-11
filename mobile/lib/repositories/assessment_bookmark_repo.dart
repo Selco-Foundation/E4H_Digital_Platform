@@ -3,6 +3,7 @@ import 'package:synchronized/synchronized.dart';
 import '../data/secure_storage/secureStore.dart';
 import '../model/assessment/assessment_form_type.dart';
 import '../model/assessment/assessment_queue.dart';
+import 'cache_fallback.dart';
 
 class AssessmentBookmarkRepository {
   static final _lock = Lock();
@@ -34,13 +35,11 @@ class AssessmentBookmarkRepository {
           (a['bookmarkedAt'] as int).compareTo(b['bookmarkedAt'] as int);
       return sortOrder == 'ASC' ? order : -order;
     });
-    final search = query.trim().toLowerCase();
     return values
         .where((entry) => entry['facility'] is Map)
         .map((entry) => AssessmentQueueFacility.fromJson(
             Map<String, dynamic>.from(entry['facility'] as Map)))
-        .where((facility) =>
-            (facility.facilityName ?? '').toLowerCase().contains(search))
+        .where((facility) => matchesFacilityName(facility.facilityName, query))
         .toList();
   }
 

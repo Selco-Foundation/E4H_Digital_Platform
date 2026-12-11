@@ -21,6 +21,7 @@ import '../blocs/selected_scheduled_visit/selected_scheduled_visit.dart';
 import '../repositories/dynamic_form_repo.dart';
 import '../repositories/scheduled_visit_repo.dart';
 import '../router/app_router.dart';
+import '../utils/debouncer.dart';
 import '../utils/extensions.dart';
 import '../utils/report_date_label.dart';
 import '../utils/i18_key_constants.dart' as i18;
@@ -45,6 +46,7 @@ class _AmcSelectFacilityPageState extends State<AmcSelectFacilityPage>
   String? _sortDirection;
   bool get _bookmarksOnly => _sortDirection == 'BOOKMARKED';
   String _searchQuery = '';
+  final _searchDebouncer = Debouncer();
 
   List<String> _statuses() {
     return [WORKFLOW_STATUS_AMC_FIELD_STAFF.SCHEDULED.name];
@@ -58,6 +60,12 @@ class _AmcSelectFacilityPageState extends State<AmcSelectFacilityPage>
     bookmarkSaveFailedKey = i18.amcBookmarks.saveFailed;
     _reloadBookmarks();
     if (!_bookmarksOnly) _fetchVisits();
+  }
+
+  @override
+  void dispose() {
+    _searchDebouncer.cancel();
+    super.dispose();
   }
 
   Future<void> _refreshVisits() async {
@@ -75,6 +83,7 @@ class _AmcSelectFacilityPageState extends State<AmcSelectFacilityPage>
       only: _bookmarksOnly, query: _searchQuery, sortOrder: 'DESC');
 
   void _fetchVisits() {
+    _searchDebouncer.cancel();
     if (_bookmarksOnly) {
       _reloadBookmarks();
       return;
@@ -377,10 +386,14 @@ class _AmcSelectFacilityPageState extends State<AmcSelectFacilityPage>
                         _searchQuery = text;
                         if (!_bookmarksOnly) _sortDirection = null;
                       });
-                      if (_bookmarksOnly ||
-                          text.isEmpty ||
-                          text.length >= minFacilitySearchQueryLength) {
+                      if (_bookmarksOnly || text.isEmpty) {
                         _fetchVisits();
+                      } else if (text.length >= minFacilitySearchQueryLength) {
+                        _searchDebouncer.run(() {
+                          if (mounted) _fetchVisits();
+                        });
+                      } else {
+                        _searchDebouncer.cancel();
                       }
                     },
                   ),

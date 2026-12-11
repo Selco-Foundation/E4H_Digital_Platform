@@ -39,6 +39,7 @@ import '../../lib/repositories/report_bookmark_repo.dart';
 import '../../lib/repositories/dynamic_form_repo.dart';
 import '../../lib/utils/utils.dart';
 import '../../lib/utils/envConfig.dart';
+import '../../lib/utils/debouncer.dart';
 import '../../lib/router/app_router.dart';
 import '../../lib/utils/i18_key_constants.dart' as i18;
 import '../../lib/widgets/bookmarks/report_bookmarks.dart';
@@ -315,6 +316,7 @@ void main() {
     expect(find.text('Clinic Two'), findsOneWidget);
     expect(find.byIcon(Icons.bookmark), findsNWidgets(2));
     await tester.enterText(find.byType(TextField), 'One');
+    await tester.pump(searchDebounceDuration);
     await tester.pumpAndSettle();
     expect(find.text('Clinic One'), findsOneWidget);
     expect(find.text('Clinic Two'), findsNothing);
@@ -335,12 +337,15 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text(i18.amcBookmarks.empty), findsOneWidget);
     await tester.enterText(find.byType(TextField), 'x');
+    await tester.pump(searchDebounceDuration);
     await tester.pumpAndSettle();
     expect(find.text(i18.common.noMatchingFacilitiesFound), findsOneWidget);
     await tester.enterText(find.byType(TextField), '   ');
+    await tester.pump(searchDebounceDuration);
     await tester.pumpAndSettle();
     expect(find.text(i18.amcBookmarks.empty), findsOneWidget);
     await tester.enterText(find.byType(TextField), '');
+    await tester.pump(searchDebounceDuration);
     await tester.pumpAndSettle();
     expect(find.text(i18.amcBookmarks.empty), findsOneWidget);
     expect(tester.takeException(), isNull);
@@ -624,6 +629,7 @@ void main() {
     expect(find.text('AMC Clinic'), findsOneWidget);
     expect(find.text('Approved Clinic'), findsNothing);
     await tester.enterText(find.byType(TextField), 'A');
+    await tester.pump(searchDebounceDuration);
     await tester.pumpAndSettle();
     expect(find.text('AMC Clinic'), findsOneWidget);
     expect(bloc.events.length, requests);
@@ -661,12 +667,14 @@ void main() {
     expect(find.text('Rejected Clinic'), findsOneWidget);
     expect(find.text('Approved Clinic'), findsNothing);
     await tester.enterText(find.byType(TextField), 'C');
+    await tester.pump(searchDebounceDuration);
     await tester.pumpAndSettle();
     tester.widget<DigitTabBar>(find.byType(DigitTabBar)).onTabSelected(1);
     await tester.pumpAndSettle();
     expect(find.text('Approved Clinic'), findsOneWidget);
     expect(find.byTooltip(i18.amcBookmarks.remove), findsOneWidget);
     await tester.enterText(find.byType(TextField), 'Clinic');
+    await tester.pump(searchDebounceDuration);
     await tester.pumpAndSettle();
     await tester.ensureVisible(find.byIcon(Icons.bookmark));
     await tester.tap(find.byIcon(Icons.bookmark));
@@ -735,6 +743,7 @@ void main() {
         await tester.pumpAndSettle();
       }
       await tester.enterText(find.byType(TextField), 'Clinic');
+      await tester.pump(searchDebounceDuration);
       await tester.pumpAndSettle();
       final search = activity.events.last;
       activity.show(const ActivityFacilityState.listFailure());
@@ -742,6 +751,7 @@ void main() {
       await tester.tap(find.text(i18.common.retry));
       expect(activity.events.last, search);
       await tester.enterText(find.byType(TextField), '');
+      await tester.pump(searchDebounceDuration);
       await tester.pumpAndSettle();
       await filter(tester, 'ASC');
       final sorted = activity.events.last;
@@ -889,9 +899,11 @@ void main() {
         await tester.pumpAndSettle();
       }
       await tester.enterText(find.byType(TextField), 'Clinic');
+      await tester.pump(searchDebounceDuration);
       await tester.pumpAndSettle();
       await refreshAndCompare();
       await tester.enterText(find.byType(TextField), '');
+      await tester.pump(searchDebounceDuration);
       await tester.pumpAndSettle();
       await filter(tester, 'ASC');
       await refreshAndCompare();
@@ -927,6 +939,7 @@ void main() {
     await filter(tester, 'BOOKMARKED');
     expect(find.text('Clinic One'), findsOneWidget);
     await tester.enterText(find.byType(TextField), 'C');
+    await tester.pump(searchDebounceDuration);
     await tester.pumpAndSettle();
     expect(find.text('Clinic One'), findsOneWidget);
     expect(activity.events.length, initialRequests);
@@ -967,6 +980,7 @@ void main() {
     expect(find.text('Approved Clinic'), findsOneWidget);
     expect(find.text('Rejected Clinic'), findsNothing);
     await tester.enterText(find.byType(TextField), 'Approved');
+    await tester.pump(searchDebounceDuration);
     tester.testTextInput.hide();
     await tester.pumpAndSettle();
     await tester.ensureVisible(find.byIcon(Icons.bookmark));
