@@ -16,6 +16,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Repository;
 
+import org.egov.activity.web.models.summary.StatusPlanCount;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -125,6 +126,18 @@ public class ActivityFacilityRepository extends GenericRepository<ActivityFacili
         List<Object> preparedStmtList = new ArrayList<>();
         String query = queryBuilder.getActivityDataList(criteria, preparedStmtList);
         return jdbcTemplate.query(query, activityDataRowMapper, preparedStmtList.toArray());
+    }
+
+    /**
+     * Counts per (status, installation plan) over the caller's /_search scope, deleted rows excluded.
+     * See ActivityQueryBuilder#getActivityFacilityStatusSummaryQuery.
+     */
+    public List<StatusPlanCount> getActivityFacilityStatusSummary(ActivityFacilitySearchRequest request) {
+        List<Object> preparedStmtList = new ArrayList<>();
+        URLParams urlParams = URLParams.builder().includeDeleted(false).build();
+        String query = queryBuilder.getActivityFacilityStatusSummaryQuery(request, urlParams, preparedStmtList);
+        return jdbcTemplate.query(query, (rs, rowNum) -> new StatusPlanCount(
+                rs.getString("status"), rs.getString("field_plan_id"), rs.getLong("occurrences")), preparedStmtList.toArray());
     }
 
     public Integer getActivitiesFacilityCount(ActivityFacilitySearchRequest request, String tenantId, Long lastChangedSince, Boolean includeDeleted) {

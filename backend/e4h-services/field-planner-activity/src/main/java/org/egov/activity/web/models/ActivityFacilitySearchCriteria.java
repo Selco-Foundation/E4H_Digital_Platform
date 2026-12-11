@@ -69,6 +69,17 @@ public class ActivityFacilitySearchCriteria {
     private @Valid List<String> boundaryCodes = null;
 
     /**
+     * Window on completed_at (epoch ms, both ends inclusive), the time of the last workflow
+     * transition. For a row in a final status such as APPROVED_BY_QC_SPOC, that is the time of
+     * the approval itself, unlike last_modified_time.
+     */
+    @JsonProperty("completedFrom")
+    private Long completedFrom = null;
+
+    @JsonProperty("completedTo")
+    private Long completedTo = null;
+
+    /**
      * Sort direction for created_time: ASC (oldest first) or DESC (newest first).
      * Defaults to DESC when not specified.
      */

@@ -273,4 +273,34 @@ class ActivityQueryBuilderTest {
         assertTrue(sql.contains(SEARCH_TEXT_CLAUSE));
         assertTrue(binds.contains("%50\\%\\_a\\\\b%"));
     }
+
+    @Test
+    @DisplayName("the approval window filters on completed_at, never on last_modified_time")
+    void approvalWindowFiltersOnCompletedAt() {
+        ActivityFacilitySearchRequest request = request(UUID, "EMPLOYEE");
+        request.getCriteria().setCompletedFrom(1_000L);
+        request.getCriteria().setCompletedTo(2_000L);
+        List<Object> binds = new ArrayList<>();
+
+        String sql = query(request, binds);
+
+        assertTrue(sql.contains("fa.completed_at >= ?"));
+        assertTrue(sql.contains("fa.completed_at <= ?"));
+        assertFalse(sql.contains("fa.last_modified_time >= ?"));
+        assertTrue(binds.containsAll(List.of(1_000L, 2_000L)));
+        assertTrue(sql.contains(SCOPE_CLAUSE), "the window narrows the caller's scope, it does not replace it");
+    }
+
+    @Test
+    @DisplayName("an open-ended window only bounds the side that was given")
+    void openEndedApprovalWindow() {
+        ActivityFacilitySearchRequest request = request(UUID, "EMPLOYEE");
+        request.getCriteria().setCompletedFrom(1_000L);
+        List<Object> binds = new ArrayList<>();
+
+        String sql = query(request, binds);
+
+        assertTrue(sql.contains("fa.completed_at >= ?"));
+        assertFalse(sql.contains("fa.completed_at <= ?"));
+    }
 }

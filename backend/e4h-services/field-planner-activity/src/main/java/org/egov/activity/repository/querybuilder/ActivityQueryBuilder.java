@@ -40,6 +40,9 @@ public class ActivityQueryBuilder {
             "FROM facility_activities fa where fa.status is not null AND fa.isdeleted = false ";
     private static final String ACTIVITY_COUNT_QUERY = "SELECT COUNT(*) FROM facility_activities fa LEFT JOIN public.facility AS fac ON fa.facility_id = fac.id LEFT JOIN public.activities AS ac ON fa.activity_id = ac.id";
 
+    private static final String STATUS_SUMMARY_QUERY = "SELECT fa.status AS status, fa.field_plan_id AS field_plan_id, COUNT(*) AS occurrences " +
+            "FROM facility_activities fa LEFT JOIN public.facility AS fac ON fa.facility_id = fac.id LEFT JOIN public.activities AS ac ON fa.activity_id = ac.id";
+
     private static final String PAGINATION_WRAPPER_TEMPLATE = "SELECT * FROM " +
             "(SELECT *, DENSE_RANK() OVER (ORDER BY fa_lastModifiedTime %s , fa_facilityactivityid) offset_ FROM " +
             "({})" +
@@ -89,6 +92,30 @@ public class ActivityQueryBuilder {
         //This uses a ternary operator to choose between FIELDPLANS_COUNT_QUERY or FETCH_FIELDPLAN_QUERY based on the value of isCountQuery.
         ActivityFacilitySearchCriteria criteria = request.getCriteria();
         String query = criteria.isCountQuery() ? ACTIVITY_COUNT_QUERY : FETCH_ACTIVITY_QUERY;
+        StringBuilder queryBuilder = buildFilteredQuery(query, request, urlParams, preparedStmtList, scopeToAssignedUser);
+
+        if (criteria.isCountQuery()) {
+            return queryBuilder.toString();
+        }
+
+        //Wrap constructed SQL query with where criteria in pagination query
+        return addPaginationWrapper(queryBuilder.toString(), preparedStmtList, urlParams.getLimit(), urlParams.getOffset(), criteria.getSortDirection());
+    }
+
+    /**
+     * Row counts per (status, installation plan) over exactly the rows /_search would return to the
+     * caller: same filters, same assignment scope (the EXISTS on activity_facility_users), only the
+     * SELECT differs. Grouping by plan as well lets one query give both the status counts and the
+     * plans needed for the distinct project count.
+     */
+    public String getActivityFacilityStatusSummaryQuery(ActivityFacilitySearchRequest request, URLParams urlParams, List<Object> preparedStmtList) {
+        StringBuilder queryBuilder = buildFilteredQuery(STATUS_SUMMARY_QUERY, request, urlParams, preparedStmtList, true);
+        queryBuilder.append(" GROUP BY fa.status, fa.field_plan_id");
+        return queryBuilder.toString();
+    }
+
+    private StringBuilder buildFilteredQuery(String query, ActivityFacilitySearchRequest request, URLParams urlParams, List<Object> preparedStmtList, boolean scopeToAssignedUser) {
+        ActivityFacilitySearchCriteria criteria = request.getCriteria();
         StringBuilder queryBuilder = new StringBuilder(query);
 
         // Get user info
@@ -117,13 +144,7 @@ public class ActivityQueryBuilder {
 
         // Add clause if includeDeleted is true in request parameter
         addIsDeletedCondition(preparedStmtList, queryBuilder, urlParams.getIncludeDeleted());
-
-        if (criteria.isCountQuery()) {
-            return queryBuilder.toString();
-        }
-
-        //Wrap constructed SQL query with where criteria in pagination query
-        return addPaginationWrapper(queryBuilder.toString(), preparedStmtList, urlParams.getLimit(), urlParams.getOffset(), criteria.getSortDirection());
+        return queryBuilder;
     }
 
     private void extracted(Long lastChangedSince, List<Object> preparedStmtList, ActivityFacilitySearchCriteria activityFacility, StringBuilder queryBuilder, String userUuid, boolean applyAssignmentScope) {
@@ -178,9 +199,16 @@ public class ActivityQueryBuilder {
         }
 
         if (!CollectionUtils.isEmpty(activityFacility.getBoundaryCodes())) {
+            // A facility's boundary_code is its own leaf node under the block
+            // (e.g. India_Karnataka_Tumkur_Kunigal_FAC/2026/16548), so a filter on a
+            // block or district code must match that code itself or any code below it.
             addClauseIfRequired(preparedStmtList, queryBuilder);
-            queryBuilder.append(" fac.boundary_code IN (").append(createQuery(activityFacility.getBoundaryCodes())).append(")");
+            queryBuilder.append(" (fac.boundary_code IN (").append(createQuery(activityFacility.getBoundaryCodes())).append(")")
+                    .append(" OR fac.boundary_code LIKE ANY (ARRAY[").append(createQuery(activityFacility.getBoundaryCodes())).append("]))");
             preparedStmtList.addAll(activityFacility.getBoundaryCodes());
+            for (String boundaryCode : activityFacility.getBoundaryCodes()) {
+                preparedStmtList.add(escapeLikePattern(boundaryCode) + "\\_%");
+            }
         }
 
         // Free-text "contains" search over columns already joined by both the fetch and the count
@@ -217,6 +245,18 @@ public class ActivityQueryBuilder {
                     "AND asg.role ->> 'code' IN (").append(createQuery(activityFacility.getAssignedRoles())).append(")) ");
             preparedStmtList.add(StringUtils.isBlank(userUuid) ? null : userUuid);
             preparedStmtList.addAll(activityFacility.getAssignedRoles());
+        }
+
+        if (activityFacility.getCompletedFrom() != null) {
+            addClauseIfRequired(preparedStmtList, queryBuilder);
+            queryBuilder.append(" fa.completed_at >= ? ");
+            preparedStmtList.add(activityFacility.getCompletedFrom());
+        }
+
+        if (activityFacility.getCompletedTo() != null) {
+            addClauseIfRequired(preparedStmtList, queryBuilder);
+            queryBuilder.append(" fa.completed_at <= ? ");
+            preparedStmtList.add(activityFacility.getCompletedTo());
         }
 
         if (lastChangedSince != null && lastChangedSince != 0) {
@@ -289,6 +329,14 @@ public class ActivityQueryBuilder {
         criteria.setCountQuery(true);
         URLParams urlParams = URLParams.builder().tenantId(tenantId).includeDeleted(includeDeleted).lastChangedSince(lastChangedSince).build();
         return getActivityFacilitySearchQuery(activityFacilities, urlParams, preparedStatement);
+    }
+
+    /* Escapes LIKE wildcards so '_' in boundary codes matches a literal underscore (PostgreSQL's default escape is '\'). */
+    private static String escapeLikePattern(String value) {
+        if (value == null) {
+            return "";
+        }
+        return value.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_");
     }
 
     private String createQuery(Collection<String> ids) {
