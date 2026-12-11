@@ -23,6 +23,7 @@ import '../utils/app_logger.dart';
 import '../utils/envConfig.dart';
 import '../utils/utils.dart';
 import 'activity_facility_repo.dart';
+import 'workflow_status_cache.dart';
 import '../utils/error_localization.dart';
 
 class FileStoreResponse {
@@ -486,7 +487,8 @@ class AssetRepository {
     }
   }
 
-  Future<void> submitRejection({
+  /// Returns the facility's new workflow status from the reply, or null.
+  Future<String?> submitRejection({
     required String activityFacilityId,
     String action = "REJECT",
     List<Document>? documents,
@@ -517,6 +519,7 @@ class AssetRepository {
           resp.statusCode != 204) {
         throw Exception(ErrorKeys.assetRejection);
       }
+      return workflowStatusFromResponse(resp.data);
     } on DioError catch (dioErr) {
       throw DioErrorParser.parse(dioErr);
     }

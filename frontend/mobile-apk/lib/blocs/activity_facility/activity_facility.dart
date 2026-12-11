@@ -21,6 +21,9 @@ class ActivityFacilityBloc
   final UnsubmittedActivityFacilityRepository _pendingRepository;
   // Counts and cache checks share this bloc; retain pagination separately.
   ActivityFacilityPaginatedLoaded? _lastList;
+  // Bumped on every new list request so a slower, older search response
+  // can't replace the results of the latest one.
+  int _listGeneration = 0;
 
   int _pendingGeneration = 0;
   int _pendingOffset = 0;
@@ -271,6 +274,7 @@ class ActivityFacilityBloc
     Emitter<ActivityFacilityState> emit,
   ) async {
     if (event.query.length < minFacilitySearchQueryLength) {
+      _listGeneration++;
       emit(const ActivityFacilityState.initial());
       return;
     }
@@ -362,6 +366,7 @@ class ActivityFacilityBloc
     String? query,
     String? sortDirection,
   }) async {
+    final generation = ++_listGeneration;
     _lastList = null;
     emit(const ActivityFacilityState.searchLoading());
 
@@ -378,6 +383,7 @@ class ActivityFacilityBloc
         offset: 0,
         sortDirection: sortDirection ?? DEFAULT_SORT_DIRECTION,
       );
+      if (generation != _listGeneration) return;
       if (result.fromCache && result.items.isEmpty) {
         emit(const ActivityFacilityState.listFailure());
         return;
@@ -392,6 +398,7 @@ class ActivityFacilityBloc
           ),
           emit);
     } catch (_) {
+      if (generation != _listGeneration) return;
       emit(const ActivityFacilityState.listFailure());
     }
   }

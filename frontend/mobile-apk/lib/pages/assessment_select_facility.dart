@@ -27,6 +27,7 @@ import '../repositories/assessment_form_repo.dart';
 import '../repositories/assessment_queue_repo.dart';
 import '../repositories/assessment_queue_cache_repo.dart';
 import '../router/app_router.dart';
+import '../utils/debouncer.dart';
 import '../utils/extensions.dart';
 import '../utils/envConfig.dart';
 import '../model/assessment/assessment_form_type.dart';
@@ -94,10 +95,9 @@ class AssessmentSelectFacilityView extends StatefulWidget {
 
 class _AssessmentSelectFacilityViewState
     extends State<AssessmentSelectFacilityView> {
-  static const _searchDebounce = Duration(milliseconds: 300);
   static const _scrollThreshold = 200.0;
 
-  Timer? _searchTimer;
+  final _searchDebouncer = Debouncer();
   final AssessmentFormRepository _assessmentFormRepository =
       AssessmentFormRepository();
   String _searchQuery = '';
@@ -179,22 +179,23 @@ class _AssessmentSelectFacilityViewState
 
   @override
   void dispose() {
-    _searchTimer?.cancel();
+    _searchDebouncer.cancel();
     super.dispose();
   }
 
   void _onSearchChanged(String value) {
-    _searchTimer?.cancel();
+    _searchDebouncer.cancel();
     _searchQuery = value.trim();
-    if (!_bookmarksOnly &&
-        _searchQuery.isNotEmpty &&
-        _searchQuery.length < minFacilitySearchQueryLength) {
+    if (_bookmarksOnly || _searchQuery.isEmpty) {
+      _loadInitial();
       return;
     }
-    _searchTimer = Timer(_searchDebounce, _loadInitial);
+    if (_searchQuery.length < minFacilitySearchQueryLength) return;
+    _searchDebouncer.run(_loadInitial);
   }
 
   void _loadInitial() {
+    _searchDebouncer.cancel();
     if (!mounted) return;
     context.read<AssessmentQueueBloc>().add(
           AssessmentQueueLoadInitial(
