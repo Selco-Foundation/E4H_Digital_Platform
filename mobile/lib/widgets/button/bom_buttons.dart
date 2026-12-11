@@ -46,6 +46,8 @@ class _BomButtonsSectionState extends State<BomButtonsSection>
   String _lastSig = '';
 
   StreamSubscription<void>? _bomWatchSub;
+  StreamSubscription<void>? _bomKvWatchSub;
+  String? _bomKvWatchProjectId;
 
   @override
   void didChangeDependencies() {
@@ -53,6 +55,7 @@ class _BomButtonsSectionState extends State<BomButtonsSection>
     if (_models.isEmpty && !_loading) {
       _refreshModels();
     }
+    _ensureBomKvWatcher();
   }
 
   @override
@@ -64,6 +67,7 @@ class _BomButtonsSectionState extends State<BomButtonsSection>
     }
     if (oldWidget.projectId != widget.projectId) {
       _restartBomWatcherForSchemas(const []);
+      _ensureBomKvWatcher();
     }
   }
 
@@ -75,7 +79,26 @@ class _BomButtonsSectionState extends State<BomButtonsSection>
   @override
   void dispose() {
     _bomWatchSub?.cancel();
+    _bomKvWatchSub?.cancel();
     super.dispose();
+  }
+
+  /// BOM values may arrive from the backend sync after the buttons were
+  /// built; the section applicability keys live there, so refresh on change.
+  void _ensureBomKvWatcher() {
+    if (_bomKvWatchProjectId == widget.projectId) return;
+    _bomKvWatchSub?.cancel();
+    _bomKvWatchProjectId = widget.projectId;
+    _bomKvWatchSub = BomRepository()
+        .watchProjectBomKV(
+      isar: context.read<ActivityFacilityBloc>().isar,
+      activityFacilityId: widget.projectId,
+      userType: _resolveUserType(),
+    )
+        .listen((_) {
+      if (!mounted || _loading) return;
+      _refreshModels();
+    });
   }
 
   void _restartBomWatcherForSchemas(List<String> schemaKeys) {
@@ -120,10 +143,17 @@ class _BomButtonsSectionState extends State<BomButtonsSection>
     }
 
     final isar = context.read<ActivityFacilityBloc>().isar;
+    final userType = _resolveUserType();
     try {
+      final bomValues = await BomRepository().getInitialFormValues(
+        isar: isar,
+        activityFacilityId: widget.projectId,
+        userType: userType,
+      );
       final results = <_BtnModel>[];
       for (final entry in _entries) {
         final r = await bomRouteAndLabel(entry.name);
+        if (!isBomSectionApplicable(bomValues, r.applicabilityKey)) continue;
         final action = await BomRepository().resolveBomActionLabel(
           isar: isar,
           projectId: widget.projectId,
