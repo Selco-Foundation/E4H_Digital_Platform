@@ -6,9 +6,12 @@ import '../model/assessment/assessment_mode.dart';
 import '../model/assessment/assessment_form.dart';
 import '../model/assessment/assessment_queue.dart';
 import '../model/scheduled_visit/scheduled_visit.dart';
+import '../features/auth/forgot_password_page.dart';
 import '../features/home/home_page.dart';
 import '../features/installations/bookmarked_page.dart';
 import '../features/installations/installations_page.dart';
+import '../features/shell/help_page.dart';
+import '../features/shell/legal_page.dart';
 import '../features/shell/login_page.dart';
 import '../features/shell/splash_page.dart';
 import '../pages/add_new_asset.dart';
@@ -86,6 +89,10 @@ class AppRouter extends _$AppRouter {
                 initial: true,
                 path: Routes.fieldSplash),
             AutoRoute(page: FieldLoginRoute.page, path: Routes.fieldLogin),
+            AutoRoute(page: FieldForgotPasswordRoute.page, path: Routes.fieldForgotPassword),
+            // Help, Privacy and Terms open from login and from the side menu.
+            AutoRoute(page: FieldHelpRoute.page, path: Routes.fieldHelp),
+            AutoRoute(page: FieldLegalRoute.page, path: Routes.fieldLegal),
             AutoRoute(page: WelcomeRoute.page, path: Routes.welcome),
             AutoRoute(page: LoginRoute.page, path: Routes.login),
             AutoRoute(
@@ -101,6 +108,8 @@ class AppRouter extends _$AppRouter {
               page: FieldHomeRoute.page, initial: true, path: Routes.fieldHome),
           AutoRoute(page: FieldInstallationsRoute.page, path: Routes.fieldInstallations),
           AutoRoute(page: FieldBookmarkedRoute.page, path: Routes.fieldBookmarked),
+          AutoRoute(page: FieldHelpRoute.page, path: Routes.fieldHelp),
+          AutoRoute(page: FieldLegalRoute.page, path: Routes.fieldLegal),
           AutoRoute(page: HomeRoute.page, path: Routes.home),
           AutoRoute(
               page: InstallationReportRoute.page,

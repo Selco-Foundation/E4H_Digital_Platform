@@ -15,7 +15,6 @@ abstract final class ShellText {
   static const passwordRequired = UiText('NEW_UI_LOGIN_PASSWORD_REQUIRED', 'Enter your password');
   static const showPassword = UiText('NEW_UI_LOGIN_SHOW_PASSWORD', 'Show password');
   static const hidePassword = UiText('NEW_UI_LOGIN_HIDE_PASSWORD', 'Hide password');
-  static const rememberMe = UiText('NEW_UI_LOGIN_REMEMBER_ME', 'Remember me');
   static const login = UiText('NEW_UI_LOGIN_BUTTON', 'Log in');
   static const loggingIn = UiText('NEW_UI_LOGIN_LOGGING_IN', 'Logging in');
   static const wrongCredentials = UiText('NEW_UI_LOGIN_WRONG_CREDENTIALS', 'Wrong user ID or password');

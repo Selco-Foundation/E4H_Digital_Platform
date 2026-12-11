@@ -239,6 +239,18 @@ abstract class _$AppRouter extends RootStackRouter {
         child: const FieldBookmarkedPage(),
       );
     },
+    FieldForgotPasswordRoute.name: (routeData) {
+      return AutoRoutePage<dynamic>(
+        routeData: routeData,
+        child: const FieldForgotPasswordPage(),
+      );
+    },
+    FieldHelpRoute.name: (routeData) {
+      return AutoRoutePage<dynamic>(
+        routeData: routeData,
+        child: const FieldHelpPage(),
+      );
+    },
     FieldHomeRoute.name: (routeData) {
       return AutoRoutePage<dynamic>(
         routeData: routeData,
@@ -255,6 +267,16 @@ abstract class _$AppRouter extends RootStackRouter {
         child: FieldInstallationsPage(
           key: args.key,
           initialTab: args.initialTab,
+        ),
+      );
+    },
+    FieldLegalRoute.name: (routeData) {
+      final args = routeData.argsAs<FieldLegalRouteArgs>();
+      return AutoRoutePage<dynamic>(
+        routeData: routeData,
+        child: FieldLegalPage(
+          key: args.key,
+          kind: args.kind,
         ),
       );
     },
@@ -1183,6 +1205,34 @@ class FieldBookmarkedRoute extends PageRouteInfo<void> {
 }
 
 /// generated route for
+/// [FieldForgotPasswordPage]
+class FieldForgotPasswordRoute extends PageRouteInfo<void> {
+  const FieldForgotPasswordRoute({List<PageRouteInfo>? children})
+      : super(
+          FieldForgotPasswordRoute.name,
+          initialChildren: children,
+        );
+
+  static const String name = 'FieldForgotPasswordRoute';
+
+  static const PageInfo<void> page = PageInfo<void>(name);
+}
+
+/// generated route for
+/// [FieldHelpPage]
+class FieldHelpRoute extends PageRouteInfo<void> {
+  const FieldHelpRoute({List<PageRouteInfo>? children})
+      : super(
+          FieldHelpRoute.name,
+          initialChildren: children,
+        );
+
+  static const String name = 'FieldHelpRoute';
+
+  static const PageInfo<void> page = PageInfo<void>(name);
+}
+
+/// generated route for
 /// [FieldHomePage]
 class FieldHomeRoute extends PageRouteInfo<void> {
   const FieldHomeRoute({List<PageRouteInfo>? children})
@@ -1233,6 +1283,44 @@ class FieldInstallationsRouteArgs {
   @override
   String toString() {
     return 'FieldInstallationsRouteArgs{key: $key, initialTab: $initialTab}';
+  }
+}
+
+/// generated route for
+/// [FieldLegalPage]
+class FieldLegalRoute extends PageRouteInfo<FieldLegalRouteArgs> {
+  FieldLegalRoute({
+    Key? key,
+    required LegalKind kind,
+    List<PageRouteInfo>? children,
+  }) : super(
+          FieldLegalRoute.name,
+          args: FieldLegalRouteArgs(
+            key: key,
+            kind: kind,
+          ),
+          initialChildren: children,
+        );
+
+  static const String name = 'FieldLegalRoute';
+
+  static const PageInfo<FieldLegalRouteArgs> page =
+      PageInfo<FieldLegalRouteArgs>(name);
+}
+
+class FieldLegalRouteArgs {
+  const FieldLegalRouteArgs({
+    this.key,
+    required this.kind,
+  });
+
+  final Key? key;
+
+  final LegalKind kind;
+
+  @override
+  String toString() {
+    return 'FieldLegalRouteArgs{key: $key, kind: $kind}';
   }
 }
 

@@ -5,7 +5,6 @@ import '../components/buttons.dart';
 import '../components/inputs.dart';
 import '../components/navigation.dart';
 import '../components/pressable.dart';
-import '../components/selection.dart';
 import '../foundation/colors.dart';
 import '../foundation/dimens.dart';
 import '../foundation/icons.dart';
@@ -25,7 +24,6 @@ class FieldLoginStrings {
     required this.passwordRequired,
     required this.showPassword,
     required this.hidePassword,
-    required this.rememberMe,
     required this.login,
     required this.loggingIn,
     required this.changeLanguage,
@@ -44,7 +42,6 @@ class FieldLoginStrings {
   final String passwordRequired;
   final String showPassword;
   final String hidePassword;
-  final String rememberMe;
   final String login;
   final String loggingIn;
   final String changeLanguage;
@@ -65,7 +62,6 @@ class FieldLoginScreen extends StatefulWidget {
     this.serverError,
     this.onEdited,
     this.initialUserId,
-    this.initialRemember = false,
     this.canSubmit = true,
     this.consent,
     this.onHelp,
@@ -77,8 +73,8 @@ class FieldLoginScreen extends StatefulWidget {
 
   final FieldLoginStrings strings;
 
-  /// (userId trimmed, password, remember me)
-  final void Function(String userId, String password, bool remember) onSubmit;
+  /// (userId trimmed, password)
+  final void Function(String userId, String password) onSubmit;
   final bool loading;
 
   /// Shown under the password with both fields red ("Wrong user ID or password").
@@ -87,12 +83,11 @@ class FieldLoginScreen extends StatefulWidget {
   /// Called on typing, so the app can clear [serverError].
   final VoidCallback? onEdited;
   final String? initialUserId;
-  final bool initialRemember;
 
   /// Extra condition for the Log in button (e.g. consent accepted).
   final bool canSubmit;
 
-  /// Shown under "Remember me" (e.g. the privacy consent checkbox).
+  /// Shown above the Log in button (e.g. the privacy consent checkbox).
   final Widget? consent;
   final VoidCallback? onHelp;
   final VoidCallback? onForgotPassword;
@@ -108,7 +103,6 @@ class _FieldLoginScreenState extends State<FieldLoginScreen> {
   late final _user = TextEditingController(text: widget.initialUserId);
   final _pass = TextEditingController();
   final _passFocus = FocusNode();
-  late bool _remember = widget.initialRemember;
   bool _show = false;
   bool _userTouched = false;
   bool _passTouched = false;
@@ -142,7 +136,7 @@ class _FieldLoginScreenState extends State<FieldLoginScreen> {
     });
     if (!_filled || !widget.canSubmit || widget.loading) return;
     FocusManager.instance.primaryFocus?.unfocus();
-    widget.onSubmit(_user.text.trim(), _pass.text, _remember);
+    widget.onSubmit(_user.text.trim(), _pass.text);
   }
 
   @override
@@ -239,11 +233,6 @@ class _FieldLoginScreenState extends State<FieldLoginScreen> {
                     )
                   else
                     const SizedBox(height: FieldSpace.s3),
-                  FieldCheckbox(
-                    value: _remember,
-                    label: s.rememberMe,
-                    onChanged: (v) => setState(() => _remember = v),
-                  ),
                   if (widget.consent != null) widget.consent!,
                   const SizedBox(height: FieldSpace.s4),
                   FieldButton(

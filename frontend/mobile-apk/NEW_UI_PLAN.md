@@ -52,7 +52,6 @@ re-checking fixes. P0–P5 (about 8,300 lines) took about 7 hours to build.
 - [x] **P3 Navigation + layout**: AppHeader, BottomNav, SideNav, PageTitle, SectionHeading, Tabs, Card, SectionCard, LanguageMenu, DatePicker, TimePicker.
 - [x] **P4 Shell**: splash, login, home (role aware), side menu, logout, language switch.
   - Routes: `FieldSplashRoute` (start), `FieldLoginRoute`, `FieldHomeRoute`. Old Welcome/Login/Home/RoleSelection stay registered but unused.
-  - Login is not finished: see L1–L3.
 - [x] **P5 Installations list**: tabs, search, sort, filter sheet, cards, bookmarks, empty states.
   - `lib/features/installations/`: `FieldInstallationsRoute(initialTab)` + `FieldBookmarkedRoute`.
   - Card actions still open the old report screens (`installation_actions.dart`) until I1 / I6 / I8.
@@ -60,14 +59,18 @@ re-checking fixes. P0–P5 (about 8,300 lines) took about 7 hours to build.
 
 ### Login
 
-- [ ] **L1 Login screen fixes** (build 0.5 h · test 0.25 d)
-  - Remove "Remember me" and the remembered user ID.
-  - Privacy consent checkbox: keep the old rule (shown until accepted once on this phone); check it shows on a fresh install and after clearing app data.
-  - "Trouble logging in? Visit the Help Section" at the bottom, opening Help (L3).
-- [ ] **L2 Forgot password** (not in the design) (build 1.5 h · test 0.5 d)
-  - Replaces the old forgot password, enter OTP and set new password pages with new-design screens: same APIs, rules and messages.
-- [ ] **L3 Help, Privacy, Terms** (build 1 h · test 0.25 d)
-  - As designed; reachable from login (without signing in) and from the side menu. Replaces "Coming soon".
+- [x] **L1 Login screen fixes** (build 0.5 h · test 0.25 d)
+  - "Remember me" and the remembered user ID removed (field_ui `onSubmit(userId, password)`).
+  - Privacy consent checkbox: old rule kept (shown until accepted once on this phone); it now sits above Log in. To test: fresh install or clear app data, since the old app's acceptance on the same phone hides it.
+  - "Trouble logging in? Visit the Help Section" at the bottom opens Help (L3). Consent links open the new Privacy / Terms pages.
+- [x] **L2 Forgot password** (not in the design) (build 1.5 h · test 0.5 d)
+  - `lib/features/auth/forgot_password_page.dart` (`FieldForgotPasswordRoute`): one page, three steps (mobile number → 4-digit OTP → new password twice) on the old `UserOtpBloc` and APIs. Back goes one step back. Adds "Resend OTP" (same send-OTP call).
+  - New field_ui `FieldCodeInput` (design card CodeInput), reused later for the completion code (I4).
+  - Old ForgotPassword / EnterOtp / SetupNewPassword routes stay registered but unused.
+- [x] **L3 Help, Privacy, Terms** (build 1 h · test 0.25 d)
+  - `FieldHelpRoute`, `FieldLegalRoute(kind)` registered in both the signed-out and signed-in route groups. Guest: logo + language only; signed in: menu + bottom bar (no tab selected).
+  - New field_ui `FieldHelpCard`, `FieldContactButton`, `FieldAccordion`.
+  - Waiting on answers: the real CRM toll-free number (`kHelpTollFreeNumber` in `help_page.dart`; the design's number is a sample, so the card says "will be added soon"); walkthrough video files (card says "coming soon"). Privacy / Terms show the server policy pages (same URLs as the old app) inside the new frame, not the design's sample text.
 - **Checkpoint**: every role goes splash → login → home; forgot password end to end; logout; language switch.
 
 ### Installation – field staff
@@ -163,3 +166,4 @@ lint rules and optional Firebase are reused in R1 and R8.
 Update this line at the end of each session.
 
 - 2026-12-11: Plan rewritten for phases (module order: Login, Installation, AMC, Assessment). P0–P5 done. Next: L1 login screen fixes.
+- 2026-12-11: L1–L3 built (login fixes, forgot password, Help / Privacy / Terms). field_ui analyze + 14 tests pass; debug APK builds. Next: Login checkpoint on a phone, then I1.

@@ -6,9 +6,9 @@ import '../../blocs/auth/authbloc.dart';
 import '../../blocs/user_type/user_type.dart';
 import '../../router/app_router.dart';
 import '../../utils/utils.dart';
-import '../../widgets/privacy_policy/policy_dialog_launcher.dart';
 import '../i18n/shell_text.dart';
 import '../i18n/ui_text.dart';
+import 'legal_page.dart';
 import 'user_modules.dart';
 
 /// Opens the new side menu (Help, Privacy, Terms, log out).
@@ -35,7 +35,7 @@ Future<void> openSideMenu(BuildContext context) {
             label: context.ui(ShellText.help),
             onTap: () {
               close();
-              showComingSoon(context); // P12 builds the Help Section.
+              context.router.push(const FieldHelpRoute());
             },
           ),
           FieldSideNavItem(
@@ -43,7 +43,7 @@ Future<void> openSideMenu(BuildContext context) {
             label: context.ui(ShellText.privacy),
             onTap: () {
               close();
-              showPrivacyPolicy(context);
+              openLegal(context, LegalKind.privacy);
             },
           ),
           FieldSideNavItem(
@@ -51,7 +51,7 @@ Future<void> openSideMenu(BuildContext context) {
             label: context.ui(ShellText.terms),
             onTap: () {
               close();
-              showTermsAndConditions(context);
+              openLegal(context, LegalKind.terms);
             },
           ),
           if (modules.assessment)

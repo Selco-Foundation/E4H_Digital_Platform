@@ -24,11 +24,12 @@ const _strings = FieldLoginStrings(
   passwordRequired: 'Enter your password',
   showPassword: 'Show password',
   hidePassword: 'Hide password',
-  rememberMe: 'Remember me',
   login: 'Log in',
   loggingIn: 'Logging in',
   changeLanguage: 'Change language',
   forgotPassword: 'Forgot password?',
+  helpPrefix: 'Trouble logging in?',
+  helpLink: 'Visit the Help Section',
 );
 
 void main() {
@@ -45,7 +46,7 @@ void main() {
     tester.view.devicePixelRatio = 3;
     addTearDown(tester.view.reset);
     String? sent;
-    bool? remembered;
+    var help = 0;
     var canSubmit = false;
     await tester.pumpWidget(_app(StatefulBuilder(
       builder: (context, set) => Column(children: [
@@ -58,10 +59,8 @@ void main() {
             languages: const [FieldLanguage(code: 'en_IN', nativeName: 'English')],
             currentLanguage: 'en_IN',
             onLanguageChanged: (_) {},
-            onSubmit: (u, p, r) {
-              sent = '$u:$p';
-              remembered = r;
-            },
+            onHelp: () => help++,
+            onSubmit: (u, p) => sent = '$u:$p',
           ),
         ),
       ]),
@@ -75,12 +74,14 @@ void main() {
 
     await tester.tap(find.text('I agree'));
     await tester.pump();
-    await tester.tap(find.text('Remember me'));
-    await tester.pump();
     await tester.tap(login);
     await tester.pump();
     expect(sent, 'ravi:secret');
-    expect(remembered, isTrue);
+    expect(find.text('Remember me'), findsNothing);
+
+    await tester.ensureVisible(find.text('Visit the Help Section'));
+    await tester.tap(find.text('Visit the Help Section'));
+    expect(help, 1);
 
     await tester.enterText(find.byType(TextField).first, '  ');
     await tester.pump();
@@ -96,7 +97,7 @@ void main() {
       strings: _strings,
       serverError: 'Wrong user ID or password',
       loading: true,
-      onSubmit: (_, __, ___) {},
+      onSubmit: (_, __) {},
     )));
     expect(find.text('Wrong user ID or password'), findsOneWidget);
     expect(find.text('Logging in'), findsOneWidget);

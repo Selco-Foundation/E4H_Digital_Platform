@@ -15,7 +15,13 @@ import '../router/app_router.dart';
 import '../widgets/navigation/drawer.dart';
 import '../widgets/navigation/navbar.dart';
 
-const _newUiRoutes = {FieldHomeRoute.name, FieldInstallationsRoute.name, FieldBookmarkedRoute.name};
+const _newUiRoutes = {
+  FieldHomeRoute.name,
+  FieldInstallationsRoute.name,
+  FieldBookmarkedRoute.name,
+  FieldHelpRoute.name,
+  FieldLegalRoute.name,
+};
 
 @RoutePage()
 class AuthenticatedScreenWrapper extends StatelessWidget {

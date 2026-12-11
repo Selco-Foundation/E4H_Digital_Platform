@@ -12,10 +12,11 @@ import 'user_modules.dart';
 
 enum AppNavTab { home, installations, amc }
 
-/// Bottom bar shared by the new pages. Tabs the user has no role for are hidden.
-Widget appBottomNav(BuildContext context, AppNavTab selected) {
+/// Bottom bar shared by the new pages. Tabs the user has no role for are
+/// hidden. [selected] null (Help, Privacy, Terms) highlights no tab.
+Widget appBottomNav(BuildContext context, AppNavTab? selected) {
   final m = UserModules.of(context);
-  return FieldBottomNav<AppNavTab>(
+  return FieldBottomNav<AppNavTab?>(
     items: [
       FieldNavItem(value: AppNavTab.home, label: context.ui(HomeText.navHome), icon: FieldIcons.home),
       if (m.installation != null)
@@ -30,6 +31,8 @@ Widget appBottomNav(BuildContext context, AppNavTab selected) {
     onChanged: (v) {
       if (v == selected) return;
       switch (v) {
+        case null:
+          return;
         case AppNavTab.home:
           context.router.navigate(const FieldHomeRoute());
         case AppNavTab.installations:

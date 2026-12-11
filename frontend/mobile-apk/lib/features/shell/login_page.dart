@@ -6,22 +6,20 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../blocs/auth/authbloc.dart';
-import '../../data/app_shared_preferences.dart';
 import '../../data/secure_storage/secureStore.dart';
 import '../../router/app_router.dart';
 import '../../utils/app_logger.dart';
 import '../../utils/extensions.dart';
 import '../../utils/i18_key_constants.dart' as i18;
-import '../../widgets/privacy_policy/policy_dialog_launcher.dart';
 import '../i18n/shell_text.dart';
 import '../i18n/ui_text.dart';
 import 'app_languages.dart';
+import 'legal_page.dart';
 import 'post_login.dart';
 
-const _rememberedUserKey = 'newUiRememberedUserId';
-
 /// New login. Keeps the old page's rules: privacy consent until accepted
-/// once, Forgot password, and auto-forward when a session already exists.
+/// once on this phone, Forgot password, and auto-forward when a session
+/// already exists. No "Remember me" (the old app never had it).
 @RoutePage(name: 'FieldLoginRoute')
 class FieldLoginPage extends StatefulWidget {
   const FieldLoginPage({super.key});
@@ -36,10 +34,7 @@ class _FieldLoginPageState extends State<FieldLoginPage> {
   bool _consentAccepted = false;
   bool _consentTicked = false;
   bool _persistConsent = false;
-  bool _remember = false;
-  String? _typedUser;
   String? _serverError;
-  late final String? _rememberedUser = AppSharedPreferences().sharedPreferences.getString(_rememberedUserKey);
 
   @override
   void initState() {
@@ -80,12 +75,6 @@ class _FieldLoginPageState extends State<FieldLoginPage> {
             AppLogger.instance.error(title: 'Login consent write failed', message: e.toString(), stackTrace: st);
           }
         }
-        // Only a login typed on this screen changes the remembered ID.
-        final typed = _typedUser;
-        if (typed != null) {
-          final prefs = AppSharedPreferences().sharedPreferences;
-          _remember ? await prefs.setString(_rememberedUserKey, typed) : await prefs.remove(_rememberedUserKey);
-        }
         if (!mounted) return;
         goHomeAfterLogin(context, user);
       },
@@ -116,15 +105,13 @@ class _FieldLoginPageState extends State<FieldLoginPage> {
               passwordRequired: context.ui(ShellText.passwordRequired),
               showPassword: context.ui(ShellText.showPassword),
               hidePassword: context.ui(ShellText.hidePassword),
-              rememberMe: context.ui(ShellText.rememberMe),
               login: context.ui(ShellText.login),
               loggingIn: context.ui(ShellText.loggingIn),
               changeLanguage: context.ui(ShellText.changeLanguage),
               forgotPassword: context.ui(ShellText.forgotPassword),
-              // Help line returns when the Help Section exists (P12).
+              helpPrefix: context.ui(ShellText.helpPrefix),
+              helpLink: context.ui(ShellText.helpLink),
             ),
-            initialUserId: _rememberedUser,
-            initialRemember: _rememberedUser != null,
             loading: state.maybeWhen(loading: () => true, orElse: () => false),
             serverError: _serverError == null ? null : _errorText(_serverError!),
             onEdited: () {
@@ -135,13 +122,12 @@ class _FieldLoginPageState extends State<FieldLoginPage> {
                 needsConsent
                     ? _Consent(value: _consentTicked, onChanged: (v) => setState(() => _consentTicked = v))
                     : null,
-            onForgotPassword: () => context.router.push(const ForgotPasswordRoute()),
+            onForgotPassword: () => context.router.push(const FieldForgotPasswordRoute()),
+            onHelp: () => context.router.push(const FieldHelpRoute()),
             languages: appLanguages(context),
             currentLanguage: currentLanguage(context),
             onLanguageChanged: (code) => switchLanguage(context, code),
-            onSubmit: (userId, password, remember) {
-              _remember = remember;
-              _typedUser = userId;
+            onSubmit: (userId, password) {
               _persistConsent = !_consentAccepted && _consentTicked;
               setState(() => _serverError = null);
               context.read<AuthBloc>().add(AuthEvent.login(username: userId, password: password.trim()));
@@ -163,8 +149,8 @@ class _Consent extends StatefulWidget {
 }
 
 class _ConsentState extends State<_Consent> {
-  late final _privacy = TapGestureRecognizer()..onTap = () => showPrivacyPolicy(context);
-  late final _terms = TapGestureRecognizer()..onTap = () => showTermsAndConditions(context);
+  late final _privacy = TapGestureRecognizer()..onTap = () => openLegal(context, LegalKind.privacy);
+  late final _terms = TapGestureRecognizer()..onTap = () => openLegal(context, LegalKind.terms);
 
   @override
   void dispose() {

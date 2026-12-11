@@ -14,6 +14,7 @@ export 'src/foundation/typography.dart';
 export 'src/components/buttons.dart';
 export 'src/components/chips.dart';
 export 'src/components/inputs.dart';
+export 'src/components/help.dart';
 export 'src/components/messages.dart';
 export 'src/components/overlays.dart';
 export 'src/components/pressable.dart';

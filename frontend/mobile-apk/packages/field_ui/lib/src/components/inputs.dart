@@ -650,3 +650,113 @@ class _FieldDropdownState<T> extends State<FieldDropdown<T>> {
     });
   }
 }
+
+/// 4 code boxes (completion code, OTP). One hidden field takes the digits,
+/// so paste and SMS autofill work; empty boxes show a grey "0".
+class FieldCodeInput extends StatefulWidget {
+  const FieldCodeInput({
+    super.key,
+    required this.onChanged,
+    this.length = 4,
+    this.label,
+    this.error,
+    this.onCompleted,
+    this.autofocus = false,
+    this.controller,
+  });
+
+  final int length;
+  final ValueChanged<String> onChanged;
+  final ValueChanged<String>? onCompleted;
+
+  /// Read by screen readers, e.g. "Enter OTP".
+  final String? label;
+  final String? error;
+  final bool autofocus;
+  final TextEditingController? controller;
+
+  @override
+  State<FieldCodeInput> createState() => _FieldCodeInputState();
+}
+
+class _FieldCodeInputState extends State<FieldCodeInput> {
+  late final TextEditingController _c = widget.controller ?? TextEditingController();
+  final _focus = FocusNode();
+
+  @override
+  void initState() {
+    super.initState();
+    _focus.addListener(() => setState(() {}));
+  }
+
+  @override
+  void dispose() {
+    if (widget.controller == null) _c.dispose();
+    _focus.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final text = _c.text;
+    final bad = widget.error != null;
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Stack(children: [
+        Row(children: [
+          for (var i = 0; i < widget.length; i++) ...[
+            if (i > 0) const SizedBox(width: FieldSpace.s4),
+            Container(
+              width: 64,
+              height: 64,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: FieldColors.surface,
+                borderRadius: BorderRadius.circular(FieldRadius.md),
+                border: Border.all(
+                  color: bad
+                      ? FieldColors.error
+                      : _focus.hasFocus && i == text.length.clamp(0, widget.length - 1)
+                          ? FieldColors.primary600
+                          : FieldColors.borderInput,
+                ),
+                boxShadow: FieldShadows.defaultShadow,
+              ),
+              child: Text(
+                i < text.length ? text[i] : '0',
+                style: FieldText.h6.copyWith(
+                  fontWeight: FontWeight.w500,
+                  color: i < text.length ? FieldColors.textPrimary : FieldColors.textPlaceholder,
+                ),
+              ),
+            ),
+          ],
+        ]),
+        Positioned.fill(
+          child: Opacity(
+            opacity: 0,
+            child: TextField(
+              controller: _c,
+              focusNode: _focus,
+              autofocus: widget.autofocus,
+              keyboardType: TextInputType.number,
+              inputFormatters: [
+                FilteringTextInputFormatter.digitsOnly,
+                LengthLimitingTextInputFormatter(widget.length),
+              ],
+              autofillHints: const [AutofillHints.oneTimeCode],
+              showCursor: false,
+              enableInteractiveSelection: false,
+              decoration: InputDecoration(border: InputBorder.none, counterText: '', labelText: widget.label),
+              onChanged: (v) {
+                setState(() {});
+                widget.onChanged(v);
+                if (v.length == widget.length) widget.onCompleted?.call(v);
+              },
+            ),
+          ),
+        ),
+      ]),
+      if (bad) FieldHelperText(error: widget.error),
+    ]);
+  }
+}
