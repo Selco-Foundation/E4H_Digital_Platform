@@ -10,9 +10,11 @@ import org.egov.activity.config.ActivityConfiguration;
 import org.egov.activity.service.ActivityFacilityOtpService;
 import org.egov.activity.service.ActivityFacilityUsersService;
 import org.egov.activity.service.ActivityService;
+import org.egov.activity.service.ActivitySummaryService;
 import org.egov.activity.service.FacilityWorkflowService;
 import org.egov.activity.web.models.*;
 import org.egov.activity.web.models.otp.ActivityFacilityOtpRequest;
+import org.egov.activity.web.models.summary.ActivitySummaryResponse;
 import org.egov.activity.web.models.otp.OtpGenerateResponse;
 import org.egov.activity.web.models.otp.OtpValidateResponse;
 import org.egov.common.contract.models.RequestInfoWrapper;
@@ -44,17 +46,19 @@ public class ActivityApiController {
     private final FacilityWorkflowService facilityWorkflowService;
     private final KafkaTemplate<String, Object> kafkaTemplate;
     private final ActivityFacilityOtpService otpService;
+    private final ActivitySummaryService summaryService;
 
     @Autowired
     public ActivityApiController(HttpServletRequest httpServletRequest,
                                  ActivityService activityService, ActivityFacilityUsersService facilityUsersService, FacilityWorkflowService facilityWorkflowService, KafkaTemplate<String, Object> kafkaTemplate,
-                                 ActivityFacilityOtpService otpService) {
+                                 ActivityFacilityOtpService otpService, ActivitySummaryService summaryService) {
         this.httpServletRequest = httpServletRequest;
         this.activityService = activityService;
         this.facilityUsersService = facilityUsersService;
         this.facilityWorkflowService = facilityWorkflowService;
         this.kafkaTemplate = kafkaTemplate;
         this.otpService = otpService;
+        this.summaryService = summaryService;
     }
 
     /**
@@ -132,6 +136,21 @@ public class ActivityApiController {
                 .build();
         log.debug("Returning response with {} deleted activity facilities", activityFacilities != null ? activityFacilities.size() : 0);
         return ResponseEntity.status(HttpStatus.ACCEPTED).body(response);
+    }
+
+    /**
+     * Counts for the mobile Home screen's Installation tab in one call: totals per status group,
+     * the raw per-status counts, the distinct project count, and the supervisor groups for an
+     * INSTALLATION_REPORT_PART_B_EDITOR. Scoped to the caller exactly like /_search; a statuses
+     * filter in the body is ignored. Body: {"RequestInfo": ..., "ActivityFacility": {"tenantId": "in"}}.
+     */
+    @PostMapping("/_summary")
+    public ResponseEntity<ActivitySummaryResponse> summary(@RequestBody ActivityFacilitySearchRequest request,
+                                                           @RequestParam(value = "tenantId", required = false) String tenantId) {
+        log.info("Received request for the activity facility summary");
+        ActivitySummaryResponse response = summaryService.summarize(request, tenantId);
+        response.setResponseInfo(ResponseInfoFactory.createResponseInfo(request.getRequestInfo(), true));
+        return ResponseEntity.ok(response);
     }
 
     @RequestMapping(value = "/_search", method = RequestMethod.POST)

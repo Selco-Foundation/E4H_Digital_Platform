@@ -40,6 +40,9 @@ public class ActivityQueryBuilder {
             "FROM facility_activities fa where fa.status is not null AND fa.isdeleted = false ";
     private static final String ACTIVITY_COUNT_QUERY = "SELECT COUNT(*) FROM facility_activities fa LEFT JOIN public.facility AS fac ON fa.facility_id = fac.id LEFT JOIN public.activities AS ac ON fa.activity_id = ac.id";
 
+    private static final String STATUS_SUMMARY_QUERY = "SELECT fa.status AS status, fa.field_plan_id AS field_plan_id, COUNT(*) AS occurrences " +
+            "FROM facility_activities fa LEFT JOIN public.facility AS fac ON fa.facility_id = fac.id LEFT JOIN public.activities AS ac ON fa.activity_id = ac.id";
+
     private static final String PAGINATION_WRAPPER_TEMPLATE = "SELECT * FROM " +
             "(SELECT *, DENSE_RANK() OVER (ORDER BY fa_lastModifiedTime %s , fa_facilityactivityid) offset_ FROM " +
             "({})" +
@@ -89,6 +92,30 @@ public class ActivityQueryBuilder {
         //This uses a ternary operator to choose between FIELDPLANS_COUNT_QUERY or FETCH_FIELDPLAN_QUERY based on the value of isCountQuery.
         ActivityFacilitySearchCriteria criteria = request.getCriteria();
         String query = criteria.isCountQuery() ? ACTIVITY_COUNT_QUERY : FETCH_ACTIVITY_QUERY;
+        StringBuilder queryBuilder = buildFilteredQuery(query, request, urlParams, preparedStmtList, scopeToAssignedUser);
+
+        if (criteria.isCountQuery()) {
+            return queryBuilder.toString();
+        }
+
+        //Wrap constructed SQL query with where criteria in pagination query
+        return addPaginationWrapper(queryBuilder.toString(), preparedStmtList, urlParams.getLimit(), urlParams.getOffset(), criteria.getSortDirection());
+    }
+
+    /**
+     * Row counts per (status, installation plan) over exactly the rows /_search would return to the
+     * caller: same filters, same assignment scope (the EXISTS on activity_facility_users), only the
+     * SELECT differs. Grouping by plan as well lets one query give both the status counts and the
+     * plans needed for the distinct project count.
+     */
+    public String getActivityFacilityStatusSummaryQuery(ActivityFacilitySearchRequest request, URLParams urlParams, List<Object> preparedStmtList) {
+        StringBuilder queryBuilder = buildFilteredQuery(STATUS_SUMMARY_QUERY, request, urlParams, preparedStmtList, true);
+        queryBuilder.append(" GROUP BY fa.status, fa.field_plan_id");
+        return queryBuilder.toString();
+    }
+
+    private StringBuilder buildFilteredQuery(String query, ActivityFacilitySearchRequest request, URLParams urlParams, List<Object> preparedStmtList, boolean scopeToAssignedUser) {
+        ActivityFacilitySearchCriteria criteria = request.getCriteria();
         StringBuilder queryBuilder = new StringBuilder(query);
 
         // Get user info
@@ -117,13 +144,7 @@ public class ActivityQueryBuilder {
 
         // Add clause if includeDeleted is true in request parameter
         addIsDeletedCondition(preparedStmtList, queryBuilder, urlParams.getIncludeDeleted());
-
-        if (criteria.isCountQuery()) {
-            return queryBuilder.toString();
-        }
-
-        //Wrap constructed SQL query with where criteria in pagination query
-        return addPaginationWrapper(queryBuilder.toString(), preparedStmtList, urlParams.getLimit(), urlParams.getOffset(), criteria.getSortDirection());
+        return queryBuilder;
     }
 
     private void extracted(Long lastChangedSince, List<Object> preparedStmtList, ActivityFacilitySearchCriteria activityFacility, StringBuilder queryBuilder, String userUuid, boolean applyAssignmentScope) {

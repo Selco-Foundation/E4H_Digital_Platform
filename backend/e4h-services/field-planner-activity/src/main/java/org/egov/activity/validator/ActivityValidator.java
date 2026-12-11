@@ -516,6 +516,38 @@ public class ActivityValidator {
         return fieldPlanIds;
     }
 
+    /**
+     * Distinct projects of these installation plans, from field-planner searches by plan id (one
+     * per maxLimit ids). A plan carries its project as projectId, or as the joined project.
+     */
+    public Set<String> getProjectIdsByFieldPlanIds(RequestInfo requestInfo, Collection<String> fieldPlanIds, String tenantId) {
+        List<String> ids = fieldPlanIds.stream().filter(Objects::nonNull).distinct().toList();
+        Set<String> projectIds = new HashSet<>();
+        int batchSize = Math.max(1, config.getMaxLimit());
+        for (int from = 0; from < ids.size(); from += batchSize) {
+            List<String> batch = ids.subList(from, Math.min(ids.size(), from + batchSize));
+            FieldPlanSearchRequest fieldPlanRequest = FieldPlanSearchRequest.builder()
+                    .requestInfo(requestInfo)
+                    .fieldPlan(FieldPlanSearchCriteria.builder().ids(batch).tenantId(tenantId).build())
+                    .build();
+            String url = config.getFieldPlanServiceHost() + config.getFieldPlanServiceSearchUrl()
+                    + "?tenantId=" + tenantId + "&offset=0&limit=" + batch.size();
+            Object response = serviceRequestRepository.fetchResult(new StringBuilder(url), fieldPlanRequest, Map.class);
+            FieldPlanResponse fieldPlanResponse = mapper.convertValue(response, FieldPlanResponse.class);
+            if (fieldPlanResponse == null || fieldPlanResponse.getFieldPlans() == null) {
+                continue;
+            }
+            for (FieldPlan fieldPlan : fieldPlanResponse.getFieldPlans()) {
+                String projectId = fieldPlan.getProjectId() != null ? fieldPlan.getProjectId()
+                        : (fieldPlan.getProject() != null ? fieldPlan.getProject().getId() : null);
+                if (projectId != null) {
+                    projectIds.add(projectId);
+                }
+            }
+        }
+        return projectIds;
+    }
+
     public void isActivityAsignmentWithinFieldPlan(FieldPlan fieldPlan, ActivityAssignment activityAssignment, Map<String, String> errorMap) {
         if (fieldPlan == null || activityAssignment == null) {
             log.error("Installation Plan or Activity is null");
