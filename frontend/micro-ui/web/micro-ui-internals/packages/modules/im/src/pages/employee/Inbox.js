@@ -25,7 +25,15 @@ const Inbox = () => {
     (() => {
       try {
         const filterParam = queryParams.get("filter");
-        return filterParam ? JSON.parse(filterParam) : null;
+        if (!filterParam) return null;
+        const restored = JSON.parse(filterParam);
+        // The search box used to send the ticket number as `applicationNumber` (exact-ish match);
+        // it now sends `searchText` (contains). Carry an old bookmark's text over to the new key.
+        if (restored?.search?.applicationNumber && !restored.search.searchText) {
+          const { applicationNumber, ...restSearch } = restored.search;
+          restored.search = { ...restSearch, searchText: applicationNumber };
+        }
+        return restored;
       } catch (error) {
         console.error("Failed to parse filter parameter:", error);
         return null;
@@ -238,12 +246,18 @@ const Inbox = () => {
     setSearchParams({ ...searchParams, filters: nextFilters });
   };
 
-  const onSearch = (params = "") => {
-    Digit.Utils.analytics.trackButtonClick("search_submit", {
-      page_name: "inbox",
-      search_query: params || "empty",
-    });
-    setSearchParams({ ...searchParams, search: params });
+  // `meta.typing` marks a search fired by a pause in typing rather than Search/Enter/Clear; those
+  // aren't submits, so they stay out of the search_submit analytics event.
+  const onSearch = (params = "", meta = {}) => {
+    if (!meta?.typing) {
+      Digit.Utils.analytics.trackButtonClick("search_submit", {
+        page_name: "inbox",
+        search_query: params || "empty",
+      });
+    }
+    // Functional update: the search box can call this from a debounce timer (or, on mobile, from a
+    // popup created earlier), and a captured `searchParams` would undo filter changes made since.
+    setSearchParams((prev) => ({ ...prev, search: params }));
   };
 
   const isMobile = Digit.Utils.browser.isMobile();

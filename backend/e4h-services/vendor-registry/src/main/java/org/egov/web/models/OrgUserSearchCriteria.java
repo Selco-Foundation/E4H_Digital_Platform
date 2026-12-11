@@ -33,4 +33,12 @@ public class OrgUserSearchCriteria {
     @JsonProperty("tenantId")
     private String tenantId;
 
+    /**
+     * Optional free-text "contains" search, case-insensitive, over the name and code of the
+     * organisation the user belongs to. eg_org_user stores no plain-text user name, username or
+     * mobile (those live on the HRMS/egov-user record), so they are not covered.
+     */
+    @JsonProperty("searchText")
+    private String searchText;
+
 }

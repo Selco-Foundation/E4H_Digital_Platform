@@ -11,7 +11,7 @@ export const filterFunctions = {
     const workflowFilters = {};
 
     const {
-      applicationNumber, mobileNumber, limit,
+      applicationNumber, searchText, mobileNumber, limit,
       offset, sortBy, sortOrder, total,
       applicationStatus, services, incidentType,
       facility, assignee, nearingSLA, state, district, block, isSystemFunctional, wfStatus
@@ -96,6 +96,12 @@ export const filterFunctions = {
     }
     if (mobileNumber) {
       searchFilters.mobileNumber = mobileNumber;
+    }
+    // Free-text "contains" search from the inbox search box. The backend matches it (case-insensitive)
+    // against the ticket number, reporter username and mapped vendor name / user name.
+    // `applicationNumber` below is a separate, older match and still works for other callers.
+    if (typeof searchText === "string" && searchText.trim()) {
+      searchFilters.searchText = searchText.trim();
     }
     if (services) {
       workflowFilters.businessService = services;

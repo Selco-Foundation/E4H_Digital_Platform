@@ -33,5 +33,7 @@ public class ScheduledVisitSearchCriteria {
     private String sortDirection;
     private Boolean includeExpired;
     private boolean isActive;
+    @JsonProperty("searchText")
+    private String searchText;
     private boolean isCountQuery;
 }
