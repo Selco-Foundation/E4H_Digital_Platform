@@ -20,6 +20,7 @@ import 'dynamic_form_repo.dart';
 
 import 'report_bookmark_repo.dart';
 import 'cache_fallback.dart';
+import 'workflow_status_cache.dart';
 import '../utils/error_localization.dart';
 
 class PaginatedActivityFacilities {
@@ -124,7 +125,8 @@ class ActivityFacilityRemoteRepository {
     }
   }
 
-  Future<void> updateActivityFacilityWorkflow({
+  /// Returns the facility's new workflow status from the reply, or null.
+  Future<String?> updateActivityFacilityWorkflow({
     required String activityFacilityId,
     required String action,
     List<Document>? documents,
@@ -160,12 +162,14 @@ class ActivityFacilityRemoteRepository {
           action: action,
           storage: bookmarkStorage,
           tenantId: bookmarkTenantId);
+      return workflowStatusFromResponse(resp.data);
     } on DioError catch (dioErr) {
       throw DioErrorParser.parse(dioErr);
     }
   }
 
-  Future<void> sendBackActivityFacilityWorkflow({
+  /// Returns the facility's new workflow status from the reply, or null.
+  Future<String?> sendBackActivityFacilityWorkflow({
     required ActivityFacilityWorkflow activityFacilityWorkflow,
     required String userType,
     required Isar isar,
@@ -175,13 +179,16 @@ class ActivityFacilityRemoteRepository {
       final workflowDocuments = activityFacilityWorkflow.workflow?.documents;
 
       final repo = ActivityFacilityRemoteRepository();
-      await repo.updateActivityFacilityWorkflow(
+      final newStatus = await repo.updateActivityFacilityWorkflow(
         activityFacilityId: activityFacilityId,
         action: userType == USER_TYPES.SUPERVISOR.name
             ? WORKFLOW_ACTIONS.SUBMIT_REPORT_B.name
             : WORKFLOW_ACTIONS.SUBMIT_REPORT_A.name,
         documents: workflowDocuments,
       );
+      // Before the unsubmitted entry goes, so lists never see the old status.
+      await applyWorkflowStatusToCache(isar,
+          activityFacilityId: activityFacilityId, status: newStatus);
 
       await UnsubmittedActivityFacilityRepository(isar)
           .delete(activityFacilityId, userType);
@@ -191,6 +198,7 @@ class ActivityFacilityRemoteRepository {
           .delete(projectId: activityFacilityId);
       await BomRepository()
           .delete(isar: isar, activityFacilityId: activityFacilityId);
+      return newStatus;
     } on DioError catch (dioErr) {
       throw DioErrorParser.parse(dioErr);
     }
