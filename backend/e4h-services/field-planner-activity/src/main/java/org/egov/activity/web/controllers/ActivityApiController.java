@@ -249,6 +249,36 @@ public class ActivityApiController {
         return ResponseEntity.ok(buildInstallationReportResponse(requestInfoWrapper, documents));
     }
 
+    /**
+     * Number of approved installation reports matching the download filters (approval date,
+     * projects, districts), scoped to the caller's assignments. Backs the "Download N reports" label.
+     */
+    @PostMapping("/installation-report/_count")
+    public ResponseEntity<InstallationReportCountResponse> countInstallationReports(
+            @ApiParam(value = "Installation report filters.", required = true) @Valid @RequestBody InstallationReportFilterRequest request,
+            @RequestParam(value = "tenantId", required = false) String tenantId) {
+        log.info("Received request to count installation reports");
+        int count = activityService.countApprovedInstallationReports(request, tenantId);
+        return ResponseEntity.ok(InstallationReportCountResponse.builder()
+                .responseInfo(ResponseInfoFactory.createResponseInfo(request.getRequestInfo(), true))
+                .count(count)
+                .build());
+    }
+
+    /**
+     * Same filters as _count: one { activityFacilityId, facilityName, filestoreId } per report, for
+     * the app to download from filestore.
+     */
+    @PostMapping("/installation-report/_download")
+    public ResponseEntity<InstallationReportDownloadResponse> downloadInstallationReports(
+            @ApiParam(value = "Installation report filters.", required = true) @Valid @RequestBody InstallationReportFilterRequest request,
+            @RequestParam(value = "tenantId", required = false) String tenantId) {
+        log.info("Received request to download installation reports");
+        InstallationReportDownloadResponse response = activityService.downloadApprovedInstallationReports(request, tenantId);
+        response.setResponseInfo(ResponseInfoFactory.createResponseInfo(request.getRequestInfo(), true));
+        return ResponseEntity.ok(response);
+    }
+
     private InstallationReportDocumentResponse buildInstallationReportResponse(RequestInfoWrapper requestInfoWrapper,
                                                                               List<InstallationReportDocument> documents) {
         log.debug("Returning {} installation report documents", documents.size());

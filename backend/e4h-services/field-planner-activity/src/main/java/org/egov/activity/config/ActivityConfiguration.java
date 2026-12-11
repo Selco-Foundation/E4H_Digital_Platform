@@ -302,4 +302,8 @@ public class ActivityConfiguration {
 
     @Value("${activity.otp.sms.message.template:Your verification code is {otp}. It is valid for {minutes} minutes. - SELCO Foundation}")
     private String otpSmsTemplate;
+
+    /** Most reports one installation-report/_download call lists; the rest are reported as truncated. */
+    @Value("${installation.report.download.max:500}")
+    private int installationReportDownloadMax;
 }

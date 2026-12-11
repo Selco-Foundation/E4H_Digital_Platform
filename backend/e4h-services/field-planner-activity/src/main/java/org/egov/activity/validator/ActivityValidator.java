@@ -485,8 +485,14 @@ public class ActivityValidator {
      * is not an error here - it simply has no installation plan, hence no installation report.
      */
     public List<String> getFieldPlanIdsByProjectId(RequestInfo requestInfo, String projectId, String tenantId) {
+        return getFieldPlanIdsByProjectIds(requestInfo, List.of(projectId), tenantId);
+    }
+
+    /** Installation plans of all these projects, in one field-planner search. */
+    public List<String> getFieldPlanIdsByProjectIds(RequestInfo requestInfo, List<String> projectIds, String tenantId) {
+        String projectId = String.join(",", projectIds);
         FieldPlanSearchCriteria criteria = FieldPlanSearchCriteria.builder()
-                .projectId(List.of(projectId))
+                .projectId(projectIds)
                 .tenantId(tenantId)
                 .build();
         FieldPlanSearchRequest fieldPlanRequest = FieldPlanSearchRequest.builder()

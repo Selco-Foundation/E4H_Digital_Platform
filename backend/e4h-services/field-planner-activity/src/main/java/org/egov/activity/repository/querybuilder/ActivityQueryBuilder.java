@@ -226,6 +226,18 @@ public class ActivityQueryBuilder {
             preparedStmtList.addAll(activityFacility.getAssignedRoles());
         }
 
+        if (activityFacility.getCompletedFrom() != null) {
+            addClauseIfRequired(preparedStmtList, queryBuilder);
+            queryBuilder.append(" fa.completed_at >= ? ");
+            preparedStmtList.add(activityFacility.getCompletedFrom());
+        }
+
+        if (activityFacility.getCompletedTo() != null) {
+            addClauseIfRequired(preparedStmtList, queryBuilder);
+            queryBuilder.append(" fa.completed_at <= ? ");
+            preparedStmtList.add(activityFacility.getCompletedTo());
+        }
+
         if (lastChangedSince != null && lastChangedSince != 0) {
             addClauseIfRequired(preparedStmtList, queryBuilder);
             queryBuilder.append(" ( fa.last_modified_time >= ? )");
