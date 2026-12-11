@@ -39,6 +39,7 @@ import '../repositories/dynamic_form_repo.dart';
 import '../repositories/installation_completion_certificate_repo.dart';
 import '../repositories/installation_images_repo.dart';
 import '../repositories/operation_progress_repo.dart';
+import '../repositories/workflow_status_cache.dart';
 import '../repositories/scheduled_visit_repo.dart';
 import '../repositories/warranty_card_repo.dart';
 import '../utils/operation_progress.dart';
@@ -1770,7 +1771,7 @@ Future<void> _performSubmissionForActivityFacility({
       itemKey: activityFacilityId,
     );
     if (workflowCheckpoint?.status != OperationCheckpointStatuses.success) {
-      await remoteRepo.updateActivityFacilityWorkflow(
+      final newStatus = await remoteRepo.updateActivityFacilityWorkflow(
         activityFacilityId: activityFacilityId,
         action: userType == USER_TYPES.FIELD_STAFF.name
             ? WORKFLOW_ACTIONS.SUBMIT_REPORT_A.name
@@ -1784,6 +1785,8 @@ Future<void> _performSubmissionForActivityFacility({
           ...completionDocuments,
         ],
       );
+      await applyWorkflowStatusToCache(isar,
+          activityFacilityId: activityFacilityId, status: newStatus);
       await _saveCheckpoint(
         isar: isar,
         activityFacilityId: activityFacilityId,
@@ -1791,7 +1794,13 @@ Future<void> _performSubmissionForActivityFacility({
         checkpointKey: 'workflow_finalize',
         itemKey: activityFacilityId,
         status: OperationCheckpointStatuses.success,
+        remoteId: newStatus,
       );
+    } else {
+      // Resumed after the server accepted it: reuse the saved status.
+      await applyWorkflowStatusToCache(isar,
+          activityFacilityId: activityFacilityId,
+          status: workflowCheckpoint?.remoteId);
     }
 
     await _writeOperationStage(
@@ -1932,11 +1941,13 @@ Future<void> _performRejectionForActivityFacility({
       itemKey: activityFacilityId,
     );
     if (submitCheckpoint?.status != OperationCheckpointStatuses.success) {
-      await AssetRepository().submitRejection(
+      final newStatus = await AssetRepository().submitRejection(
         activityFacilityId: activityFacilityId,
         transactions: transactions.map((m) => Transaction.fromJson(m)).toList(),
         documents: workflowDocuments,
       );
+      await applyWorkflowStatusToCache(isar,
+          activityFacilityId: activityFacilityId, status: newStatus);
       await _saveCheckpoint(
         isar: isar,
         activityFacilityId: activityFacilityId,
@@ -1944,7 +1955,13 @@ Future<void> _performRejectionForActivityFacility({
         checkpointKey: 'rejection_submit',
         itemKey: activityFacilityId,
         status: OperationCheckpointStatuses.success,
+        remoteId: newStatus,
       );
+    } else {
+      // Resumed after the server accepted it: reuse the saved status.
+      await applyWorkflowStatusToCache(isar,
+          activityFacilityId: activityFacilityId,
+          status: submitCheckpoint?.remoteId);
     }
 
     await _writeOperationStage(
@@ -2055,7 +2072,8 @@ Future<void> _performSendBackForActivityFacility({
       itemKey: activityFacilityId,
     );
     if (sendBackCheckpoint?.status != OperationCheckpointStatuses.success) {
-      await ActivityFacilityRemoteRepository().sendBackActivityFacilityWorkflow(
+      final newStatus = await ActivityFacilityRemoteRepository()
+          .sendBackActivityFacilityWorkflow(
         activityFacilityWorkflow: ActivityFacilityWorkflow(
           activityFacility: workflowRow.activityFacility,
           status: workflowRow.status,
@@ -2072,7 +2090,13 @@ Future<void> _performSendBackForActivityFacility({
         checkpointKey: 'workflow_update',
         itemKey: activityFacilityId,
         status: OperationCheckpointStatuses.success,
+        remoteId: newStatus,
       );
+    } else {
+      // Resumed after the server accepted it: reuse the saved status.
+      await applyWorkflowStatusToCache(isar,
+          activityFacilityId: activityFacilityId,
+          status: sendBackCheckpoint?.remoteId);
     }
 
     await _writeOperationStage(
