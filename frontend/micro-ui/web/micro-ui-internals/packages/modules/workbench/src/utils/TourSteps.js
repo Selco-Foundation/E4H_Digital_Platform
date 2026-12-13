@@ -27,7 +27,7 @@ export const TourSteps = {
   "mdms-search-v2": [
     step(".search-wrapper", "WBH_TOUR_MDMS_SEARCH_FORM", "Search records", "Choose a field and type a value to find records of this master."),
     step(".search-button-wrapper", "WBH_TOUR_MDMS_SEARCH_BUTTON", "Search", "Click Search to filter the records, or Clear Search to show all of them again."),
-    step(".global-search-results-table", "WBH_TOUR_MDMS_SEARCH_RESULTS", "Records", "Click a record to view it, and from there edit or disable it.", "top"),
+    step(".results-table-wrapper", "WBH_TOUR_MDMS_SEARCH_RESULTS", "Records", "Click a record to view it, and from there edit or disable it.", "top"),
     step(".mdms-add-btn", "WBH_TOUR_MDMS_SEARCH_ADD", "Add", "Click here to add a new record to this master.", "top"),
   ],
   "mdms-add-v2": masterForm("ADD"),
@@ -38,7 +38,7 @@ export const TourSteps = {
   ],
   "localisation-search": [
     step(".search-wrapper", "WBH_TOUR_LOC_SEARCH_FORM", "Search texts", "Choose a module and type a code or a text to find the texts shown in the apps."),
-    step(".global-search-results-table", "WBH_TOUR_LOC_SEARCH_RESULTS", "Texts", "Each row is one text with its value in every language. Click the pencil to change it.", "top"),
+    step(".results-table-wrapper", "WBH_TOUR_LOC_SEARCH_RESULTS", "Texts", "Each row is one text with its value in every language. Click the pencil to change it.", "top"),
     step(".mdms-add-btn", "WBH_TOUR_LOC_SEARCH_ADD", "Add", "Click here to add new texts.", "top"),
   ],
   "localisation-missing": [

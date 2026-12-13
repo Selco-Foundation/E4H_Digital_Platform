@@ -209,10 +209,10 @@ replaceFallbackHeaderLogo();
 function App() {
   const [languagesReady, setLanguagesReady] = React.useState(false);
   React.useEffect(() => {
-    languagesLoaded.then((languages) => {
-      overrideInitData(languages, window.globalConfigs?.getConfig("STATE_LEVEL_TENANT_ID"));
-      setLanguagesReady(true);
-    });
+    languagesLoaded
+      .then((languages) => overrideInitData(languages, window.globalConfigs?.getConfig("STATE_LEVEL_TENANT_ID")))
+      .catch((error) => console.error("Workbench language setup failed, using the defaults:", error))
+      .finally(() => setLanguagesReady(true));
   }, []);
 
   window.contextPath = window?.globalConfigs?.getConfig("CONTEXT_PATH");

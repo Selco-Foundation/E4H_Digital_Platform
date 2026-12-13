@@ -6,14 +6,12 @@ import { FileUploadModal, Card, SVG } from "@egovernments/digit-ui-react-compone
 import { Toast } from "@egovernments/digit-ui-components";
 import { CloseSvg } from "@egovernments/digit-ui-react-components";
 import { Loader } from "@egovernments/digit-ui-components";
+import _ from "lodash";
+import { onEnterOrSpace } from "../utils/a11y";
 
 
 const ProgressBar = ({ progress, onClose, results }) => {
     const [selectedErrorIndex, setSelectedErrorIndex] = useState(null);
-
-    results.forEach((result, index) => {
-        result.i = index;
-    });
 
     const errorResults = results.filter((result) => !result.success);
     const successCount = results.length - errorResults.length;
@@ -44,7 +42,7 @@ const ProgressBar = ({ progress, onClose, results }) => {
                     )}
                 </div>
                 {progress === 100 && (
-                    <div className="closeButton" onClick={onClose}>
+                    <div className="closeButton" role="button" tabIndex={0} onClick={onClose} onKeyDown={onEnterOrSpace(onClose)}>
                         <CloseSvg />
                     </div>
                 )}
@@ -57,8 +55,15 @@ const ProgressBar = ({ progress, onClose, results }) => {
                         <div className="results-container">
                             <div>
                                 {errorResults.map((result, index) => (
-                                    <div key={index} className="results-list-item" onClick={() => handleErrorClick(index)}>
-                                        {' Error at item ' + (parseInt(result.i) + 1) + ': '}
+                                    <div
+                                        key={result.index}
+                                        className="results-list-item"
+                                        role="button"
+                                        tabIndex={0}
+                                        onClick={() => handleErrorClick(index)}
+                                        onKeyDown={onEnterOrSpace(() => handleErrorClick(index))}
+                                    >
+                                        {' Error at item ' + (result.index + 1) + ': '}
                                         {result.error}
                                         {selectedErrorIndex === index && (
                                             <div className="results-details">
@@ -89,11 +94,12 @@ export const BulkModal = ({ showBulkUploadModal, setShowBulkUploadModal, moduleN
     const [noSchema, setNoSchema] = useState(false);
 
 
-    const ajv = new Ajv();
+    // Selco: not strict and no format checks, so a schema with e.g. "format": "date" can still be compiled
+    const ajv = new Ajv({ strict: false, validateFormats: false });
     ajv.addVocabulary(["x-unique", "x-ref-schema", "x-ui-schema"])
     const tenantId = Digit.ULBService.getCurrentTenantId();
     const { isLoading: isSchemaLoading, data: schemaData } = Digit.Hooks.workbench.getMDMSSchema(`${moduleName}.${masterName}`, tenantId);
-    const { loading, pureSchemaDefinition } = Digit.Hooks.workbench.usePureSchemaDefinition();
+    const { isLoading: isPureSchemaLoading, pureSchemaDefinition } = Digit.Hooks.workbench.usePureSchemaDefinition();
 
     useEffect(() => {
         if (schemaData?.customUiConfigs) {
@@ -157,20 +163,22 @@ export const BulkModal = ({ showBulkUploadModal, setShowBulkUploadModal, moduleN
     const onSubmitBulk = async (dataArray, setProgress) => {
         setProgress(0);
         const updatedResults = [...results];
-        const onSuccess = (index) => {
+        const onSuccess = (index, response) => {
+            updatedResults.push({ index, success: true, error: null, response, data: dataArray[index] });
             const currentProgress = Math.floor(((index + 1) / dataArray.length) * 100);
+            setResults([...updatedResults]);
             setProgress(currentProgress);
         };
 
         const onError = (index, resp) => {
             // Handle error for the specific index
-            var err = "Unknown Error";
+            let err = "Unknown Error";
             if (resp?.response?.data?.Errors && resp?.response?.data?.Errors.length > 0) {
                 err = resp?.response?.data?.Errors[0]?.code
             }
             updatedResults.push({ index, success: false, error: err, response: null, data: dataArray[index] });
             const currentProgress = Math.floor(((index + 1) / dataArray.length) * 100);
-            setResults(updatedResults);
+            setResults([...updatedResults]);
             setProgress(currentProgress);
         };
 
@@ -220,7 +228,7 @@ export const BulkModal = ({ showBulkUploadModal, setShowBulkUploadModal, moduleN
         setResults([]);
     }
 
-    if (loading || isSchemaLoading) {
+    if (isPureSchemaLoading || isSchemaLoading) {
         return <Loader page={true} variant={"PageLoader"} />
     }
 
@@ -234,12 +242,18 @@ export const BulkModal = ({ showBulkUploadModal, setShowBulkUploadModal, moduleN
                     heading={"WBH_BULK_UPLOAD_HEADER"}
                     cancelLabel={"WBH_LOC_EDIT_MODAL_CANCEL"}
                     submitLabel={"WBH_BULK_UPLOAD_SUBMIT"}
-                    onSubmit={(file) => onConfirm(file, pureSchemaDefinition, ajv, t, setShowBulkUploadModal, fileValidator, onSubmitBulk, setProgress)}
+                    onSubmit={(file) =>
+                        pureSchemaDefinition
+                            ? onConfirm(file, pureSchemaDefinition, ajv, t, setShowBulkUploadModal, fileValidator, onSubmitBulk, setProgress)
+                            : fileValidator(t("WBH_SCHEMA_NOT_SUITABLE"))
+                    }
                     onClose={() => setShowBulkUploadModal(false)}
                     t={t}
                     fileTypes={uploadFileTypeXlsx ? ["xlsx", "xls"] : ["json"]}
                     fileValidator={fileValidator}
-                    onClickDownloadSample={() => downloadTemplate(template, !uploadFileTypeXlsx, fileValidator, t)}
+                    onClickDownloadSample={() =>
+                        pureSchemaDefinition ? downloadTemplate(template, !uploadFileTypeXlsx, fileValidator, t) : fileValidator(t("WBH_SCHEMA_NOT_SUITABLE"))
+                    }
                 />
             )}
 

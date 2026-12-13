@@ -179,14 +179,15 @@ const getUpdatedPath = (path = "") => {
 /* Method currently used to update the title for the all data with localisation code*/
 
 const updateTitleToLocalisationCodeForObject = (definition, schemaCode) => {
-  Object.keys(definition?.properties).map((key) => {
+  Object.keys(definition?.properties || {}).forEach((key) => {
     const title = Digit.Utils.locale.getTransformedLocale(`${schemaCode}_${key}`);
     definition.properties[key] = { ...definition.properties[key], title: title };
-    if (definition?.properties?.[key]?.type == "object") {
-      Object.keys(definition?.properties?.[key]||{}).length>2&&updateTitleToLocalisationCodeForObject(definition?.properties?.[key], schemaCode);
+    // recurse into nested objects (and arrays of objects) that have properties of their own
+    if (definition?.properties?.[key]?.type == "object" && definition.properties[key].properties) {
+      updateTitleToLocalisationCodeForObject(definition.properties[key], schemaCode);
     }
-    if (definition?.properties?.[key]?.type == "array" && definition?.properties?.[key]?.items?.type == "object") {
-      Object.keys(definition?.properties?.[key]?.items||{}).length>2&& updateTitleToLocalisationCodeForObject(definition?.properties?.[key]?.items, schemaCode);
+    if (definition?.properties?.[key]?.type == "array" && definition?.properties?.[key]?.items?.type == "object" && definition.properties[key].items.properties) {
+      updateTitleToLocalisationCodeForObject(definition.properties[key].items, schemaCode);
     }
   });
   return definition;
@@ -413,16 +414,25 @@ const getCriteriaForSelectData = (allProps) => {
       reqCriteriaForData.config.enabled = isEnabled;
       if (isEnabled) {
         let newQuery = "";
-        Object.keys(dependencyObj).map((key) => {
+        // apply every substitution to one template, so a second dependency doesn't undo the first
+        let bodyTemplate = customConfig?.dataSource?.requestBody;
+        let paramsTemplate = customConfig?.dataSource?.params;
+        let bodyChanged = false;
+        let paramsChanged = false;
+        Object.keys(dependencyObj).forEach((key) => {
           const dependencyConfig = customConfig?.dataSource?.dependentPath?.filter(obj => obj.depdendentKey == key)?.[0];
           if (dependencyConfig?.dependencyFor == "REQ_BODY" || dependencyConfig?.dependencyFor == "BOTH") {
-            reqCriteriaForData.body = JSON.parse(customConfig?.dataSource?.requestBody?.replace(key, dependencyObj?.[key]));
+            bodyTemplate = bodyTemplate?.replace(key, dependencyObj?.[key]);
+            bodyChanged = true;
           }
           if (dependencyConfig?.dependencyFor == "REQ_PARAM" || dependencyConfig?.dependencyFor == "BOTH") {
-            reqCriteriaForData.params = JSON.parse(customConfig?.dataSource?.params?.replace(key, dependencyObj?.[key]));
+            paramsTemplate = paramsTemplate?.replace(key, dependencyObj?.[key]);
+            paramsChanged = true;
           }
           newQuery += `-${dependencyObj?.[key]}`;
         });
+        if (bodyChanged) reqCriteriaForData.body = JSON.parse(bodyTemplate);
+        if (paramsChanged) reqCriteriaForData.params = JSON.parse(paramsTemplate);
         reqCriteriaForData.changeQueryName = `CUSTOM_DATA-${schemaCode}-${fieldPath}${newQuery}`;
       }
     }
@@ -441,7 +451,14 @@ const getCriteriaForSelectData = (allProps) => {
       }
       const finalJSONPath = `registry.rootSchema.properties.${Digit.Utils.workbench.getUpdatedPath(fieldPath)}.enum`;
       /* enahanced to support both string values and object label value*/
-      const keyValuePairs=  respData?.map((item) => ({ label: item?.label|| item, value: item?.value||item }))
+      // object options keep falsy labels/values such as 0 or false; plain values are both label and value
+      const keyValuePairs = respData?.map((item) => {
+        const isObject = item !== null && typeof item === "object";
+        return {
+          label: isObject && item.label !== undefined ? item.label : item,
+          value: isObject && item.value !== undefined ? item.value : item,
+        };
+      });
       if (_.has(allProps, finalJSONPath)) {
         _.set(
           allProps,

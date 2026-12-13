@@ -16,7 +16,7 @@ https://rjsf-team.github.io/react-jsonschema-form/docs/
 */
 const onFormError = (errors) => console.log("I have", errors.length, "errors to fix");
 
-const MDMSAdd = ({ defaultFormData, updatesToUISchema, screenType = "add", onViewActionsSelect, viewActions, onSubmitEditAction, ...props }) => {
+const MDMSAdd = ({ defaultFormData, storedData, updatesToUISchema, screenType = "add", onViewActionsSelect, viewActions, onSubmitEditAction, ...props }) => {
   const tenantId = Digit.ULBService.getCurrentTenantId();
   const [spinner, toggleSpinner] = useState(false);
   const [uiSchema, setUiSchema] = useState({});
@@ -136,59 +136,37 @@ const MDMSAdd = ({ defaultFormData, updatesToUISchema, screenType = "add", onVie
   }
     let locale = Digit.StoreData.getCurrentLanguage();
     toggleSpinner(true);
-  
-    const onSuccess = async (resp) => {
-      // After main MDMS add success
-      const jsonPath = api?.responseJson ? api?.responseJson : "mdms[0].id";
-      setShowToast(`${t("WBH_SUCCESS_MDMS_MSG")} ${_.get(resp, jsonPath, "NA")}`);
-      setShowErrorToast(false);
-  
-      const locModuleName = `digit-mdms-${schema?.code}`;
-      const messages = buildLocalizationMessages(additionalProperties, locModuleName, locale);
-  
-      if (messages.length > 0) {
-        const localizationBody = {
-          tenantId: tenantId,
-          messages: messages,
-        };
-  
-        // Perform localization upsert
-        localizationMutation.mutate(
-          {
-            params: {},
-            body: localizationBody,
-          },
-          {
-            onError: (resp) => {
-              toggleSpinner(false);
-              setShowToast(`${t("WBH_ERROR_MDMS_DATA")} ${t(resp?.response?.data?.Errors?.[0]?.code)}`);
-              setShowErrorToast(true);
-              closeToast();
-            },
-            onSuccess: () => {
-              toggleSpinner(false);
-              setSessionFormData({});
-              setSession({});
-              closeToast();
-              gotoView();
-            },
-          }
-        );
-      } else {
-        // No localization messages to upsert, just proceed
-        toggleSpinner(false);
-        setSessionFormData({});
-        setSession({});
-        closeToast();
-        gotoView();
-      }
-    };
-  
+
     const onError = (resp) => {
       toggleSpinner(false);
       setShowToast(`${t("WBH_ERROR_MDMS_DATA")} ${t(resp?.response?.data?.Errors?.[0]?.code)}`);
       setShowErrorToast(true);
       closeToast();
+    };
+
+    // Selco: save the translations first. Saving them again is harmless, so if either step fails, Submit can simply
+    // be pressed again; the other order created the record and then could not retry only the translations.
+    const locModuleName = `digit-mdms-${schema?.code}`;
+    const messages = buildLocalizationMessages(additionalProperties, locModuleName, locale);
+    if (messages.length > 0) {
+      try {
+        await localizationMutation.mutateAsync({ params: {}, body: { tenantId: tenantId, messages: messages } });
+      } catch (resp) {
+        onError(resp);
+        return;
+      }
+    }
+
+    const onSuccess = (resp) => {
+      const jsonPath = api?.responseJson ? api?.responseJson : "mdms[0].id";
+      setShowToast(`${t("WBH_SUCCESS_MDMS_MSG")} ${_.get(resp, jsonPath, "NA")}`);
+      setShowErrorToast(false);
+      toggleSpinner(false);
+      debouncedSave.cancel();
+      setSessionFormData({});
+      setSession({});
+      closeToast();
+      gotoView();
     };
   
     _.set(body, api?.requestJson ? api?.requestJson : "Mdms.data", { ...data });
@@ -246,6 +224,8 @@ const MDMSAdd = ({ defaultFormData, updatesToUISchema, screenType = "add", onVie
   const debouncedSave = useRef(_.debounce((newSession) => {
   setSessionFormData((prev) => ({ ...prev, ...newSession }));
 }, 500)).current;
+// a save still waiting when the page closes would bring the old draft back next time
+useEffect(() => () => debouncedSave.cancel(), []);
 
 useEffect(() => {
   if (!_.isEqual(sessionFormData, session)) {
@@ -290,6 +270,7 @@ useEffect(() => {
           onFormChange={onFormValueChange}
           onFormError={onFormError}
           formData={session}
+          storedData={storedData}
           onSubmit={screenType === "add" ? onSubmit : onSubmitEditAction}
           uiSchema={{ ...uiSchema, ...uiJSONSchema, ...updatesToUISchema }}
           showToast={showToast}

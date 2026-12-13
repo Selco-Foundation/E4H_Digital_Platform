@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import Select, { components } from "react-select";
 import { useTranslation } from "react-i18next";
 import { useHistory } from "react-router-dom";
@@ -6,6 +6,8 @@ import {  InfoBannerIcon, Button, Close } from "@egovernments/digit-ui-react-com
 import MDMSSearchv2Popup from "../pages/employee/MDMSSearchv2Popup";
 import { COLOR_FILL } from "../utils/contants";
 import { Loader } from "@egovernments/digit-ui-components";
+import { onEnterOrSpace } from "../utils/a11y";
+import _ from "lodash";
 
 
 const customStyles = {
@@ -87,7 +89,7 @@ const CustomSelectWidget = (props) => {
   const optionsLimit = 10;
   const formattedOptions = React.useMemo(
     () => optionsList.map((e) => ({ label: t(Digit.Utils.locale.getTransformedLocale(`${schemaCode}_${e?.label}`)), value: e.value })),
-    [optionsList, schemaCode, data]
+    [optionsList, schemaCode, data, t]
   );
   const [formattedOptions2, setFormattedOptions2] = useState([]);
   const [limitedOptions, setLimitedOptions] = useState([]);
@@ -97,21 +99,26 @@ const CustomSelectWidget = (props) => {
   const [showModal, setShowModal] = useState(false);
   const [isSeeAll, setIsSeeAll] = useState(false);
 
-  const fetchDetailsForSelectedOption = async (value) => {
-    const response = await Digit.CustomService.getResponse({
+  // Selco: the field stores the record's uniqueIdentifier, so search by that (filters.id searched a field inside the
+  // record); ignore an answer that arrives after the user picked another record, and an empty answer
+  const currentValue = useRef(value);
+  currentValue.current = value;
+  const fetchDetailsForSelectedOption = async (requested) => {
+    const result = await Digit.CustomService.getResponse({
       url: `/${Digit.Hooks.workbench.getMDMSContextPath()}/v2/_search`,
       body: {
         MdmsCriteria: {
           tenantId,
           schemaCode,
-          filters: { "id": value },
+          uniqueIdentifiers: [requested],
         },
       },
       params: {},
     });
-    const result = await response;
-    setSelectedDetails([result?.mdms?.[0]]);
-    setShowDetails([result?.mdms?.[0]]);
+    const record = result?.mdms?.[0];
+    if (!record || currentValue.current !== requested) return;
+    setSelectedDetails([record]);
+    setShowDetails([record]);
   };
 
   const handleSeeAll = () => {
@@ -127,7 +134,7 @@ const CustomSelectWidget = (props) => {
           {props.children}
         </components.MenuList>
         <div className="link-container">
-          <div onClick={handleSeeAll} className="view-all-link">
+          <div role="button" tabIndex={0} onClick={handleSeeAll} onKeyDown={onEnterOrSpace(handleSeeAll)} className="view-all-link">
             View All
           </div>
         </div>
@@ -160,7 +167,7 @@ const CustomSelectWidget = (props) => {
       if (!existingOption) {
         const formattedLabel = `${schemaCode}_${value}`.replace(/[-.]/g, "_");
         newFormattedOptions2.push({ value, label: formattedLabel });
-        fetchDetailsForSelectedOption(value);
+        fetchDetailsForSelectedOption(value).catch((error) => console.error("MDMS record details failed:", error));
       }
     }
     setFormattedOptions2(newFormattedOptions2);
@@ -173,7 +180,7 @@ const CustomSelectWidget = (props) => {
   };
   const handleViewMoreClick = (detail) => {
     const schemaCode = detail?.schemaCode;
-    const [moduleName, masterName] = schemaCode?.split(".");
+    const [moduleName, masterName] = (schemaCode || "").split(".");
     const uniqueIdentifier = detail?.uniqueIdentifier;
     history.push(`/${window.contextPath}/employee/workbench/mdms-view?moduleName=${moduleName}&masterName=${masterName}&uniqueIdentifier=${uniqueIdentifier}`);
   };
@@ -229,7 +236,10 @@ const CustomSelectWidget = (props) => {
 
       <div className="info-icon-container">
         <div className="info-icon"
+          role="button"
+          tabIndex={0}
           onClick={() => { setShowTooltipFlag(true) }}
+          onKeyDown={onEnterOrSpace(() => setShowTooltipFlag(true))}
         >
           {(selectedDetails && selectedDetails.length > 0 && data) && (
             <span >
@@ -292,7 +302,13 @@ const CustomSelectWidget = (props) => {
               ))}
             </div>
           }
-          <div className="close-button" onClick={() => { setShowTooltipFlag(false); setIsSelect(false); }}>
+          <div
+            className="close-button"
+            role="button"
+            tabIndex={0}
+            onClick={() => { setShowTooltipFlag(false); setIsSelect(false); }}
+            onKeyDown={onEnterOrSpace(() => { setShowTooltipFlag(false); setIsSelect(false); })}
+          >
             <Close />
           </div>
         </div>

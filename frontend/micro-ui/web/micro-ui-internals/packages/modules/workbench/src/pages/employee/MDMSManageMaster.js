@@ -5,10 +5,11 @@ import { useHistory, useParams } from "react-router-dom";
 import { Config as Configg } from "../../configs/searchMDMSConfig";
 import _, { drop } from "lodash";
 import { Loader ,Button} from "@egovernments/digit-ui-components";
+import { onEnterOrSpace } from "../../utils/a11y";
 
 
 
-function sortByKey(arr, key) {
+function sortByKey(arr = [], key) {
   return arr.slice().sort((a, b) => {
     const valueA = a[key];
     const valueB = b[key];
@@ -72,12 +73,11 @@ const MDMSManageMaster = () => {
         // const schemas = sampleSchemaResponse.SchemaDefinitions;
         const schemas = data?.SchemaDefinitions
         setAvailableSchemas(schemas);
-        if(schemas?.length===1) setCurrentSchema(schemas?.[0])
         //now extract moduleNames and master names from this schema
         const obj = {
           mastersAvailable: [],
         };
-        schemas.forEach((schema) => {
+        (schemas || []).forEach((schema) => {
           const { code } = schema;
           const splittedString = code.split(".");
           const [master, mod] = splittedString;
@@ -97,7 +97,8 @@ const MDMSManageMaster = () => {
 
   useEffect(() => {
     setMasterOptions(dropdownData?.mastersAvailable)
-    if(master && modulee) {
+    // wait for the schema answer: before it arrives there are no options to sort
+    if(master && modulee && dropdownData?.[master]) {
       setSelectedModule(dropdownData?.mastersAvailable?.find(m => m.name === master))
       setModuleOptions(sortByKey(dropdownData?.[master],'translatedValue'))
       setShowModules(false)
@@ -108,6 +109,8 @@ const MDMSManageMaster = () => {
     setSelectedModule(module)
     setModuleOptions(sortByKey(dropdownData?.[module.name],'translatedValue'))
     setShowModules(false)
+    // the same box filters modules and masters: don't filter the masters by the module's name
+    setSearchQuery("")
   }
 
   const handleMasterSelect = (master) => {
@@ -212,7 +215,10 @@ const MDMSManageMaster = () => {
                 <Card 
                   key={index} 
                   className="module-card clickable"
+                  role="button"
+                  tabIndex={0}
                   onClick={() => handleModuleSelect(module)}
+                  onKeyDown={onEnterOrSpace(() => handleModuleSelect(module))}
                 >
                   <CardSubHeader className="employee-card-sub-header">
                     {module?.translatedValue?.startsWith("WBH_MDMS_") ? module?.name : module?.translatedValue}
@@ -258,7 +264,10 @@ const MDMSManageMaster = () => {
                 <Card 
                   key={index} 
                   className="master-card clickable"
+                  role="button"
+                  tabIndex={0}
                   onClick={() => handleMasterSelect(master)}
+                  onKeyDown={onEnterOrSpace(() => handleMasterSelect(master))}
                 >
                   <CardSubHeader className="employee-card-sub-header">
                     {master?.translatedValue?.startsWith("WBH_MDMS_") ? master?.name : master?.translatedValue}

@@ -16,12 +16,12 @@ const GenerateXlsxNew = ({ inputRef, jsonData, skipHeader, sheetName, localeData
 
     //Creating a map of locale values to their labels
     const localeMap = {};
-    localeData.forEach(({ value, label }) => {
+    (localeData || []).forEach(({ value, label }) => {
       localeMap[value] = label || value || "";
     });
 
-    //Getting all unique locales
-    const uniqueLocales = [...new Set(Data.map((item) => item.locale))];
+    // Selco: a column for every configured language (and "Message"), even when the module has no texts in it yet
+    const uniqueLocales = [...new Set([...(localeData || []).map(({ value }) => value), ...Data.map((item) => item.locale)])];
 
     //Organizing the jsonData by 'code'
     const groupedData = {};
@@ -87,11 +87,13 @@ const GenerateXlsxNew = ({ inputRef, jsonData, skipHeader, sheetName, localeData
     const buffer = await workbook.xlsx.writeBuffer();
     const blob = new Blob([buffer], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
     const link = document.createElement("a");
-    link.href = URL.createObjectURL(blob);
+    const url = URL.createObjectURL(blob);
+    link.href = url;
     link.download = `${sheetName || "template"}.xlsx`;
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
+    URL.revokeObjectURL(url);
   };
 
   return (

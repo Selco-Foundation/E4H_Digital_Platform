@@ -44,7 +44,9 @@ useEffect(()=>{
 
   newPrefix != prefix && setPrefix(newPrefix);
 },[configs]);
-  const handleChange = (selectedValue) => onChange(multiple ? selectedValue?.value : selectedValue?.value);
+  // a multi-select passes an array of options; keep their values
+  const handleChange = (selectedValue) =>
+    onChange(multiple ? (selectedValue || []).map((option) => option?.value) : selectedValue?.value);
   /*
   logic added to fetch data of schemas in each component itself
   */
@@ -52,7 +54,7 @@ useEffect(()=>{
   const optionsList = data || options?.enumOptions || options || [];
   const formattedOptions = React.useMemo(
     () => optionsList.map((e) => ({ label: t(Digit.Utils.locale.getTransformedLocale(prefix?.trim?.()!=""?`${prefix}_${e?.label}`:e?.label)), value: e?.value })),
-    [optionsList, prefix, data]
+    [optionsList, prefix, data, t]
   );
   const selectedOption = formattedOptions?.filter((obj) => (multiple ? value?.includes(obj.value) : obj.value == value));
   if (isLoading) {

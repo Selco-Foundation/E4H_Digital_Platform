@@ -139,7 +139,7 @@ const getMDMSSchema = (schemaCode, tenantId = Digit.ULBService.getCurrentTenantI
         const responseData = {};
         if (customUiConfigs) {
           responseData["customUiConfigs"] = customUiConfigs;
-          responseData["uiSchema"] = customUiConfigs?.order ? { "ui:order": [...customUiConfigs?.order, "*"] } : {};
+          responseData["uiSchema"] = customUiConfigs?.order ? { "ui:order": [...customUiConfigs.order, "*"] } : {};
         }
         return responseData;
       },

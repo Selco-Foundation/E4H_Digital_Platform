@@ -1,8 +1,9 @@
 import { useQuery, useQueryClient } from "react-query";
 import axios from "axios";
+import _ from "lodash";
 
 const useMDMSPopupSearch = (criteria) => {
-  const [moduleName, masterName] = criteria?.body?.MdmsCriteria?.schemaCode?.split(".");
+  const [moduleName, masterName] = (criteria?.body?.MdmsCriteria?.schemaCode || "").split(".");
 
   const reqCriteriaForSchema = {
     url: `/${Digit.Hooks.workbench.getMDMSContextPath()}/schema/v1/_search`,
@@ -15,20 +16,15 @@ const useMDMSPopupSearch = (criteria) => {
     },
     config: {
       enabled: moduleName && masterName && true,
-      select: (data) => {
-        if (data?.SchemaDefinitions?.length == 0) {
-          setNoSchema(true);
-        }
-        if (data?.SchemaDefinitions?.[0]?.definition?.["x-ui-schema"]?.["ui-apidetails"]) {
-          setAPI(data?.SchemaDefinitions?.[0]?.definition?.["x-ui-schema"]?.["ui-apidetails"]);
-        }
-        return data?.SchemaDefinitions?.[0] || {};
-      },
+      // Selco: setNoSchema/setAPI belonged to a page, not this hook; noSchema and api are returned below instead
+      select: (data) => data?.SchemaDefinitions?.[0] || {},
     },
     changeQueryName: "schema",
   };
 
-  const { isSchemaLoading, data: schema } = Digit.Hooks.useCustomAPIHook(reqCriteriaForSchema);
+  const { isLoading: isSchemaLoading, data: schema } = Digit.Hooks.useCustomAPIHook(reqCriteriaForSchema);
+  const noSchema = !isSchemaLoading && !!schema && !schema.code;
+  const api = schema?.definition?.["x-ui-schema"]?.["ui-apidetails"];
 
   const updatedCriteria = { ...criteria };
 
@@ -78,7 +74,7 @@ const useMDMSPopupSearch = (criteria) => {
         const respData = data?.mdms?.map((e) => ({ label: e?.uniqueIdentifier, value: e?.uniqueIdentifier }));
 
         if (schema?.definition?.["x-ref-schema"]?.length > 0) {
-          schema?.definition?.["x-ref-schema"]?.map((dependent) => {
+          schema?.definition?.["x-ref-schema"]?.forEach((dependent) => {
             if (dependent?.fieldPath) {
               let updatedPath = Digit.Utils.workbench.getUpdatedPath(dependent?.fieldPath);
               const property = _.get(schema?.definition?.properties, updatedPath);
@@ -105,6 +101,8 @@ const useMDMSPopupSearch = (criteria) => {
     isLoading,
     data,
     isFetching,
+    noSchema,
+    api,
     revalidate: () => {
       data && client.invalidateQueries([url].filter((e) => e));
     },

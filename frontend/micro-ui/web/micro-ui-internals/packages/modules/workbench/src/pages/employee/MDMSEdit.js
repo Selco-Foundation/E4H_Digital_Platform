@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useMemo, useState } from "react";
 import MDMSAdd from "./MDMSAddV2";
 import { Toast } from "@egovernments/digit-ui-components";
 import { useTranslation } from "react-i18next";
@@ -105,9 +105,10 @@ const MDMSEdit = ({ ...props }) => {
 
   const { data: localizationMap, isLoading: isLocalizationLoading } = Digit.Hooks.useCustomAPIHook(localizationReqCriteria);
 
-  // Replace values with localized messages
-  let finalData = data;
-  if (data?.data && localizationMap) {
+  // Replace values with localized messages. Built once per record and its messages: a new object on every render made
+  // the form take it as new defaults and drop the user's edits (e.g. when an error toast appeared).
+  const finalData = useMemo(() => {
+    if (!data?.data || !localizationMap) return data;
     const updatedData = _.cloneDeep(data);
     Object.keys(updatedData.data).forEach((field) => {
       const localizationKey = tranformLocModuleName(`${data.schemaCode}_${field}_${updatedData.data[field]}`);
@@ -115,8 +116,8 @@ const MDMSEdit = ({ ...props }) => {
         updatedData.data[field] = localizationMap[localizationKey];
       }
     });
-    finalData = updatedData;
-  }
+    return updatedData;
+  }, [data, localizationMap]);
 
   const localizationUpsertMutation = Digit.Hooks.useCustomAPIMutationHook({
     url: `/localization/messages/v1/_upsert`,
@@ -135,9 +136,11 @@ const MDMSEdit = ({ ...props }) => {
   const mutation = Digit.Hooks.useCustomAPIMutationHook(reqCriteriaUpdate);
   const handleUpdate = async (formData, additionalProperties) => {
     const schemaCodeToValidate = `${moduleName}.${masterName}`;
-    let transformedData = await Digit?.Customizations?.["commonUiConfig"]?.["AddMdmsConfig"]?.[schemaCodeToValidate]?.getTransformedData(formData, data) ;
-    transformedData = transformedData && transformedData !== undefined && transformedData !== "undefined" ? transformedData : formData;
-    const validation = await Digit?.Customizations?.["commonUiConfig"]?.["AddMdmsConfig"]?.[schemaCodeToValidate]?.validateForm(transformedData, { tenantId: stateId });
+    // both hooks are optional (e.g. WORKS-SOR.Composition has getTransformedData but no validateForm)
+    const customConfig = Digit?.Customizations?.["commonUiConfig"]?.["AddMdmsConfig"]?.[schemaCodeToValidate];
+    let transformedData = await customConfig?.getTransformedData?.(formData, data);
+    transformedData = transformedData && transformedData !== "undefined" ? transformedData : formData;
+    const validation = await customConfig?.validateForm?.(transformedData, { tenantId: stateId });
 
     if (validation && !validation?.isValid) {
       setShowToast({
@@ -195,6 +198,7 @@ const MDMSEdit = ({ ...props }) => {
     <React.Fragment>
       <MDMSAdd
         defaultFormData={finalData?.data}
+        storedData={data?.data}
         screenType={"edit"}
         onSubmitEditAction={handleUpdate}
         updatesToUISchema={schemaData?.updatesToUiSchema}

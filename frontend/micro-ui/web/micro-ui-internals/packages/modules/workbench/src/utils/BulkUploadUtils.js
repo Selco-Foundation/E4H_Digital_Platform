@@ -1,4 +1,8 @@
 import XLSX from 'xlsx';
+const EXCEL_TYPES = ["application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "application/vnd.ms-excel"];
+
+// Selco: every failure (schema compile, unreadable file, a JSON root that is not a list, a record that fails
+// validation) reaches fileValidator; nothing is submitted then
 export const onConfirm = (
     file,
     SchemaDefinitions,
@@ -9,85 +13,70 @@ export const onConfirm = (
     onSubmitBulk,
     setProgress
 ) => {
-    SchemaDefinitions["$schema"] = "http://json-schema.org/draft-07/schema#"
-    const validate = ajv.compile(SchemaDefinitions);
+    const validateAll = (records, validate, withPath) => {
+        if (!Array.isArray(records)) {
+            fileValidator(t("WBH_ERROR_FILE_NOT_SUPPORTED"));
+            setProgress(0);
+            return false;
+        }
+        const index = records.findIndex((record) => !validate(record));
+        if (index === -1) return true;
+        const error = validate.errors?.[0];
+        const path = withPath && error?.instancePath ? "InctancePath : " + error.instancePath + " " : "";
+        fileValidator(path + error?.message + " on index " + index);
+        setProgress(0);
+        return false;
+    };
+    const readSafely = (parse, withPath, validate) => (event) => {
+        let records;
+        try {
+            records = parse(event);
+        } catch (error) {
+            fileValidator(error.message);
+            setProgress(0);
+            return;
+        }
+        if (validateAll(records, validate, withPath)) {
+            onSubmitBulk(records, setProgress);
+        }
+    };
 
     try {
-        if (file && file.type === 'application/json') {
+        SchemaDefinitions["$schema"] = "http://json-schema.org/draft-07/schema#";
+        const validate = ajv.compile(SchemaDefinitions);
+        if (file && file.type === "application/json") {
             const reader = new FileReader();
-
-            reader.onload = (event) => {
-                var jsonContent = [];
-                try {
-                    jsonContent = JSON.parse(event.target.result);
-                } catch (error) {
-                    fileValidator(error.message)
-                }
-                var validationError = false;
-                jsonContent.forEach((data, index) => {
-                    const valid = validate(data);
-                    if (!valid) {
-                        validationError = true;
-                        fileValidator((validate?.errors[0]?.instancePath ? "InctancePath : " + validate.errors[0].instancePath + " " : "") + validate.errors[0]?.message + " on index " + index);
-                        setProgress(0);
-                        return;
-                    }
-                });
-                if (!validationError) {
-                    // Call onSubmitBulk with setProgress
-                    onSubmitBulk(jsonContent, setProgress);
-                }
-            };
-
+            reader.onload = readSafely((event) => JSON.parse(event.target.result), true, validate);
             reader.readAsText(file);
-        }
-        else if (file && file.type ===
-            'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' ||
-            'application/vnd.ms-excel'
-        ) {
-
-            // Sheet would have first row as headings of columns and then each column contain values. Make array of objects from that sheet. Each object would have key as column name and value as column value
+        } else if (file && EXCEL_TYPES.includes(file.type)) {
+            // the first row holds the column names; each further row becomes one record
             const reader = new FileReader();
-
-            reader.onload = (event) => {
-                const data = new Uint8Array(event.target.result);
-                const workbook = XLSX.read(data, { type: 'array' });
-                const sheetName = workbook.SheetNames[0]; // Assuming you are interested in the first sheet
-                const worksheet = workbook.Sheets[sheetName];
-                const jsonArray = XLSX.utils.sheet_to_json(worksheet);
-                var validationError = false;
-                jsonArray.forEach((data, index) => {
-                    const valid = validate(data);
-                    if (!valid) {
-                        validationError = true;
-                        fileValidator(validate.errors[0]?.message + " on index " + index);
-                        setProgress(0);
-                        return;
-                    }
-                });
-                if (!validationError) {
-                    // Call onSubmitBulk with setProgress
-                    onSubmitBulk(jsonArray, setProgress);
-                }
-            }
+            reader.onload = readSafely(
+                (event) => {
+                    const workbook = XLSX.read(new Uint8Array(event.target.result), { type: "array" });
+                    const worksheet = workbook.Sheets[workbook.SheetNames[0]];
+                    return XLSX.utils.sheet_to_json(worksheet);
+                },
+                false,
+                validate
+            );
             reader.readAsArrayBuffer(file);
-        }
-        else {
-            fileValidator(t('WBH_ERROR_FILE_NOT_SUPPORTED'));
+        } else {
+            fileValidator(t("WBH_ERROR_FILE_NOT_SUPPORTED"));
             setProgress(0);
         }
         setShowBulkUploadModal(false);
     } catch (error) {
-        fileValidator(error.message)
+        fileValidator(error.message);
         setShowBulkUploadModal(false);
     }
 };
 
 export const generateJsonTemplate = (schema, isArray = true) => {
-    var propertyTemplateObject = {}
+    let propertyTemplateObject = {}
     if (schema.properties) {
         propertyTemplateObject = Object.keys(schema.properties).reduce((acc, property) => {
-            var isRequired = false;
+            let isRequired = false;
             if (schema?.required) {
                 isRequired = schema.required.includes(property);
             }

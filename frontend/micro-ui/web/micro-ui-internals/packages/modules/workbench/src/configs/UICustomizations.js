@@ -428,7 +428,7 @@ export const UICustomizations = {
     },
     MobileDetailsOnClick: (row, tenantId) => {
       let link;
-      Object.keys(row).map((key) => {
+      Object.keys(row).forEach((key) => {
         if (key === "MASTERS_WAGESEEKER_ID")
           link = `/${window.contextPath}/employee/masters/view-wageseeker?tenantId=${tenantId}&wageseekerId=${row[key]}`;
       });
@@ -564,12 +564,13 @@ export const UICustomizations = {
         case "WBH_ISACTIVE":
           return value ? <span style={{ color: "green" }}>{t("WBH_COMMON_YES")}</span> : <span style={{ color: "red" }}>{t("WBH_COMMON_NO")}</span>
         default:
-          return t("ES_COMMON_NA");
+          // Selco: the search page marks only EPOC (date) fields and Active for this formatter; show other EPOC fields as dates
+          return value ? convertEpochToDate(Number(value)) : t("ES_COMMON_NA");
       }
     },
     MobileDetailsOnClick: (row, tenantId) => {
       let link;
-      Object.keys(row).map((key) => {
+      Object.keys(row).forEach((key) => {
         if (key === "MASTERS_WAGESEEKER_ID")
           link = `/${window.contextPath}/employee/masters/view-wageseeker?tenantId=${tenantId}&wageseekerId=${row[key]}`;
       });
@@ -715,7 +716,7 @@ export const UICustomizations = {
     },
     MobileDetailsOnClick: (row, tenantId) => {
       let link;
-      Object.keys(row).map((key) => {
+      Object.keys(row).forEach((key) => {
         if (key === "MASTERS_WAGESEEKER_ID")
           link = `/${window.contextPath}/employee/masters/view-wageseeker?tenantId=${tenantId}&wageseekerId=${row[key]}`;
       });
@@ -798,7 +799,7 @@ export const UICustomizations = {
     },
     MobileDetailsOnClick: (row, tenantId) => {
       let link;
-      Object.keys(row).map((key) => {
+      Object.keys(row).forEach((key) => {
         if (key === "MASTERS_WAGESEEKER_ID")
           link = `/${window.contextPath}/employee/masters/view-wageseeker?tenantId=${tenantId}&wageseekerId=${row[key]}`;
       });
@@ -915,18 +916,18 @@ export const UICustomizations = {
       },
       validateForm: async (data, props) => {
         try {
-          const result = await Digit.CustomService.getResponse({
-            url: `/mdms-v2/v2/_search`,
-            body: JSON.stringify({
+          // getResponse takes the body as an object (it adds RequestInfo) and returns the parsed response body
+          const response = await Digit.CustomService.getResponse({
+            url: `/${Digit.Hooks.workbench.getMDMSContextPath()}/v2/_search`,
+            body: {
               MdmsCriteria: {
                 tenantId : props?.tenantId?.split(".")[0],
                 schemaCode: "WORKS-SOR.SOR",
                 uniqueIdentifiers: [data.sorId],
               },
-            }),
+            },
             params: {},
           });
-          const response = await result.json();
 
           const validFrom = data?.validFrom;
           const validTo = data?.validTo;
@@ -935,7 +936,7 @@ export const UICustomizations = {
             return { isValid: false, message: "RA_DATE_RANGE_ERROR" };
           }
 
-          if (response?.data?.mdms?.[0]?.data?.sorType !== "W") {
+          if (response?.mdms?.[0]?.data?.sorType !== "W") {
             return { isValid: true };
           } else {
             return { isValid: false, message: "RATE_NOT_ALLOWED_FOR_W_TYPE" };

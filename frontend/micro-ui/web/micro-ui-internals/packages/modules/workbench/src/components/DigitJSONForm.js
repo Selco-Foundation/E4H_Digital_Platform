@@ -11,7 +11,7 @@ import {
   CollapseAndExpandGroups,
 } from "@egovernments/digit-ui-react-components";
 import { Toast } from "@egovernments/digit-ui-components";
-import React, { createContext, useContext, useEffect, useMemo, useState } from "react";
+import React, { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import _ from "lodash";
 import Form from "@rjsf/core";
@@ -309,6 +309,7 @@ const DigitJSONForm = ({
   setShowToast,
   setShowErrorToast,
   v2 = true,
+  storedData,
 }) => {
   const { t } = useTranslation();
   const transformErrors = useMemo(() => makeTransformErrors(t), [t]);
@@ -319,6 +320,20 @@ const DigitJSONForm = ({
   const [showBulkUploadModal, setShowBulkUploadModal] = useState(false);
   const { moduleName, masterName } = Digit.Hooks.useQueryParams();
   const [internalFormData, setInternalFormData] = useState(formData);
+  // what the JSON editor popup changed, applied on Confirm
+  const [updatedData, setUpdatedData] = useState(null);
+  // Selco: the parent keeps its own copy, merged from every change the form sends. Take the parent's data only when it
+  // differs from what the form last sent (e.g. cleared after a save, or a record that loaded late), so the user's
+  // typing is never replaced by the parent's slightly older copy.
+  const lastSent = useRef(null);
+  useEffect(() => {
+    const sent = lastSent.current;
+    const replacedByParent = !sent || Object.keys(sent).some((key) => !_.isEqual(formData?.[key], sent[key]));
+    if (replacedByParent && !_.isEqual(formData, internalFormData)) {
+      lastSent.current = null;
+      setInternalFormData(formData);
+    }
+  }, [formData]);
   const tenantId = Digit.ULBService.getCurrentTenantId();
   const enableBulkUpload = window?.globalConfigs?.getConfig?.("ENABLE_MDMS_BULK_UPLOAD")
     ? window.globalConfigs.getConfig("ENABLE_MDMS_BULK_UPLOAD")
@@ -336,7 +351,10 @@ const DigitJSONForm = ({
         const inputValue = formData[fieldName];
         const isLocalisable = localisableFields.some((field) => field.fieldPath === fieldName);
         if (isLocalisable && inputValue !== undefined) {
-          const mdmsCode = (inputValue || "").replace(/\s+/g, "").toUpperCase();
+          // Selco: when editing, the field shows the translation of the stored code; keep that code and only change
+          // its text, instead of making a new code from the translated text
+          const storedCode = storedData?.[fieldName];
+          const mdmsCode = typeof storedCode === "string" && storedCode ? storedCode : (inputValue || "").replace(/\s+/g, "").toUpperCase();
           const localizationCode = `${schema.code}_${fieldName}_${mdmsCode}`.toUpperCase();
           newAdditionalProps[fieldName] = {
             localizationMessage: inputValue,
@@ -347,7 +365,7 @@ const DigitJSONForm = ({
       }
       setAdditionalProperties(newAdditionalProps);
     }
-  }, [formData, MdmsRes, schema]);
+  }, [formData, MdmsRes, schema, storedData]);
 
   const reqCriteriaSecondUpsert = {
     url: `/localization/messages/v1/_upsert`,
@@ -410,7 +428,11 @@ const DigitJSONForm = ({
           },
         });
       } catch (err) {
+        // stop here: saving the record without its translations would report success and lose them
         console.error("Second format localization upsert failed:", err);
+        setShowErrorToast?.(true);
+        setShowToast?.(t("WBH_ERROR_LOCALIZATION"));
+        return;
       }
     }
     onSubmit && onSubmit(transformedFormData, additionalProperties);
@@ -423,14 +445,16 @@ const DigitJSONForm = ({
   };
   const formDisabled = screenType === "view" ? true : disabled;
 
-  const handleConfirm = () => {
-    Object.assign(formData, updatedData); 
-    setShowPopUp(false); 
-  };
-
   const onFormChangeInternal = ({ formData }) => {
+    lastSent.current = formData;
     setInternalFormData(formData);
     onFormChange && onFormChange({ formData });
+  };
+
+  const handleConfirm = () => {
+    if (updatedData) onFormChangeInternal({ formData: { ...internalFormData, ...updatedData } });
+    setUpdatedData(null);
+    setShowPopUp(false);
   };
   
 
@@ -553,7 +577,7 @@ const DigitJSONForm = ({
             ]}
           >
             <JSONViewer 
-            formData={formData} 
+            formData={internalFormData} 
             screenType={screenType} 
             onDataUpdate={setUpdatedData}
             />

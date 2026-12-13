@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { useLocation } from "react-router-dom";
 
 import { TourSteps } from "../utils/TourSteps";
+import { onEnterOrSpace } from "../utils/a11y";
 
 // Selco: tour buttons in the button maroon instead of the library's orange
 const TOUR_THEME = { primaryColor: "#7A2829" };
@@ -29,7 +30,14 @@ const WorkbenchHeader = () => {
     <React.Fragment>
       <Tutorial tutorial={tourState} updateTutorial={setTourState} theme={TOUR_THEME} />
       {/* Selco: no Help link on pages without a tour, where it did nothing */}
-      <div className="wbh-header">{pageSteps.length > 0 && <Help startTour={startTour} />}</div>
+      <div className="wbh-header">
+        {/* the library's Help is a click-only div: the wrapper makes it reachable and usable from the keyboard */}
+        {pageSteps.length > 0 && (
+          <span role="button" tabIndex={0} aria-label={t("Help")} className="wbh-help" onKeyDown={onEnterOrSpace(startTour)}>
+            <Help startTour={startTour} />
+          </span>
+        )}
+      </div>
     </React.Fragment>
   );
 };

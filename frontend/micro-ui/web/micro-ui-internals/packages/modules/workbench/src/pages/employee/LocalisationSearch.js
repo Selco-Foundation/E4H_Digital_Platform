@@ -66,6 +66,19 @@ const LocalisationSearch = () => {
   }
 
   const onModalSubmit = async (payload) => {
+    // a translation that had text can't be emptied here: say so before saving anything
+    const cleared = (languages || []).filter(
+      (language) => `message_${language.code}` in payload && !payload[`message_${language.code}`]?.trim() && editRow?.messagesByLocale?.[language.code]
+    );
+    if (cleared.length) {
+      setShowToast({
+        label: `${t("WBH_LOC_CANNOT_CLEAR", "A translation can't be emptied here")}: ${cleared.map(({ label }) => label).join(", ")}`,
+        type: "error",
+        style: { zIndex: "10000" },
+      });
+      closeToast();
+      return;
+    }
     // Selco: the dialog has one text box per language; save every language whose text was filled in or changed
     const messages = (languages || [])
       .map((language) => ({ locale: language.code, message: payload?.[`message_${language.code}`]?.trim() }))
@@ -111,6 +124,10 @@ const LocalisationSearch = () => {
       for (const message of messages) {
         await mutation.mutateAsync({ params: {}, body: { tenantId, messages: [message] } })
         savedCount++
+        // keep the row (and through it the dialog) in step with what is saved, in case a later language fails
+        setEditRow((current) =>
+          current ? { ...current, messagesByLocale: { ...current.messagesByLocale, [message.locale]: message.message } } : current
+        )
       }
       onSuccess()
     } catch (error) {

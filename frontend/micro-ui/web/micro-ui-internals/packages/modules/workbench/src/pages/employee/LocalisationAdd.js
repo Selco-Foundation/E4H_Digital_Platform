@@ -172,9 +172,9 @@ const LocalisationAdd = () => {
   const [isDownloadLoading, setIsDownloadLoading] = useState(false);
 
   // Selco: the Selco tenants' StateInfo has no languages; read the Languages master instead
-  const { data: localeData } = Digit.Hooks.useCustomMDMS(stateId, "common-masters", [{ name: "Languages" }], {
+  const { data: localeData = [] } = Digit.Hooks.useCustomMDMS(stateId, "common-masters", [{ name: "Languages" }], {
     select: (data) => {
-      const languages = (data["common-masters"].Languages || []).map((language) => ({ label: language.label, value: language.code }));
+      const languages = (data?.["common-masters"]?.Languages || []).map((language) => ({ label: language.label, value: language.code }));
       const defaultLanguage = {
         label: "Message",
         value: "default",
@@ -475,11 +475,12 @@ const LocalisationAdd = () => {
     );
   };
 
+  // the same code twice for one language and module (whatever the text) can't go into one upsert
   function checkForDuplicateCombinations(messages) {
     const seenCombinations = new Set();
   
     for (let message of messages) {
-      const combination = `${message.code}-${message.message}-${message.locale}-${message.module}`;
+      const combination = `${message.code}-${message.locale}-${message.module}`;
       if (seenCombinations.has(combination)) {
         return true
       } else {
@@ -496,15 +497,14 @@ const LocalisationAdd = () => {
     let hasDuplicateKeycode = false;
     let hasDuplicateKeys = false;
 
-    if(checkForDuplicateCombinations(jsonResult)){
+    // the uploaded rows are wrapped in an array per sheet; check the rows themselves
+    if (checkForDuplicateCombinations((jsonResult || []).flat())) {
       hasDuplicateKeys = true;
-      return ;
     }
-
 
     if (hasDuplicateKeys) {
       setShowToast({
-        label: "Duplicate Pairs",
+        label: t("WBH_LOC_DUPLICATE_KEYS", "The file has the same code more than once for one language"),
         type: "error",
       });
       return;
@@ -691,7 +691,10 @@ const LocalisationAdd = () => {
 
   useEffect(() => {
     if (jsonResult?.length > 0 && jsonResultDefault?.length > 0) {
-      handleBulkSubmit();
+      handleBulkSubmit().catch((error) => {
+        setShowToast({ label: error?.message || t("WBH_LOC_UPSERT_FAIL"), type: "error" });
+        closeToast();
+      });
     }
   }, [jsonResult, jsonResultDefault]);
 
@@ -718,13 +721,22 @@ const LocalisationAdd = () => {
 
           return response?.messages || [];
         } catch (error) {
-          console.error(`Error fetching localization details for module: ${module}`, error);
-          return [];
+          console.error(`Error fetching localization details for module: ${choosenModule?.value}`, error);
+          return null;
         }
       });
 
       // Wait for all requests to complete
       const results = await Promise.all(fetchPromises);
+      // a language that failed to load would be missing from the template: don't offer it, ask to choose again
+      if (results.some((result) => result === null)) {
+        setIsDownloadLoading(false);
+        setIsDownloadDisabled(true);
+        setChoosendModule(null);
+        setShowToast({ label: t("WBH_LOC_TEMPLATE_LOAD_FAILED", "Could not load the texts of this module. Choose the module again."), type: "error" });
+        closeToast();
+        return;
+      }
 
       // Flatten the results array and update both states
       const combinedResults = results.flat();
@@ -735,7 +747,10 @@ const LocalisationAdd = () => {
     };
 
     if (choosenModule?.value && localeData.length) {
-      fetchAllLocalizations();
+      fetchAllLocalizations().catch(() => {
+        setIsDownloadLoading(false);
+        setIsDownloadDisabled(true);
+      });
     }
   }, [choosenModule?.value, localeData]);
 

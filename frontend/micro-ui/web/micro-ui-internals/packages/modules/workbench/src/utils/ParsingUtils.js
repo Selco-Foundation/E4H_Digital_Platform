@@ -97,17 +97,22 @@ export const parseMultipleXlsToJson = async (uploadedFiles) => {
       const reader = new FileReader();
 
       reader.onload = function (event) {
-        const arrayBuffer = event.target.result;
-        const workbook = XLSX.read(arrayBuffer, { type: "arraybuffer" });
-        const jsonData = [];
+        // a broken workbook throws here; reject so the caller's await settles
+        try {
+          const arrayBuffer = event.target.result;
+          const workbook = XLSX.read(arrayBuffer, { type: "arraybuffer" });
+          const jsonData = [];
 
-        workbook.SheetNames.forEach((sheetName) => {
-          const worksheet = workbook.Sheets[sheetName];
-          const jsonSheetData = XLSX.utils.sheet_to_json(worksheet);
-          jsonData.push(...jsonSheetData);
-        });
+          workbook.SheetNames.forEach((sheetName) => {
+            const worksheet = workbook.Sheets[sheetName];
+            const jsonSheetData = XLSX.utils.sheet_to_json(worksheet);
+            jsonData.push(...jsonSheetData);
+          });
 
-        resolve(jsonData);
+          resolve(jsonData);
+        } catch (error) {
+          reject(error);
+        }
       };
 
       reader.onerror = function (error) {

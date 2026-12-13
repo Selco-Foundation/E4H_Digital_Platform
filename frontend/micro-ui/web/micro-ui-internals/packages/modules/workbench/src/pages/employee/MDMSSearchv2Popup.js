@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { useHistory, useParams } from "react-router-dom";
 import { Config as Configg } from "../../configs/searchMDMSConfigPopup";
 import _, { drop } from "lodash";
+import { onEnterOrSpace } from "../../utils/a11y";
 
 const toDropdownObj = (master = "", mod = "") => {
     return {
@@ -89,7 +90,7 @@ const MDMSSearchv2Popup = ({ masterNameInherited, moduleNameInherited, onClickSe
                     obj[master] = obj[master]?.length > 0 ? [...obj[master], toDropdownObj(master, mod)] : [toDropdownObj(master, mod)];
                     obj.mastersAvailable.push(master);
                 });
-                obj.mastersAvailable = obj.mastersAvailable.filter(onlyUnique);
+                obj.mastersAvailable = obj.mastersAvailable.filter((value, index, array) => onlyUnique(value, index, array));
                 obj.mastersAvailable = obj.mastersAvailable.map((mas) => toDropdownObj(mas));
 
                 return obj;
@@ -174,7 +175,7 @@ const MDMSSearchv2Popup = ({ masterNameInherited, moduleNameInherited, onClickSe
             {updatedConfig && (
                 <div className="inbox-search-wrapper">
                     <div className="add-new-container">
-                        <span onClick={handleAddNewClick} className="add-new">
+                        <span role="button" tabIndex={0} onClick={handleAddNewClick} onKeyDown={onEnterOrSpace(handleAddNewClick)} className="add-new">
                             + Add New
                         </span>
                     </div>
@@ -192,7 +193,7 @@ const MDMSSearchv2Popup = ({ masterNameInherited, moduleNameInherited, onClickSe
             {showDetails && (
                 <div className="modal-wrapper">
                     <div className="option-details">
-                        <div className="close-button" onClick={handleCloseDetails}>
+                        <div className="close-button" role="button" tabIndex={0} onClick={handleCloseDetails} onKeyDown={onEnterOrSpace(handleCloseDetails)}>
                             <Close />
                         </div>
                         <div className="detail-container">

@@ -3,6 +3,7 @@ import { UploadIcon, FileIcon, DeleteIconv2 , ActionBar , SubmitBar  } from "@eg
 import { Toast } from "@egovernments/digit-ui-components";
 import { FileUploader } from "react-drag-drop-files";
 import { useTranslation } from "react-i18next";
+import { onEnterOrSpace } from "../utils/a11y";
 
 const BulkUpload = ({ multiple = true, onSubmit , onSuccess }) => {
   const { t } = useTranslation();
@@ -45,7 +46,13 @@ const BulkUpload = ({ multiple = true, onSubmit , onSuccess }) => {
           <FileIcon className="icon" />
           <div style={{ marginLeft: "0.5rem" }}>{file.name}</div>
         </div>
-        <div className="icon" onClick={() => handleFileDelete(index)}>
+        <div
+          className="icon"
+          role="button"
+          tabIndex={0}
+          onClick={() => handleFileDelete(index)}
+          onKeyDown={onEnterOrSpace(() => handleFileDelete(index))}
+        >
           <DeleteIconv2 />
         </div>
       </div>

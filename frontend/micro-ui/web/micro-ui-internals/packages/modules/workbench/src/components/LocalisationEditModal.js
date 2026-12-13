@@ -10,9 +10,10 @@ import {
   samePlaceholders,
   suggestTranslations,
 } from "../utils/localisationTranslate";
+import { onEnterOrSpace } from "../utils/a11y";
 
 const CloseButton = ({ onClick }) => (
-  <div className="icon-bg-secondary" onClick={onClick}>
+  <div className="icon-bg-secondary" role="button" tabIndex={0} aria-label="Close" onClick={onClick} onKeyDown={onEnterOrSpace(onClick)}>
     <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="#FFFFFF">
       <path d="M0 0h24v24H0V0z" fill="none" />
       <path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12 19 6.41z" />
@@ -36,6 +37,13 @@ const LocalisationEditModal = ({ row, languages, onSubmit, closeModal, isSaving 
   const [isLoading, setIsLoading] = useState(true);
   const [isTranslating, setIsTranslating] = useState(false);
   const isOpen = useRef(true);
+
+  // the page updates row.messagesByLocale after each language it saved; take those as the new saved values, so a
+  // retry after a partial failure compares against what the server really has
+  useEffect(() => {
+    const stored = Object.entries(row.messagesByLocale || {}).filter(([code, text]) => text && code in saved);
+    if (stored.length) setSaved((current) => ({ ...current, ...Object.fromEntries(stored) }));
+  }, [row.messagesByLocale]);
 
   const english = texts[SOURCE_LOCALE];
   const emptyLocales = languages.map(({ code }) => code).filter((code) => code !== SOURCE_LOCALE && !texts[code]?.trim());
@@ -72,7 +80,9 @@ const LocalisationEditModal = ({ row, languages, onSubmit, closeModal, isSaving 
   // The search page shows a language that failed to load as empty, so every empty one is loaded again first
   useEffect(() => {
     const empty = languages.map(({ code }) => code).filter((code) => !saved[code].trim());
-    Promise.all(empty.map(loadAgain)).then(() => isOpen.current && setIsLoading(false));
+    Promise.all(empty.map(loadAgain))
+      .catch(() => {}) // loadAgain reports its own failures as notes
+      .then(() => isOpen.current && setIsLoading(false));
     return () => (isOpen.current = false);
   }, []);
 
@@ -142,6 +152,7 @@ const LocalisationEditModal = ({ row, languages, onSubmit, closeModal, isSaving 
               style={{ width: "100%", maxWidth: "100%", height: "auto", margin: 0 }}
               rows={Math.min(10, Math.max(2, (texts[code] || "").split("\n").length))}
               value={texts[code]}
+              disabled={isSaving}
               onChange={(event) => changeText(code, event.target.value)}
             />
             {notes[code] && (
