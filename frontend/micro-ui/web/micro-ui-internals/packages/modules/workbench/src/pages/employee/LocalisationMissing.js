@@ -158,7 +158,7 @@ const LocalisationMissing = () => {
 
   if (!Digit.Utils.didEmployeeHasAtleastOneRole(TRANSLATE_ROLES)) return null;
 
-  // shown above and below the table, so Save can be reached without scrolling back up
+  // shown once, above the table
   const actions = (
     <React.Fragment>
       <Button
@@ -278,11 +278,6 @@ const LocalisationMissing = () => {
                   })}
                 </tbody>
               </table>
-            </div>
-          )}
-          {rows.length > 0 && (
-            <div style={{ display: "flex", gap: "1rem", alignItems: "center", justifyContent: "flex-end", flexWrap: "wrap", marginTop: "1rem" }}>
-              {actions}
             </div>
           )}
           {pageCount > 1 && (
