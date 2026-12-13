@@ -212,6 +212,24 @@
       }
     </style>
 
+    <!-- Below 426px wide the DIGIT search component swaps its results table for phone cards that have no edit pencil,
+         load every record at once and break the table's paging when widened again. The library reads
+         window.matchMedia once when it loads, so the wrapper has to be in place before the app scripts. It only answers
+         those two width checks, and only while a page sets window.__wbhDesktopResults (Localisation search). -->
+    <script>
+      (function () {
+        var original = window.matchMedia;
+        if (!original) return;
+        var noop = function () {};
+        window.matchMedia = function (query) {
+          if (window.__wbhDesktopResults && /^\((min|max)-width: 426px\)$/.test(query)) {
+            return { matches: query.indexOf("(min") === 0, media: query, onchange: null, addListener: noop, removeListener: noop,
+              addEventListener: noop, removeEventListener: noop, dispatchEvent: function () { return false; } };
+          }
+          return original.call(window, query);
+        };
+      })();
+    </script>
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="theme-color" content="#00bcd1" />
     <title>Saura-eMitra MDMS Management</title>

@@ -76,8 +76,17 @@ const LocalisationMissing = () => {
   const rows = useMemo(() => (missing || []).slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE), [missing, page]);
   const selected = (missing || []).filter(({ code }) => drafts[code]?.selected);
   const pageCount = Math.ceil((missing?.length || 0) / PAGE_SIZE);
+  // rows on this page that have a text and so can be ticked
+  const selectable = rows.filter(({ code }) => drafts[code]?.text?.trim());
+  const allSelected = selectable.length > 0 && selectable.every(({ code }) => drafts[code]?.selected);
 
   const changeDraft = (code, change) => setDrafts((current) => ({ ...current, [code]: { ...current[code], ...change } }));
+  const selectAll = (checked) =>
+    setDrafts((current) => {
+      const next = { ...current };
+      selectable.forEach(({ code }) => (next[code] = { ...next[code], selected: checked }));
+      return next;
+    });
 
   const suggest = async () => {
     const list = currentList.current;
@@ -149,6 +158,25 @@ const LocalisationMissing = () => {
 
   if (!Digit.Utils.didEmployeeHasAtleastOneRole(TRANSLATE_ROLES)) return null;
 
+  // shown above and below the table, so Save can be reached without scrolling back up
+  const actions = (
+    <React.Fragment>
+      <Button
+        variation="secondary"
+        className="wbh-missing-suggest"
+        label={t("WBH_LOC_SUGGEST")}
+        isDisabled={Boolean(busy) || !rows.some(({ code }) => !drafts[code]?.text?.trim())}
+        onButtonClick={suggest}
+      />
+      <Button
+        className="wbh-missing-save"
+        label={`${t("WBH_LOC_SAVE_SELECTED")} (${selected.length})`}
+        isDisabled={Boolean(busy) || !selected.length}
+        onButtonClick={save}
+      />
+    </React.Fragment>
+  );
+
   return (
     <React.Fragment>
       <Header className="works-header-search">{t("WBH_LOC_MISSING_TRANSLATIONS")}</Header>
@@ -163,6 +191,14 @@ const LocalisationMissing = () => {
             <Dropdown option={masters?.languages || []} optionKey="label" selected={language} select={setLanguage} disable={Boolean(busy)} t={t} />
           </div>
         </div>
+        {(!module || !language) && (
+          <p id="missing-hint" style={{ marginTop: "1rem", color: "#505A5F" }}>
+            {t(
+              "WBH_LOC_MISSING_HINT",
+              "Choose a module and a language to see the texts that have English but no translation in that language yet."
+            )}
+          </p>
+        )}
       </Card>
       {loadState === "loading" && <Loader />}
       {loadState === "failed" && (
@@ -177,21 +213,30 @@ const LocalisationMissing = () => {
             <strong id="missing-count" style={{ flexGrow: 1 }}>
               {t("WBH_LOC_MISSING_COUNT")}: {missing.length}
             </strong>
-            <Button
-              variation="secondary"
-              label={t("WBH_LOC_SUGGEST")}
-              isDisabled={Boolean(busy) || !rows.some(({ code }) => !drafts[code]?.text?.trim())}
-              onButtonClick={suggest}
-            />
-            <Button label={`${t("WBH_LOC_SAVE_SELECTED")} (${selected.length})`} isDisabled={Boolean(busy) || !selected.length} onButtonClick={save} />
+            {actions}
           </div>
           {busy && <Loader />}
+          {missing.length === 0 && (
+            <p id="missing-none">{t("WBH_LOC_NOTHING_MISSING", "Every text of this module already has a translation in this language.")}</p>
+          )}
           {rows.length > 0 && (
-            <div style={{ overflowX: "auto" }}>
-              <table style={{ width: "100%", borderCollapse: "collapse" }}>
+            <div className="wbh-missing-table" style={{ overflowX: "auto" }}>
+              {/* fixed layout so the checkbox column keeps its 3rem; narrower screens scroll sideways */}
+              <table style={{ width: "100%", minWidth: "40rem", tableLayout: "fixed", borderCollapse: "collapse" }}>
                 <thead>
                   <tr>
-                    <th style={cellStyle} />
+                    <th style={{ ...cellStyle, width: "3rem" }}>
+                      <input
+                        type="checkbox"
+                        id="missing-select-all"
+                        aria-label={t("WBH_LOC_SELECT_ALL", "Select all on this page")}
+                        title={t("WBH_LOC_SELECT_ALL", "Select all on this page")}
+                        style={{ width: "1.25rem", height: "1.25rem" }}
+                        checked={allSelected}
+                        disabled={Boolean(busy) || !selectable.length}
+                        onChange={(event) => selectAll(event.target.checked)}
+                      />
+                    </th>
                     <th style={{ ...cellStyle, width: "25%" }}>{t("WBH_LOC_CODE")}</th>
                     <th style={{ ...cellStyle, width: "32%" }}>{masters?.sourceLabel}</th>
                     <th style={cellStyle}>{language.label}</th>
@@ -233,6 +278,11 @@ const LocalisationMissing = () => {
                   })}
                 </tbody>
               </table>
+            </div>
+          )}
+          {rows.length > 0 && (
+            <div style={{ display: "flex", gap: "1rem", alignItems: "center", justifyContent: "flex-end", flexWrap: "wrap", marginTop: "1rem" }}>
+              {actions}
             </div>
           )}
           {pageCount > 1 && (

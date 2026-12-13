@@ -767,7 +767,7 @@ const LocalisationAdd = () => {
     <React.Fragment>
       <div className="jk-header-btn-wrapper">
         <Header className="works-header-search">{t("WBH_LOC_ADD")}</Header>
-        <div>
+        <div className="wbh-loc-bulk-upload">
           <Button
             label={t("WBH_LOC_BULK_UPLOAD_XLS")}
             variation="secondary"
@@ -839,7 +839,7 @@ const LocalisationAdd = () => {
           </a>
         </div>
       } */}
-      <Card>
+      <Card className="wbh-loc-add-select">
         <LabelFieldPair style={{ alignItems: "flex-start" }}>
           <CardLabel style={{ marginBottom: "0.4rem" }}>{t("WBH_LOC_SELECT_LANG")}</CardLabel>
           <CustomDropdown
@@ -910,7 +910,7 @@ const LocalisationAdd = () => {
               pageSizeLimit={50}
               className={"table"}
               t={t}
-              customTableWrapperClassName={"dss-table-wrapper"}
+              customTableWrapperClassName={"dss-table-wrapper wbh-loc-add-table"}
               disableSort={true}
               autoSort={false}
               data={state.tableState}
@@ -931,7 +931,7 @@ const LocalisationAdd = () => {
           )}
           <BreakLine style={{ height: "0.01rem" }} />
           {selectedLang && selectedModule && (
-            <div style={{ display: "flex", justifyContent: "space-between", marginTop: "2rem" }}>
+            <div className="wbh-loc-add-rows" style={{ display: "flex", justifyContent: "space-between", marginTop: "2rem" }}>
               <Button
                 label={t("ADD_NEW_ROW")}
                 variation="secondary"

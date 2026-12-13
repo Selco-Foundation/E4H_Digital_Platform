@@ -11,7 +11,7 @@ import {
   CollapseAndExpandGroups,
 } from "@egovernments/digit-ui-react-components";
 import { Toast } from "@egovernments/digit-ui-components";
-import React, { createContext, useContext, useEffect, useState } from "react";
+import React, { createContext, useContext, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import _ from "lodash";
 import Form from "@rjsf/core";
@@ -52,8 +52,34 @@ const uiSchema = {
   },
 };
 
-// Removed transformErrors to reduce re-renders
-// Removed Digit references from errors to reduce complexity
+// Selco: plain-language validation errors instead of the validator's "must have required property 'X_Y_CODE'".
+// Each error is shown under its own field, so only "required" names the field.
+const ERROR_TEXTS = {
+  required: ["WBH_ERR_REQUIRED", "{{field}} is required"],
+  minLength: ["WBH_ERR_MIN_LENGTH", "Must be at least {{limit}} characters"],
+  maxLength: ["WBH_ERR_MAX_LENGTH", "Must be at most {{limit}} characters"],
+  minimum: ["WBH_ERR_MINIMUM", "Must be {{limit}} or more"],
+  maximum: ["WBH_ERR_MAXIMUM", "Must be {{limit}} or less"],
+  pattern: ["WBH_ERR_PATTERN", "Is not in the right format"],
+  enum: ["WBH_ERR_ENUM", "Must be one of the allowed values"],
+  format: ["WBH_ERR_FORMAT", "Is not a valid {{format}}"],
+  minItems: ["WBH_ERR_MIN_ITEMS", "Add at least {{limit}}"],
+  uniqueItems: ["WBH_ERR_UNIQUE_ITEMS", "Items must not repeat"],
+};
+const TYPE_TEXTS = {
+  number: ["WBH_ERR_TYPE_NUMBER", "Must be a number"],
+  integer: ["WBH_ERR_TYPE_INTEGER", "Must be a whole number"],
+  boolean: ["WBH_ERR_TYPE_BOOLEAN", "Must be yes or no"],
+};
+const makeTransformErrors = (t) => (errors) =>
+  errors.map((error) => {
+    const { name, params = {}, message = "" } = error;
+    const [key, text] = name === "type" ? TYPE_TEXTS[params.type] || ["WBH_ERR_TYPE", "Has the wrong type"] : ERROR_TEXTS[name] || [];
+    if (!key) return error;
+    // the validator puts the field's title (a localisation code) into the "required" message
+    const field = name === "required" ? t(message.match(/'([^']+)'/)?.[1] || params.missingProperty || "") : "";
+    return { ...error, message: t(key, { defaultValue: text, field, limit: params.limit, format: params.format }) };
+  });
 
 const getArrayWrapperClassName = (type) => {
   switch (type) {
@@ -220,7 +246,7 @@ function ObjectFieldTemplate(props) {
 function CustomFieldTemplate(props) {
   const { t } = useTranslation();
   const { moduleName, masterName } = Digit.Hooks.useQueryParams();
-  const { id, classNames, style, label, help, required, description, errors, children } = props;
+  const { id, classNames, style, label, help, required, description, errors, children, schema } = props;
 
   let titleCode = label;
   let additionalCode = "";
@@ -251,7 +277,12 @@ function CustomFieldTemplate(props) {
         </label>
         {description}
         <span className="all-input-field-wrapper">
-          {children}
+          {/* Selco: a field whose schema type is "null" can only be empty, and the form draws nothing for it */}
+          {schema?.type === "null" ? (
+            <span className="wbh-null-field">{t("WBH_FIELD_NOT_EDITABLE", "Not set (cannot be edited)")}</span>
+          ) : (
+            children
+          )}
           {errors}
           {help}
         </span>
@@ -280,6 +311,7 @@ const DigitJSONForm = ({
   v2 = true,
 }) => {
   const { t } = useTranslation();
+  const transformErrors = useMemo(() => makeTransformErrors(t), [t]);
 
   const [additionalProperties, setAdditionalProperties] = useState({});
   const [displayMenu, setDisplayMenu] = useState(false);
@@ -434,6 +466,7 @@ const DigitJSONForm = ({
             schema={schema?.definition}
             validator={validator}
             showErrorList={false}
+            transformErrors={transformErrors}
             noHtml5Validate={true}
             formData={internalFormData}
             onChange={onFormChangeInternal}
@@ -473,7 +506,7 @@ const DigitJSONForm = ({
               </ActionBar>
             )}
             {screenType === "view" && viewActions && viewActions.length > 0 && (
-              <ActionBar>
+              <ActionBar className="workbench-view-actions">
                 {displayMenu ? (
                   <Menu
                     localeKeyPrefix=""

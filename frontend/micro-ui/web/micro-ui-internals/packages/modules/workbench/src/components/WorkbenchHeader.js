@@ -1,38 +1,33 @@
-import {
-  BackButton,
-  Tutorial,
-  useTourState,
-  Help,
-} from '@egovernments/digit-ui-react-components';
-import React, { useEffect, useContext, Fragment } from 'react';
-import { useTranslation } from 'react-i18next';
-import { useLocation } from 'react-router-dom';
+import { Tutorial, useTourState, Help } from "@egovernments/digit-ui-react-components";
+import React from "react";
+import { useTranslation } from "react-i18next";
+import { useLocation } from "react-router-dom";
 
-import { TourSteps } from '../utils/TourSteps';
-
+import { TourSteps } from "../utils/TourSteps";
 
 const WorkbenchHeader = () => {
   const { tourState, setTourState } = useTourState();
-  // const { tutorial, updateTutorial } = useContext(TutorialContext);
   const { t } = useTranslation();
-  //using location.pathname we can update the stepIndex accordingly when help is clicked from any other screen(other than home screen)
   const { pathname } = useLocation();
-  
+  // Selco: steps are keyed by the page's path after "/workbench/"
+  const pageSteps = TourSteps[pathname.split("/workbench/")[1]?.split("/")[0]] || [];
+
   const startTour = () => {
-    setTourState({
-      run: TourSteps[pathname]?.length > 0 ? true : false,
-      steps: TourSteps[pathname] || [],
-      tourActive: TourSteps[pathname]?.length > 0 ? true : false,
-    });
+    // leave out steps whose target is not on the screen (e.g. the results table before a search, or a hidden button)
+    const isShown = (element) =>
+      element && element.getClientRects().length > 0 && getComputedStyle(element).visibility !== "hidden";
+    const steps = pageSteps
+      .filter(({ target }) => isShown(document.querySelector(target)))
+      .map(({ title, content, ...rest }) => ({ ...rest, title: t(title.key, title.text), content: t(content.key, content.text) }));
+    setTourState({ run: steps.length > 0, steps, tourActive: steps.length > 0 });
   };
 
   return (
-    <>
+    <React.Fragment>
       <Tutorial tutorial={tourState} updateTutorial={setTourState} />
-      <div className="wbh-header">
-        <Help startTour={startTour} />
-      </div>
-    </>
+      {/* Selco: no Help link on pages without a tour, where it did nothing */}
+      <div className="wbh-header">{pageSteps.length > 0 && <Help startTour={startTour} />}</div>
+    </React.Fragment>
   );
 };
 
