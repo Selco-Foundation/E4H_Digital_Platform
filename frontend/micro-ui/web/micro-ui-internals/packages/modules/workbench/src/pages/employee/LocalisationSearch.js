@@ -9,16 +9,9 @@ import LocalisationEditModal from "../../components/LocalisationEditModal";
 import { useQueryClient } from "react-query";
 import { AlertCard } from "@egovernments/digit-ui-components";
 
-// Selco: keep the normal results table at every width; the table scrolls sideways on a phone. The phone cards had no
-// edit pencil, loaded every record at once, and broke the table's paging when the window was widened again
-// ("NaN-NaN of 2291"). The switch is answered by the window.matchMedia wrapper in workbench/index.html.
-const useDesktopResults = () => {
-  useState(() => (window.__wbhDesktopResults = true));
-  useEffect(() => () => (window.__wbhDesktopResults = false), []);
-};
-
+// Selco: the results stay a table at every width (it scrolls sideways on a phone); see the window.matchMedia wrapper in
+// workbench/index.html.
 const LocalisationSearch = () => {
-  useDesktopResults();
   const { t } = useTranslation();
   const queryClient = useQueryClient()
   const history = useHistory();

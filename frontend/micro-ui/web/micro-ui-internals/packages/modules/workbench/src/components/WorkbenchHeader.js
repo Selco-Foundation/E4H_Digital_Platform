@@ -5,6 +5,9 @@ import { useLocation } from "react-router-dom";
 
 import { TourSteps } from "../utils/TourSteps";
 
+// Selco: tour buttons in the button maroon instead of the library's orange
+const TOUR_THEME = { primaryColor: "#7A2829" };
+
 const WorkbenchHeader = () => {
   const { tourState, setTourState } = useTourState();
   const { t } = useTranslation();
@@ -24,7 +27,7 @@ const WorkbenchHeader = () => {
 
   return (
     <React.Fragment>
-      <Tutorial tutorial={tourState} updateTutorial={setTourState} />
+      <Tutorial tutorial={tourState} updateTutorial={setTourState} theme={TOUR_THEME} />
       {/* Selco: no Help link on pages without a tour, where it did nothing */}
       <div className="wbh-header">{pageSteps.length > 0 && <Help startTour={startTour} />}</div>
     </React.Fragment>

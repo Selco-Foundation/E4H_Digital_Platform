@@ -210,19 +210,281 @@
         /* also cover the dialog's bottom padding, so scrolled fields don't show below the buttons */
         box-shadow: 0 1.5rem 0 #fff;
       }
+      /* ---- UI review 2026-12-11 (development/modules/workbench/ui-review-2026-12-11) ---- */
+      /* 1. dialogs: the title box has a -8px top margin and the body only 8px padding, so the title touched the top
+         edge and the fields the sides */
+      .popup-module .header-wrap .popup-header-fix {
+        margin-top: 0;
+      }
+      .popup-module .header-wrap .heading-m {
+        padding-top: 1rem;
+        margin-left: 1.5rem;
+      }
+      .popup-module .popup-module-main {
+        padding: 0 1.5rem 1rem;
+      }
+      /* 2. lists of single values inside a record: the Delete button was placed at a fixed 38.5rem from the left, on
+         top of the text box; put it next to the box instead (selectors repeat digit-ui-css's own to take precedence) */
+      .workbench .workbench-create-form form #digit_root .field-wrapper .form-group.field.field-array .array-wrapper .array-item.jk-array-of-non-objects {
+        display: flex;
+        align-items: flex-start;
+        gap: 1rem;
+      }
+      .workbench .workbench-create-form form #digit_root .field-wrapper .form-group.field.field-array .array-wrapper .array-item.jk-array-of-non-objects > .array-children {
+        flex: 1 1 auto;
+        min-width: 0;
+      }
+      .workbench .workbench-create-form form #digit_root .field-wrapper .form-group.field.field-array .array-wrapper .array-item.jk-array-of-non-objects > .array-remove-button-wrapper {
+        position: static;
+        flex: none;
+        margin-top: 0;
+      }
+      /* 3. a field the schema allows only to be empty ("type": "null") */
+      .wbh-null-field {
+        display: block;
+        padding-top: 0.5rem;
+        color: #505a5f;
+        font-style: italic;
+      }
+      /* 7. home card: the library gives it a fixed 212px width, which cut its title and links off with "..." */
+      .digit-landing-page-card {
+        width: auto !important;
+        height: auto !important;
+        min-width: 16rem;
+      }
+      .digit-landing-page-card .ladingcard-moduleName,
+      .digit-landing-page-card .digit-button-label {
+        overflow: visible;
+        text-overflow: clip;
+        white-space: nowrap;
+        max-width: none;
+      }
+      /* 11. localisation results: one column per language made the table much wider than the screen and its sideways
+         scrollbar sat below the last row; scroll inside a box that fits the screen, with the header row and the Code
+         column kept in place */
+      .workbench .localization-search-table .search-component-table {
+        display: block;
+        max-height: calc(100vh - 14rem);
+        overflow: auto;
+      }
+      .workbench .localization-search-table th,
+      .workbench .localization-search-table td {
+        padding: 0.75rem 1rem !important;
+        min-width: 11rem;
+        max-width: 22rem;
+        white-space: normal !important;
+        overflow-wrap: anywhere;
+      }
+      .workbench .localization-search-table thead th {
+        position: sticky;
+        top: 0;
+        z-index: 2;
+        background: #fff;
+      }
+      .workbench .localization-search-table th:first-child,
+      .workbench .localization-search-table td:first-child {
+        position: sticky;
+        left: 0;
+        z-index: 1;
+        background: #fff;
+        min-width: 14rem;
+      }
+      .workbench .localization-search-table thead th:first-child,
+      .workbench .localization-search-table thead th:last-child {
+        z-index: 3;
+      }
+      .workbench .localization-search-table th:last-child,
+      .workbench .localization-search-table td:last-child {
+        min-width: 6rem;
+      }
+      /* 12. button labels (e.g. "Yes, Logout") are 19px text in a 20px-high box with overflow hidden, which cut off the
+         bottom of letters like "g" */
+      .digit-button-primary .icon-label-container,
+      .digit-button-secondary .icon-label-container,
+      .digit-button-teritiary .icon-label-container,
+      .digit-button-primary .digit-button-label,
+      .digit-button-secondary .digit-button-label,
+      .digit-button-teritiary .digit-button-label {
+        height: auto;
+        line-height: 1.5rem;
+        overflow: visible;
+      }
+      /* 13. breadcrumb: its 10px bottom margin put Help lower than the crumbs, and the last crumb (plain text) was 14px
+         while the links are 16px */
+      .wbh-header-container .digit-bread-crumb {
+        margin-bottom: 0;
+      }
+      .wbh-header-container .digit-bread-crumb--item > span {
+        font-size: 1rem;
+        line-height: 1.37rem;
+      }
+      /* 14. sidebar: the Home item's icon name is not one the library knows, so the icon was empty; and the white
+         "selected" bar showed on Home on every page */
+      .digit-sidebar .digit-sidebar-item .icon:empty {
+        background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='white' d='M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z'/%3E%3C/svg%3E") center / 1.5rem no-repeat;
+      }
+      .digit-sidebar .digit-sidebar-item.selected:not(:hover)::before {
+        display: none;
+      }
+      /* 15. master data forms: smaller gaps between fields; labels inside list items were cut to a third of their
+         column, which pushed the "*" to its own line */
+      .workbench .workbench-create-form form #digit_root .field-wrapper .form-group.field:not(.field-object):not(.field-array) {
+        margin-bottom: 0.5rem;
+        padding-top: 0.5rem;
+      }
+      .workbench .workbench-create-form form #digit_root .field-wrapper .form-group.field.field-array .array-wrapper .array-item .control-label {
+        width: auto;
+        max-width: none;
+      }
+      /* 17. Add Localisation: the info icon after "Text" was a block below it, the delete icon sat off the row's middle,
+         and the Bulk Upload icon was grey like a disabled one */
+      .wbh-loc-add-table th .tooltip {
+        margin-top: 0 !important;
+      }
+      .wbh-loc-add-table th .textoverflow {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.3rem;
+      }
+      .wbh-loc-add-table th .textoverflow svg {
+        display: inline-block;
+        margin: 0 !important;
+      }
+      .wbh-loc-add-table td .icon-wrapper {
+        display: inline-flex;
+        vertical-align: middle;
+        cursor: pointer;
+      }
+      .wbh-loc-bulk-upload svg {
+        width: 1.5rem;
+        height: 1.5rem;
+        margin: 0 0.5rem 0 0;
+      }
+      .wbh-loc-bulk-upload svg path {
+        fill: currentColor;
+      }
+      /* 18. one link colour (the maroon of the buttons) and one corner radius (4px) for boxes and buttons */
+      .digit-bread-crumb-content,
+      .wbh-header .header-icon-container,
+      .wbh-header .header-icon-container h4,
+      .digit-landing-page-card .digit-button-teritiary .digit-button-label {
+        color: #7a2829 !important;
+      }
+      .wbh-header .header-icon-container svg path,
+      .digit-landing-page-card .digit-button-teritiary svg path {
+        fill: #7a2829;
+      }
+      /* the last crumb is the current page: plain grey text, not a link (on Add/Edit/View it linked to a page that does
+         not exist) */
+      .wbh-header-container .digit-bread-crumb--item:last-child .digit-bread-crumb-content {
+        color: #505a5f !important;
+        pointer-events: none;
+      }
+      .workbench .employee-select-wrap,
+      .workbench .employee-select-wrap input,
+      .workbench .employee-card-input,
+      .workbench .employee-card-textarea,
+      .workbench .form-control,
+      .workbench .digit-text-input-field input,
+      .workbench .submit-bar,
+      .workbench .jk-digit-secondary-btn,
+      .digit-button-primary,
+      .digit-button-secondary {
+        border-radius: 4px;
+      }
+      /* 22. phone header: the menu drawer was drawn as a 24px white strip over the top of the logo, with no menu icon;
+         show it as a menu icon that opens the drawer (profile, Logout) when tapped, and show the Setu logo */
+      .digit-topbar-hamburger.digit-msb-sidebar {
+        box-shadow: 0 0 1rem rgba(0, 0, 0, 0.2);
+      }
+      .digit-topbar-hamburger.digit-msb-sidebar:not(:hover):not(:focus-within) {
+        top: 8px;
+        left: 8px;
+        width: 40px !important;
+        min-width: 0 !important;
+        height: 40px;
+        overflow: hidden;
+        box-shadow: none;
+        background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%230B4B66' d='M3 18h18v-2H3v2zm0-5h18v-2H3v2zm0-7v2h18V6H3z'/%3E%3C/svg%3E") center / 1.75rem no-repeat;
+      }
+      .digit-topbar-hamburger.digit-msb-sidebar:not(:hover):not(:focus-within) > * {
+        visibility: hidden;
+      }
+      .digit-topbar-hamburger.digit-msb-sidebar:hover,
+      .digit-topbar-hamburger.digit-msb-sidebar:focus-within {
+        height: 100vh;
+        overflow-y: auto;
+      }
+      .digit-header-img-ulb-wrapper-mobileview {
+        margin-left: 2.5rem;
+      }
+      .digit-header-img-ulb-wrapper-mobileview .digit-header-img {
+        content: url("https://selco-assets.s3.ap-south-1.amazonaws.com/saura-emitra-logos/combination_colored.svg");
+        width: auto;
+        height: 2.25rem;
+        margin: 0;
+      }
+      .digit-header-img-ulb-wrapper-mobileview .topbar-divider {
+        display: none;
+      }
+      /* 24, 25. phones: form fields in one column (label above the box), crumbs wrap instead of being cut off, and
+         cards keep a margin from the screen edges */
+      @media (max-width: 640px) {
+        .workbench .workbench-create-form form #digit_root .field-wrapper .form-group.field:not(.field-object):not(.field-array) {
+          grid-template-columns: minmax(0, 1fr);
+          padding-left: 0;
+        }
+        .workbench .workbench-create-form form #digit_root .field-wrapper .form-group.field:not(.field-object):not(.field-array) > * {
+          grid-column: 1;
+        }
+        .workbench .workbench-create-form form #digit_root .field-wrapper .form-group.field:not(.field-object):not(.field-array) > .control-label {
+          grid-row: auto;
+          margin-bottom: 0.25rem;
+        }
+        .workbench .workbench-create-form .form-control,
+        .workbench .workbench-create-form input {
+          width: 100% !important;
+          max-width: 100%;
+        }
+        .wbh-header-container {
+          height: auto !important;
+          margin-right: 0.5rem;
+          margin-bottom: 0.5rem;
+          align-items: flex-start;
+        }
+        .wbh-header-container .digit-bread-crumb {
+          flex-wrap: wrap;
+          row-gap: 0.25rem;
+          width: auto;
+          min-width: 0;
+          height: auto !important;
+        }
+        .wbh-header-container .digit-bread-crumb--item {
+          flex-shrink: 0;
+          max-width: 100%;
+          height: auto;
+        }
+        .wbh-header-container .digit-bread-crumb-content {
+          height: auto;
+          white-space: normal;
+        }
+        .app-container.workbench {
+          padding: 0 0.5rem;
+        }
+      }
     </style>
 
     <!-- Below 426px wide the DIGIT search component swaps its results table for phone cards that have no edit pencil,
          load every record at once and break the table's paging when widened again. The library reads
-         window.matchMedia once when it loads, so the wrapper has to be in place before the app scripts. It only answers
-         those two width checks, and only while a page sets window.__wbhDesktopResults (Localisation search). -->
+         window.matchMedia once when it loads, so the wrapper has to be in place before the app scripts. It answers only
+         those two width checks, and only on the Localisation search page; every other query goes to the browser. -->
     <script>
       (function () {
         var original = window.matchMedia;
         if (!original) return;
         var noop = function () {};
         window.matchMedia = function (query) {
-          if (window.__wbhDesktopResults && /^\((min|max)-width: 426px\)$/.test(query)) {
+          if (/\/workbench\/localisation-search/.test(window.location.pathname) && /^\((min|max)-width: 426px\)$/.test(query)) {
             return { matches: query.indexOf("(min") === 0, media: query, onchange: null, addListener: noop, removeListener: noop,
               addEventListener: noop, removeEventListener: noop, dispatchEvent: function () { return false; } };
           }
