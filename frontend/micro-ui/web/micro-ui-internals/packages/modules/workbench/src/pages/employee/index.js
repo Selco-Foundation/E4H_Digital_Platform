@@ -15,13 +15,6 @@ import MDMSSearchv2 from "./MDMSSearchv2";
 import MDMSManageMaster from "./MDMSManageMaster";
 import LocalisationAdd from "./LocalisationAdd";
 import WorkbenchHeader from "../../components/WorkbenchHeader";
-import BoundaryHierarchyTypeAdd from "./BoundaryHierarchyTypeAdd";
-import UploadBoundary from "./UploadBoundary";
-import UploadBoundaryPure from "./BoundaryUploadPure";
-import SidebarConfig from "./SidebarConfig";
-import SidebarItems from "./SidebarItems";
-import SidebarAddEditItems from "./SidebarAddEditItems";
-import MDMSManager from "../../components/MDMSData";
 
 const WorkbenchBreadCrumb = ({ location, defaultPath }) => {
   const { t } = useTranslation();
@@ -83,8 +76,6 @@ const App = ({ path }) => {
 
   const MDMSViewSession = Digit.Hooks.useSessionStorage("MDMS_view", {});
   const [sessionFormDataView, setSessionFormDataView, clearSessionFormDataView] = MDMSViewSession;
-  const endPoint = location.pathname.replace(path + "/", "").split("?")?.[0];
-  const isBoundaryPath = endPoint.includes("upload-boundary") || endPoint.includes("create-boundary-hierarchy-type");
 
   useEffect(() => {
     // Function to clear session storage for keys with specific prefixes
@@ -120,7 +111,7 @@ const App = ({ path }) => {
     <React.Fragment>
       <div className="wbh-header-container">
         <WorkbenchBreadCrumb location={location} defaultPath={path} />
-        {!isBoundaryPath && <WorkbenchHeader />}
+        <WorkbenchHeader />
       </div>
 
       <Switch>
@@ -137,13 +128,6 @@ const App = ({ path }) => {
           <PrivateRoute path={`${path}/manage-master-data`} component={() => <MDMSManageMaster parentRoute={path} />} />
           <PrivateRoute path={`${path}/mdms-search-v2`} component={() => <MDMSSearchv2 parentRoute={path} />} />
           <PrivateRoute path={`${path}/localisation-add`} component={() => <LocalisationAdd parentRoute={path} />} />
-          <PrivateRoute path={`${path}/create-boundary-hierarchy-type`} component={() => <BoundaryHierarchyTypeAdd />} />
-          <PrivateRoute path={`${path}/upload-boundary`} component={() => <UploadBoundary />} />
-          <PrivateRoute path={`${path}/upload-boundary-pure`} component={() => <UploadBoundaryPure />} />
-          <PrivateRoute path={`${path}/sidebar-search`} component={() => <SidebarConfig />} />
-          <PrivateRoute path={`${path}/sidebar-items`} component={() => <SidebarItems />} />
-          <PrivateRoute path={`${path}/sidebar-manage`} component={() => <SidebarAddEditItems />} />
-          <PrivateRoute path={`${path}/manage-schema`} component={() => <MDMSManager />} />
         </AppContainer>
       </Switch>
     </React.Fragment>
