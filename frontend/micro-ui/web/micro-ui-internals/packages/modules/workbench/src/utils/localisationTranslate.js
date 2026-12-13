@@ -5,8 +5,8 @@ export const SOURCE_LOCALE = "en_IN";
 // The roles that may call /translation-service/v1/_translate
 export const TRANSLATE_ROLES = ["LOC_ADMIN", "MDMS_ADMIN"];
 
-// Languages where the engine often drops part of the text
-const CHECK_CAREFULLY_LOCALES = ["kha_IN"];
+// Languages where the engine often drops part of the text or leaves English words (Khasi, Mizo)
+const CHECK_CAREFULLY_LOCALES = ["kha_IN", "lus_IN"];
 
 // The service accepts at most 25 messages per request
 const GROUP_SIZE = 25;
