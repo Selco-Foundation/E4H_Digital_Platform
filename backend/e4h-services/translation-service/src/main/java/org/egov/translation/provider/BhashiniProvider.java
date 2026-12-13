@@ -28,8 +28,8 @@ import java.util.regex.Pattern;
 public class BhashiniProvider implements TranslationProvider {
 
     private static final int MAX_ATTEMPTS = 2;
-    /** Visarga of Devanagari, Bengali/Assamese, Odia and Kannada at the end of a word. */
-    private static final Pattern FINAL_VISARGA = Pattern.compile("[\\u0903\\u0983\\u0B03\\u0C83](?=\\s|$)");
+    /** Visarga of Devanagari, Bengali/Assamese, Gujarati, Odia and Kannada at the end of a word. */
+    private static final Pattern FINAL_VISARGA = Pattern.compile("[\\u0903\\u0983\\u0A83\\u0B03\\u0C83](?=\\s|$)");
 
     private final TranslationConfiguration config;
     private final RestTemplate restTemplate;

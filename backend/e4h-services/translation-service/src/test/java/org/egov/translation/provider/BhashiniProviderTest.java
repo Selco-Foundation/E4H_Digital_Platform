@@ -140,10 +140,12 @@ class BhashiniProviderTest {
     @Test
     void colonWrittenAsVisargaIsCorrected() {
         server.expect(requestTo(URL)).andRespond(withSuccess(
-                reply("तारीखः 9001", "ದಿನಾಂಕಃ", "दुःख", "प्रायः", "स्थिति: ठीक"), MediaType.APPLICATION_JSON));
+                reply("तारीखः 9001", "ದಿನಾಂಕಃ", "દૂર કરી શકાતી નથીઃ 9001", "दुःख", "प्रायः", "स्थिति: ठीक"),
+                MediaType.APPLICATION_JSON));
 
-        assertEquals(List.of("तारीख: 9001", "ದಿನಾಂಕ:", "दुःख", "प्रायः", "स्थिति: ठीक"),
-                provider.translate(List.of("Date: 9001", "Date:", "Sorrow:", "Often", "Status: ok"), "hi", LATER));
+        assertEquals(List.of("तारीख: 9001", "ದಿನಾಂಕ:", "દૂર કરી શકાતી નથી: 9001", "दुःख", "प्रायः", "स्थिति: ठीक"),
+                provider.translate(List.of("Date: 9001", "Date:", "Cannot be removed: 9001", "Sorrow:", "Often", "Status: ok"),
+                        "hi", LATER));
     }
 
     @Test
