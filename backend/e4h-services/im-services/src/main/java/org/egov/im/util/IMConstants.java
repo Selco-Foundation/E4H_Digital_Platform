@@ -160,6 +160,27 @@ public class IMConstants {
 
     public static final String PENDING_RESOLUTION_OUT_OF_SCOPE = "PENDING_RESOLUTION_OUT_OF_SCOPE";
 
+    // SEM 4.0 states (#3372–#3382). The send-back and updated-quotation counts per vendor are capped by
+    // MDMS Incident.ActionLimits, not by extra states.
+
+    /** The vendor's first response again, after a State SPOC or Tech PoC send-back. */
+    public static final String PENDING_RESOLUTION_SENT_BACK = "PENDING_RESOLUTION_SENT_BACK";
+
+    public static final String PENDING_REVISION_ROUND_2 = "PENDING_REVISION_ROUND_2";
+    public static final String PENDING_REVISION_ROUND_3 = "PENDING_REVISION_ROUND_3";
+    public static final String OUT_OF_WARRANTY_PENDING_TECH_POC_ROUND_3 = "OUT_OF_WARRANTY_PENDING_TECH_POC_ROUND_3";
+    public static final String OUT_OF_WARRANTY_PENDING_TECH_POC_ROUND_4 = "OUT_OF_WARRANTY_PENDING_TECH_POC_ROUND_4";
+
+    public static final String PENDING_UPDATED_QUOTATION = "PENDING_UPDATED_QUOTATION";
+    public static final String PENDING_UPDATED_QUOTATION_ROUND_2 = "PENDING_UPDATED_QUOTATION_ROUND_2";
+    public static final String PENDING_UPDATED_QUOTATION_ROUND_3 = "PENDING_UPDATED_QUOTATION_ROUND_3";
+    public static final String PENDING_SPOC_QUOTATION_REVIEW = "PENDING_SPOC_QUOTATION_REVIEW";
+    public static final String PENDING_SPOC_QUOTATION_REVIEW_ROUND_2 = "PENDING_SPOC_QUOTATION_REVIEW_ROUND_2";
+    public static final String PENDING_SPOC_QUOTATION_REVIEW_ROUND_3 = "PENDING_SPOC_QUOTATION_REVIEW_ROUND_3";
+
+    /** An RMS Device ticket the Tech PoC declined. The CRM can REOPEN it to RMS Device intake, or it closes. */
+    public static final String RMS_DEVICE_REJECTED = "RMS_DEVICE_REJECTED";
+
     public static final String RESOLVED = "RESOLVED";
 
     public static final String CLOSED_AFTER_RESOLUTION = "CLOSEDAFTERRESOLUTION";
@@ -302,6 +323,16 @@ public class IMConstants {
     public static final String REVISE_ACTION = "REVISE";
     public static final String SUBMIT_ACTION = "SUBMIT";
     public static final String APPROVE_ACTION = "APPROVE";
+    /** State SPOC: not out of scope, back to the same vendor (capped by ActionLimits). */
+    public static final String OOS_SEND_BACK = "OOS_SEND_BACK";
+    /** Tech PoC: not out of warranty, back to the same vendor (capped by ActionLimits). */
+    public static final String OOW_SEND_BACK = "OOW_SEND_BACK";
+    /** Vendor's out-of-warranty submission after a spare-part change; it has its own form. */
+    public static final String OOW_SPARE_PART = "OOW_SPARE_PART";
+    public static final String REQUEST_UPDATED_QUOTATION = "REQUEST_UPDATED_QUOTATION";
+    public static final String SUBMIT_UPDATED_QUOTATION = "SUBMIT_UPDATED_QUOTATION";
+    /** Tech PoC declines an RMS Device ticket, to RMS_DEVICE_REJECTED. */
+    public static final String DECLINE_ACTION = "DECLINE";
 
     public static final String ASIA_KOLKATA = "Asia/Kolkata";
 
@@ -351,5 +382,6 @@ public class IMConstants {
             RMS_DEVICE_PENDINGRESOLUTION,
             PENDING_RESOLUTION_OUT_OF_SCOPE,
             PENDING_RESOLUTION_OUT_OF_WARRANTY,
-            PENDING_RESOLUTION_SPARE_PART_NEEDED));
+            PENDING_RESOLUTION_SPARE_PART_NEEDED,
+            PENDING_RESOLUTION_SENT_BACK));
 }
