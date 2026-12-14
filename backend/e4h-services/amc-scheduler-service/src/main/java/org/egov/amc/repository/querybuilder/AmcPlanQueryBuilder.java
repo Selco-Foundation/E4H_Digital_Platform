@@ -4,6 +4,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 import org.egov.amc.config.AMCServiceConfiguration;
+import org.egov.amc.util.SearchTextUtil;
 import org.egov.amc.web.models.AmcPlanSearchCriteria;
 import org.egov.amc.web.models.AmcPlanSearchRequest;
 import org.egov.common.models.core.URLParams;
@@ -29,6 +30,8 @@ public class AmcPlanQueryBuilder {
             "ap.last_modified_by AS ap_last_modified_by, ap.last_modified_time AS ap_last_modified_time " +
             "FROM amc_plans AS ap ";
     private static final String AMC_PLAN_COUNT_QUERY = "SELECT COUNT(ap.id) FROM amc_plans AS ap ";
+
+    static final String[] SEARCH_TEXT_COLUMNS = {"ap.name"};
 
     private final String paginationWrapper = "SELECT * FROM " +
             "(SELECT *, DENSE_RANK() OVER (ORDER BY ap_last_modified_time DESC , ap_id) offset_ FROM " +
@@ -94,6 +97,16 @@ public class AmcPlanQueryBuilder {
             String placeholders = criteria.getStatuses().stream().map(ws -> "?").collect(Collectors.joining(", "));
             queryBuilder.append(placeholders).append(") ");
             preparedStmtList.addAll(criteria.getStatuses());
+        }
+
+        // Free-text "contains" search over the plan name.
+        String searchPattern = SearchTextUtil.containsPattern(criteria.getSearchText());
+        if (searchPattern != null) {
+            addClauseIfRequired(preparedStmtList, queryBuilder);
+            queryBuilder.append(SearchTextUtil.ilikeAnyClause(SEARCH_TEXT_COLUMNS));
+            for (int i = 0; i < SEARCH_TEXT_COLUMNS.length; i++) {
+                preparedStmtList.add(searchPattern);
+            }
         }
 
         if (lastChangedSince != null && lastChangedSince != 0) {

@@ -3,6 +3,7 @@ package org.egov.activity.service;
 import com.fasterxml.jackson.core.type.TypeReference;
 import lombok.extern.slf4j.Slf4j;
 import org.egov.activity.config.ActivityConfiguration;
+import org.egov.activity.util.BomUomUtil;
 import org.egov.activity.util.BoundaryLocalizationUtil;
 import org.egov.activity.web.models.*;
 import org.egov.common.contract.request.RequestInfo;
@@ -181,6 +182,7 @@ public class BomPdfService {
         if (bom.getData() != null) {
             data.putAll(bom.getData());
         }
+        data.putAll(BomUomUtil.countUnits(data));
 
         Facility facility = activityFacility.getFacility();
         // facility.getBoundary() is already populated by facility-service on every facility fetch,

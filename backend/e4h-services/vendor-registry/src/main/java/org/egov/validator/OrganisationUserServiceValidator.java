@@ -62,6 +62,7 @@ public class OrganisationUserServiceValidator {
     private final OrgAdminScopeResolver orgAdminScopeResolver;
 
     private final PasswordScopeGuard passwordScopeGuard;
+    public static final String ERR_ORG_NOT_ACTIVE = "ORG_NOT_ACTIVE";
     private static final String MDMS_RES = "$.MdmsRes.";
     private static final String NOT_PRESENT_IN_MDMS = " is not present in MDMS";
     private static final String VALID_FROM_PARAMETER_SHOULD_BE_LESS_THAN_VALID_TO = "Valid From in search parameters should be less than Valid To";
@@ -189,7 +190,28 @@ public class OrganisationUserServiceValidator {
             log.error("Organization is mandatory in org user request body");
             throw new CustomException("Organization", "Organization ID do not exist");
         }
+        requireActiveForNewUsers(organisations.get(0));
         return createOrLinkUser(request, organisations.get(0), false);
+    }
+
+    /**
+     * Users are not added to an organisation that is INACTIVE or SUSPENDED: a new user and an
+     * existing user linked by mobile number alike. One with no status counts as ACTIVE, the
+     * column's default.
+     */
+    public static void requireActiveForNewUsers(Organisation organisation) {
+        ApplicationStatus status = organisation.getOrgStatus();
+        if (status != null && status != ApplicationStatus.ACTIVE) {
+            log.error("Refused to add a user to organisation {} with status {}", sanitizeForLog(organisation.getId()), status);
+            throw new CustomException(ERR_ORG_NOT_ACTIVE, "Users cannot be added to an organisation that is not active");
+        }
+    }
+
+    private static String sanitizeForLog(String value) {
+        if (value == null) {
+            return null;
+        }
+        return value.replace('\n', '_').replace('\r', '_');
     }
 
     /**

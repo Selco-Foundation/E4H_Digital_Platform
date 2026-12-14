@@ -20,7 +20,7 @@ import {
   hasOrgUserErrorCode,
 } from "../../../utilities/orgUserPassword";
 
-const OrganizationUserTable = ({ t, organizationId, organizationType, organizationSubType }) => {
+const OrganizationUserTable = ({ t, organizationId, organizationType, organizationSubType, orgStatus }) => {
 
   const tenantId = Digit.ULBService.getCurrentTenantId();
   const [fetchedData, setFetchedData] = useState([]);
@@ -379,7 +379,7 @@ const OrganizationUserTable = ({ t, organizationId, organizationType, organizati
           <Loader />
         </div>
       )}
-      <OrganizationUserAdminActions t={t} organizationId={organizationId} organizationType={organizationType} organizationSubType={organizationSubType} />
+      <OrganizationUserAdminActions t={t} organizationId={organizationId} organizationType={organizationType} organizationSubType={organizationSubType} orgStatus={orgStatus} />
       {/* Sized and cleared like the organisation list's filters. */}
       <div style={{ display: "flex", gap: "24px", alignItems: "flex-start", flexWrap: "wrap" }}>
         <div style={{ flex: "0 1 480px", minWidth: "240px" }}>

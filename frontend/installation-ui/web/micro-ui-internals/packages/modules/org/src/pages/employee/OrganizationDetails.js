@@ -11,6 +11,8 @@ import {OrganizationService} from "../../services/Organization";
 import CommonUtils from "../../utilities/CommonUtils";
 import OrganizationStatusBadge from "../../components/OrganizationStatusBadge";
 import Section from "../../components/OrganizationDetails/Section";
+import { isPlatformAdmin } from "../../utilities/orgAdminRoles";
+import { getOrgUserErrorMessage } from "../../utilities/orgUserPassword";
 
 const OrganizationDetails = () => {
 
@@ -65,6 +67,9 @@ const OrganizationDetails = () => {
 
   const cardStyle = { backgroundColor: "white", padding: "20px" };
 
+  // Only a platform admin changes an organisation's status; the API refuses it from ORG_ADMIN and VENDOR_ADMIN.
+  const canChangeStatus = isPlatformAdmin(Digit.UserService.getUser()?.info?.roles);
+
   const handleOrganizationEdit = useCallback(async (formData) => {
     try {
       setBlockUI(true);
@@ -75,7 +80,7 @@ const OrganizationDetails = () => {
           {
             ...organizationData,
             name: formData.orgName,
-            orgStatus: formData.orgStatus?.code,
+            orgStatus: canChangeStatus ? formData.orgStatus?.code : organizationData?.orgStatus,
             orgPocName: formData.orgPocName,
             orgPocPhone: formData.orgPocPhone,
             orgPocEmail: formData.orgPocEmail,
@@ -99,10 +104,10 @@ const OrganizationDetails = () => {
       setBlockUI(false);
       setFormToast({
         key: "error",
-        label: CommonUtils.getApiErrorMessage(e) || t("ORG_UPDATE_FAILED"),
+        label: getOrgUserErrorMessage(t, e) || CommonUtils.getApiErrorMessage(e) || t("ORG_UPDATE_FAILED"),
       });
     }
-  }, [t, organizationData])
+  }, [t, organizationData, canChangeStatus])
 
   if (organizationDataLoading) {
     return <Loader />;
@@ -189,7 +194,13 @@ const OrganizationDetails = () => {
         </Section>
       </div>
       <div style={cardStyle}>
-        <OrganizationUserTable t={t} organizationId={organizationId} organizationType={organizationData?.orgType} organizationSubType={organizationData?.orgSubType} />
+        <OrganizationUserTable
+          t={t}
+          organizationId={organizationId}
+          organizationType={organizationData?.orgType}
+          organizationSubType={organizationData?.orgSubType}
+          orgStatus={organizationData?.orgStatus}
+        />
       </div>
       {showEditModal && (
         <OrganizationModal
@@ -199,6 +210,7 @@ const OrganizationDetails = () => {
           onClose={() => setShowEditModal(false)}
           createdOrganization={organizationData}
           orgType={organizationData?.orgType}
+          canChangeStatus={canChangeStatus}
           formToast={formToast}
           setFormToast={setFormToast}
         />

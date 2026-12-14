@@ -3,6 +3,7 @@ package org.egov.asset.service;
 import digit.models.coremodels.AuditDetails;
 //import digit.models.coremodels.Document;
 import lombok.extern.slf4j.Slf4j;
+import org.apache.commons.lang3.StringUtils;
 import org.egov.asset.mapper.AssetRowMapper;
 import org.egov.asset.mapper.DocumentRowMapper;
 import org.egov.asset.repository.AssetRepository;
@@ -36,6 +37,10 @@ public class AssetService {
     private final AssetRepository assetRepository;
     /** Facilities named in one duplicate flag, capped so a serial number shared estate-wide stays cheap. */
     private static final int MAX_DUPLICATE_FACILITIES = 20;
+
+    /** Columns matched by the free-text searchText filter on asset _search. */
+    private static final List<String> SEARCH_TEXT_COLUMNS = List.of(
+            "asset_id", "serial_number", "model_number", "brand_id", "asset_type_id");
 
     private final ResponseInfoFactory responseInfoFactory;
     private final FacilityUtil facilityUtil;
@@ -307,6 +312,8 @@ public class AssetService {
             params.add(asset.getBrandID());
         }
 
+        appendSearchTextClause(query, params, asset.getSearchText());
+
         query.append(" ORDER BY created_time DESC LIMIT ? OFFSET ?");
         params.add(limit);
         params.add(offset);
@@ -373,6 +380,8 @@ public class AssetService {
             query.append(" AND brand_id = ?");
             params.add(asset.getBrandID());
         }
+
+        appendSearchTextClause(query, params, asset.getSearchText());
 
         log.debug("Executing asset search count={} with params={}", query, params);
 
@@ -453,6 +462,35 @@ public class AssetService {
         assetRepository.pushUpdateAsset(updated);
         log.info("Asset updated successfully | assetId={} tenantId={}", assetId, updated.getTenantId());
         return updated;
+    }
+
+    /**
+     * Appends a case-insensitive "contains" match of searchText across the asset's user-visible
+     * text identifiers as a single bracketed OR group. No-op when searchText is blank.
+     */
+    private void appendSearchTextClause(StringBuilder query, List<Object> params, String searchText) {
+        if (StringUtils.isBlank(searchText)) {
+            return;
+        }
+        String pattern = "%" + escapeLike(searchText.trim()) + "%";
+        query.append(" AND (");
+        for (int i = 0; i < SEARCH_TEXT_COLUMNS.size(); i++) {
+            if (i > 0) {
+                query.append(" OR ");
+            }
+            query.append(SEARCH_TEXT_COLUMNS.get(i)).append(" ILIKE ? ESCAPE '\\'");
+            params.add(pattern);
+        }
+        query.append(")");
+    }
+
+    /**
+     * Escapes LIKE/ILIKE wildcards so user input is matched literally (backslash first, then % and _).
+     */
+    static String escapeLike(String value) {
+        return value.replace("\\", "\\\\")
+                .replace("%", "\\%")
+                .replace("_", "\\_");
     }
 
     private String createQuery(Collection<String> ids) {

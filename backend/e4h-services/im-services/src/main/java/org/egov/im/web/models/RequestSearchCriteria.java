@@ -98,6 +98,13 @@ public class RequestSearchCriteria {
     @JsonProperty("filedDateThresholdMs")
     private Long filedDateThresholdMs;
 
+    /**
+     * Free-text "contains" search, case-insensitive, over the complaint number, the comments and
+     * the facility name. Optional; when blank no condition is added.
+     */
+    @JsonProperty("searchText")
+    private String searchText;
+
     @JsonProperty("limit")
     private Integer limit;
 

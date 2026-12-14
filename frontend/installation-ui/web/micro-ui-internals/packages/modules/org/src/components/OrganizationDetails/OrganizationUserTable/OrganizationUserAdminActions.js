@@ -5,8 +5,11 @@ import {VendorService} from "../../../services/Vendor";
 import {useQueryClient} from "react-query";
 import CommonUtils from "../../../utilities/CommonUtils";
 import { getOrgUserErrorMessage, getPasswordPayload, getPasswordResultToast } from "../../../utilities/orgUserPassword";
+import { getOrgUserPasswordLabel } from "./orgUserPasswordLabels";
 
-const OrganizationUserAdminActions = ({ t, organizationId, organizationType, organizationSubType }) => {
+const OrganizationUserAdminActions = ({ t, organizationId, organizationType, organizationSubType, orgStatus }) => {
+  // The API refuses new users on an INACTIVE or SUSPENDED org; one with no status counts as ACTIVE.
+  const canAddUsers = !orgStatus || orgStatus === "ACTIVE";
 
   const [toast, setToast] = useState(null);
   const [formToast, setFormToast] =  useState(null);
@@ -108,12 +111,15 @@ const OrganizationUserAdminActions = ({ t, organizationId, organizationType, org
         <h1 style={{ fontSize: "24px", fontWeight: "bold", margin: 0 }}>{t("ORG_USER_LIST")}</h1>
         <button
           id={"orgAddUserBtn"}
+          disabled={!canAddUsers}
+          title={canAddUsers ? undefined : getOrgUserPasswordLabel(t, "ORG_USER_ERR_ORG_NOT_ACTIVE")}
           style={{
             backgroundColor: "white",
             border: "1px solid #d35400",
             color: "#d35400",
             padding: "8px 20px",
-            cursor: "pointer",
+            cursor: canAddUsers ? "pointer" : "not-allowed",
+            opacity: canAddUsers ? 1 : 0.5,
             fontWeight: "bold",
             fontSize: "16px",
             display: "flex",

@@ -10,6 +10,7 @@ import DistrictSelector from "./components/FormComposer/DistrictSelector";
 import BlockSelector from "./components/FormComposer/BlockSelector";
 import CountrySelector from "./components/FormComposer/CountrySelector";
 import FacilitySelector from "./components/FormComposer/FacilitySelector";
+import PasswordInput from "./components/FormComposer/PasswordInput";
 
 export const ORGReducers = getRootReducer;
 
@@ -44,6 +45,7 @@ const componentsToRegister = {
   ORGDistrictSelector: DistrictSelector,
   ORGBlockSelector: BlockSelector,
   ORGFacilitySelector: FacilitySelector,
+  ORGPasswordInput: PasswordInput,
 };
 
 export const initORGComponents = () => {

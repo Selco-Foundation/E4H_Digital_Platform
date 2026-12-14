@@ -44,7 +44,14 @@ public class SearchParam {
 
         MUST_NOT("MUST_NOT"),
 
-        SHOULD("SHOULD");
+        SHOULD("SHOULD"),
+
+        /**
+         * Partial, case-insensitive "contains" search over one or more fields. The param's path
+         * is a comma-separated list of keyword fields; a document matches when any of them
+         * contains the typed text.
+         */
+        CONTAINS("CONTAINS");
 
 
         private String value;

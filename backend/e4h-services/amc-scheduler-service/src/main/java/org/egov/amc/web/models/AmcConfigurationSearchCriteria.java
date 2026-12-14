@@ -23,5 +23,6 @@ public class AmcConfigurationSearchCriteria {
     private String createdBy;
     private Boolean includeExpired;
     private boolean isActive;
+    private String searchText;
     private boolean isCountQuery;
 }

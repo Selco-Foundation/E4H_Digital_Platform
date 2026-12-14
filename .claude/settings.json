@@ -10,7 +10,10 @@
       "Bash(gh pr list:*)",
       "Bash(gh run view:*)",
       "Bash(gh run list:*)",
-      "Bash(gh label list:*)"
+      "Bash(gh label list:*)",
+      "Bash(gh project list:*)",
+      "Bash(gh project view:*)",
+      "Bash(gh project item-list:*)"
     ],
     "ask": [
       "Bash(gh issue create:*)",
