@@ -25,11 +25,14 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 
 import java.sql.Array;
+import org.apache.commons.lang3.StringUtils;
+
 import java.util.*;
 import java.util.stream.Collectors;
 
 import static org.egov.activity.util.ActivityConstants.APPROVED_BY_QC_SPOC;
 import static org.egov.activity.util.ActivityConstants.INSTALLATION_REPORT_PART_B_EDITOR;
+import static org.egov.activity.util.ActivityConstants.REMOVABLE_ACTIVITY_FACILITY_STATUSES;
 import static org.egov.activity.util.ActivityConstants.SUBMITTED_BY_SUPERVISOR;
 import static org.egov.common.utils.CommonUtils.populateErrorDetails;
 
@@ -703,44 +706,67 @@ public class ActivityService {
         log.info("Received request to delete bulk activity facilities");
         activityValidator.validateActivityFacilityDeleteRequest(request);
         List<ActivityFacility> validEntities = request.getActivityFacilities();
-        int deleteCount = validEntities != null ? validEntities.size() : 0;
+        int deleteCount = validEntities.size();
         log.debug("Processing {} activity facilities for deletion", deleteCount);
-        try {
-            if (!validEntities.isEmpty()) {
-                for (ActivityFacility activityFacility : validEntities) {
-                    log.trace("Deleting activity facility with id: {}", activityFacility.getId());
-                    // 1. Fetch the existing facility
-                    ActivityFacilitySearchCriteria searchCriteria = ActivityFacilitySearchCriteria.builder()
-                            .ids(List.of(activityFacility.getId()))
-                            .tenantId(activityConfiguration.getTenantId())
-                            .build();
 
-                    ActivityFacilitySearchRequest searchRequest = ActivityFacilitySearchRequest.builder()
-                            .criteria(searchCriteria)
-                            .requestInfo(request.getRequestInfo())
-                            .build();
+        // Look up and check every row before deleting any, and let a failure reach the caller: the
+        // installation plan unlink relies on this to refuse removing a facility whose installation
+        // has already started, so a swallowed error would read as a successful removal.
+        List<String> ids = validEntities.stream().map(ActivityFacility::getId).distinct().toList();
+        ActivityFacilitySearchRequest searchRequest = ActivityFacilitySearchRequest.builder()
+                .criteria(ActivityFacilitySearchCriteria.builder()
+                        .ids(ids)
+                        .tenantId(activityConfiguration.getTenantId())
+                        .build())
+                .requestInfo(request.getRequestInfo())
+                .build();
+        // Existence check before a delete, not a listing - unscoped, so a missing
+        // assignment row cannot masquerade as "this facility does not exist".
+        List<ActivityFacility> fromDb = searchActivityFacility(searchRequest, Math.max(ids.size(), activityConfiguration.getMaxLimit()),
+                activityConfiguration.getDefaultOffset(), activityConfiguration.getTenantId(), false, null, false);
+        Map<String, ActivityFacility> fromDbById = fromDb == null ? Collections.emptyMap()
+                : fromDb.stream().collect(Collectors.toMap(ActivityFacility::getId, af -> af, (a, b) -> a));
 
-                    // Existence check before a delete, not a listing - unscoped, so a missing
-                    // assignment row cannot masquerade as "this facility does not exist".
-                    List<ActivityFacility> activityFacilities = searchActivityFacility(searchRequest, activityConfiguration.getMaxLimit(), activityConfiguration.getDefaultOffset(),
-                            activityConfiguration.getTenantId(), false, null, false);
-                    if(activityFacilities == null || activityFacilities.isEmpty()){
-                        log.error("Activity facility not found for deletion, id: {}", activityFacility.getId());
-                        throw new CustomException("Activity Facility Delete", "Activity Facility ID do not exist");
-                    }
-                    activityFacility.setIsDeleted(true);
-                    activityEnrichment.enrichActivityFacilityRequestOnUpdate(activityFacility, activityFacilities.get(0), request.getRequestInfo());
-                    log.debug("Pushing delete request to topic: {}", activityConfiguration.getDeleteActivityFacilityTopic());
-                    producer.push(activityConfiguration.getDeleteActivityFacilityTopic(), request);
-                    log.info("successfully updated bulk project staff");
-                }
-                log.info("Successfully marked {} activity facilities as deleted", deleteCount);
+        for (ActivityFacility activityFacility : validEntities) {
+            ActivityFacility existing = fromDbById.get(activityFacility.getId());
+            if (existing == null) {
+                log.error("Activity facility not found for deletion, id: {}", activityFacility.getId());
+                throw new CustomException("ACTIVITY_FACILITY_DELETE", "Activity Facility ID do not exist: " + activityFacility.getId());
             }
+            if (!isRemovableStatus(existing.getStatus())) {
+                log.warn("Refusing to delete activity facility {} in status {}", existing.getId(), existing.getStatus());
+                throw new CustomException("ACTIVITY_FACILITY_DELETE_NOT_ALLOWED",
+                        "Facility " + existing.getFacilityId() + " cannot be removed - installation already in progress (status: " + existing.getStatus() + ")");
+            }
+        }
+
+        for (ActivityFacility activityFacility : validEntities) {
+            activityFacility.setIsDeleted(true);
+            activityEnrichment.enrichActivityFacilityRequestOnUpdate(activityFacility, fromDbById.get(activityFacility.getId()), request.getRequestInfo());
+        }
+        // Once, outside the loop: pushing inside it published the whole N-row request N times.
+        log.debug("Pushing delete request to topic: {}", activityConfiguration.getDeleteActivityFacilityTopic());
+        producer.push(activityConfiguration.getDeleteActivityFacilityTopic(), request);
+        log.info("Successfully marked {} activity facilities as deleted", deleteCount);
+
+        // Drop the facility from every assignee's list. Best-effort: the activity facility itself is
+        // already deleted, and a leftover user row only points at a deleted facility.
+        try {
+            facilityUsersService.softDeleteByActivityFacilityIds(request.getRequestInfo(), ids, activityConfiguration.getTenantId());
         } catch (Exception exception) {
-            log.error("Error occurred while deleting activity facilities, count: {}", deleteCount, exception);
+            log.error("Activity facilities {} deleted but their user rows could not be removed", ids, exception);
         }
 
         return validEntities;
+    }
+
+    /**
+     * Whether an activity facility can still be removed from its installation plan: only before any
+     * installation work has been recorded - scheduled, or assigned to field staff or a field supervisor
+     * but nothing submitted yet.
+     */
+    private static boolean isRemovableStatus(String status) {
+        return StringUtils.isBlank(status) || REMOVABLE_ACTIVITY_FACILITY_STATUSES.contains(status.trim().toUpperCase());
     }
 
     public List<ActivityAssignment> searchAssignedActivity(ActivityAssignmentSearchRequest request, Integer limit, Integer offset, String tenantId, Boolean includeDeleted, Long lastChangedSince) {
