@@ -77,8 +77,57 @@ public class SLAService {
                 || state.startsWith(PENDING_ASSIGNMENT_PREFIX) || state.startsWith(PENDINGFORASSIGNMENT_PREFIX)
                 || state.startsWith(PENDING_RESOLUTION_PREFIX)
                 || RMS_DEVICE_PENDING_TECH_POC.equals(state) || RMS_DEVICE_PENDINGRESOLUTION.equals(state)
-                || OUT_OF_SCOPE.equals(state) || OUT_OF_WARRANTY_PENDING_TECH_POC.equals(state)
-                || PENDING_REVISION.equals(state) || OUT_OF_WARRANTY_PENDING_TECH_POC_ROUND_2.equals(state));
+                || OUT_OF_SCOPE.equals(state)
+                // Round families (SEM 4.0): every Tech PoC review round, revision round, updated
+                // quotation and SPOC quotation review. PENDING_RESOLUTION_SENT_BACK is covered above.
+                || state.startsWith(OUT_OF_WARRANTY_PENDING_TECH_POC) || state.startsWith(PENDING_REVISION)
+                || state.startsWith(PENDING_UPDATED_QUOTATION) || state.startsWith(PENDING_SPOC_QUOTATION_REVIEW));
+    }
+
+    /**
+     * The state that positively follows {@code currentState}, whose SLA is added to the ticket's total
+     * ahead of time, or null when none is. Shared by {@link #computeTotalSla} and the remaining-SLA
+     * computation.
+     */
+    static String followUpSlaState(String currentState) {
+        if (currentState == null) {
+            return null;
+        }
+        if (PENDINGFORASSIGNMENT.equals(currentState) || PENDINGFORASSIGNMENT_THEFT.equals(currentState)) {
+            return PENDINGATVENDOR;
+        }
+        if (PENDINGFORASSIGNMENT_RMS_DEVICE.equals(currentState)) {
+            return RMS_DEVICE_PENDING_TECH_POC;
+        }
+        if (RMS_DEVICE_PENDING_TECH_POC.equals(currentState)) {
+            return RMS_DEVICE_PENDINGRESOLUTION;
+        }
+        if (currentState.startsWith(OUT_OF_WARRANTY_PENDING_TECH_POC)) {
+            return PENDING_ASSIGNMENT_OUT_OF_WARRANTY; // every review round: approval is the forward path
+        }
+        if (OUT_OF_SCOPE.equals(currentState)) {
+            return PENDING_RESOLUTION_OUT_OF_SCOPE;
+        }
+        if (PENDING_REVISION.equals(currentState)) {
+            return OUT_OF_WARRANTY_PENDING_TECH_POC_ROUND_2;
+        }
+        if (PENDING_REVISION_ROUND_2.equals(currentState)) {
+            return OUT_OF_WARRANTY_PENDING_TECH_POC_ROUND_3;
+        }
+        if (PENDING_REVISION_ROUND_3.equals(currentState)) {
+            return OUT_OF_WARRANTY_PENDING_TECH_POC_ROUND_4;
+        }
+        if (currentState.startsWith(PENDING_UPDATED_QUOTATION)) {
+            // PENDING_UPDATED_QUOTATION[_ROUND_n] -> PENDING_SPOC_QUOTATION_REVIEW[_ROUND_n]
+            return PENDING_SPOC_QUOTATION_REVIEW + currentState.substring(PENDING_UPDATED_QUOTATION.length());
+        }
+        if (currentState.startsWith(PENDING_SPOC_QUOTATION_REVIEW)) {
+            return PENDING_RESOLUTION_OUT_OF_WARRANTY;
+        }
+        if (currentState.startsWith(PENDING_ASSIGNMENT_PREFIX)) {
+            return PENDING_RESOLUTION_PREFIX + currentState.replace(PENDING_ASSIGNMENT_PREFIX, "");
+        }
+        return null;
     }
 
     /**
@@ -131,31 +180,11 @@ public class SLAService {
             }
         }
         String currentState = currentProcessInstance.getState().getApplicationStatus();
-        if (PENDINGFORASSIGNMENT.equals(currentState) || PENDINGFORASSIGNMENT_THEFT.equals(currentState)) {
-            remainingTotalSla += stateToSlaMap.getOrDefault(PENDINGATVENDOR, 0L);
-            log.debug("Computed remaining SLA for combined state={} totalSlaRemaining={}", currentState, remainingTotalSla);
-        } else if (PENDINGFORASSIGNMENT_RMS_DEVICE.equals(currentState)) {
-            remainingTotalSla += stateToSlaMap.getOrDefault(RMS_DEVICE_PENDING_TECH_POC, 0L);
-            log.debug("Computed remaining SLA for RMS device assignment | currentState={} totalSlaRemaining={}", currentState, remainingTotalSla);
-        } else if (RMS_DEVICE_PENDING_TECH_POC.equals(currentState)) {
-            remainingTotalSla += stateToSlaMap.getOrDefault(RMS_DEVICE_PENDINGRESOLUTION, 0L);
-            log.debug("Computed remaining SLA for RMS device tech POC | currentState={} totalSlaRemaining={}", currentState, remainingTotalSla);
-        } else if (OUT_OF_WARRANTY_PENDING_TECH_POC.equals(currentState)
-                || OUT_OF_WARRANTY_PENDING_TECH_POC_ROUND_2.equals(currentState)) {
-            remainingTotalSla += stateToSlaMap.getOrDefault(PENDING_ASSIGNMENT_OUT_OF_WARRANTY, 0L);
-            log.debug("Computed remaining SLA for out-of-warranty tech POC | currentState={} totalSlaRemaining={}", currentState, remainingTotalSla);
-        } else if (OUT_OF_SCOPE.equals(currentState)) {
-            remainingTotalSla += stateToSlaMap.getOrDefault(PENDING_RESOLUTION_OUT_OF_SCOPE, 0L);
-            log.debug("Computed remaining SLA for out-of-scope | currentState={} totalSlaRemaining={}", currentState, remainingTotalSla);
-        } else if (PENDING_REVISION.equals(currentState)) {
-            remainingTotalSla += stateToSlaMap.getOrDefault(OUT_OF_WARRANTY_PENDING_TECH_POC_ROUND_2, 0L);
-            log.debug("Computed remaining SLA for pending revision | currentState={} totalSlaRemaining={}", currentState, remainingTotalSla);
-        } else if (currentState.startsWith(PENDING_ASSIGNMENT_PREFIX)) {
-            String suffix = currentState.replace(PENDING_ASSIGNMENT_PREFIX, "");
-            String resolutionState = PENDING_RESOLUTION_PREFIX + suffix;
-            remainingTotalSla += stateToSlaMap.getOrDefault(resolutionState, 0L);
-            log.debug("Computed remaining SLA for assignment workflow | currentState={} resolutionState={} totalSlaRemaining={}",
-                    currentState, resolutionState, remainingTotalSla);
+        String followUp = followUpSlaState(currentState);
+        if (followUp != null) {
+            remainingTotalSla += stateToSlaMap.getOrDefault(followUp, 0L);
+            log.debug("Computed remaining SLA | currentState={} followUp={} totalSlaRemaining={}",
+                    currentState, followUp, remainingTotalSla);
         }
 
         return remainingTotalSla;
@@ -186,31 +215,10 @@ public class SLAService {
         }
 
         //add positive follow-up state
-        if (PENDINGFORASSIGNMENT.equals(currentState) || PENDINGFORASSIGNMENT_THEFT.equals(currentState)) {
-            totalSla += stateToSlaMap.getOrDefault(PENDINGATVENDOR, 0L);
-            log.debug("Computed SLA for combined state={} totalSla={}", currentState, totalSla);
-        } else if (PENDINGFORASSIGNMENT_RMS_DEVICE.equals(currentState)) {
-            totalSla += stateToSlaMap.getOrDefault(RMS_DEVICE_PENDING_TECH_POC, 0L);
-            log.debug("Computed SLA for RMS device assignment | currentState={} totalSla={}", currentState, totalSla);
-        } else if (RMS_DEVICE_PENDING_TECH_POC.equals(currentState)) {
-            totalSla += stateToSlaMap.getOrDefault(RMS_DEVICE_PENDINGRESOLUTION, 0L);
-            log.debug("Computed SLA for RMS device tech POC | currentState={} totalSla={}", currentState, totalSla);
-        } else if (OUT_OF_WARRANTY_PENDING_TECH_POC.equals(currentState)
-                || OUT_OF_WARRANTY_PENDING_TECH_POC_ROUND_2.equals(currentState)) {
-            totalSla += stateToSlaMap.getOrDefault(PENDING_ASSIGNMENT_OUT_OF_WARRANTY, 0L);
-            log.debug("Computed SLA for out-of-warranty tech POC | currentState={} totalSla={}", currentState, totalSla);
-        } else if (OUT_OF_SCOPE.equals(currentState)) {
-            totalSla += stateToSlaMap.getOrDefault(PENDING_RESOLUTION_OUT_OF_SCOPE, 0L);
-            log.debug("Computed SLA for out-of-scope | currentState={} totalSla={}", currentState, totalSla);
-        } else if (PENDING_REVISION.equals(currentState)) {
-            totalSla += stateToSlaMap.getOrDefault(OUT_OF_WARRANTY_PENDING_TECH_POC_ROUND_2, 0L);
-            log.debug("Computed SLA for pending revision | currentState={} totalSla={}", currentState, totalSla);
-        } else if (currentState.startsWith(PENDING_ASSIGNMENT_PREFIX)) {
-            String suffix = currentState.replace(PENDING_ASSIGNMENT_PREFIX, "");
-            String resolutionState = PENDING_RESOLUTION_PREFIX + suffix;
-            totalSla += stateToSlaMap.getOrDefault(resolutionState, 0L);
-            log.debug("Computed SLA for assignment workflow | currentState={} resolutionState={} totalSla={}",
-                    currentState, resolutionState, totalSla);
+        String followUp = followUpSlaState(currentState);
+        if (followUp != null) {
+            totalSla += stateToSlaMap.getOrDefault(followUp, 0L);
+            log.debug("Computed SLA | currentState={} followUp={} totalSla={}", currentState, followUp, totalSla);
         }
         return totalSla;
     }

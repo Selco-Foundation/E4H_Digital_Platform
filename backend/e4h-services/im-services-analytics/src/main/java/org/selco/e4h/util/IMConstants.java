@@ -123,6 +123,18 @@ public class IMConstants {
 
     public static final String REJECTED = "REJECTED";
 
+    /** An RMS Device ticket the Tech PoC declined (SEM 4.0); closed like REJECTED until the CRM reopens it. */
+    public static final String RMS_DEVICE_REJECTED = "RMS_DEVICE_REJECTED";
+
+    // SEM 4.0 round states (#3372–#3382)
+    public static final String PENDING_RESOLUTION_SENT_BACK = "PENDING_RESOLUTION_SENT_BACK";
+    public static final String PENDING_REVISION_ROUND_2 = "PENDING_REVISION_ROUND_2";
+    public static final String PENDING_REVISION_ROUND_3 = "PENDING_REVISION_ROUND_3";
+    public static final String OUT_OF_WARRANTY_PENDING_TECH_POC_ROUND_3 = "OUT_OF_WARRANTY_PENDING_TECH_POC_ROUND_3";
+    public static final String OUT_OF_WARRANTY_PENDING_TECH_POC_ROUND_4 = "OUT_OF_WARRANTY_PENDING_TECH_POC_ROUND_4";
+    public static final String PENDING_UPDATED_QUOTATION = "PENDING_UPDATED_QUOTATION";
+    public static final String PENDING_SPOC_QUOTATION_REVIEW = "PENDING_SPOC_QUOTATION_REVIEW";
+
     public static final String RESOLVED = "RESOLVED";
 
     public static final String CLOSED_AFTER_RESOLUTION = "CLOSEDAFTERRESOLUTION";

@@ -193,7 +193,7 @@ public class ElasticSearchClient {
             mustNot.add(Map.of("term", Map.of("Data.currentProcessInstance.state.isTerminateState", true)));
             mustNot.add(Map.of("terms", Map.of(
                     "Data.currentProcessInstance.state.applicationStatus.keyword",
-                    List.of(REJECTED, CLOSED_AFTER_REJECTION, RESOLVED, CLOSED_AFTER_RESOLUTION)
+                    List.of(REJECTED, RMS_DEVICE_REJECTED, CLOSED_AFTER_REJECTION, RESOLVED, CLOSED_AFTER_RESOLUTION)
             )));
         }
 
