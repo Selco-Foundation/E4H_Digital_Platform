@@ -1,14 +1,38 @@
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { TextInput, Label, SubmitBar } from "@egovernments/digit-ui-react-components";
 
+const DEBOUNCE_MS = 500;
+
 const SearchCentre = ({ t, queryFilter, onSearch, onClear }) => {
-  const [textToSearch, setTextToSearch] = useState(queryFilter.name || "");
+  const [textToSearch, setTextToSearch] = useState(queryFilter.search || "");
+  // The term the list was last searched with, so the same term is not searched twice.
+  const searchedText = useRef((queryFilter.search || "").trim());
+  const debounceTimer = useRef(null);
+
+  const search = (text) => {
+    clearTimeout(debounceTimer.current);
+    const term = text.trim();
+    if (term === searchedText.current) return;
+    searchedText.current = term;
+    onSearch(term);
+  }
+
+  // Typing searches too, once the user pauses; Search and Enter search at once.
+  const latestSearch = useRef(search);
+  latestSearch.current = search;
+
+  useEffect(() => {
+    debounceTimer.current = setTimeout(() => latestSearch.current(textToSearch), DEBOUNCE_MS);
+    return () => clearTimeout(debounceTimer.current);
+  }, [textToSearch]);
 
   const handleSearch = () => {
-    onSearch(textToSearch)
+    search(textToSearch);
   }
 
   const handleClear = () => {
+    clearTimeout(debounceTimer.current);
+    searchedText.current = "";
     setTextToSearch("");
     onClear();
   }

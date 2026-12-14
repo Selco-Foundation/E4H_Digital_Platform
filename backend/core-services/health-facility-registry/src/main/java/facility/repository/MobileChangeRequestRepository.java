@@ -157,6 +157,17 @@ public class MobileChangeRequestRepository {
             where.append(" AND boundary_code = ANY (?::text[])");
             params.add(QueryBuilderUtil.toPgTextArrayLiteral(criteria.getBoundaryCodeCeiling()));
         }
+        // One search box, partial and case-insensitive, bracketed so the ORs never widen the
+        // filters (or the jurisdiction ceiling) above. Mobile numbers are encrypted, so not searched.
+        String searchText = criteria.getSearchText() == null ? "" : criteria.getSearchText().trim();
+        if (!searchText.isEmpty()) {
+            where.append(" AND (id ILIKE ? ESCAPE '\\' OR facility_name ILIKE ? ESCAPE '\\'"
+                    + " OR user_name ILIKE ? ESCAPE '\\')");
+            String pattern = "%" + QueryBuilderUtil.escapeLike(searchText) + "%";
+            params.add(pattern);
+            params.add(pattern);
+            params.add(pattern);
+        }
         return where.toString();
     }
 

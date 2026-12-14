@@ -4,6 +4,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 import org.egov.activity.config.ActivityConfiguration;
+import org.egov.activity.util.SearchTextUtil;
 import org.egov.activity.web.models.ActivityFacilitySearchCriteria;
 import org.egov.activity.web.models.ActivityFacilitySearchRequest;
 import org.egov.activity.web.models.ActivitySearchCriteria;
@@ -44,6 +45,8 @@ public class ActivityQueryBuilder {
             "({})" +
             " result) result_offset " +
             "WHERE offset_ > ? AND offset_ <= ?";
+
+    private static final List<String> SEARCH_TEXT_COLUMNS = List.of("fac.facility_name", "fac.hfr_id", "fac.nin_id", "ac.name");
 
     private final ActivityConfiguration config;
 
@@ -178,6 +181,15 @@ public class ActivityQueryBuilder {
             addClauseIfRequired(preparedStmtList, queryBuilder);
             queryBuilder.append(" fac.boundary_code IN (").append(createQuery(activityFacility.getBoundaryCodes())).append(")");
             preparedStmtList.addAll(activityFacility.getBoundaryCodes());
+        }
+
+        // Free-text "contains" search over columns already joined by both the fetch and the count
+        // query, so totals match the page.
+        if (StringUtils.isNotBlank(activityFacility.getSearchText())) {
+            addClauseIfRequired(preparedStmtList, queryBuilder);
+            queryBuilder.append(SearchTextUtil.containsClause(SEARCH_TEXT_COLUMNS));
+            String pattern = SearchTextUtil.containsPattern(activityFacility.getSearchText());
+            SEARCH_TEXT_COLUMNS.forEach(column -> preparedStmtList.add(pattern));
         }
 
         // Everyone except a project manager or facility admin sees only what they are assigned to.

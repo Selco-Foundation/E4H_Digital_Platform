@@ -64,6 +64,13 @@ public class EmployeeSearchCriteria {
 	 */
 	public Boolean includeJurisdictionRoles;
 
+	/**
+	 * Optional free-text "contains" search, case-insensitive. Matched only against columns hrms
+	 * owns in plain text (employee.code). Name and mobile live on the egov-user record, where they
+	 * are encrypted, so they cannot be matched with a LIKE here - use names / phone for those.
+	 */
+	public String searchText;
+
 	public Integer offset;
 	
 	public Integer limit;

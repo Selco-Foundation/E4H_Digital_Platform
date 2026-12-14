@@ -87,8 +87,10 @@ const useActivityFacility = (projectQueryFilter, pageSize, pageOffset) => {
     filter.ActivityFacility.statuses = facilityFilterQuery.status;
   }
 
-  if (facilitySearchQuery?.name) {
-    filter.ActivityFacility.facilityName = facilitySearchQuery.name;
+  // Partial, case-insensitive match. `name` is how filters saved in the URL before searchText kept it.
+  const searchText = facilitySearchQuery?.searchText || facilitySearchQuery?.name;
+  if (searchText) {
+    filter.ActivityFacility.searchText = searchText;
   }
 
   const limit = pageSize || 10;

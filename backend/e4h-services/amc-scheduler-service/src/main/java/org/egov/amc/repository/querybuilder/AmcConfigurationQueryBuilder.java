@@ -4,6 +4,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 import org.egov.amc.config.AMCServiceConfiguration;
+import org.egov.amc.util.SearchTextUtil;
 import org.egov.amc.web.models.AmcConfigurationSearchCriteria;
 import org.egov.amc.web.models.AmcConfigurationSearchRequest;
 import org.egov.common.models.core.URLParams;
@@ -50,6 +51,8 @@ public class AmcConfigurationQueryBuilder {
             " " +
             "FROM amc_configuration AS ac LEFT JOIN facility AS f ON ac.facility_id = f.id LEFT JOIN project AS p ON ac.project_id = p.id LEFT JOIN amc_configuration_assignments aca ON ac.id = aca.amc_configuration_id ";
     private static final String AMC_CONFIGURATION_COUNT_QUERY = "SELECT COUNT(distinct(ac.id)) FROM amc_configuration AS ac LEFT JOIN facility AS f ON ac.facility_id = f.id LEFT JOIN project AS p ON ac.project_id = p.id LEFT JOIN amc_configuration_assignments aca ON ac.id = aca.amc_configuration_id ";
+
+    static final String[] SEARCH_TEXT_COLUMNS = {"f.facility_name", "p.name", "p.projectnumber"};
 
     private final String paginationWrapper = "SELECT * FROM " +
             "(SELECT *, DENSE_RANK() OVER (ORDER BY amc_last_modified_time DESC , amc_id) offset_ FROM " +
@@ -183,6 +186,17 @@ public class AmcConfigurationQueryBuilder {
             addClauseIfRequired(preparedStmtList, queryBuilder);
             queryBuilder.append(" aca.assigned_user IN (").append(createQuery(criteria.getAssignedUsers())).append(")");
             preparedStmtList.addAll(criteria.getAssignedUsers());
+        }
+
+        // Free-text "contains" search over facility name, project name and project number. The
+        // facility/project joins are already part of both the fetch and the count query.
+        String searchPattern = SearchTextUtil.containsPattern(criteria.getSearchText());
+        if (searchPattern != null) {
+            addClauseIfRequired(preparedStmtList, queryBuilder);
+            queryBuilder.append(SearchTextUtil.ilikeAnyClause(SEARCH_TEXT_COLUMNS));
+            for (int i = 0; i < SEARCH_TEXT_COLUMNS.length; i++) {
+                preparedStmtList.add(searchPattern);
+            }
         }
 
         if (lastChangedSince != null && lastChangedSince != 0) {

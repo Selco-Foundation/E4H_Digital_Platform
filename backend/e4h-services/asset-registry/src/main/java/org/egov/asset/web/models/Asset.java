@@ -1,5 +1,6 @@
 package org.egov.asset.web.models;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import digit.models.coremodels.AuditDetails;
 import lombok.AllArgsConstructor;
@@ -94,4 +95,7 @@ public class Asset {
 
     @JsonProperty("assetTypeSearch")
     private List<String> assetTypeSearch = null; // Used as asset search criteria
+
+    @JsonIgnore
+    private String searchText = null; // Used as asset search criteria (free-text contains search); never serialized
 }
