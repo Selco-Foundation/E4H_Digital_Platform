@@ -27,7 +27,7 @@ class OnHoldValidationTest {
     // Only validateOnHold is exercised here; the collaborators the jurisdiction check needs are not
     // reached by these cases.
     private final ServiceRequestValidator validator =
-            new ServiceRequestValidator(null, null, null, null, null, null, null);
+            new ServiceRequestValidator(null, null, null, null, null, null, null, null);
 
     @Test
     void fundUnavailableWithDocumentAndNoCommentPasses() {

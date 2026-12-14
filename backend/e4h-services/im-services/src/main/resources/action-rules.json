@@ -1,0 +1,110 @@
+[
+  {
+    "action": "RESOLVE",
+    "description": "CRM Resolve at intake (#3374 FR-7..11)",
+    "states": ["PENDINGFORASSIGNMENT"],
+    "fields": [
+      {"key": "resolvedBy", "required": true, "allowed": ["SELCO_TECHNICIAN", "SELCO_CRM", "EDUCATED_FACILITY_STAFF"]},
+      {"key": "comments", "required": false, "maxLength": 500, "trim": true},
+      {"key": "assessedIssue.subType", "pairedWith": "assessedIssue.type"}
+    ],
+    "files": {"min": 1, "max": 5, "maxVideos": 2, "types": ["image", "video", "pdf"]}
+  },
+  {
+    "action": "RESOLVE",
+    "description": "Tech PoC Resolve on an RMS Device ticket (#3376 FR-8, Q-38)",
+    "states": ["RMS_DEVICE_PENDING_TECH_POC"],
+    "fields": [
+      {"key": "comments", "required": true, "minLength": 10, "maxLength": 500, "trim": true}
+    ],
+    "files": {"min": 1, "max": 5, "maxVideos": 2, "types": ["image", "video", "pdf"]}
+  },
+  {
+    "action": "RESOLVE",
+    "description": "Vendor Resolve (#3378 FR-2..4, #3379 FR-6, Q-10)",
+    "states": ["PENDINGRESOLUTION", "PENDING_RESOLUTION_SENT_BACK", "PENDING_RESOLUTION_OUT_OF_SCOPE",
+               "PENDING_RESOLUTION_SPARE_PART_NEEDED", "PENDING_RESOLUTION_OUT_OF_WARRANTY", "RMS_DEVICE_PENDINGRESOLUTION"],
+    "fields": [
+      {"key": "issueObserved", "required": true, "minLength": 10, "maxLength": 500, "trim": true},
+      {"key": "resolutionProvided", "required": true, "minLength": 10, "maxLength": 500, "trim": true},
+      {"key": "assessedIssue.subType", "pairedWith": "assessedIssue.type"}
+    ],
+    "files": {"min": 1, "max": 5, "maxVideos": 2, "types": ["image", "video", "pdf"]}
+  },
+  {
+    "action": "DECLINE",
+    "description": "Tech PoC Decline on an RMS Device ticket (#3376 FR-11..13)",
+    "states": ["RMS_DEVICE_PENDING_TECH_POC"],
+    "fields": [
+      {"key": "comments", "required": true, "minLength": 10, "maxLength": 500, "trim": true}
+    ],
+    "files": {"min": 0, "max": 5, "maxVideos": 2, "types": ["image", "video", "pdf"]}
+  },
+  {
+    "action": "SPARE_PART_NEEDED",
+    "description": "Vendor Spare-Part Change (#3379 FR-2..3; photo count as on develop, Q-2)",
+    "fields": [
+      {"key": "issueObserved", "required": true, "minLength": 10, "maxLength": 500, "trim": true},
+      {"key": "sparePartToReplace", "required": true, "minLength": 5, "maxLength": 100, "trim": true},
+      {"key": "assessedIssue.subType", "pairedWith": "assessedIssue.type"}
+    ],
+    "files": {"min": 2, "max": 3, "types": ["image"]}
+  },
+  {
+    "action": "OUT_OF_WARRANTY",
+    "description": "Vendor Out of Warranty, first response (#3381 FR-2..6)",
+    "fields": [
+      {"key": "issueObserved", "required": true, "minLength": 10, "maxLength": 500, "trim": true},
+      {"key": "fixRequired", "required": true, "minLength": 10, "maxLength": 500, "trim": true},
+      {"key": "componentCost", "required": true, "type": "wholeRupee", "min": 1},
+      {"key": "transportCost", "required": true, "type": "wholeRupee", "min": 1},
+      {"key": "assessedIssue.subType", "pairedWith": "assessedIssue.type"}
+    ],
+    "files": {"min": 1, "max": 5, "types": ["pdf"]}
+  },
+  {
+    "action": "OOW_SPARE_PART",
+    "description": "Vendor Out of Warranty after a spare-part change (#3379 FR-7..8)",
+    "fields": [
+      {"key": "componentCost", "required": true, "type": "wholeRupee", "min": 1},
+      {"key": "transportCost", "required": true, "type": "wholeRupee", "min": 1},
+      {"key": "comments", "required": false, "maxLength": 500, "trim": true}
+    ],
+    "files": {"min": 1, "max": 5, "types": ["pdf"]}
+  },
+  {
+    "action": "SUBMIT",
+    "description": "Vendor Submit Revision on an Out of Warranty review (#3381 FR-12)",
+    "fields": [
+      {"key": "issueObserved", "required": true, "minLength": 10, "maxLength": 500, "trim": true},
+      {"key": "fixRequired", "required": true, "minLength": 10, "maxLength": 500, "trim": true},
+      {"key": "componentCost", "required": true, "type": "wholeRupee", "min": 1},
+      {"key": "transportCost", "required": true, "type": "wholeRupee", "min": 1},
+      {"key": "assessedIssue.subType", "pairedWith": "assessedIssue.type"}
+    ],
+    "files": {"min": 1, "max": 5, "types": ["pdf"]}
+  },
+  {
+    "action": "SUBMIT_UPDATED_QUOTATION",
+    "description": "Vendor updated quotation (#3382 FR-14..15)",
+    "fields": [
+      {"key": "componentCost", "required": true, "type": "wholeRupee", "min": 1},
+      {"key": "transportCost", "required": true, "type": "wholeRupee", "min": 1}
+    ],
+    "files": {"min": 1, "max": 5, "types": ["pdf"]}
+  },
+  {
+    "action": "OOS_SEND_BACK",
+    "description": "State SPOC: not out of scope, send back to vendor (#3380 FR-7)",
+    "fields": [
+      {"key": "comments", "required": true, "minLength": 10, "maxLength": 500, "trim": true}
+    ]
+  },
+  {
+    "action": "OOW_SEND_BACK",
+    "description": "Tech PoC: not out of warranty, send back to vendor (#3381 FR-9)",
+    "fields": [
+      {"key": "comments", "required": true, "minLength": 10, "maxLength": 500, "trim": true}
+    ]
+  }
+]

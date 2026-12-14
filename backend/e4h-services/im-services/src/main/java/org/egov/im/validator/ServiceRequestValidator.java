@@ -47,11 +47,14 @@ public class ServiceRequestValidator {
 
     private final ActionLimitService actionLimitService;
 
+    private final ActionRulesValidator actionRulesValidator;
+
     @Autowired
     public ServiceRequestValidator(IMConfiguration config, IMRepository repository, HRMSUtil hrmsUtil,
                                    JurisdictionAuthorizer jurisdictionAuthorizer,
                                    @Lazy WorkflowService workflowService, @Lazy SLAService slaService,
-                                   ActionLimitService actionLimitService) {
+                                   ActionLimitService actionLimitService,
+                                   ActionRulesValidator actionRulesValidator) {
         this.config = config;
         this.repository = repository;
         this.hrmsUtil = hrmsUtil;
@@ -59,6 +62,7 @@ public class ServiceRequestValidator {
         this.workflowService = workflowService;
         this.slaService = slaService;
         this.actionLimitService = actionLimitService;
+        this.actionRulesValidator = actionRulesValidator;
     }
 
     /**
@@ -297,6 +301,9 @@ public class ServiceRequestValidator {
                     existingIncident.getBoundaryCode());
         }
 
+        if (existingIncident != null) {
+            actionRulesValidator.validate(request, existingIncident.getApplicationStatus());
+        }
         validateActionLimit(request, mdmsData);
 
         OnHoldSystemFunctional.carryOver(request.getIncident(), existingIncident);

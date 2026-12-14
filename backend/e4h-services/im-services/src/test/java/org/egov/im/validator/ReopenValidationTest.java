@@ -26,7 +26,7 @@ class ReopenValidationTest {
     ReopenValidationTest() {
         IMConfiguration config = new IMConfiguration();
         config.setComplainMaxIdleTime(TEN_DAYS);
-        validator = new ServiceRequestValidator(config, null, null, null, null, null, null);
+        validator = new ServiceRequestValidator(config, null, null, null, null, null, null, null);
     }
 
     @Test

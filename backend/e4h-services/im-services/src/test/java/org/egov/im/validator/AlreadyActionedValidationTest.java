@@ -39,7 +39,7 @@ class AlreadyActionedValidationTest {
         hrmsUtil = mock(HRMSUtil.class);
         jurisdictionAuthorizer = mock(JurisdictionAuthorizer.class);
         when(jurisdictionAuthorizer.ancestorChainCsv(any(), eq(BOUNDARY), anyString())).thenReturn(CHAIN);
-        validator = new ServiceRequestValidator(null, null, hrmsUtil, jurisdictionAuthorizer, null, null, null);
+        validator = new ServiceRequestValidator(null, null, hrmsUtil, jurisdictionAuthorizer, null, null, null, null);
     }
 
     @Test
