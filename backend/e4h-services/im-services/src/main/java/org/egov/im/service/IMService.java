@@ -23,6 +23,9 @@ import org.springframework.util.CollectionUtils;
 import java.util.*;
 
 import lombok.extern.slf4j.Slf4j;
+
+import static org.egov.im.util.IMConstants.APPLY_RMS_DEVICE;
+import static org.egov.im.util.IMConstants.TICKET_TYPE_RMS;
 @Slf4j
 @org.springframework.stereotype.Service
 public class IMService {
@@ -119,6 +122,27 @@ public class IMService {
 
 
     /**
+     * The RMS Device flow (#3376) is chosen by the ticket's type, not by who raised it: a ticket whose
+     * resolved incidentType is RMS Device starts with APPLY_RMS_DEVICE, so it goes to the Tech PoC after
+     * the CRM assigns it, whatever action the client sent. Runs after {@link #applyPrimaryObservation},
+     * which sets the type of a facility user's ticket.
+     */
+    static void applyIntakeAction(IncidentRequest request) {
+        String incidentType = request.getIncident().getIncidentType();
+        if (incidentType == null || !TICKET_TYPE_RMS.equalsIgnoreCase(incidentType.trim())) {
+            return;
+        }
+        if (request.getWorkflow() == null) {
+            request.setWorkflow(Workflow.builder().build());
+        }
+        if (!APPLY_RMS_DEVICE.equals(request.getWorkflow().getAction())) {
+            log.info("Ticket of type {} starts with {} (client sent {})", incidentType, APPLY_RMS_DEVICE,
+                    request.getWorkflow().getAction());
+            request.getWorkflow().setAction(APPLY_RMS_DEVICE);
+        }
+    }
+
+    /**
      * A facility user ticket (SEM 4.0 Ticket Reporting) sends a component and observations: its
      * incidentType and incidentSubType are those of the observation of highest priority (menuPath and
      * serviceCode of its Incident.ServiceDefs entry), whatever the payload says. Invalid observations
@@ -149,6 +173,7 @@ public class IMService {
         log.trace("Fetching MDMS data for create request");
         Object mdmsData = mdmsUtils.mDMSCall(request);
         applyPrimaryObservation(request, mdmsData);
+        applyIntakeAction(request);
         log.trace("Validating create request");
         validator.validateCreate(request, mdmsData);
         log.trace("Fetching boundary from boundaryCode");

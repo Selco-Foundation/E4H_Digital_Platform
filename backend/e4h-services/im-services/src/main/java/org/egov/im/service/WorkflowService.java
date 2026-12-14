@@ -310,8 +310,8 @@ public class WorkflowService {
                 firstResolvedTs = ts;
             }
 
-            // Treat REJECTED as decline; extend if you introduce explicit DECLINE statuses
-            if (firstDeclinedTs == null && "REJECTED".equalsIgnoreCase(status)) {
+            // REJECTED, and RMS_DEVICE_REJECTED after a Tech PoC DECLINE, count as a decline
+            if (firstDeclinedTs == null && (REJECTED.equalsIgnoreCase(status) || RMS_DEVICE_REJECTED.equalsIgnoreCase(status))) {
                 firstDeclinedTs = ts;
             }
 

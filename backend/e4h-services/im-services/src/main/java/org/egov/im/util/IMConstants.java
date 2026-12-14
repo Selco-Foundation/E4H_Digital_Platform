@@ -350,7 +350,7 @@ public class IMConstants {
     public static final String ASIA_KOLKATA = "Asia/Kolkata";
 
     public static final Set<String> SLA_CLOCK_STOPPED_STATUSES =
-            Set.of(REJECTED, CLOSED_AFTER_REJECTION, RESOLVED, CLOSED_AFTER_RESOLUTION);
+            Set.of(REJECTED, RMS_DEVICE_REJECTED, CLOSED_AFTER_REJECTION, RESOLVED, CLOSED_AFTER_RESOLUTION);
 
     // A ticket counts as nearing SLA once this share of its state SLA (or less) is left.
     public static final double NEARING_SLA_REMAINING_RATIO = 0.3;

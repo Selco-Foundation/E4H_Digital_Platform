@@ -433,7 +433,7 @@ public class ServiceRequestValidator {
      *
      * @param request
      */
-    private void validateReOpen(IncidentRequest request){
+    void validateReOpen(IncidentRequest request){
         log.info("serviceRequestValidator::Validating incident reopen request");
         if(!request.getWorkflow().getAction().equalsIgnoreCase(IM_WF_REOPEN))
             return;
@@ -447,6 +447,10 @@ public class ServiceRequestValidator {
             if(!requestInfo.getUserInfo().getUuid().equalsIgnoreCase(incident.getAccountId()))
                 throw new CustomException("INVALID_ACTION","Not authorized to re-open the complain");
         }
+
+        // The CRM reopens a ticket the Tech PoC declined (#3376); the idle limit is for complainants.
+        if (RMS_DEVICE_REJECTED.equalsIgnoreCase(StringUtils.trimToEmpty(incident.getApplicationStatus())))
+            return;
 
         if(System.currentTimeMillis()-lastModifiedTime > config.getComplainMaxIdleTime())
             throw new CustomException("INVALID_ACTION","Complaint is closed");
