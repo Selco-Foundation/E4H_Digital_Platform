@@ -277,7 +277,7 @@ export function AppShell() {
               </SheetContent>
             </Sheet>
             <span className="text-lg font-semibold">
-              {translateOr(t, "CORE_APP_TITLE", "Setu")}
+              {translateOr(t, "CORE_APP_TITLE", "SEM")}
             </span>
           </div>
           <LanguageSwitcher compact />

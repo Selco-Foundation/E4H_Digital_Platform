@@ -19,7 +19,7 @@ export function AuthLayout({ title, subtitle, children, footer }: AuthLayoutProp
 
   return (
     <div className="font-poppins flex min-h-screen bg-card">
-      <div className="relative flex min-h-screen w-full flex-col items-center px-6 py-10 lg:w-1/2 lg:min-w-[480px] lg:justify-center lg:px-8 lg:py-8">
+      <div className="relative flex min-h-screen w-full flex-col items-center px-6 py-10 lg:w-1/2 lg:min-w-[480px] lg:justify-center lg:px-8 lg:py-20">
         <div className="absolute inset-x-8 top-8 hidden items-center justify-between lg:flex">
           <img
             src={logoUrl}
