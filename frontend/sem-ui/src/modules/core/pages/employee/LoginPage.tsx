@@ -42,6 +42,7 @@ import { MobileOtpLogin } from "../../components/MobileOtpLogin";
 import { PasswordFormField } from "../../components/PasswordFormField";
 import type { LoginRouteSearch } from "../../routes";
 import { isOtpLoginEnabled } from "../../utils/otp-login";
+import { clearPasswordChangeCheck } from "../../utils/password-change-required";
 
 function createLoginSchema(t: (key: string) => string) {
   return z.object({
@@ -148,6 +149,9 @@ export function LoginPage() {
       employeeTenantId: userInfo.tenantId,
     });
     setJurisdictionData(jurisdictionData);
+    // MH2-10: every login reads the password flag afresh. egov-user can hand back the same access
+    // token on a new login (an earlier one still valid), which would otherwise reuse an old answer.
+    clearPasswordChangeCheck();
 
     toast.success(translateOr(t, "CORE_LOGIN_SUCCESS_TOAST", "Signed in successfully"));
     await navigate({ to: resolveRedirectPath(from) });

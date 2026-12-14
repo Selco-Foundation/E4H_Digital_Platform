@@ -14,8 +14,15 @@ import { ProfilePage } from "./pages/employee/ProfilePage";
 // renders it, so it's stubbed out.
 vi.mock("./layout/AppShell", () => ({ AppShell: () => <div data-testid="app-shell-stub" /> }));
 
+// MH2-10: the flag check itself is covered in utils/password-change-required.test.ts.
+vi.mock("./utils/password-change-required", () => ({
+  checkPasswordChangeRequired: vi.fn(() => Promise.resolve(false)),
+}));
+
 import { useAuthStore } from "@/shared";
+import { ForcedChangePasswordPage } from "./pages/employee/ForcedChangePasswordPage";
 import { createCoreRoutes } from "./routes";
+import { checkPasswordChangeRequired } from "./utils/password-change-required";
 
 const rootRoute = createRootRoute();
 const { routes, navItems, employeeLayoutRoute } = createCoreRoutes(rootRoute);
@@ -29,6 +36,9 @@ const [
   employeeHomeRoute,
   employeeProfileRoute,
 ] = routes;
+// Appended last so the positions above stay as they were.
+const employeeForcedChangePasswordRoute = routes[routes.length - 1];
+const employeeForcedChangePasswordPath = `/sem-ui${CORE_ROUTES.employeeForcedChangePassword}`;
 
 const basePath = "sem-ui";
 const employeeHomePath = `/${basePath}${CORE_ROUTES.employeeHome}`;
@@ -52,7 +62,19 @@ function captureRedirect(fn: () => unknown): { options?: { to?: string; search?:
   }
 }
 
+async function captureAsyncRedirect(
+  fn: () => unknown,
+): Promise<{ options?: { to?: string; replace?: boolean } }> {
+  try {
+    await fn();
+  } catch (thrown) {
+    return thrown as { options?: { to?: string; replace?: boolean } };
+  }
+  throw new Error("expected a redirect to be thrown");
+}
+
 beforeEach(() => {
+  vi.mocked(checkPasswordChangeRequired).mockReset().mockResolvedValue(false);
   useAuthStore.setState({
     accessToken: null,
     refreshToken: null,
@@ -233,12 +255,62 @@ describe("createCoreRoutes", () => {
       expect(() => beforeLoad({ location: { href: employeeHomePath } })).not.toThrow();
     });
 
+    it("sends a signed-in user who must change their password to the forced change screen (MH2-10)", async () => {
+      useAuthStore.setState({ isAuthenticated: true });
+      vi.mocked(checkPasswordChangeRequired).mockResolvedValue(true);
+      const beforeLoad = employeeLayoutRoute.options.beforeLoad as (args: {
+        location: { href: string };
+      }) => unknown;
+
+      const redirected = await captureAsyncRedirect(() =>
+        beforeLoad({ location: { href: employeeProfilePath } }),
+      );
+      expect(redirected.options?.to).toBe(employeeForcedChangePasswordPath);
+      expect(redirected.options?.replace).toBe(true);
+    });
+
+    it("lets the page load when no password change is required", async () => {
+      useAuthStore.setState({ isAuthenticated: true });
+      const beforeLoad = employeeLayoutRoute.options.beforeLoad as (args: {
+        location: { href: string };
+      }) => unknown;
+
+      await expect(beforeLoad({ location: { href: employeeHomePath } })).resolves.toBeUndefined();
+    });
+
     it("renders AppShell as its component", () => {
       const LayoutComponent = employeeLayoutRoute.options.component as ComponentType;
 
       render(<LayoutComponent />);
 
       expect(screen.getByTestId("app-shell-stub")).toBeInTheDocument();
+    });
+  });
+
+  describe("employeeForcedChangePasswordRoute (MH2-10)", () => {
+    const beforeLoad = () => (employeeForcedChangePasswordRoute.options.beforeLoad as () => unknown)();
+
+    it("sits outside the app shell, at the forced change path", () => {
+      expect(pathOf(employeeForcedChangePasswordRoute)).toBe(employeeForcedChangePasswordPath);
+      expect(employeeForcedChangePasswordRoute.options.component).toBe(ForcedChangePasswordPage);
+    });
+
+    it("redirects to login when not signed in", async () => {
+      const redirected = await captureAsyncRedirect(beforeLoad);
+      expect(redirected.options?.to).toBe(employeeLoginPath);
+      expect(checkPasswordChangeRequired).not.toHaveBeenCalled();
+    });
+
+    it("redirects home when no password change is required", async () => {
+      useAuthStore.setState({ isAuthenticated: true });
+      const redirected = await captureAsyncRedirect(beforeLoad);
+      expect(redirected.options?.to).toBe(employeeHomePath);
+    });
+
+    it("loads when a password change is required", async () => {
+      useAuthStore.setState({ isAuthenticated: true });
+      vi.mocked(checkPasswordChangeRequired).mockResolvedValue(true);
+      await expect(beforeLoad()).resolves.toBeUndefined();
     });
   });
 

@@ -8,7 +8,20 @@ import { ForgotPasswordPage } from "./pages/employee/ForgotPasswordPage";
 import { ChangePasswordPage } from "./pages/employee/ChangePasswordPage";
 import { ProfilePage } from "./pages/employee/ProfilePage";
 import { HelpPage } from "./pages/employee/HelpPage";
+import { ForcedChangePasswordPage } from "./pages/employee/ForcedChangePasswordPage";
 import { CORE_ROUTES } from "./constants/routes";
+import { checkPasswordChangeRequired } from "./utils/password-change-required";
+
+/**
+ * MH2-10: while the backend says the signed-in user must change their password, send them to the
+ * forced change screen. Gating the route, not hiding the navigation, means a typed URL, Back or a
+ * refresh cannot get around it.
+ */
+async function redirectIfPasswordChangeRequired(forcedChangePasswordPath: string) {
+  if (await checkPasswordChangeRequired()) {
+    throw redirect({ to: forcedChangePasswordPath, replace: true });
+  }
+}
 
 export interface LoginRouteSearch {
   from?: string;
@@ -23,6 +36,7 @@ export function createCoreRoutes(rootRoute: AnyRoute) {
   const employeeLogin = `/${basePath}${CORE_ROUTES.employeeLogin}`;
   const employeeForgotPassword = `/${basePath}${CORE_ROUTES.employeeForgotPassword}`;
   const employeeChangePassword = `/${basePath}${CORE_ROUTES.employeeChangePassword}`;
+  const employeeForcedChangePassword = `/${basePath}${CORE_ROUTES.employeeForcedChangePassword}`;
 
   const indexRoute = createRoute({
     getParentRoute: () => rootRoute,
@@ -100,8 +114,26 @@ export function createCoreRoutes(rootRoute: AnyRoute) {
           },
         });
       }
+      // MH2-10: every signed-in page (core and every module's routes) sits under this layout.
+      return redirectIfPasswordChangeRequired(employeeForcedChangePassword);
     },
     component: () => <AppShell />,
+  });
+
+  // MH2-10: outside the app shell, like login, so there is no navigation to leave by.
+  const employeeForcedChangePasswordRoute = createRoute({
+    getParentRoute: () => rootRoute,
+    path: employeeForcedChangePassword,
+    beforeLoad: async () => {
+      if (!useAuthStore.getState().isAuthenticated) {
+        throw redirect({ to: employeeLogin });
+      }
+      // Not flagged (or the flag is cleared): nothing to change here.
+      if (!(await checkPasswordChangeRequired())) {
+        throw redirect({ to: employeeHome });
+      }
+    },
+    component: ForcedChangePasswordPage,
   });
 
   const employeeHomeRoute = createRoute({
@@ -135,6 +167,7 @@ export function createCoreRoutes(rootRoute: AnyRoute) {
       employeeHomeRoute,
       employeeProfileRoute,
       employeeHelpRoute,
+      employeeForcedChangePasswordRoute,
     ],
     navItems: [],
     employeeLayoutRoute,
