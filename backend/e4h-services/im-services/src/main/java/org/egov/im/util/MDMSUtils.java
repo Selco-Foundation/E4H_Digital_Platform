@@ -14,6 +14,7 @@ import org.springframework.stereotype.Component;
 
 import java.util.*;
 
+import static org.egov.im.util.IMConstants.MDMS_ACTION_LIMITS;
 import static org.egov.im.util.IMConstants.MDMS_COMPONENT;
 import static org.egov.im.util.IMConstants.MDMS_MASTER_SEM;
 import static org.egov.im.util.IMConstants.MDMS_MASTER_USER_TYPE;
@@ -126,6 +127,7 @@ public class MDMSUtils {
 
         pgrMasterDetails.add(MasterDetail.builder().name(MDMS_SERVICEDEF).filter(filterCode).build());
         pgrMasterDetails.add(MasterDetail.builder().name(MDMS_COMPONENT).filter(filterCode).build());
+        pgrMasterDetails.add(MasterDetail.builder().name(MDMS_ACTION_LIMITS).filter(filterCode).build());
 
         ModuleDetail pgrModuleDtls = ModuleDetail.builder().masterDetails(pgrMasterDetails)
                 .moduleName(MDMS_MODULE_NAME).build();

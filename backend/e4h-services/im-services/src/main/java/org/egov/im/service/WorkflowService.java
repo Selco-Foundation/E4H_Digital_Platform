@@ -138,26 +138,7 @@ public class WorkflowService {
         ProcessInstanceRequest workflowRequest = new ProcessInstanceRequest(incidentRequest.getRequestInfo(), Collections.singletonList(processInstance));
         log.debug("Calling workflow transition for incident: {} with action: {}",
                 incidentRequest.getIncident().getIncidentId(), processInstance.getAction());
-        // ASSIGN_NEW_VENDOR is configured with the SYSTEM role so that it never shows up among the
-        // actions offered to the SPOC. The caller therefore needs that role for the length of the
-        // transition call, and only for it: the same RequestInfo is serialised onto Kafka and into the
-        // indexing payloads afterwards. The caller itself is never swapped for the internal
-        // microservice user - eg_wf_processinstance_v2.assigner must stay the real SPOC, it is the
-        // audit trail this very feature reads back.
-        boolean systemRoleInjected = false;
-        ProcessInstance updatedProcessInstance;
-        try {
-            if (ASSIGN_NEW_VENDOR.equals(processInstance.getAction())) {
-                systemRoleInjected = imUtils.addTransientRole(incidentRequest.getRequestInfo(), ROLE_SYSTEM,
-                        incidentRequest.getIncident().getTenantId());
-            }
-            updatedProcessInstance = callWorkFlow(workflowRequest);
-        } finally {
-            if (systemRoleInjected) {
-                imUtils.removeTransientRole(incidentRequest.getRequestInfo(), ROLE_SYSTEM,
-                        incidentRequest.getIncident().getTenantId());
-            }
-        }
+        ProcessInstance updatedProcessInstance = callWorkFlow(workflowRequest);
         String newStatus = updatedProcessInstance.getState().getApplicationStatus();
         incidentRequest.getIncident().setApplicationStatus(newStatus);
         log.info("Workflow status updated for incident: {}. New status: {}", incidentRequest.getIncident().getIncidentId(), newStatus);
@@ -459,22 +440,12 @@ public class WorkflowService {
         // State SPOC and Tech POC are pooled roles: the states they own are deliberately left
         // unassigned by clearAssigneesForPooledState below, so nothing is reassigned to a named
         // facilitator here any more.
-        // An ASSIGN out of OUT_OF_SCOPE must land in PENDING_RESOLUTION_OUT_OF_SCOPE when the ticket goes
-        // back to the vendor that already worked it, and in PENDINGRESOLUTION when it goes to another
-        // vendor. egov-workflow-v2 cannot pick a next state at runtime (TransitionService resolves it
-        // from a static action.nextState), so the two outcomes are two actions and the choice is made
-        // here. request.getWorkflow().getAction() is deliberately left as ASSIGN: every consumer keyed
-        // on action + applicationStatus keeps working unchanged.
-        String effectiveAction = action;
-        if (incident.getApplicationStatus() != null
-                && OUT_OF_SCOPE.equals(incident.getApplicationStatus().trim())
-                && ASSIGN.equalsIgnoreCase(action)) {
-            effectiveAction = resolveOutOfScopeAssignAction(request);
-        }
+        // The SPOC's and Tech PoC's vendor actions: the server decides, or checks, who gets the ticket.
+        resolveVendorAssignee(request);
 
         ProcessInstance processInstance = new ProcessInstance();
         processInstance.setBusinessId(incident.getIncidentId());
-        processInstance.setAction(effectiveAction);
+        processInstance.setAction(action);
         processInstance.setModuleName(IM_MODULENAME);
         processInstance.setTenantId(incident.getTenantId());
         BusinessService businessService = getBusinessService(request, priority);
@@ -487,7 +458,7 @@ public class WorkflowService {
             processInstance.setRating(workflow.getRating());
         }
 
-        clearAssigneesForPooledState(request, effectiveAction, this.states);
+        clearAssigneesForPooledState(request, action, this.states);
 
         if (!CollectionUtils.isEmpty(workflow.getAssignes())) {
             List<User> users = new ArrayList<>();
@@ -523,17 +494,16 @@ public class WorkflowService {
      * Best-effort: any failure to resolve the resultant state leaves the assignees untouched, which is
      * the behaviour that predates this rule. An assignment must never fail because a lookup failed.
      *
-     * @param effectiveAction the action actually sent to the workflow engine, which for an out-of-scope
-     *                        reassignment is not the action on the request
+     * @param action the action sent to the workflow engine
      */
-    void clearAssigneesForPooledState(IncidentRequest request, String effectiveAction, List<State> states) {
+    void clearAssigneesForPooledState(IncidentRequest request, String action, List<State> states) {
         Workflow workflow = request.getWorkflow();
         String incidentId = request.getIncident().getIncidentId();
         try {
-            State resultantState = findResultantState(request.getIncident().getApplicationStatus(), effectiveAction, states);
+            State resultantState = findResultantState(request.getIncident().getApplicationStatus(), action, states);
             if (resultantState == null) {
                 log.debug("Pooling: resultant state of action {} on incident {} could not be resolved, "
-                        + "leaving assignees untouched", effectiveAction, incidentId);
+                        + "leaving assignees untouched", action, incidentId);
                 return;
             }
             if (!isPooledState(resultantState)) {
@@ -559,9 +529,9 @@ public class WorkflowService {
      *
      * @return null when the current state, the action or the next state is not in the definition
      */
-    private State findResultantState(String currentApplicationStatus, String effectiveAction, List<State> states) {
+    private State findResultantState(String currentApplicationStatus, String action, List<State> states) {
         if (CollectionUtils.isEmpty(states) || StringUtils.isBlank(currentApplicationStatus)
-                || StringUtils.isBlank(effectiveAction)) {
+                || StringUtils.isBlank(action)) {
             return null;
         }
         String status = currentApplicationStatus.trim();
@@ -575,7 +545,7 @@ public class WorkflowService {
             return null;
         }
         String nextStateUuid = currentState.getActions().stream()
-                .filter(a -> a != null && effectiveAction.equalsIgnoreCase(a.getAction()))
+                .filter(a -> a != null && action.equalsIgnoreCase(a.getAction()))
                 .map(Action::getNextState)
                 .findFirst()
                 .orElse(null);
@@ -599,61 +569,70 @@ public class WorkflowService {
     }
 
     /**
-     * {@link IMConstants#ASSIGN} when the out-of-scope ticket goes back to the vendor that already
-     * worked it, {@link IMConstants#ASSIGN_NEW_VENDOR} when it goes to a different vendor.
-     * <p>
-     * "Same vendor" means the same organisation, not the same person: a vendor can have several
-     * COMPLAINT_RESOLVER logins, and the clients only ever send a user uuid.
-     * <p>
-     * Anything that cannot be determined - no previous vendor in the history, no assignee on the
-     * request, an organisation vendor-registry cannot resolve - falls back to ASSIGN, which is the
-     * behaviour that predates this rule. An assignment must never fail because a lookup failed.
-     * <p>
-     * Package-private so the decision can be unit tested without driving a whole workflow transition.
+     * Who the ticket goes to on the State SPOC's and Tech PoC's vendor actions (#3380, #3381).
+     * <ul>
+     *   <li>ASSIGN out of OUT_OF_SCOPE ("issue fixed"), OOS_SEND_BACK and OOW_SEND_BACK return the ticket
+     *   to the vendor that was working it. The server sets that vendor, so the client needs no picker;
+     *   an assignee the client sent is replaced. No vendor in the history refuses the action.</li>
+     *   <li>ASSIGN_NEW_VENDOR must name a vendor, and one from another organisation than the previous
+     *   vendor: "same vendor" means the same organisation, as a vendor can have several logins. When an
+     *   organisation cannot be resolved the assignment goes ahead, as it did before this check.</li>
+     * </ul>
+     * Package-private so it can be unit tested without driving a whole workflow transition.
      */
-    String resolveOutOfScopeAssignAction(IncidentRequest request) {
-        log.trace("WorkflowService::resolveOutOfScopeAssignAction method invoked");
+    void resolveVendorAssignee(IncidentRequest request) {
+        String action = request.getWorkflow().getAction();
+        String status = request.getIncident().getApplicationStatus();
         String incidentId = request.getIncident().getIncidentId();
-        try {
-            List<String> assignes = request.getWorkflow().getAssignes();
-            if (CollectionUtils.isEmpty(assignes) || StringUtils.isBlank(assignes.get(0))) {
-                log.debug("No assignee on the out-of-scope assign of incident: {}, keeping ASSIGN", incidentId);
-                return ASSIGN;
-            }
-            String newVendorUserUuid = assignes.get(0);
-
+        boolean backToPreviousVendor = OOS_SEND_BACK.equalsIgnoreCase(action) || OOW_SEND_BACK.equalsIgnoreCase(action)
+                || (ASSIGN.equalsIgnoreCase(action) && status != null && OUT_OF_SCOPE.equals(status.trim()));
+        if (backToPreviousVendor) {
             String previousVendorUserUuid = findPreviousVendorUserUuid(request);
             if (previousVendorUserUuid == null) {
-                log.info("No previous vendor found in the history of incident: {}, keeping ASSIGN", incidentId);
-                return ASSIGN;
+                throw new CustomException(PREVIOUS_VENDOR_NOT_FOUND,
+                        "No vendor has worked this ticket, so it cannot be returned to one.");
             }
-            if (newVendorUserUuid.equalsIgnoreCase(previousVendorUserUuid)) {
-                log.info("Out-of-scope incident: {} reassigned to the same user, keeping ASSIGN", incidentId);
-                return ASSIGN;
+            List<String> sent = request.getWorkflow().getAssignes();
+            if (!CollectionUtils.isEmpty(sent) && !sent.contains(previousVendorUserUuid)) {
+                log.info("{} on incident: {} goes to the previous vendor; ignoring the assignee sent", action, incidentId);
             }
-
-            String tenantId = request.getIncident().getTenantId();
-            Map<String, String> organisationIdsByUserUuid = vendorOrganisationUtil.getOrganisationIdsByUserUuids(
-                    Arrays.asList(newVendorUserUuid, previousVendorUserUuid), tenantId, request.getRequestInfo());
-            String newOrganisationId = organisationIdsByUserUuid.get(newVendorUserUuid);
-            String previousOrganisationId = organisationIdsByUserUuid.get(previousVendorUserUuid);
-            if (StringUtils.isBlank(newOrganisationId) || StringUtils.isBlank(previousOrganisationId)) {
-                log.warn("Cannot resolve both vendor organisations for incident: {} (new={}, previous={}), keeping ASSIGN",
-                        incidentId, newOrganisationId, previousOrganisationId);
-                return ASSIGN;
-            }
-
-            if (newOrganisationId.equals(previousOrganisationId)) {
-                log.info("Out-of-scope incident: {} reassigned within vendor organisation: {}, keeping ASSIGN",
-                        incidentId, newOrganisationId);
-                return ASSIGN;
-            }
-            log.info("Out-of-scope incident: {} reassigned from vendor organisation: {} to: {}, using {}",
-                    incidentId, previousOrganisationId, newOrganisationId, ASSIGN_NEW_VENDOR);
-            return ASSIGN_NEW_VENDOR;
+            request.getWorkflow().setAssignes(new ArrayList<>(Collections.singletonList(previousVendorUserUuid)));
+            return;
+        }
+        if (!ASSIGN_NEW_VENDOR.equalsIgnoreCase(action)) {
+            return;
+        }
+        List<String> assignes = request.getWorkflow().getAssignes();
+        if (CollectionUtils.isEmpty(assignes) || StringUtils.isBlank(assignes.get(0))) {
+            throw new CustomException(NEW_VENDOR_REQUIRED, "Choose the vendor to assign the ticket to.");
+        }
+        String newVendorUserUuid = assignes.get(0);
+        String previousVendorUserUuid = findPreviousVendorUserUuid(request);
+        if (previousVendorUserUuid == null) {
+            log.info("No previous vendor in the history of incident: {}; nothing to compare", incidentId);
+            return;
+        }
+        if (newVendorUserUuid.equalsIgnoreCase(previousVendorUserUuid)) {
+            throw new CustomException(SAME_VENDOR_ORGANISATION, "Choose a vendor from a different organisation.");
+        }
+        Map<String, String> organisationIdsByUserUuid;
+        try {
+            organisationIdsByUserUuid = vendorOrganisationUtil.getOrganisationIdsByUserUuids(
+                    Arrays.asList(newVendorUserUuid, previousVendorUserUuid), request.getIncident().getTenantId(),
+                    request.getRequestInfo());
         } catch (Exception e) {
-            log.error("Out-of-scope vendor comparison failed for incident: {}, keeping ASSIGN", incidentId, e);
-            return ASSIGN;
+            log.error("Vendor organisation lookup failed for incident: {}; assigning without the check", incidentId, e);
+            return;
+        }
+        String newOrganisationId = organisationIdsByUserUuid.get(newVendorUserUuid);
+        String previousOrganisationId = organisationIdsByUserUuid.get(previousVendorUserUuid);
+        if (StringUtils.isBlank(newOrganisationId) || StringUtils.isBlank(previousOrganisationId)) {
+            log.warn("Cannot resolve both vendor organisations for incident: {} (new={}, previous={}); assigning without the check",
+                    incidentId, newOrganisationId, previousOrganisationId);
+            return;
+        }
+        if (newOrganisationId.equals(previousOrganisationId)) {
+            throw new CustomException(SAME_VENDOR_ORGANISATION, "Choose a vendor from a different organisation.");
         }
     }
 
@@ -665,11 +644,12 @@ public class WorkflowService {
      * definition, the previous vendor - which covers both ways into OUT_OF_SCOPE (from
      * PENDINGRESOLUTION and from RMS_DEVICE_PENDINGRESOLUTION) as well as a ticket that already went
      * through PENDING_RESOLUTION_OUT_OF_SCOPE once. When no such transition carries an assignee, the
-     * resolver who performed MARK_OUT_OF_SCOPE is used instead.
+     * resolver who made the latest vendor submission (out of scope, out of warranty, a revision or an
+     * updated quotation) is used instead, which covers the Tech PoC's OOW_SEND_BACK too.
      *
      * @return the user uuid, or null when the ticket never sat with a vendor
      */
-    private String findPreviousVendorUserUuid(IncidentRequest request) {
+    public String findPreviousVendorUserUuid(IncidentRequest request) {
         log.trace("WorkflowService::findPreviousVendorUserUuid method invoked");
         List<ProcessInstance> history = getAllProcessInstances(request.getIncident().getTenantId(),
                 request.getIncident().getIncidentId(), request.getRequestInfo());
@@ -695,7 +675,7 @@ public class WorkflowService {
             }
         }
         for (ProcessInstance processInstance : newestFirst) {
-            if (MARK_OUT_OF_SCOPE_ACTION.equalsIgnoreCase(processInstance.getAction())
+            if (processInstance.getAction() != null && VENDOR_SUBMISSION_ACTIONS.contains(processInstance.getAction().trim())
                     && processInstance.getAssigner() != null) {
                 return processInstance.getAssigner().getUuid();
             }
@@ -797,7 +777,8 @@ public class WorkflowService {
         return processInstanceResponse.getProcessInstances().get(0);
     }
 
-    private List<ProcessInstance> getAllProcessInstances(String tenantId, String IncidentId, RequestInfo requestInfo){
+    /** The ticket's process instances in its latest cycle (since the last PENDINGFORASSIGNMENT), oldest first. */
+    public List<ProcessInstance> getAllProcessInstances(String tenantId, String IncidentId, RequestInfo requestInfo){
         log.trace("WorkflowService::getAllProcessInstances method invoked");
         RequestInfoWrapper requestInfoWrapper = RequestInfoWrapper.builder().requestInfo(requestInfo).build();
 

@@ -19,6 +19,7 @@ import java.util.*;
 import java.util.stream.Collectors;
 
 import static org.egov.im.util.IMConstants.*;
+import org.egov.im.service.ActionLimitService;
 import org.egov.im.service.SLAService;
 import org.egov.im.service.WorkflowService;
 import org.egov.im.util.JurisdictionAuthorizer;
@@ -44,16 +45,20 @@ public class ServiceRequestValidator {
 
     private final SLAService slaService;
 
+    private final ActionLimitService actionLimitService;
+
     @Autowired
     public ServiceRequestValidator(IMConfiguration config, IMRepository repository, HRMSUtil hrmsUtil,
                                    JurisdictionAuthorizer jurisdictionAuthorizer,
-                                   @Lazy WorkflowService workflowService, @Lazy SLAService slaService) {
+                                   @Lazy WorkflowService workflowService, @Lazy SLAService slaService,
+                                   ActionLimitService actionLimitService) {
         this.config = config;
         this.repository = repository;
         this.hrmsUtil = hrmsUtil;
         this.jurisdictionAuthorizer = jurisdictionAuthorizer;
         this.workflowService = workflowService;
         this.slaService = slaService;
+        this.actionLimitService = actionLimitService;
     }
 
     /**
@@ -287,7 +292,30 @@ public class ServiceRequestValidator {
                     existingIncident.getBoundaryCode());
         }
 
+        validateActionLimit(request, mdmsData);
+
         OnHoldSystemFunctional.carryOver(request.getIncident(), existingIncident);
+    }
+
+    /**
+     * Refuses a repeatable action (a State SPOC or Tech PoC send-back) once the ticket has used up its
+     * MDMS Incident.ActionLimits allowance. The history is fetched only for an action a record names.
+     */
+    private void validateActionLimit(IncidentRequest request, Object mdmsData) {
+        if (request.getWorkflow() == null || StringUtils.isBlank(request.getWorkflow().getAction())) {
+            return;
+        }
+        String action = request.getWorkflow().getAction();
+        List<Map<String, Object>> limits = actionLimitService.limits(mdmsData);
+        if (!actionLimitService.isLimited(action, limits)) {
+            return;
+        }
+        Incident incident = request.getIncident();
+        Priority priority = slaService.getPriorityFromIMPriorityTable(incident);
+        String businessService = workflowService.getBusinessService(request, priority).getBusinessService();
+        actionLimitService.check(action, businessService,
+                workflowService.getAllProcessInstances(incident.getTenantId(), incident.getIncidentId(), request.getRequestInfo()),
+                limits);
     }
 
     /**

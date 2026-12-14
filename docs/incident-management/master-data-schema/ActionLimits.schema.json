@@ -1,0 +1,56 @@
+{
+  "tenantId": "in",
+  "code": "Incident.ActionLimits",
+  "description": "How many times a repeatable workflow action may be taken on one ticket. im-services counts the actions in the ticket's workflow history and refuses (and hides) the action once the limit is reached.",
+  "definition": {
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "type": "object",
+    "properties": {
+      "code": {
+        "type": "string",
+        "pattern": "^[A-Z0-9_]+$"
+      },
+      "actions": {
+        "type": "array",
+        "minItems": 1,
+        "uniqueItems": true,
+        "items": {
+          "type": "string",
+          "pattern": "^[A-Z0-9_]+$"
+        }
+      },
+      "max": {
+        "type": "integer",
+        "minimum": 1
+      },
+      "resetOn": {
+        "type": "array",
+        "uniqueItems": true,
+        "items": {
+          "type": "string",
+          "pattern": "^[A-Z0-9_]+$"
+        }
+      },
+      "businessServices": {
+        "type": "array",
+        "uniqueItems": true,
+        "items": {
+          "type": "string"
+        }
+      },
+      "active": {
+        "type": "boolean"
+      }
+    },
+    "required": [
+      "code",
+      "actions",
+      "max",
+      "active"
+    ],
+    "x-unique": [
+      "code"
+    ]
+  },
+  "isActive": true
+}

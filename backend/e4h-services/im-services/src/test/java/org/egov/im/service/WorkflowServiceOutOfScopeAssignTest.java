@@ -15,6 +15,7 @@ import org.egov.im.web.models.Workflow;
 import org.egov.im.web.models.workflow.ProcessInstance;
 import org.egov.im.web.models.workflow.ProcessInstanceResponse;
 import org.egov.im.web.models.workflow.State;
+import org.egov.tracer.model.CustomException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -27,13 +28,10 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 
-import static org.egov.im.util.IMConstants.ASSIGN;
-import static org.egov.im.util.IMConstants.ASSIGN_NEW_VENDOR;
-import static org.egov.im.util.IMConstants.MARK_OUT_OF_SCOPE_ACTION;
-import static org.egov.im.util.IMConstants.OUT_OF_SCOPE;
-import static org.egov.im.util.IMConstants.PENDINGATVENDOR;
-import static org.egov.im.util.IMConstants.RMS_DEVICE_PENDINGRESOLUTION;
+import static org.egov.im.util.IMConstants.*;
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.never;
@@ -41,7 +39,8 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
- * Covers the same-vendor / new-vendor decision taken on an ASSIGN out of OUT_OF_SCOPE.
+ * Covers who gets the ticket on the State SPOC's and Tech PoC's vendor actions: the previous vendor on
+ * ASSIGN out of OUT_OF_SCOPE, OOS_SEND_BACK and OOW_SEND_BACK, and another organisation on ASSIGN_NEW_VENDOR.
  * <p>
  * U1 and U2 belong to vendor organisation ORG_A, U3 to ORG_B.
  */
@@ -85,112 +84,155 @@ class WorkflowServiceOutOfScopeAssignTest {
     }
 
     @Test
-    void keepsAssignWhenTheRequestCarriesNoAssignee() {
-        IncidentRequest request = outOfScopeAssignRequest(Collections.emptyList());
+    void issueFixedAssignGoesBackToThePreviousVendorWhateverTheClientSent() {
+        givenWorkflowHistory(
+                processInstance(ASSIGN, PENDINGATVENDOR, U1, null, 1_000L),
+                processInstance(MARK_OUT_OF_SCOPE_ACTION, OUT_OF_SCOPE, null, U1, 2_000L));
+        IncidentRequest request = request(ASSIGN, OUT_OF_SCOPE, List.of(U3));
 
-        assertEquals(ASSIGN, workflowService.resolveOutOfScopeAssignAction(request));
+        workflowService.resolveVendorAssignee(request);
+
+        assertEquals(List.of(U1), request.getWorkflow().getAssignes());
         verify(vendorOrganisationUtil, never()).getOrganisationIdsByUserUuids(any(), anyString(), any());
     }
 
     @Test
-    void keepsAssignWhenTheHistoryIsEmpty() {
-        givenWorkflowHistory();
-
-        assertEquals(ASSIGN, workflowService.resolveOutOfScopeAssignAction(outOfScopeAssignRequest(List.of(U3))));
-    }
-
-    @Test
-    void keepsAssignWhenReassignedToTheSameUserWithoutAskingVendorRegistry() {
-        givenWorkflowHistory(
-                processInstance(ASSIGN, PENDINGATVENDOR, U1, null, 1_000L),
-                processInstance(MARK_OUT_OF_SCOPE_ACTION, OUT_OF_SCOPE, null, U1, 2_000L));
-
-        assertEquals(ASSIGN, workflowService.resolveOutOfScopeAssignAction(outOfScopeAssignRequest(List.of(U1))));
-        verify(vendorOrganisationUtil, never()).getOrganisationIdsByUserUuids(any(), anyString(), any());
-    }
-
-    @Test
-    void keepsAssignWhenReassignedToAnotherUserOfTheSameVendor() {
-        givenWorkflowHistory(
-                processInstance(ASSIGN, PENDINGATVENDOR, U1, null, 1_000L),
-                processInstance(MARK_OUT_OF_SCOPE_ACTION, OUT_OF_SCOPE, null, U1, 2_000L));
-        givenOrganisations(Map.of(U1, ORG_A, U2, ORG_A));
-
-        assertEquals(ASSIGN, workflowService.resolveOutOfScopeAssignAction(outOfScopeAssignRequest(List.of(U2))));
-    }
-
-    @Test
-    void usesAssignNewVendorWhenReassignedToAnotherVendor() {
-        givenWorkflowHistory(
-                processInstance(ASSIGN, PENDINGATVENDOR, U1, null, 1_000L),
-                processInstance(MARK_OUT_OF_SCOPE_ACTION, OUT_OF_SCOPE, null, U1, 2_000L));
-        givenOrganisations(Map.of(U1, ORG_A, U3, ORG_B));
-
-        assertEquals(ASSIGN_NEW_VENDOR, workflowService.resolveOutOfScopeAssignAction(outOfScopeAssignRequest(List.of(U3))));
-    }
-
-    @Test
-    void usesAssignNewVendorForAnRmsTicketToo() {
-        givenWorkflowHistory(
-                processInstance(ASSIGN, RMS_DEVICE_PENDINGRESOLUTION, U1, null, 1_000L),
-                processInstance(MARK_OUT_OF_SCOPE_ACTION, OUT_OF_SCOPE, null, U1, 2_000L));
-        givenOrganisations(Map.of(U1, ORG_A, U3, ORG_B));
-
-        assertEquals(ASSIGN_NEW_VENDOR, workflowService.resolveOutOfScopeAssignAction(outOfScopeAssignRequest(List.of(U3))));
-    }
-
-    @Test
-    void comparesAgainstTheMostRecentVendorNotTheFirstOne() {
-        // U1 held it, then U3 did (out of scope once already); assigning back to U3 is the same vendor.
+    void spocSendBackGoesToTheMostRecentVendor() {
+        // U1 held it, then U3 after ASSIGN_NEW_VENDOR; the send-back returns it to U3.
         givenWorkflowHistory(
                 processInstance(ASSIGN, PENDINGATVENDOR, U1, null, 1_000L),
                 processInstance(MARK_OUT_OF_SCOPE_ACTION, OUT_OF_SCOPE, null, U1, 2_000L),
                 processInstance(ASSIGN_NEW_VENDOR, PENDINGATVENDOR, U3, null, 3_000L),
                 processInstance(MARK_OUT_OF_SCOPE_ACTION, OUT_OF_SCOPE, null, U3, 4_000L));
+        IncidentRequest request = request(OOS_SEND_BACK, OUT_OF_SCOPE, null);
 
-        assertEquals(ASSIGN, workflowService.resolveOutOfScopeAssignAction(outOfScopeAssignRequest(List.of(U3))));
+        workflowService.resolveVendorAssignee(request);
+
+        assertEquals(List.of(U3), request.getWorkflow().getAssignes());
+    }
+
+    @Test
+    void spocSendBackWorksForAnRmsTicketToo() {
+        givenWorkflowHistory(
+                processInstance(ASSIGN, RMS_DEVICE_PENDINGRESOLUTION, U1, null, 1_000L),
+                processInstance(MARK_OUT_OF_SCOPE_ACTION, OUT_OF_SCOPE, null, U1, 2_000L));
+        IncidentRequest request = request(OOS_SEND_BACK, OUT_OF_SCOPE, null);
+
+        workflowService.resolveVendorAssignee(request);
+
+        assertEquals(List.of(U1), request.getWorkflow().getAssignes());
+    }
+
+    @Test
+    void techPocSendBackFallsBackOnTheVendorWhoSubmittedOutOfWarranty() {
+        givenWorkflowHistory(
+                processInstance(ASSIGN, PENDINGATVENDOR, null, null, 1_000L),
+                processInstance(OUT_OF_WARRANTY_ACTION, OUT_OF_WARRANTY_PENDING_TECH_POC, null, U2, 2_000L));
+        IncidentRequest request = request(OOW_SEND_BACK, OUT_OF_WARRANTY_PENDING_TECH_POC, null);
+
+        workflowService.resolveVendorAssignee(request);
+
+        assertEquals(List.of(U2), request.getWorkflow().getAssignes());
+    }
+
+    @Test
+    void techPocSendBackAfterARevisionRoundUsesTheRevisingVendor() {
+        givenWorkflowHistory(
+                processInstance(ASSIGN, PENDINGATVENDOR, U1, null, 1_000L),
+                processInstance(OUT_OF_WARRANTY_ACTION, OUT_OF_WARRANTY_PENDING_TECH_POC, null, U1, 2_000L),
+                processInstance(REVISE_ACTION, PENDING_REVISION, U2, null, 3_000L),
+                processInstance(SUBMIT_ACTION, OUT_OF_WARRANTY_PENDING_TECH_POC_ROUND_2, null, U2, 4_000L));
+        IncidentRequest request = request(OOW_SEND_BACK, OUT_OF_WARRANTY_PENDING_TECH_POC_ROUND_2, null);
+
+        workflowService.resolveVendorAssignee(request);
+
+        assertEquals(List.of(U2), request.getWorkflow().getAssignes());
+    }
+
+    @Test
+    void returningToTheVendorIsRefusedWhenNoVendorWorkedTheTicket() {
+        givenWorkflowHistory();
+
+        CustomException e = assertThrows(CustomException.class,
+                () -> workflowService.resolveVendorAssignee(request(OOS_SEND_BACK, OUT_OF_SCOPE, null)));
+        assertEquals(PREVIOUS_VENDOR_NOT_FOUND, e.getCode());
+    }
+
+    @Test
+    void assignNewVendorNeedsAVendor() {
+        CustomException e = assertThrows(CustomException.class,
+                () -> workflowService.resolveVendorAssignee(request(ASSIGN_NEW_VENDOR, OUT_OF_SCOPE, Collections.emptyList())));
+        assertEquals(NEW_VENDOR_REQUIRED, e.getCode());
+    }
+
+    @Test
+    void assignNewVendorRefusesTheSameUserWithoutAskingVendorRegistry() {
+        givenWorkflowHistory(
+                processInstance(ASSIGN, PENDINGATVENDOR, U1, null, 1_000L),
+                processInstance(MARK_OUT_OF_SCOPE_ACTION, OUT_OF_SCOPE, null, U1, 2_000L));
+
+        CustomException e = assertThrows(CustomException.class,
+                () -> workflowService.resolveVendorAssignee(request(ASSIGN_NEW_VENDOR, OUT_OF_SCOPE, List.of(U1))));
+        assertEquals(SAME_VENDOR_ORGANISATION, e.getCode());
         verify(vendorOrganisationUtil, never()).getOrganisationIdsByUserUuids(any(), anyString(), any());
     }
 
     @Test
-    void fallsBackOnTheResolverWhoMarkedItOutOfScopeWhenNoAssigneeWasRecorded() {
+    void assignNewVendorRefusesAnotherUserOfTheSameVendor() {
         givenWorkflowHistory(
-                processInstance(ASSIGN, PENDINGATVENDOR, null, null, 1_000L),
+                processInstance(ASSIGN, PENDINGATVENDOR, U1, null, 1_000L),
                 processInstance(MARK_OUT_OF_SCOPE_ACTION, OUT_OF_SCOPE, null, U1, 2_000L));
-        givenOrganisations(Map.of(U1, ORG_A, U3, ORG_B));
+        givenOrganisations(Map.of(U1, ORG_A, U2, ORG_A));
 
-        assertEquals(ASSIGN_NEW_VENDOR, workflowService.resolveOutOfScopeAssignAction(outOfScopeAssignRequest(List.of(U3))));
+        CustomException e = assertThrows(CustomException.class,
+                () -> workflowService.resolveVendorAssignee(request(ASSIGN_NEW_VENDOR, OUT_OF_SCOPE, List.of(U2))));
+        assertEquals(SAME_VENDOR_ORGANISATION, e.getCode());
     }
 
     @Test
-    void keepsAssignWhenVendorRegistryCannotResolveTheOrganisations() {
+    void assignNewVendorAcceptsAnotherVendorAndKeepsTheChoice() {
+        givenWorkflowHistory(
+                processInstance(ASSIGN, PENDINGATVENDOR, U1, null, 1_000L),
+                processInstance(MARK_OUT_OF_SCOPE_ACTION, OUT_OF_SCOPE, null, U1, 2_000L));
+        givenOrganisations(Map.of(U1, ORG_A, U3, ORG_B));
+        IncidentRequest request = request(ASSIGN_NEW_VENDOR, OUT_OF_SCOPE, List.of(U3));
+
+        assertDoesNotThrow(() -> workflowService.resolveVendorAssignee(request));
+        assertEquals(List.of(U3), request.getWorkflow().getAssignes());
+    }
+
+    @Test
+    void assignNewVendorGoesAheadWhenVendorRegistryCannotResolveTheOrganisations() {
         givenWorkflowHistory(
                 processInstance(ASSIGN, PENDINGATVENDOR, U1, null, 1_000L),
                 processInstance(MARK_OUT_OF_SCOPE_ACTION, OUT_OF_SCOPE, null, U1, 2_000L));
         givenOrganisations(Collections.emptyMap());
 
-        assertEquals(ASSIGN, workflowService.resolveOutOfScopeAssignAction(outOfScopeAssignRequest(List.of(U3))));
+        assertDoesNotThrow(() -> workflowService.resolveVendorAssignee(request(ASSIGN_NEW_VENDOR, OUT_OF_SCOPE, List.of(U3))));
     }
 
     @Test
-    void keepsAssignWhenTheWorkflowSearchBlowsUp() {
-        when(repository.fetchResult(any(), any())).thenThrow(new RuntimeException("workflow unreachable"));
+    void otherActionsAreLeftAlone() {
+        IncidentRequest request = request(ASSIGN, PENDINGFORASSIGNMENT, List.of(U3));
 
-        assertEquals(ASSIGN, workflowService.resolveOutOfScopeAssignAction(outOfScopeAssignRequest(List.of(U3))));
+        workflowService.resolveVendorAssignee(request);
+
+        assertEquals(List.of(U3), request.getWorkflow().getAssignes());
+        verify(repository, never()).fetchResult(any(), any());
     }
 
     /* helpers */
 
-    private IncidentRequest outOfScopeAssignRequest(List<String> assignes) {
+    private IncidentRequest request(String action, String applicationStatus, List<String> assignes) {
         return IncidentRequest.builder()
                 .requestInfo(RequestInfo.builder().build())
                 .incident(Incident.builder()
                         .incidentId(INCIDENT_ID)
                         .tenantId(TENANT_ID)
-                        .applicationStatus(OUT_OF_SCOPE)
+                        .applicationStatus(applicationStatus)
                         .build())
                 .workflow(Workflow.builder()
-                        .action(ASSIGN)
+                        .action(action)
                         .assignes(assignes)
                         .build())
                 .build();

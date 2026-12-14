@@ -71,6 +71,19 @@ public class IMConstants {
 
     // SEM 4.0 Ticket Reporting masters (module Incident)
     public static final String MDMS_COMPONENT = "Component";
+
+    /** Incident.ActionLimits: how many times a repeatable workflow action may be taken on one ticket. */
+    public static final String MDMS_ACTION_LIMITS = "ActionLimits";
+
+    public static final String MDMS_ACTION_LIMITS_JSONPATH = "$.MdmsRes." + MDMS_MODULE_NAME + "." + MDMS_ACTION_LIMITS;
+
+    public static final String ACTION_LIMIT_REACHED = "ACTION_LIMIT_REACHED";
+
+    public static final String PREVIOUS_VENDOR_NOT_FOUND = "PREVIOUS_VENDOR_NOT_FOUND";
+
+    public static final String SAME_VENDOR_ORGANISATION = "SAME_VENDOR_ORGANISATION";
+
+    public static final String NEW_VENDOR_REQUIRED = "NEW_VENDOR_REQUIRED";
     public static final String COMPONENT_CATEGORY_THEFT = "THEFT";
     public static final String COMPONENT_CATEGORY_SUPPORT_REQUEST = "SUPPORT_REQUEST";
     public static final String MDMS_COMPONENT_SEARCH = "$.MdmsRes.Incident.Component[?(@.code=='{CODE}')]";
@@ -345,15 +358,11 @@ public class IMConstants {
     public static final String PENDINGFORASSIGNMENT_PREFIX = "PENDINGFORASSIGNMENT_";
 
     /**
-     * Assigns an out-of-scope ticket to a vendor other than the one that already worked it, landing in
-     * PENDINGRESOLUTION instead of PENDING_RESOLUTION_OUT_OF_SCOPE. Emitted only by
-     * WorkflowService, never by a client: the workflow action carries the SYSTEM role so that it stays
-     * out of the actions offered to the SPOC.
+     * State SPOC on an out-of-scope ticket: give it to a vendor from another organisation, landing in
+     * PENDINGRESOLUTION. A SPOC action in the business service since SEM 4.0 (#3380); the send-back
+     * counts in Incident.ActionLimits reset on it.
      */
     public static final String ASSIGN_NEW_VENDOR = "ASSIGN_NEW_VENDOR";
-
-    /** Role the workflow config grants to machine-driven transitions (the CLOSE action carries it too). */
-    public static final String ROLE_SYSTEM = "SYSTEM";
 
     /**
      * Roles whose work is pooled rather than owned: a ticket waiting on one of them is left with no
@@ -383,5 +392,15 @@ public class IMConstants {
             PENDING_RESOLUTION_OUT_OF_SCOPE,
             PENDING_RESOLUTION_OUT_OF_WARRANTY,
             PENDING_RESOLUTION_SPARE_PART_NEEDED,
-            PENDING_RESOLUTION_SENT_BACK));
+            PENDING_RESOLUTION_SENT_BACK,
+            PENDING_REVISION,
+            PENDING_REVISION_ROUND_2,
+            PENDING_REVISION_ROUND_3,
+            PENDING_UPDATED_QUOTATION,
+            PENDING_UPDATED_QUOTATION_ROUND_2,
+            PENDING_UPDATED_QUOTATION_ROUND_3));
+
+    /** Vendor actions whose assigner is the vendor working the ticket (the fallback for the previous vendor). */
+    public static final Set<String> VENDOR_SUBMISSION_ACTIONS = Set.of(MARK_OUT_OF_SCOPE_ACTION, OUT_OF_WARRANTY_ACTION,
+            OOW_SPARE_PART, SUBMIT_ACTION, SUBMIT_UPDATED_QUOTATION);
 }

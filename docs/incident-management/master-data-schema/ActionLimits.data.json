@@ -1,0 +1,34 @@
+[
+  {
+    "code": "OOS_SEND_BACK",
+    "actions": [
+      "OOS_SEND_BACK"
+    ],
+    "max": 3,
+    "resetOn": [
+      "ASSIGN_NEW_VENDOR"
+    ],
+    "businessServices": [
+      "Incident_High",
+      "Incident_Medium",
+      "Incident_Low"
+    ],
+    "active": true
+  },
+  {
+    "code": "OOW_SEND_BACK",
+    "actions": [
+      "OOW_SEND_BACK"
+    ],
+    "max": 3,
+    "resetOn": [
+      "ASSIGN_NEW_VENDOR"
+    ],
+    "businessServices": [
+      "Incident_High",
+      "Incident_Medium",
+      "Incident_Low"
+    ],
+    "active": true
+  }
+]

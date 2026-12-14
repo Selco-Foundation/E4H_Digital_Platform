@@ -135,6 +135,9 @@ public class RequestsApiController{
      * ticket details page points here instead, because workflow sees only a businessId and so
      * cannot know a ticket's boundary. Every query parameter is forwarded untouched.
      *
+     * An action capped by MDMS Incident.ActionLimits is left out once its allowance is used up, and
+     * each limited action that is kept carries {@code used} and {@code limit} (the "1 of 3" display).
+     *
      * Presentation only: {@code ServiceRequestValidator} refuses the transition regardless.
      */
     @RequestMapping(value = "/process/_search", method = RequestMethod.POST)
