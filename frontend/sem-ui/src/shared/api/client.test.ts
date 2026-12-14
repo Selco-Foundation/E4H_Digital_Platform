@@ -14,7 +14,7 @@ vi.mock("../env", () => ({
   getViteEnv: vi.fn(),
 }));
 vi.mock("../config/routes", () => ({
-  employeeLoginPath: vi.fn(() => "/livelihood-ui/employee/user/login"),
+  employeeLoginPath: vi.fn(() => "/sem-ui/employee/user/login"),
 }));
 
 import { apiClient } from "./client";
@@ -145,7 +145,7 @@ describe("apiClient response interceptor", () => {
       configurable: true,
       writable: true,
       value: {
-        pathname: "/livelihood-ui/employee/ir/activities",
+        pathname: "/sem-ui/employee/ir/activities",
         search: "",
         href: "",
       },
@@ -192,7 +192,7 @@ describe("apiClient response interceptor", () => {
   });
 
   it("clears session/jurisdiction and redirects with a return path on InvalidAccessTokenException", async () => {
-    window.location.pathname = "/livelihood-ui/employee/ir/activities";
+    window.location.pathname = "/sem-ui/employee/ir/activities";
     window.location.search = "?tab=pending";
     const error = {
       response: {
@@ -205,14 +205,14 @@ describe("apiClient response interceptor", () => {
     expect(clearSession).toHaveBeenCalledTimes(1);
     expect(clearJurisdiction).toHaveBeenCalledTimes(1);
     expect(window.location.href).toBe(
-      `/livelihood-ui/employee/user/login?from=${encodeURIComponent(
-        "/livelihood-ui/employee/ir/activities?tab=pending",
+      `/sem-ui/employee/user/login?from=${encodeURIComponent(
+        "/sem-ui/employee/ir/activities?tab=pending",
       )}`,
     );
   });
 
   it("clears session but does not redirect again when already on the login page", async () => {
-    window.location.pathname = "/livelihood-ui/employee/user/login";
+    window.location.pathname = "/sem-ui/employee/user/login";
     const error = {
       response: { data: { Errors: [{ message: "InvalidAccessTokenException" }] } },
     };

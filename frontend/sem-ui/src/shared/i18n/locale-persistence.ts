@@ -1,7 +1,7 @@
 import { useLocaleStore } from "../stores/locale-store";
 import { getDefaultLanguage } from "./locale-utils";
 
-const ACTIVE_LOCALE_KEY = "livelihood.locale";
+const ACTIVE_LOCALE_KEY = "sem.locale";
 
 export function persistActiveLocale(locale: string): void {
   useLocaleStore.getState().setLocale(locale);

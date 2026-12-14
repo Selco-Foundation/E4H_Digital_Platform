@@ -20,18 +20,18 @@ describe("module-cache", () => {
     });
 
     it("return an empty array for malformed JSON in localStorage", () => {
-      window.localStorage.setItem("livelihood-i18n.en_IN.__modules", "not-json{");
+      window.localStorage.setItem("sem-i18n.en_IN.__modules", "not-json{");
       expect(getLoadedModulesForLocale("en_IN")).toEqual([]);
     });
 
     it("return an empty array when the stored value isn't a JSON array", () => {
-      window.localStorage.setItem("livelihood-i18n.__all-modules", JSON.stringify({ foo: "bar" }));
+      window.localStorage.setItem("sem-i18n.__all-modules", JSON.stringify({ foo: "bar" }));
       expect(getAllKnownModules()).toEqual([]);
     });
 
     it("filters out non-string entries from a stored array", () => {
       window.localStorage.setItem(
-        "livelihood-i18n.en_IN.__modules",
+        "sem-i18n.en_IN.__modules",
         JSON.stringify(["rainmaker-im", 42, null, "rainmaker-ir"]),
       );
       expect(getLoadedModulesForLocale("en_IN")).toEqual(["rainmaker-im", "rainmaker-ir"]);
@@ -90,7 +90,7 @@ describe("module-cache", () => {
     });
 
     it("returns null for malformed cached JSON", () => {
-      window.localStorage.setItem("livelihood-i18n.en_IN.rainmaker-im", "not-json{");
+      window.localStorage.setItem("sem-i18n.en_IN.rainmaker-im", "not-json{");
       expect(readModulePayload("en_IN", "rainmaker-im")).toBeNull();
     });
 

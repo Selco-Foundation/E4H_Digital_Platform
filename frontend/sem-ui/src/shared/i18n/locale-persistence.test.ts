@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { useLocaleStore } from "../stores/locale-store";
 import { persistActiveLocale, readActiveLocale } from "./locale-persistence";
 
-const ACTIVE_LOCALE_KEY = "livelihood.locale";
+const ACTIVE_LOCALE_KEY = "sem.locale";
 
 describe("locale-persistence", () => {
   beforeEach(() => {

@@ -1,4 +1,4 @@
-# Agent instructions — livelihood-ui
+# Agent instructions — sem-ui
 
 Read this before making changes in this project. It captures conventions that
 aren't obvious from the code alone, so any agent (Claude or otherwise) working

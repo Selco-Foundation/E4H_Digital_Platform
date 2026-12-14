@@ -136,7 +136,7 @@ describe("nav items", () => {
 
   it("renders items returned by getModuleNavItems after the Overview item", () => {
     vi.mocked(getModuleNavItems).mockReturnValue([
-      { id: "ir-installation-plans", label: "Installation Plans", to: "/livelihood-ui/ir/installation-plans" },
+      { id: "ir-installation-plans", label: "Installation Plans", to: "/sem-ui/ir/installation-plans" },
     ]);
 
     renderAppShell();
@@ -156,9 +156,9 @@ describe("nav items", () => {
         id: "ir-installation-plans",
         label: "Installation Plans",
         labelKey: "ES_IR_INSTALLATION_PLANS",
-        to: "/livelihood-ui/ir/installation-plans",
+        to: "/sem-ui/ir/installation-plans",
       },
-      { id: "im-tickets", label: "Raw Label", to: "/livelihood-ui/im/tickets" },
+      { id: "im-tickets", label: "Raw Label", to: "/sem-ui/im/tickets" },
     ]);
 
     renderAppShell();
@@ -182,7 +182,7 @@ describe("active nav item highlighting", () => {
   });
 
   it("marks another nav item active on an exact `to` match", () => {
-    const to = "/livelihood-ui/ir/installation-plans";
+    const to = "/sem-ui/ir/installation-plans";
     vi.mocked(getModuleNavItems).mockReturnValue([{ id: "ir", label: "Installation Plans", to }]);
     mockUseRouterState.mockReturnValue(to);
 
@@ -192,7 +192,7 @@ describe("active nav item highlighting", () => {
   });
 
   it("marks another nav item active for a pathname nested under its `to`", () => {
-    const to = "/livelihood-ui/ir/installation-plans";
+    const to = "/sem-ui/ir/installation-plans";
     vi.mocked(getModuleNavItems).mockReturnValue([{ id: "ir", label: "Installation Plans", to }]);
     mockUseRouterState.mockReturnValue(`${to}/plan-1/activities`);
 
@@ -202,9 +202,9 @@ describe("active nav item highlighting", () => {
   });
 
   it("does not mark another nav item active for an unrelated pathname", () => {
-    const to = "/livelihood-ui/ir/installation-plans";
+    const to = "/sem-ui/ir/installation-plans";
     vi.mocked(getModuleNavItems).mockReturnValue([{ id: "ir", label: "Installation Plans", to }]);
-    mockUseRouterState.mockReturnValue("/livelihood-ui/im/tickets");
+    mockUseRouterState.mockReturnValue("/sem-ui/im/tickets");
 
     renderAppShell();
 
@@ -213,9 +213,9 @@ describe("active nav item highlighting", () => {
 
   it("marks a nav item active via matchPrefixes even when the pathname doesn't match `to`", () => {
     vi.mocked(getModuleNavItems).mockReturnValue([
-      { id: "ir", label: "Installation Plans", to: "/livelihood-ui/ir/installation-plans", matchPrefixes: ["/livelihood-ui/ir/archive"] },
+      { id: "ir", label: "Installation Plans", to: "/sem-ui/ir/installation-plans", matchPrefixes: ["/sem-ui/ir/archive"] },
     ]);
-    mockUseRouterState.mockReturnValue("/livelihood-ui/ir/archive/plan-1");
+    mockUseRouterState.mockReturnValue("/sem-ui/ir/archive/plan-1");
 
     renderAppShell();
 

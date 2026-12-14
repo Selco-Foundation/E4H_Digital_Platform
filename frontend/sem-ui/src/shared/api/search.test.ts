@@ -22,9 +22,9 @@ describe("searchUrlParams", () => {
   });
 
   it("falls back to the state-level tenant when the user has none", () => {
-    window.globalConfigs = { getConfig: (key: string) => (key === "STATE_LEVEL_TENANT_ID" ? "livelihood" : undefined) };
+    window.globalConfigs = { getConfig: (key: string) => (key === "STATE_LEVEL_TENANT_ID" ? "sem" : undefined) };
     expect(searchUrlParams(undefined, { limit: 5, offset: 20 })).toEqual({
-      tenantId: "livelihood",
+      tenantId: "sem",
       limit: 5,
       offset: 20,
     });

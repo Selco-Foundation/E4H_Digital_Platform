@@ -1,6 +1,6 @@
-# Livelihood UI
+# SEM UI
 
-Custom React app for the Livelihood product. Built with Vite, TypeScript, pnpm, TanStack Router, React Query, Zustand, shadcn/ui, and Tailwind CSS.
+Custom React app for SEM. Built with Vite, TypeScript, pnpm, TanStack Router, React Query, Zustand, shadcn/ui, and Tailwind CSS.
 
 ## Prerequisites
 
@@ -36,13 +36,13 @@ export PATH="$HOME/.nvm/versions/node/v24.16.0/bin:$PATH"
 ## Quick start
 
 ```bash
-cd frontend/livelihood-ui
+cd frontend/sem-ui
 nvm use
 pnpm install
 pnpm dev
 ```
 
-Open [http://localhost:5173/livelihood-ui/](http://localhost:5173/livelihood-ui/).
+Open [http://localhost:5173/sem-ui/](http://localhost:5173/sem-ui/).
 
 Create a local `.env` file with your environment values (see below). The file is gitignored.
 
@@ -57,7 +57,7 @@ pnpm ui:add select textarea checkbox -y -o
 ## App layout
 
 ```
-livelihood-ui/
+sem-ui/
 ├── src/
 │   ├── main.tsx, App.tsx, router.tsx, modules.ts
 │   ├── shared/          # API, stores, config
@@ -86,7 +86,7 @@ Runtime config uses `window.globalConfigs.getConfig("KEY")`, same as other DIGIT
 
 ## Localization
 
-Livelihood UI uses the same DIGIT localization service as micro-ui:
+SEM UI uses the same DIGIT localization service as micro-ui:
 
 - Backend: `POST /localization/messages/v1/_search`
 - Client: `i18next` + `react-i18next`
@@ -114,7 +114,7 @@ import { setLocale } from "@/shared";
 await setLocale("en_IN");
 ```
 
-Locale is persisted in `livelihood-locale` (zustand), `sessionStorage.locale`, and `Employee.locale` / `Citizen.locale` for compatibility with other DIGIT UIs.
+Locale is persisted in `localStorage` (`sem.locale`), `sessionStorage.locale`, and `Employee.locale` / `Citizen.locale` for compatibility with other DIGIT UIs.
 
 ### Loading module-specific labels
 
@@ -143,10 +143,10 @@ See [src/modules/MODULE_TEMPLATE.md](src/modules/MODULE_TEMPLATE.md).
 ## Docker
 
 ```bash
-docker build -f docker/Dockerfile --build-arg WORK_DIR=. -t livelihood-ui .
+docker build -f docker/Dockerfile --build-arg WORK_DIR=. -t sem-ui .
 ```
 
-The image serves the SPA from `/var/web/livelihood-ui` behind nginx with context-path support.
+The image serves the SPA from `/var/web/sem-ui` behind nginx with context-path support.
 
 ## Scripts
 

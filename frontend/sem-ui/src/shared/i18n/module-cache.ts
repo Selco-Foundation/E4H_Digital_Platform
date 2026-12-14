@@ -1,13 +1,13 @@
 function modulesListKey(locale: string): string {
-  return `livelihood-i18n.${locale}.__modules`;
+  return `sem-i18n.${locale}.__modules`;
 }
 
 function allModulesKey(): string {
-  return "livelihood-i18n.__all-modules";
+  return "sem-i18n.__all-modules";
 }
 
 function modulePayloadKey(locale: string, module: string): string {
-  return `livelihood-i18n.${locale}.${module}`;
+  return `sem-i18n.${locale}.${module}`;
 }
 
 function readStringArray(key: string): string[] {

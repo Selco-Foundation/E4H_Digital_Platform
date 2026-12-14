@@ -1,4 +1,4 @@
-# Livelihood UI Module Template
+# SEM UI Module Template
 
 Create new domain modules under `src/modules/<module-name>/` following the same internal layout used by DIGIT modules (e.g. `installation-ui/.../qc`).
 

@@ -12,7 +12,7 @@ RUN pnpm install --frozen-lockfile \
 
 FROM nginx:mainline-alpine
 
-ENV WORK_DIR=/var/web/livelihood-ui
+ENV WORK_DIR=/var/web/sem-ui
 
 RUN mkdir -p ${WORK_DIR}
 

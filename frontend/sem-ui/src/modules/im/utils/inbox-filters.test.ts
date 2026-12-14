@@ -165,7 +165,7 @@ describe("flattenInboxFilters", () => {
     });
   });
 
-  it("defaults services to the livelihood incident business service when defaults.services is absent", () => {
+  it("defaults services to the incident business service when defaults.services is absent", () => {
     const result = flattenInboxFilters({}, {});
     expect(result.services).toEqual(["Incident"]);
   });
