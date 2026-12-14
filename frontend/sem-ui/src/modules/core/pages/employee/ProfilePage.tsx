@@ -1,11 +1,12 @@
-import { zodResolver } from "@hookform/resolvers/zod";
 import {
   canRequestMobileChange,
   employeeHomePath,
   type EmployeeProfile,
   extractApiErrorMessage,
+  readActiveLocale,
   MOBILE_CHANGE_STATUS,
   searchCurrentUser,
+  tenantId,
   translateOr,
   updateUserProfile,
   useAuthStore,
@@ -24,32 +25,28 @@ import {
   toast,
   UserIcon,
 } from "@/ui";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
-import { z } from "zod";
 import { ChangePasswordSection } from "../../components/ChangePasswordSection";
 import { MobileChangeRequestDialog } from "../../components/MobileChangeRequestDialog";
 import { MobileChangeRequestStatus } from "../../components/MobileChangeRequestStatus";
 import { ProfilePhotoField } from "../../components/ProfilePhotoField";
 import { useMobileChangeRequests } from "../../hooks/use-mobile-change-requests";
+import { useProfileValidationConfig } from "../../hooks/use-profile-validation-config";
 import { profilePhotoUrl } from "../../utils/profile-photo";
+import {
+  isProfileEmailValid,
+  isProfileNameValidOnSave,
+  isProfileNameValidWhileTyping,
+} from "../../utils/profile-validation";
 
-function createProfileSchema(t: (key: string) => string) {
-  return z
-    .object({
-      name: z
-        .string()
-        .trim()
-        .min(1, translateOr(t, "CORE_PROFILE_NAME_REQUIRED", "Name is required")),
-      email: z.string().optional(),
-    })
-    .refine((data) => !data.email || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(data.email), {
-      message: translateOr(t, "CORE_PROFILE_EMAIL_INVALID", "Enter a valid email address"),
-      path: ["email"],
-    });
+// Sent as `photo` to keep the stored photo; see the note in onSubmit.
+const KEEP_STORED_PHOTO = "http";
+
+interface ProfileFormValues {
+  name: string;
+  email: string;
 }
-
-type ProfileFormValues = z.infer<ReturnType<typeof createProfileSchema>>;
 
 export function ProfilePage() {
   const { t } = useTranslate();
@@ -88,10 +85,21 @@ export function ProfilePage() {
     },
     [],
   );
-  const profileSchema = useMemo(() => createProfileSchema(t), [t]);
+  // Validation as in micro-ui's UserProfile: each field is checked as it's typed (message under
+  // the field, doesn't block Save), and Save runs micro-ui's own checks with the MDMS rules.
+  const validationConfig = useProfileValidationConfig();
+  const nameInvalidMessage = translateOr(
+    t,
+    "CORE_COMMON_PROFILE_NAME_INVALID",
+    "Enter a valid name (letters and spaces, up to 50 characters)",
+  );
+  const emailInvalidMessage = translateOr(
+    t,
+    "CORE_COMMON_PROFILE_EMAIL_INVALID",
+    "Enter a valid email address",
+  );
 
   const form = useForm<ProfileFormValues>({
-    resolver: zodResolver(profileSchema),
     defaultValues: {
       name: "",
       email: "",
@@ -143,16 +151,21 @@ export function ProfilePage() {
   // number the request was raised against, so an old approval can't overwrite a later change.
   useEffect(() => {
     const approvedNumber = latestMobileChange?.newMobileNumber;
-    if (latestMobileChange?.status !== MOBILE_CHANGE_STATUS.APPROVED || !approvedNumber) {
+    if (
+      latestMobileChange?.status !== MOBILE_CHANGE_STATUS.APPROVED ||
+      !approvedNumber ||
+      !profile ||
+      profile.mobileNumber !== latestMobileChange.currentMobileNumber ||
+      profile.mobileNumber === approvedNumber
+    ) {
       return;
     }
-    setProfile((current) =>
-      current &&
-      current.mobileNumber === latestMobileChange.currentMobileNumber &&
-      current.mobileNumber !== approvedNumber
-        ? { ...current, mobileNumber: approvedNumber }
-        : current,
-    );
+    setProfile({ ...profile, mobileNumber: approvedNumber });
+    // micro-ui also updates the saved login user, which the next Save sends.
+    if (user) {
+      setUser({ ...user, mobileNumber: approvedNumber });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [latestMobileChange, profile?.mobileNumber]);
 
   const onSubmit = async (values: ProfileFormValues) => {
@@ -160,27 +173,56 @@ export function ProfilePage() {
       return;
     }
 
+    if (!isProfileNameValidOnSave(values.name, validationConfig.name)) {
+      toast.error(nameInvalidMessage);
+      return;
+    }
+    // micro-ui checks the number held in the saved login user (its `mobileNumber` state).
+    if (!validationConfig.mobileNumber.test(user?.mobileNumber ?? "")) {
+      toast.error(
+        translateOr(
+          t,
+          "CORE_COMMON_PROFILE_MOBILE_NUMBER_INVALID",
+          "Enter a valid 10-digit mobile number starting with 6-9",
+        ),
+      );
+      return;
+    }
+    if (!isProfileEmailValid(values.email)) {
+      toast.error(emailInvalidMessage);
+      return;
+    }
+
     setIsSubmitting(true);
 
     try {
+      // Same request as micro-ui's UserProfile: the user saved at login (not the _search record,
+      // whose `dob` format /user/profile/_update can't read) plus the edited fields, under the
+      // state tenant. Only `photo` differs: micro-ui sends null unless a new photo was uploaded,
+      // which deletes the stored one. An untouched photo is sent as "http" instead: egov-user
+      // keeps the stored photo for any value containing "http" (UserRepository), and the real
+      // URL list from _search is longer than UserRequest.photo's 36-character limit.
+      const isPhotoUntouched = photo !== null && photo === (profile.photo ?? null);
       const updated = await updateUserProfile(
         {
-          ...profile,
-          name: values.name.trim(),
-          emailId: values.email?.trim() || undefined,
-          photo,
+          ...user,
+          name: values.name,
+          gender: profile.gender as string | undefined,
+          emailId: values.email,
+          photo: isPhotoUntouched ? KEEP_STORED_PHOTO : photo,
+          locale: readActiveLocale(),
         },
-        employeeTenantId,
+        tenantId(),
         accessToken,
         user,
       );
 
       if (user) {
-        setUser({ ...user, name: values.name.trim() });
+        setUser({ ...user, name: values.name, emailId: values.email });
       }
 
       const savedPhoto = updated ? (updated.photo ?? null) : photo;
-      setProfile({ ...profile, name: values.name.trim(), photo: savedPhoto });
+      setProfile({ ...profile, name: values.name, photo: savedPhoto });
       setPhoto(savedPhoto);
       if (profilePhotoUrl(savedPhoto)) {
         replacePhotoPreview(undefined);
@@ -226,7 +268,14 @@ export function ProfilePage() {
           {translateOr(t, "CORE_PROFILE_PERSONAL_DETAILS", "Personal Details")}
         </h2>
         <Form {...form}>
-          <form onSubmit={form.handleSubmit(onSubmit)} className="flex flex-col gap-6">
+          <form
+            onSubmit={(event) => {
+              // Not handleSubmit: as in micro-ui, a message under a field doesn't block Save.
+              event.preventDefault();
+              void onSubmit(form.getValues());
+            }}
+            className="flex flex-col gap-6"
+          >
             <ProfilePhotoField
               imageUrl={photoPreview ?? profilePhotoUrl(photo)}
               disabled={isSubmitting}
@@ -254,6 +303,15 @@ export function ProfilePage() {
                       <Input
                         className="h-9 rounded border-ink-300 px-3 py-2 text-sm leading-[21px] text-ink-950"
                         {...field}
+                        onChange={(event) => {
+                          const value = event.target.value;
+                          field.onChange(value);
+                          if (isProfileNameValidWhileTyping(value)) {
+                            form.clearErrors("name");
+                          } else {
+                            form.setError("name", { type: "pattern", message: nameInvalidMessage });
+                          }
+                        }}
                       />
                     </FormControl>
                     <FormMessage />
@@ -290,6 +348,23 @@ export function ProfilePage() {
                         type="email"
                         className="h-9 rounded border-ink-300 px-3 py-2 text-sm leading-[21px] text-ink-950"
                         {...field}
+                        onChange={(event) => {
+                          const value = event.target.value;
+                          // As micro-ui: typing exactly the login username is ignored.
+                          if (value === user?.userName) {
+                            form.clearErrors("email");
+                            return;
+                          }
+                          field.onChange(value);
+                          if (isProfileEmailValid(value)) {
+                            form.clearErrors("email");
+                          } else {
+                            form.setError("email", {
+                              type: "pattern",
+                              message: emailInvalidMessage,
+                            });
+                          }
+                        }}
                       />
                     </FormControl>
                     <FormMessage />

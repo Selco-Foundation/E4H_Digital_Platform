@@ -33,6 +33,11 @@ vi.mock("../../hooks/use-cancel-mobile-change-request", () => ({
   useCancelMobileChangeRequest: () => ({ mutate: vi.fn(), isPending: false }),
 }));
 
+vi.mock("../../hooks/use-profile-validation-config", async () => {
+  const { DEFAULT_PROFILE_VALIDATION_CONFIG } = await import("../../utils/profile-validation");
+  return { useProfileValidationConfig: () => DEFAULT_PROFILE_VALIDATION_CONFIG };
+});
+
 vi.mock("@/shared", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/shared")>();
   return {
@@ -53,14 +58,22 @@ vi.mock("@/ui", async (importOriginal) => {
 
 import {
   extractApiErrorMessage,
+  readActiveLocale,
   searchCurrentUser,
+  tenantId,
   updateUserProfile,
   useAuthStore,
 } from "@/shared";
 import { toast } from "@/ui";
 import { ProfilePage } from "./ProfilePage";
 
-const authedUser = { uuid: "u1", name: "Jane Doe", userName: "jdoe", roles: [] };
+const authedUser = {
+  uuid: "u1",
+  name: "Jane Doe",
+  userName: "jdoe",
+  mobileNumber: "9876543210",
+  roles: [],
+};
 const initialAuthState = useAuthStore.getState();
 
 function renderPage() {
@@ -115,7 +128,10 @@ describe("ProfilePage", () => {
 
     await vi.waitFor(() => expect(screen.queryByText("Loading...")).not.toBeInTheDocument());
 
-    expect(screen.getByRole("link", { name: "Overview" })).toHaveAttribute("href", "/sem-ui/employee");
+    expect(screen.getByRole("link", { name: "Overview" })).toHaveAttribute(
+      "href",
+      "/sem-ui/employee",
+    );
     expect(screen.getByRole("navigation", { name: "breadcrumb" })).toHaveTextContent("Profile");
   });
 
@@ -186,7 +202,7 @@ describe("ProfilePage", () => {
       name: "Jane Doe",
       mobileNumber: "9876543210",
       emailId: "jane@example.com",
-      photo: "photo-id",
+      photo: "https://fs/old.png,https://fs/old-small.png",
     });
     vi.mocked(updateUserProfile).mockResolvedValue(null);
     renderPage();
@@ -200,15 +216,18 @@ describe("ProfilePage", () => {
 
     await user.click(screen.getByRole("button", { name: "Save" }));
 
+    // micro-ui's request: the saved login user plus the edited fields, under the state tenant.
+    // The untouched photo goes as "http" (egov-user keeps the stored one), not the long URL list.
     expect(updateUserProfile).toHaveBeenCalledWith(
       {
-        uuid: "u1",
+        ...authedUser,
         name: "Jane Smith",
-        mobileNumber: "9876543210",
+        gender: undefined,
         emailId: "jane@example.com",
-        photo: "photo-id",
+        photo: "http",
+        locale: readActiveLocale(),
       },
-      "tenant-1",
+      tenantId(),
       "token-1",
       authedUser,
     );
@@ -217,6 +236,101 @@ describe("ProfilePage", () => {
     );
     expect(useAuthStore.getState().user?.name).toBe("Jane Smith");
     await vi.waitFor(() => expect(screen.getByRole("button", { name: "Save" })).toBeDisabled());
+  });
+
+  it("doesn't send the _search record back, so its dob format can't break the update", async () => {
+    const user = userEvent.setup();
+    vi.mocked(searchCurrentUser).mockResolvedValue({
+      uuid: "u1",
+      name: "Jane Doe",
+      gender: "FEMALE",
+      dob: "1990-05-30",
+    });
+    vi.mocked(updateUserProfile).mockResolvedValue(null);
+    renderPage();
+    await vi.waitFor(() => expect(screen.queryByText("Loading...")).not.toBeInTheDocument());
+
+    await user.type(screen.getByLabelText(/^Name/), "x");
+    await user.click(screen.getByRole("button", { name: "Save" }));
+
+    await vi.waitFor(() => expect(updateUserProfile).toHaveBeenCalled());
+    const sent = vi.mocked(updateUserProfile).mock.calls[0][0];
+    expect(sent).not.toHaveProperty("dob");
+    expect(sent.gender).toBe("FEMALE");
+  });
+
+  it("shows micro-ui's name message while typing without blocking Save", async () => {
+    const user = userEvent.setup();
+    vi.mocked(searchCurrentUser).mockResolvedValue({ uuid: "u1", name: "Jane Doe" });
+    vi.mocked(updateUserProfile).mockResolvedValue(null);
+    renderPage();
+    await vi.waitFor(() => expect(screen.queryByText("Loading...")).not.toBeInTheDocument());
+
+    await user.type(screen.getByLabelText(/^Name/), "2");
+    expect(
+      screen.getByText("Enter a valid name (letters and spaces, up to 50 characters)"),
+    ).toBeInTheDocument();
+
+    // Digits pass micro-ui's Save rule (the MDMS name pattern), so the save still goes through.
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    await vi.waitFor(() => expect(updateUserProfile).toHaveBeenCalled());
+  });
+
+  it("blocks Save with a toast when the name breaks the MDMS rule", async () => {
+    const user = userEvent.setup();
+    vi.mocked(searchCurrentUser).mockResolvedValue({ uuid: "u1", name: "Jane Doe" });
+    renderPage();
+    await vi.waitFor(() => expect(screen.queryByText("Loading...")).not.toBeInTheDocument());
+
+    await user.type(screen.getByLabelText(/^Name/), "@");
+    await user.click(screen.getByRole("button", { name: "Save" }));
+
+    expect(toast.error).toHaveBeenCalledWith(
+      "Enter a valid name (letters and spaces, up to 50 characters)",
+    );
+    expect(updateUserProfile).not.toHaveBeenCalled();
+  });
+
+  it("blocks Save with a toast when the email has no @ or .", async () => {
+    const user = userEvent.setup();
+    vi.mocked(searchCurrentUser).mockResolvedValue({ uuid: "u1", name: "Jane Doe" });
+    renderPage();
+    await vi.waitFor(() => expect(screen.queryByText("Loading...")).not.toBeInTheDocument());
+
+    await user.type(screen.getByLabelText(/^Email/), "jane");
+    expect(screen.getByText("Enter a valid email address")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Save" }));
+
+    expect(toast.error).toHaveBeenCalledWith("Enter a valid email address");
+    expect(updateUserProfile).not.toHaveBeenCalled();
+  });
+
+  it("blocks Save when the saved login user's mobile number isn't 10 digits", async () => {
+    const user = userEvent.setup();
+    useAuthStore.setState({ user: { ...authedUser, mobileNumber: undefined } });
+    vi.mocked(searchCurrentUser).mockResolvedValue({ uuid: "u1", name: "Jane Doe" });
+    renderPage();
+    await vi.waitFor(() => expect(screen.queryByText("Loading...")).not.toBeInTheDocument());
+
+    await user.type(screen.getByLabelText(/^Name/), "x");
+    await user.click(screen.getByRole("button", { name: "Save" }));
+
+    expect(toast.error).toHaveBeenCalledWith(
+      "Enter a valid 10-digit mobile number starting with 6-9",
+    );
+    expect(updateUserProfile).not.toHaveBeenCalled();
+  });
+
+  it("ignores an email typed exactly as the login username, as micro-ui does", () => {
+    vi.mocked(searchCurrentUser).mockResolvedValue({ uuid: "u1", name: "Jane Doe" });
+    renderPage();
+
+    return vi
+      .waitFor(() => expect(screen.queryByText("Loading...")).not.toBeInTheDocument())
+      .then(() => {
+        fireEvent.change(screen.getByLabelText(/^Email/), { target: { value: "jdoe" } });
+        expect(screen.getByLabelText(/^Email/)).toHaveValue("");
+      });
   });
 
   it("shows the update-failure toast with no description, matching the page's current (undocumented) fallback", async () => {
@@ -230,9 +344,7 @@ describe("ProfilePage", () => {
     await user.type(screen.getByLabelText(/^Name/), "Jane Smith");
     await user.click(screen.getByRole("button", { name: "Save" }));
 
-    await vi.waitFor(() =>
-      expect(toast.error).toHaveBeenCalledWith("Failed to update profile"),
-    );
+    await vi.waitFor(() => expect(toast.error).toHaveBeenCalledWith("Failed to update profile"));
     // Confirm this call carried no second (description) argument at all —
     // unlike the load-failure path above, this catch block passes no
     // description whatsoever (see the finding in the final report).
@@ -264,7 +376,7 @@ describe("ProfilePage", () => {
     await vi.waitFor(() =>
       expect(updateUserProfile).toHaveBeenCalledWith(
         expect.objectContaining({ photo: "fs-new" }),
-        "tenant-1",
+        tenantId(),
         "token-1",
         authedUser,
       ),
@@ -289,7 +401,7 @@ describe("ProfilePage", () => {
     await vi.waitFor(() =>
       expect(updateUserProfile).toHaveBeenCalledWith(
         expect.objectContaining({ photo: null }),
-        "tenant-1",
+        tenantId(),
         "token-1",
         authedUser,
       ),
@@ -333,7 +445,12 @@ describe("ProfilePage", () => {
   it("offers Raise New Request after a rejection", async () => {
     vi.mocked(searchCurrentUser).mockResolvedValue({ uuid: "u1", name: "Jane Doe" });
     useAuthStore.setState({ user: { ...authedUser, roles: [{ code: "COMPLAINANT" }] } });
-    mockMobileChange.latest = { id: "r1", status: "REJECTED", isPending: false, newMobileNumber: "8799350823" };
+    mockMobileChange.latest = {
+      id: "r1",
+      status: "REJECTED",
+      isPending: false,
+      newMobileNumber: "8799350823",
+    };
     renderPage();
     await vi.waitFor(() => expect(screen.queryByText("Loading...")).not.toBeInTheDocument());
 

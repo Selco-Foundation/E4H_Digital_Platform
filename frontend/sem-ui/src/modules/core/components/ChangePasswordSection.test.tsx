@@ -8,9 +8,10 @@ vi.mock("@tanstack/react-router", () => ({
   useNavigate: () => mockNavigate,
 }));
 
-vi.mock("../hooks/use-password-validation-pattern", () => ({
-  usePasswordValidationPattern: () => /^([a-zA-Z0-9@#$%]{8,15})$/i,
-}));
+vi.mock("../hooks/use-profile-validation-config", async () => {
+  const { DEFAULT_PROFILE_VALIDATION_CONFIG } = await import("../utils/profile-validation");
+  return { useProfileValidationConfig: () => DEFAULT_PROFILE_VALIDATION_CONFIG };
+});
 
 vi.mock("@/shared", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/shared")>();

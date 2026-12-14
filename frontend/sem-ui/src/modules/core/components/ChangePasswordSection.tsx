@@ -10,8 +10,8 @@ import { Button, Form, toast, LockIcon } from "@/ui";
 import { useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
-import { usePasswordValidationPattern } from "../hooks/use-password-validation-pattern";
-import { changePasswordErrorMessage } from "../utils/password-validation";
+import { useProfileValidationConfig } from "../hooks/use-profile-validation-config";
+import { changePasswordErrorMessage } from "../utils/profile-validation";
 import { PasswordChangedDialog } from "./PasswordChangedDialog";
 import { PasswordFormField } from "./PasswordFormField";
 
@@ -45,7 +45,7 @@ export function ChangePasswordSection() {
 
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isSuccess, setIsSuccess] = useState(false);
-  const passwordPattern = usePasswordValidationPattern();
+  const passwordPattern = useProfileValidationConfig().password;
 
   const form = useForm<ChangePasswordFormValues>({
     defaultValues: EMPTY_VALUES,

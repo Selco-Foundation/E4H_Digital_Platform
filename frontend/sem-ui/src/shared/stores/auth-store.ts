@@ -8,6 +8,8 @@ export interface AuthUser {
   name?: string;
   userName?: string;
   tenantId?: string;
+  mobileNumber?: string;
+  emailId?: string;
   roles?: Array<{ code?: string; name?: string; tenantId?: string }>;
 }
 

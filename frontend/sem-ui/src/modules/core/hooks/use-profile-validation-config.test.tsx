@@ -9,8 +9,8 @@ vi.mock("@/shared", async (importOriginal) => {
 });
 
 import { fetchMdmsMasters, useAuthStore } from "@/shared";
-import { DEFAULT_PASSWORD_PATTERN } from "../utils/password-validation";
-import { usePasswordValidationPattern } from "./use-password-validation-pattern";
+import { DEFAULT_PROFILE_VALIDATION_CONFIG } from "../utils/profile-validation";
+import { useProfileValidationConfig } from "./use-profile-validation-config";
 
 const initialAuthState = useAuthStore.getState();
 const authedUser = { uuid: "u1", userName: "jdoe", roles: [] };
@@ -29,15 +29,17 @@ afterEach(() => {
   useAuthStore.setState(initialAuthState, true);
 });
 
-describe("usePasswordValidationPattern", () => {
-  it("reads the rule from commonUiConfig.UserProfileValidationConfig", async () => {
+describe("useProfileValidationConfig", () => {
+  it("reads the rules from commonUiConfig.UserProfileValidationConfig", async () => {
     vi.mocked(fetchMdmsMasters).mockResolvedValue({
-      UserProfileValidationConfig: [{ password: "/^x{3}$/" }],
+      UserProfileValidationConfig: [{ name: "^[a-z]+$", password: "/^x{3}$/" }],
     });
 
-    const { result } = renderHook(() => usePasswordValidationPattern(), { wrapper });
+    const { result } = renderHook(() => useProfileValidationConfig(), { wrapper });
 
-    await waitFor(() => expect(result.current.source).toBe("^x{3}$"));
+    await waitFor(() => expect(result.current.password.source).toBe("^x{3}$"));
+    expect(result.current.name.source).toBe("^[a-z]+$");
+    expect(result.current.mobileNumber).toBe(DEFAULT_PROFILE_VALIDATION_CONFIG.mobileNumber);
     expect(fetchMdmsMasters).toHaveBeenCalledWith(
       "in",
       "commonUiConfig",
@@ -50,9 +52,9 @@ describe("usePasswordValidationPattern", () => {
   it("returns micro-ui's default until MDMS answers, and without a session", () => {
     useAuthStore.setState({ accessToken: null });
 
-    const { result } = renderHook(() => usePasswordValidationPattern(), { wrapper });
+    const { result } = renderHook(() => useProfileValidationConfig(), { wrapper });
 
-    expect(result.current).toBe(DEFAULT_PASSWORD_PATTERN);
+    expect(result.current).toBe(DEFAULT_PROFILE_VALIDATION_CONFIG);
     expect(fetchMdmsMasters).not.toHaveBeenCalled();
   });
 });
