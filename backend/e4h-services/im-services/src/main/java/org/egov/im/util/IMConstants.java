@@ -84,6 +84,15 @@ public class IMConstants {
     public static final String SAME_VENDOR_ORGANISATION = "SAME_VENDOR_ORGANISATION";
 
     public static final String NEW_VENDOR_REQUIRED = "NEW_VENDOR_REQUIRED";
+
+    /** HTTP 409: the ticket changed since the caller loaded it. */
+    public static final String TICKET_ALREADY_ACTIONED = "TICKET_ALREADY_ACTIONED";
+
+    public static final String STATE_SPOC_NOT_MAPPED = "STATE_SPOC_NOT_MAPPED";
+
+    public static final String TECH_POC_NOT_MAPPED = "TECH_POC_NOT_MAPPED";
+
+    public static final String ROLE_HOLDER_CHECK_UNAVAILABLE = "ROLE_HOLDER_CHECK_UNAVAILABLE";
     public static final String COMPONENT_CATEGORY_THEFT = "THEFT";
     public static final String COMPONENT_CATEGORY_SUPPORT_REQUEST = "SUPPORT_REQUEST";
     public static final String MDMS_COMPONENT_SEARCH = "$.MdmsRes.Incident.Component[?(@.code=='{CODE}')]";

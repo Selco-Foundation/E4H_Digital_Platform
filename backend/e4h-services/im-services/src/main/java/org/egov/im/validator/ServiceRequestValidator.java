@@ -285,6 +285,11 @@ public class ServiceRequestValidator {
             }
         }
 
+        if (existingIncident != null) {
+            validateNotAlreadyActioned(request, existingIncident);
+            validateResponsibleRoleExists(request, existingIncident);
+        }
+
         // The stored boundary and the stored state, never the request body's: a check against what
         // the caller sent is defeated by sending a boundary they do hold.
         if (existingIncident != null) {
@@ -295,6 +300,63 @@ public class ServiceRequestValidator {
         validateActionLimit(request, mdmsData);
 
         OnHoldSystemFunctional.carryOver(request.getIncident(), existingIncident);
+    }
+
+    /**
+     * HTTP 409 when the ticket changed since the caller loaded it: reassigned, closed or actioned by
+     * someone else (Q-1). The request carries the status and lastModifiedTime it was loaded with; either
+     * differing from the stored ticket means the caller acted on a stale copy. One check for every actor:
+     * a second CRM, Tech PoC, vendor or SPOC acting on the same ticket.
+     */
+    void validateNotAlreadyActioned(IncidentRequest request, Incident existing) {
+        if (request.getWorkflow() == null || StringUtils.isBlank(request.getWorkflow().getAction())) {
+            return;
+        }
+        Incident sent = request.getIncident();
+        String sentStatus = StringUtils.trimToNull(sent.getApplicationStatus());
+        String storedStatus = StringUtils.trimToNull(existing.getApplicationStatus());
+        Long sentModified = sent.getAuditDetails() == null ? null : sent.getAuditDetails().getLastModifiedTime();
+        Long storedModified = existing.getAuditDetails() == null ? null : existing.getAuditDetails().getLastModifiedTime();
+        boolean statusChanged = sentStatus != null && storedStatus != null && !sentStatus.equalsIgnoreCase(storedStatus);
+        boolean modifiedSince = sentModified != null && storedModified != null && !sentModified.equals(storedModified);
+        if (statusChanged || modifiedSince) {
+            log.info("Stale {} on incident {}: sent status {} at {}, stored {} at {}", request.getWorkflow().getAction(),
+                    sent.getIncidentId(), sentStatus, sentModified, storedStatus, storedModified);
+            throw new ActionConflictException(TICKET_ALREADY_ACTIONED,
+                    "This ticket was updated by someone else. Reload it to see its current status.");
+        }
+    }
+
+    /**
+     * Refuses an action whose next owner does not exist where the ticket is (Q-26, Q-42): marking a
+     * ticket out of scope needs a State SPOC, and assigning an RMS Device ticket needs a Tech PoC, at the
+     * ticket's stored boundary or above it. Fails closed when HRMS cannot be asked.
+     */
+    void validateResponsibleRoleExists(IncidentRequest request, Incident existing) {
+        if (request.getWorkflow() == null || StringUtils.isBlank(request.getWorkflow().getAction())) {
+            return;
+        }
+        String action = request.getWorkflow().getAction().trim();
+        String storedStatus = StringUtils.trimToEmpty(existing.getApplicationStatus());
+        String role;
+        String code;
+        String message;
+        if (MARK_OUT_OF_SCOPE_ACTION.equalsIgnoreCase(action)) {
+            role = ROLE_COMPLAINT_FACILITATOR_1;
+            code = STATE_SPOC_NOT_MAPPED;
+            message = "No State SPOC is mapped to this state. The ticket can't be marked out of scope.";
+        } else if (ASSIGN.equalsIgnoreCase(action) && PENDINGFORASSIGNMENT_RMS_DEVICE.equals(storedStatus)) {
+            role = ROLE_COMPLAINT_FACILITATOR_2;
+            code = TECH_POC_NOT_MAPPED;
+            message = "No Tech PoC is mapped to this ticket's jurisdiction. The ticket can't be assigned.";
+        } else {
+            return;
+        }
+        String tenantId = request.getIncident().getTenantId();
+        String chain = jurisdictionAuthorizer.ancestorChainCsv(request.getRequestInfo(), existing.getBoundaryCode(), tenantId);
+        if (!hrmsUtil.hasActiveRoleHolder(request.getRequestInfo(), tenantId, role, chain)) {
+            throw new CustomException(code, message);
+        }
     }
 
     /**

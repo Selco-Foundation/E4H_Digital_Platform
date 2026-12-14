@@ -17,6 +17,7 @@ import org.egov.im.util.VendorOrganisationUtil;
 import org.egov.im.web.models.*;
 import org.egov.im.web.models.workflow.*;
 import org.egov.tracer.model.CustomException;
+import org.egov.tracer.model.ServiceCallException;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.util.CollectionUtils;
 
@@ -825,14 +826,25 @@ public class WorkflowService {
      * <p>
      * and return wf-response to sets the resultant status
      */
-    private ProcessInstance callWorkFlow(ProcessInstanceRequest workflowReq) {
+    ProcessInstance callWorkFlow(ProcessInstanceRequest workflowReq) {
         log.trace("WorkflowService::callWorkFlow method invoked");
         log.info("Calling workflow transition service");
 
         ProcessInstanceResponse response = null;
         StringBuilder url = new StringBuilder(imConfiguration.getWfHost().concat(imConfiguration.getWfTransitionPath()));
         log.trace("Calling workflow service at URL: {}", url);
-        Object optional = repository.fetchResult(url, workflowReq);
+        Object optional;
+        try {
+            optional = repository.fetchResult(url, workflowReq);
+        } catch (ServiceCallException e) {
+            // Workflow refuses an action the ticket's current state doesn't have with "INVALID ACTION":
+            // two people acted on the same ticket and this one lost the race (Q-1).
+            if (e.getError() != null && e.getError().contains("INVALID ACTION")) {
+                throw new ActionConflictException(TICKET_ALREADY_ACTIONED,
+                        "This ticket was updated by someone else. Reload it to see its current status.");
+            }
+            throw e;
+        }
         try {
             response = mapper.convertValue(optional, ProcessInstanceResponse.class);
         } catch (IllegalArgumentException e) {
