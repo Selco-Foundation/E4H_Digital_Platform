@@ -93,6 +93,30 @@ public class IMConstants {
     public static final String TECH_POC_NOT_MAPPED = "TECH_POC_NOT_MAPPED";
 
     public static final String ROLE_HOLDER_CHECK_UNAVAILABLE = "ROLE_HOLDER_CHECK_UNAVAILABLE";
+
+    // incident.additionalDetail keys written by ActionResponseService (Q-5, Q-11)
+    public static final String ASSESSED_ISSUE = "assessedIssue";
+    public static final String ASSESSED_ISSUE_HISTORY = "assessedIssueHistory";
+    public static final String RESOLVED_BY = "resolvedBy";
+    public static final String RESOLVE_RESPONSES = "resolveResponses";
+    public static final String SPC_RESPONSES = "spcResponses";
+    public static final String OOW_RESPONSES = "oowResponses";
+    public static final String QUOTATION_REVISIONS = "quotationRevisions";
+    public static final String ACTION_RESPONSES = "actionResponses";
+
+    /** Kept from the stored ticket on every update: the client cannot rewrite or drop them. */
+    public static final List<String> SERVER_OWNED_DETAIL_KEYS = List.of(ASSESSED_ISSUE, ASSESSED_ISSUE_HISTORY,
+            RESOLVED_BY, RESOLVE_RESPONSES, SPC_RESPONSES, OOW_RESPONSES, QUOTATION_REVISIONS, ACTION_RESPONSES);
+
+    /** Actions whose form has the assessed issue field (#3374 FR-18: Resolve and Assign, not Decline; vendor forms). */
+    public static final Set<String> ASSESSED_ISSUE_ACTIONS = Set.of("RESOLVE", "ASSIGN", "SPARE_PART_NEEDED",
+            "OUT_OF_WARRANTY", "SUBMIT");
+
+    public static final String ASSESSED_ISSUE_NOT_ALLOWED = "ASSESSED_ISSUE_NOT_ALLOWED";
+    public static final String ASSESSED_ISSUE_NOT_EDITABLE = "ASSESSED_ISSUE_NOT_EDITABLE";
+    public static final String ASSESSED_ISSUE_INVALID = "ASSESSED_ISSUE_INVALID";
+
+    public static final String REPORTER_TYPE_RMS = "RMS";
     public static final String COMPONENT_CATEGORY_THEFT = "THEFT";
     public static final String COMPONENT_CATEGORY_SUPPORT_REQUEST = "SUPPORT_REQUEST";
     public static final String MDMS_COMPONENT_SEARCH = "$.MdmsRes.Incident.Component[?(@.code=='{CODE}')]";

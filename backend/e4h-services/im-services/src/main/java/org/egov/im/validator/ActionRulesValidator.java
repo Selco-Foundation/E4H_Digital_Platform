@@ -184,7 +184,7 @@ public class ActionRulesValidator {
     }
 
     /** The amount when {@code raw} is a whole number of rupees (no decimals, no text), otherwise null. */
-    static Long wholeRupees(Object raw) {
+    public static Long wholeRupees(Object raw) {
         try {
             if (raw instanceof Number n) {
                 BigDecimal value = new BigDecimal(n.toString());

@@ -253,7 +253,8 @@ public class ServiceRequestValidator {
      * @param request The request to update complaint
      * @param mdmsData The master data for im
      */
-    public void validateUpdate(IncidentRequest request, Object mdmsData){
+    /** @return the stored incident the update applies to */
+    public Incident validateUpdate(IncidentRequest request, Object mdmsData){
         log.info("serviceRequestValidator::Validating incident update request");
         String id = request.getIncident().getId();
         String tenantId = request.getIncident().getTenantId();
@@ -278,15 +279,13 @@ public class ServiceRequestValidator {
         if (request.getIncident().getWarrantyStatus() == null && existingIncident != null) {
             request.getIncident().setWarrantyStatus(existingIncident.getWarrantyStatus());
         }
-        // incidentType/incidentSubType are no longer mandatory in the payload (a facility user sends a
-        // component instead on create) - an update that leaves them out keeps the stored ones
+        // The reported issue never changes after creation (#3374 FR-14, #3377 E-FR-5): an update keeps
+        // the stored incidentType/incidentSubType whatever it sends. A changed view of the problem is
+        // the assessed issue, kept apart in additionalDetail.
         if (existingIncident != null) {
-            if (StringUtils.isBlank(request.getIncident().getIncidentType())) {
-                request.getIncident().setIncidentType(existingIncident.getIncidentType());
-            }
-            if (StringUtils.isBlank(request.getIncident().getIncidentSubType())) {
-                request.getIncident().setIncidentSubType(existingIncident.getIncidentSubType());
-            }
+            request.getIncident().setIncidentType(existingIncident.getIncidentType());
+            request.getIncident().setIncidentSubType(existingIncident.getIncidentSubType());
+            validateAssessedIssue(request, existingIncident, mdmsData);
         }
 
         if (existingIncident != null) {
@@ -307,6 +306,60 @@ public class ServiceRequestValidator {
         validateActionLimit(request, mdmsData);
 
         OnHoldSystemFunctional.carryOver(request.getIncident(), existingIncident);
+        return existingIncident;
+    }
+
+    /**
+     * The assessed issue an action may carry (Q-5, Q-19). Only actions whose form has the field may send
+     * one (Resolve, Assign and the vendor forms; not Decline). It is not editable on RMS-generated
+     * tickets, nor on CRM-raised tickets other than RMS Device; on an RMS Device ticket the Type stays
+     * RMS Device and only the Sub-Type changes. The pair must be a CRM-channel Incident.ServiceDefs entry,
+     * the list the CRM raises tickets from.
+     */
+    @SuppressWarnings("unchecked")
+    void validateAssessedIssue(IncidentRequest request, Incident existing, Object mdmsData) {
+        Workflow workflow = request.getWorkflow();
+        if (workflow == null || !(workflow.getAdditionalDetail() instanceof Map)) {
+            return;
+        }
+        Object raw = ((Map<String, Object>) workflow.getAdditionalDetail()).get(ASSESSED_ISSUE);
+        if (!(raw instanceof Map) || StringUtils.isBlank(asText(((Map<String, Object>) raw).get("type")))) {
+            return; // blank keeps the current value
+        }
+        String type = asText(((Map<String, Object>) raw).get("type"));
+        String subType = asText(((Map<String, Object>) raw).get("subType"));
+        String action = StringUtils.trimToEmpty(workflow.getAction()).toUpperCase();
+        if (!ASSESSED_ISSUE_ACTIONS.contains(action)) {
+            throw new CustomException(ASSESSED_ISSUE_NOT_ALLOWED, "The assessed issue can't be set with " + action + ".");
+        }
+        String reporterType = StringUtils.trimToEmpty(existing.getReporterType());
+        boolean rmsDevice = TICKET_TYPE_RMS.equalsIgnoreCase(StringUtils.trimToEmpty(existing.getIncidentType()));
+        if (REPORTER_TYPE_RMS.equalsIgnoreCase(reporterType) || (CRM.equalsIgnoreCase(reporterType) && !rmsDevice)) {
+            throw new CustomException(ASSESSED_ISSUE_NOT_EDITABLE, "The assessed issue can't be changed on this ticket.");
+        }
+        if (rmsDevice && !TICKET_TYPE_RMS.equalsIgnoreCase(type)) {
+            throw new CustomException(ASSESSED_ISSUE_NOT_EDITABLE, "Only the RMS Device sub-type can be changed on this ticket.");
+        }
+        if (StringUtils.isBlank(subType) || !isCrmServiceDef(mdmsData, type, subType)) {
+            throw new CustomException(ASSESSED_ISSUE_INVALID, "Choose a valid issue type and sub-type.");
+        }
+    }
+
+    private static boolean isCrmServiceDef(Object mdmsData, String type, String subType) {
+        List<Map<String, Object>> defs;
+        try {
+            defs = JsonPath.read(mdmsData, "$.MdmsRes." + MDMS_MODULE_NAME + "." + MDMS_SERVICEDEF);
+        } catch (Exception e) {
+            log.warn("No Incident.ServiceDefs to check the assessed issue against");
+            return false;
+        }
+        return defs.stream().anyMatch(d -> type.equalsIgnoreCase(asText(d.get(HfServiceDefs.MENU_PATH)))
+                && subType.equals(asText(d.get(HfServiceDefs.SERVICE_CODE)))
+                && !"HF".equalsIgnoreCase(asText(d.get("channel"))));
+    }
+
+    private static String asText(Object value) {
+        return value == null ? null : StringUtils.trimToNull(String.valueOf(value));
     }
 
     /**

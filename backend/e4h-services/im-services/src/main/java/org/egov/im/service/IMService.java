@@ -62,6 +62,8 @@ public class IMService {
 
     private DuplicateCheckService duplicateCheckService;
 
+    private ActionResponseService actionResponseService;
+
     @Value("#{'${workflow.ticket.open.statuses}'.split(',')}")
     private Set<String> openTicketStatuses;
 
@@ -78,7 +80,8 @@ public class IMService {
             IMConfiguration config, IMRepository repository, MDMSUtils mdmsUtils, IMUtils imUtils,
             LocalizationService localizationService, BoundaryService boundaryService,
             RmsStatusUpdateService rmsStatusUpdateService, RmsInactiveIncidentService rmsInactiveIncidentService,
-            SemAnalyticsService semAnalyticsService, DuplicateCheckService duplicateCheckService
+            SemAnalyticsService semAnalyticsService, DuplicateCheckService duplicateCheckService,
+            ActionResponseService actionResponseService
     ) {
         this.enrichmentService = enrichmentService;
         this.userService = userService;
@@ -96,6 +99,7 @@ public class IMService {
         this.rmsInactiveIncidentService = rmsInactiveIncidentService;
         this.semAnalyticsService = semAnalyticsService;
         this.duplicateCheckService = duplicateCheckService;
+        this.actionResponseService = actionResponseService;
     }
 
     /**
@@ -364,7 +368,8 @@ public class IMService {
         log.trace("Fetching MDMS data for update request");
         Object mdmsData = mdmsUtils.mDMSCall(request);
         log.trace("Validating update request");
-        validator.validateUpdate(request, mdmsData);
+        Incident stored = validator.validateUpdate(request, mdmsData);
+        actionResponseService.apply(request, stored);
 
         String boundaryCode = request.getIncident().getBoundaryCode();
         if (boundaryCode != null && !boundaryCode.isEmpty()) {

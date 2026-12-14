@@ -69,7 +69,9 @@ public class Incident   {
         @JsonProperty("reporterTenant")
         private String reporterTenant = null;
 
-        @CharacterConstraint(size = 600)
+        // The server appends every action's responses and the assessed-issue history here (SEM 4.0), and
+        // clients send the stored value back on each update, so the guard allows for that history.
+        @CharacterConstraint(size = 100000)
         @JsonProperty("additionalDetail")
         private Object additionalDetail = null;
 
