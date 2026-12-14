@@ -25,7 +25,7 @@ export function toTenantLocale(tenantId: string): string {
 }
 
 export function checkForNotNull(value = ""): boolean {
-  return Boolean(value && value != null && value !== undefined && value !== "");
+  return Boolean(value && value != null && value !== "");
 }
 
 export function stringReplaceAll(str = "", searcher = "", replaceWith = ""): string {
