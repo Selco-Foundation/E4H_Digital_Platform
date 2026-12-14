@@ -45,6 +45,8 @@ public class ActionRule {
         private Long min;
         /** The only values allowed, when set. */
         private List<String> allowed;
+        /** An Incident MDMS master whose active codes are the only values allowed (e.g. ResolvedBy). */
+        private String mdmsMaster;
     }
 
     @Data

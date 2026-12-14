@@ -2,6 +2,7 @@ package org.egov.im.validator;
 
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.jayway.jsonpath.JsonPath;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 import org.egov.im.web.models.ActionRule;
@@ -66,6 +67,11 @@ public class ActionRulesValidator {
     }
 
     public void validate(IncidentRequest request, String storedState) {
+        validate(request, storedState, null);
+    }
+
+    /** @param mdmsData the Incident masters fetched for the update, for fields whose values come from MDMS */
+    public void validate(IncidentRequest request, String storedState, Object mdmsData) {
         Workflow workflow = request.getWorkflow();
         if (workflow == null || StringUtils.isBlank(workflow.getAction())) {
             return;
@@ -76,7 +82,7 @@ public class ActionRulesValidator {
         }
         Map<String, String> errors = new LinkedHashMap<>();
         for (FieldRule field : rule.get().getFields()) {
-            checkField(field, workflow, errors);
+            checkField(field, workflow, mdmsData, errors);
         }
         if (rule.get().getFiles() != null) {
             checkFiles(rule.get().getFiles(), workflow.getVerificationDocuments(), errors);
@@ -87,7 +93,7 @@ public class ActionRulesValidator {
         }
     }
 
-    private void checkField(FieldRule field, Workflow workflow, Map<String, String> errors) {
+    private void checkField(FieldRule field, Workflow workflow, Object mdmsData, Map<String, String> errors) {
         Object raw = valueOf(field.getKey(), workflow);
         String code = "IM_" + snake(field.getKey());
         String label = field.getKey();
@@ -113,6 +119,10 @@ public class ActionRulesValidator {
         }
         if (field.getAllowed() != null && !field.getAllowed().contains(text)) {
             errors.put(code + "_INVALID", label + " must be one of " + field.getAllowed());
+            return;
+        }
+        if (field.getMdmsMaster() != null && !activeCodes(mdmsData, field.getMdmsMaster()).contains(text)) {
+            errors.put(code + "_INVALID", label + " must be one of the Incident." + field.getMdmsMaster() + " options");
             return;
         }
         if (field.getMinLength() != null && text.length() < field.getMinLength()) {
@@ -162,6 +172,23 @@ public class ActionRulesValidator {
         if ("application/pdf".equals(t) || "pdf".equals(t)) return "pdf";
         if (Set.of("doc", "docx", "xls", "xlsx", "application/msword").contains(t)) return "doc";
         return "other";
+    }
+
+    /** Active codes of an Incident master in the MDMS response; empty (so nothing passes) when it is missing. */
+    private static Set<String> activeCodes(Object mdmsData, String master) {
+        try {
+            List<Map<String, Object>> rows = JsonPath.read(mdmsData, "$.MdmsRes.Incident." + master);
+            Set<String> codes = new LinkedHashSet<>();
+            for (Map<String, Object> row : rows) {
+                if (row.get("code") != null && !Boolean.FALSE.equals(row.get("active"))) {
+                    codes.add(String.valueOf(row.get("code")));
+                }
+            }
+            return codes;
+        } catch (Exception e) {
+            log.warn("MDMS Incident.{} is missing; no value of it is accepted", master);
+            return Collections.emptySet();
+        }
     }
 
     @SuppressWarnings("unchecked")

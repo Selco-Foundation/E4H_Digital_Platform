@@ -75,6 +75,9 @@ public class IMConstants {
     /** Incident.ActionLimits: how many times a repeatable workflow action may be taken on one ticket. */
     public static final String MDMS_ACTION_LIMITS = "ActionLimits";
 
+    /** Incident.ResolvedBy: the CRM Resolve "Resolved By" options (#3374 FR-8), read by sem-ui and the validator. */
+    public static final String MDMS_RESOLVED_BY = "ResolvedBy";
+
     public static final String MDMS_ACTION_LIMITS_JSONPATH = "$.MdmsRes." + MDMS_MODULE_NAME + "." + MDMS_ACTION_LIMITS;
 
     public static final String ACTION_LIMIT_REACHED = "ACTION_LIMIT_REACHED";

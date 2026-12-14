@@ -301,7 +301,7 @@ public class ServiceRequestValidator {
         }
 
         if (existingIncident != null) {
-            actionRulesValidator.validate(request, existingIncident.getApplicationStatus());
+            actionRulesValidator.validate(request, existingIncident.getApplicationStatus(), mdmsData);
         }
         validateActionLimit(request, mdmsData);
 

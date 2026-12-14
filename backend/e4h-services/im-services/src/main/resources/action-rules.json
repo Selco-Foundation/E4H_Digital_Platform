@@ -4,7 +4,7 @@
     "description": "CRM Resolve at intake (#3374 FR-7..11)",
     "states": ["PENDINGFORASSIGNMENT"],
     "fields": [
-      {"key": "resolvedBy", "required": true, "allowed": ["SELCO_TECHNICIAN", "SELCO_CRM", "EDUCATED_FACILITY_STAFF"]},
+      {"key": "resolvedBy", "required": true, "mdmsMaster": "ResolvedBy"},
       {"key": "comments", "required": false, "maxLength": 500, "trim": true},
       {"key": "assessedIssue.subType", "pairedWith": "assessedIssue.type"}
     ],

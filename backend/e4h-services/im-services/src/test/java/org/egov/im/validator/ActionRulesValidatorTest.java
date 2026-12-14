@@ -60,9 +60,11 @@ class ActionRulesValidatorTest {
         assertDoesNotThrow(() -> validate("RESOLVE", "RMS_DEVICE_PENDING_TECH_POC", Map.of(), TEXT_10, List.of(PHOTO)));
         assertTrue(errors("RESOLVE", "RMS_DEVICE_PENDING_TECH_POC", Map.of(), "too short", List.of(PHOTO))
                 .containsKey("IM_COMMENTS_TOO_SHORT"));
-        // CRM Resolve: Resolved By from the list, comment optional.
-        assertDoesNotThrow(() -> validate("RESOLVE", "PENDINGFORASSIGNMENT", Map.of("resolvedBy", "SELCO_CRM"), null, List.of(PDF)));
+        // CRM Resolve: Resolved By from the MDMS list (active codes only), comment optional.
+        assertDoesNotThrow(() -> validate("RESOLVE", "PENDINGFORASSIGNMENT", Map.of("resolvedBy", "RESOLVED_BY_SELCO_CRM"), null, List.of(PDF)));
         assertTrue(errors("RESOLVE", "PENDINGFORASSIGNMENT", Map.of("resolvedBy", "SOMEONE"), null, List.of(PDF))
+                .containsKey("IM_RESOLVED_BY_INVALID"));
+        assertTrue(errors("RESOLVE", "PENDINGFORASSIGNMENT", Map.of("resolvedBy", "RESOLVED_BY_RETIRED"), null, List.of(PDF))
                 .containsKey("IM_RESOLVED_BY_INVALID"));
     }
 
@@ -146,12 +148,28 @@ class ActionRulesValidatorTest {
         assertDoesNotThrow(() -> validate("DECLINE", "RMS_DEVICE_PENDING_TECH_POC", Map.of(), TEXT_10, List.of()));
     }
 
+    /** Incident.ResolvedBy as MDMS returns it, with one inactive row. */
+    private static final Object MDMS = Map.of("MdmsRes", Map.of("Incident", Map.of("ResolvedBy", List.of(
+            Map.of("code", "RESOLVED_BY_SELCO_TECHNICIAN", "active", true),
+            Map.of("code", "RESOLVED_BY_SELCO_CRM", "active", true),
+            Map.of("code", "RESOLVED_BY_RETIRED", "active", false)))));
+
+    @Test
+    void resolvedByIsRefusedWhenTheMasterIsMissing() {
+        CustomException e = assertThrows(CustomException.class, () -> validator.validate(IncidentRequest.builder()
+                .incident(Incident.builder().incidentId("IM-1").build())
+                .workflow(Workflow.builder().action("RESOLVE").additionalDetail(Map.of("resolvedBy", "RESOLVED_BY_SELCO_CRM"))
+                        .verificationDocuments(List.of(PDF)).build())
+                .build(), "PENDINGFORASSIGNMENT", Map.of("MdmsRes", Map.of())));
+        assertTrue(e.getErrors().containsKey("IM_RESOLVED_BY_INVALID"));
+    }
+
     private void validate(String action, String state, Map<String, Object> fields, String comments, List<Document> docs) {
         validator.validate(IncidentRequest.builder()
                 .incident(Incident.builder().incidentId("IM-1").build())
                 .workflow(Workflow.builder().action(action).comments(comments).additionalDetail(fields)
                         .verificationDocuments(docs).build())
-                .build(), state);
+                .build(), state, MDMS);
     }
 
     private Map<String, String> errors(String action, String state, Map<String, Object> fields, String comments, List<Document> docs) {
