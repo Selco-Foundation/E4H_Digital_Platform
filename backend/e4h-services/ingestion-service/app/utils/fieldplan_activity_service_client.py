@@ -18,45 +18,9 @@ class FieldPlanActivityServiceClient:
     def __init__(self, fieldPlan_activity_service_url: str):
         self.fieldPlan_activity_service_url = fieldPlan_activity_service_url
 
-    def create_facility_activity(self, request_info: RequestInfo, fieldPlan, roleToIds, facility_id: str):
-        url = f"{self.fieldPlan_activity_service_url}/activity/v1/activities/_assign-staff"
-        headers = {
-            "Content-Type": "application/json"
-        }
-
-        activityId = fieldPlan.get("activities", None)[0].get("code")
-        payload = {
-            'RequestInfo': request_info.model_dump(by_alias=True, exclude_none=True),
-            'ActivitiesFacilities': [{
-                'facilityId': facility_id,
-                'fieldPlanId': fieldPlan.get("id", None),
-                'activityId': activityId,
-                'scheduledAt': fieldPlan.get("startDate", None),
-                'activatedAt': fieldPlan.get("startDate", None),
-                'reviewerUser': roleToIds.get("INSTALLATION_REVIEWER"),
-                'spocUser': roleToIds.get("INSTALLATION_SPOC"),
-                'tenantId': 'in'
-            }]
-        }
-        logger.trace(f"Creating facility activity: facility_id={facility_id}, fieldplan_id={fieldPlan.get('id', 'unknown')}")
-        try:
-            response = requests.post(url, headers=headers, json=payload)
-            logger.info(f"Facility activity created successfully: facility_id={facility_id}")
-            logger.debug(f"Create response: {json.loads(response.text)}")
-            return response
-
-        except requests.exceptions.HTTPError as http_err:
-            logger.error(f"HTTP error creating facility activity: {http_err}", exc_info=True)
-            raise http_err
-        except requests.exceptions.ConnectionError as conn_err:
-            logger.error(f"Connection error creating facility activity: {conn_err}", exc_info=True)
-            raise conn_err
-        except requests.exceptions.Timeout as timeout_err:
-            logger.error(f"Timeout error creating facility activity: {timeout_err}", exc_info=True)
-            raise timeout_err
-        except requests.exceptions.RequestException as req_err:
-            logger.error(f"Request error creating facility activity: {req_err}", exc_info=True)
-            raise req_err
+    # ActivityFacilities are created by field-planner whenever an installation plan is saved as
+    # SCHEDULED (for facilities that have none yet), which builds the BOM and staff links - there is
+    # deliberately no create call here.
 
     def search_facility_activity(self, request_info: RequestInfo, fieldplan_id: str, facility_id:str) -> Dict[str, Any]:
         tenant_id = "in"
