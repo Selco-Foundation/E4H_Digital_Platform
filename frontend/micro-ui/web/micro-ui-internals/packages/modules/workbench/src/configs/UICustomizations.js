@@ -750,6 +750,7 @@ export const UICustomizations = {
       data.params.tenantId = tenant
       // the language codes to search, one result column each (set by LocalisationSearch.js)
       data.languages = additionalDetails?.languages || []
+      data.onIncompleteSearch = additionalDetails?.onIncompleteSearch
       if (modulee) {
         data.params.module = modulee.value
       }

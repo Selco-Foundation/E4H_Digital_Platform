@@ -100,9 +100,13 @@ const CustomSelectWidget = (props) => {
   const [isSeeAll, setIsSeeAll] = useState(false);
 
   // Selco: the field stores the record's uniqueIdentifier, so search by that (filters.id searched a field inside the
-  // record); ignore an answer that arrives after the user picked another record, and an empty answer
+  // record); ignore an answer that arrives after the user picked another record, and an empty answer. While the user
+  // is choosing another record (not yet confirmed), the answer updates only the stored record's details, not the
+  // details of the choice on screen.
   const currentValue = useRef(value);
   currentValue.current = value;
+  const isChoosing = useRef(false);
+  isChoosing.current = isSelect;
   const fetchDetailsForSelectedOption = async (requested) => {
     const result = await Digit.CustomService.getResponse({
       url: `/${Digit.Hooks.workbench.getMDMSContextPath()}/v2/_search`,
@@ -118,7 +122,7 @@ const CustomSelectWidget = (props) => {
     const record = result?.mdms?.[0];
     if (!record || currentValue.current !== requested) return;
     setSelectedDetails([record]);
-    setShowDetails([record]);
+    if (!isChoosing.current) setShowDetails([record]);
   };
 
   const handleSeeAll = () => {
@@ -144,6 +148,7 @@ const CustomSelectWidget = (props) => {
   const selectedOption = formattedOptions2?.filter((obj) => (multiple ? value?.includes(obj.value) : obj.value == value));
   const handleChange = (selectedValue) => {
     setShowTooltipFlag(true);
+    isChoosing.current = true;
     setIsSelect(true);
     setShowDetails(mainData?.filter((obj) => (multiple ? selectedValue.value?.includes(obj.uniqueIdentifier) : obj.uniqueIdentifier == selectedValue.value)))
   };

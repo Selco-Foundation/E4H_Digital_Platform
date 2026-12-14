@@ -191,7 +191,8 @@ const MDMSEdit = ({ ...props }) => {
     );
   };
 
-  if (isLoading || isFetching || isSchemaLoading || isLocalizationLoading || renderLoader) return  <Loader page={true} variant={"PageLoader"} />;
+  // a background refetch (e.g. when the window gets focus again) keeps the form on screen, so unsaved edits stay
+  if (isLoading || (isFetching && !data) || isSchemaLoading || isLocalizationLoading || renderLoader) return  <Loader page={true} variant={"PageLoader"} />;
   
 
   return (

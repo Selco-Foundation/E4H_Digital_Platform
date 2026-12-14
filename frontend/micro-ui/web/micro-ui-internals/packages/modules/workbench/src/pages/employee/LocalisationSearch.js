@@ -1,6 +1,6 @@
 import { AddFilled, Button, Header, InboxSearchComposer, ActionBar,SubmitBar, InfoBanner } from "@egovernments/digit-ui-react-components";
 import { Toast } from "@egovernments/digit-ui-components";
-import React, { useState, useEffect, useMemo } from "react";
+import React, { useState, useEffect, useMemo, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { useHistory, useParams } from "react-router-dom";
 import _, { drop } from "lodash";
@@ -22,6 +22,9 @@ const LocalisationSearch = () => {
   const [editRow,setEditRow] = useState(null)
   const [formData,setFormData] = useState(null)
   const [callRefetch,setCallRefetch] = useState(false)
+  // the row open in the dialog now; a save that finishes after the dialog moved to another row leaves that row alone
+  const editRowRef = useRef(null)
+  editRowRef.current = editRow
 
   // Selco: every language in common-masters.Languages gets its own result column (English first), instead of a
   // language filter on the search form
@@ -31,6 +34,18 @@ const LocalisationSearch = () => {
       return [...list.filter((language) => language.code === "en_IN"), ...list.filter((language) => language.code !== "en_IN")];
     },
   });
+  // a language whose search failed is named in a warning, so its empty column is not taken as "no translation"
+  const languagesRef = useRef(languages)
+  languagesRef.current = languages
+  const onIncompleteSearch = useRef((failedLocales) => {
+    const labels = failedLocales.map((code) => languagesRef.current?.find((language) => language.code === code)?.label || code)
+    setShowToast({
+      label: `${t("WBH_LOC_SEARCH_INCOMPLETE", "These languages could not be loaded; their columns may be missing texts")}: ${labels.join(", ")}`,
+      type: "warning",
+    })
+    closeToast()
+  }).current
+
   const searchConfig = useMemo(() => {
     if (!languages) return null;
     const config = _.cloneDeep(Config);
@@ -38,7 +53,7 @@ const LocalisationSearch = () => {
     const languageColumns = languages.map((language) => ({ label: language.label, jsonPath: `messagesByLocale.${language.code}` }));
     // after Keycode and Module Name, so the language columns are the part that scrolls sideways
     columns.splice(2, 0, ...languageColumns);
-    config.additionalDetails = { ...config.additionalDetails, languages: languages.map((language) => language.code) };
+    config.additionalDetails = { ...config.additionalDetails, languages: languages.map((language) => language.code), onIncompleteSearch };
     return config;
   }, [languages]);
 
@@ -66,24 +81,14 @@ const LocalisationSearch = () => {
   }
 
   const onModalSubmit = async (payload) => {
-    // a translation that had text can't be emptied here: say so before saving anything
-    const cleared = (languages || []).filter(
-      (language) => `message_${language.code}` in payload && !payload[`message_${language.code}`]?.trim() && editRow?.messagesByLocale?.[language.code]
-    );
-    if (cleared.length) {
-      setShowToast({
-        label: `${t("WBH_LOC_CANNOT_CLEAR", "A translation can't be emptied here")}: ${cleared.map(({ label }) => label).join(", ")}`,
-        type: "error",
-        style: { zIndex: "10000" },
-      });
-      closeToast();
-      return;
-    }
+    // (the dialog already refused to empty a translation that had text)
+    const row = editRow
+    const isSameRow = (current) => current && current.code === row.code && current.module === row.module
     // Selco: the dialog has one text box per language; save every language whose text was filled in or changed
     const messages = (languages || [])
       .map((language) => ({ locale: language.code, message: payload?.[`message_${language.code}`]?.trim() }))
-      .filter(({ locale, message }) => message && message !== editRow?.messagesByLocale?.[locale])
-      .map(({ locale, message }) => ({ code: editRow.code, module: editRow.module, locale, message }));
+      .filter(({ locale, message }) => message && message !== row?.messagesByLocale?.[locale])
+      .map(({ locale, message }) => ({ code: row.code, module: row.module, locale, message }));
     if(!messages.length){
       setShowToast({ label: `${t("WBH_LOC_ENTER_VALID_MESSAGE")}`,type:"error",style:{
         zIndex:"10000"
@@ -93,8 +98,10 @@ const LocalisationSearch = () => {
     }
     const onSuccess = (resp) => {
       setShowToast({ label: `${t("WBH_LOC_UPDATE_SUCCESS")}` });
-      setShowModal(null)
-      setEditRow(null)
+      if (isSameRow(editRowRef.current)) {
+        setShowModal(null)
+        setEditRow(null)
+      }
       // const queryCache = queryClient.getQueryCache()
       // const queryKeys = queryCache.getAll().map(cache => cache.queryKey) // QueryKey[]
       // queryClient.invalidateQueries([`/localization/messages/v1/_upsert`,`Random`])
@@ -126,7 +133,7 @@ const LocalisationSearch = () => {
         savedCount++
         // keep the row (and through it the dialog) in step with what is saved, in case a later language fails
         setEditRow((current) =>
-          current ? { ...current, messagesByLocale: { ...current.messagesByLocale, [message.locale]: message.message } } : current
+          isSameRow(current) ? { ...current, messagesByLocale: { ...current.messagesByLocale, [message.locale]: message.message } } : current
         )
       }
       onSuccess()

@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { onConfirm, generateJsonTemplate, downloadTemplate } from "../utils/BulkUploadUtils";
 import Ajv from "ajv";
 import { useTranslation } from "react-i18next";
@@ -89,6 +89,22 @@ export const BulkModal = ({ showBulkUploadModal, setShowBulkUploadModal, moduleN
     const { t } = useTranslation();
     const [progress, setProgress] = useState(0);
     const [results, setResults] = useState([]);
+    // Selco: one upload at a time, from reading the file until the last record is sent, so a second batch can't
+    // overwrite the results of the first
+    const isUploading = useRef(false);
+    const [uploading, setUploading] = useState(false);
+    const setUploadingState = (value) => {
+        isUploading.current = value;
+        setUploading(value);
+    };
+    // (fileValidator is defined further down; the effect runs after render)
+    // the upload button stays usable while a batch runs; opening the dialog then only says so
+    useEffect(() => {
+        if (showBulkUploadModal && isUploading.current) {
+            fileValidator(t("WBH_BULK_UPLOAD_IN_PROGRESS", "An upload is still running. Wait for it to finish."));
+        }
+    }, [showBulkUploadModal]);
+
     const [template, setTemplate] = useState(["Error in template"]);
     const [uiConfigs, setUiConfigs] = useState({});
     const [noSchema, setNoSchema] = useState(false);
@@ -223,6 +239,30 @@ export const BulkModal = ({ showBulkUploadModal, setShowBulkUploadModal, moduleN
     }
 
 
+    const startUpload = (file) => {
+        if (!pureSchemaDefinition) {
+            fileValidator(t("WBH_SCHEMA_NOT_SUITABLE"));
+            return;
+        }
+        if (isUploading.current) {
+            fileValidator(t("WBH_BULK_UPLOAD_IN_PROGRESS", "An upload is still running. Wait for it to finish."));
+            return;
+        }
+        setUploadingState(true);
+        const fail = (message) => {
+            setUploadingState(false);
+            fileValidator(message);
+        };
+        const submit = async (records, setProgressOfUpload) => {
+            try {
+                await onSubmitBulk(records, setProgressOfUpload);
+            } finally {
+                setUploadingState(false);
+            }
+        };
+        onConfirm(file, pureSchemaDefinition, ajv, t, setShowBulkUploadModal, fail, submit, setProgress);
+    };
+
     const onCloseProgresbar = () => {
         setProgress(0);
         setResults([]);
@@ -234,7 +274,7 @@ export const BulkModal = ({ showBulkUploadModal, setShowBulkUploadModal, moduleN
 
     return (
         <div>
-            {progress > 0 && progress <= 100 && (
+            {(uploading || progress > 0) && progress <= 100 && (
                 <ProgressBar progress={progress} onClose={onCloseProgresbar} results={results} />
             )}
             {showBulkUploadModal && (
@@ -242,11 +282,7 @@ export const BulkModal = ({ showBulkUploadModal, setShowBulkUploadModal, moduleN
                     heading={"WBH_BULK_UPLOAD_HEADER"}
                     cancelLabel={"WBH_LOC_EDIT_MODAL_CANCEL"}
                     submitLabel={"WBH_BULK_UPLOAD_SUBMIT"}
-                    onSubmit={(file) =>
-                        pureSchemaDefinition
-                            ? onConfirm(file, pureSchemaDefinition, ajv, t, setShowBulkUploadModal, fileValidator, onSubmitBulk, setProgress)
-                            : fileValidator(t("WBH_SCHEMA_NOT_SUITABLE"))
-                    }
+                    onSubmit={startUpload}
                     onClose={() => setShowBulkUploadModal(false)}
                     t={t}
                     fileTypes={uploadFileTypeXlsx ? ["xlsx", "xls"] : ["json"]}

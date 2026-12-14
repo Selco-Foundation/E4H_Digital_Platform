@@ -19,6 +19,11 @@ export const onConfirm = (
             setProgress(0);
             return false;
         }
+        if (!records.length) {
+            fileValidator(t("WBH_BULK_UPLOAD_EMPTY", "The file has no records to upload"));
+            setProgress(0);
+            return false;
+        }
         const index = records.findIndex((record) => !validate(record));
         if (index === -1) return true;
         const error = validate.errors?.[0];
@@ -41,12 +46,19 @@ export const onConfirm = (
         }
     };
 
+    // a file that can't be read (e.g. removed or changed after it was picked) ends with an error, not in silence
+    const failedRead = (reader) => () => {
+        fileValidator(reader.error?.message || t("WBH_ERROR_FILE_NOT_SUPPORTED"));
+        setProgress(0);
+    };
+
     try {
         SchemaDefinitions["$schema"] = "http://json-schema.org/draft-07/schema#";
         const validate = ajv.compile(SchemaDefinitions);
         if (file && file.type === "application/json") {
             const reader = new FileReader();
             reader.onload = readSafely((event) => JSON.parse(event.target.result), true, validate);
+            reader.onerror = failedRead(reader);
             reader.readAsText(file);
         } else if (file && EXCEL_TYPES.includes(file.type)) {
             // the first row holds the column names; each further row becomes one record
@@ -60,6 +72,7 @@ export const onConfirm = (
                 false,
                 validate
             );
+            reader.onerror = failedRead(reader);
             reader.readAsArrayBuffer(file);
         } else {
             fileValidator(t("WBH_ERROR_FILE_NOT_SUPPORTED"));

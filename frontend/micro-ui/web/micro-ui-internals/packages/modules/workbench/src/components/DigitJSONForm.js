@@ -350,11 +350,12 @@ const DigitJSONForm = ({
       for (const fieldName in formData) {
         const inputValue = formData[fieldName];
         const isLocalisable = localisableFields.some((field) => field.fieldPath === fieldName);
-        if (isLocalisable && inputValue !== undefined) {
+        // Selco: an emptied field gets no code and no translation, so the record is saved with the field empty
+        if (isLocalisable && typeof inputValue === "string" && inputValue.trim()) {
           // Selco: when editing, the field shows the translation of the stored code; keep that code and only change
           // its text, instead of making a new code from the translated text
           const storedCode = storedData?.[fieldName];
-          const mdmsCode = typeof storedCode === "string" && storedCode ? storedCode : (inputValue || "").replace(/\s+/g, "").toUpperCase();
+          const mdmsCode = typeof storedCode === "string" && storedCode ? storedCode : inputValue.replace(/\s+/g, "").toUpperCase();
           const localizationCode = `${schema.code}_${fieldName}_${mdmsCode}`.toUpperCase();
           newAdditionalProps[fieldName] = {
             localizationMessage: inputValue,
@@ -451,10 +452,19 @@ const DigitJSONForm = ({
     onFormChange && onFormChange({ formData });
   };
 
-  const handleConfirm = () => {
-    if (updatedData) onFormChangeInternal({ formData: { ...internalFormData, ...updatedData } });
+  // The JSON editor's result replaces the form data as a whole, so a property deleted there stays deleted. An edit
+  // that was cancelled is thrown away, so a later Confirm can't bring it back.
+  const openPopUp = () => {
+    setUpdatedData(null);
+    setShowPopUp(true);
+  };
+  const closePopUp = () => {
     setUpdatedData(null);
     setShowPopUp(false);
+  };
+  const handleConfirm = () => {
+    if (updatedData) onFormChangeInternal({ formData: updatedData });
+    closePopUp();
   };
   
 
@@ -484,7 +494,7 @@ const DigitJSONForm = ({
             className="action-bar-button" 
             variation="secondary" 
             label={t("WBH_SHOW_JSON")} 
-            onButtonClick={() => setShowPopUp(true)} />
+            onButtonClick={openPopUp} />
           </div>}
           <Form
             schema={schema?.definition}
@@ -550,12 +560,8 @@ const DigitJSONForm = ({
           <PopUp
             type={"default"}
             children={[]}
-            onOverlayClick={() => {
-              setShowPopUp(false);
-            }}
-            onClose={() => {
-              setShowPopUp(false);
-            }}
+            onOverlayClick={closePopUp}
+            onClose={closePopUp}
             equalWidthButtons={"false"}
             footerChildren={[
               <Button
@@ -564,7 +570,7 @@ const DigitJSONForm = ({
                 size={"large"}
                 variation={"secondary"}
                 label={t("WBH_CANCEL")}
-                onButtonClick = {() => setShowPopUp(false)}
+                onButtonClick={closePopUp}
               />,
               <Button
                 className={"campaign-type-alert-button"}

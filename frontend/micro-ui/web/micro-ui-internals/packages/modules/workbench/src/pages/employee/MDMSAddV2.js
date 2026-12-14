@@ -85,8 +85,11 @@ const MDMSAdd = ({ defaultFormData, storedData, updatesToUISchema, screenType = 
     },
   };
 
+  // the redirect after a save is cancelled when the user leaves the page first
+  const redirectTimer = useRef(null);
   const gotoView = () => {
-    setTimeout(() => {
+    clearTimeout(redirectTimer.current);
+    redirectTimer.current = setTimeout(() => {
       history.push(
         `/${window?.contextPath}/employee/workbench/mdms-search-v2?moduleName=${moduleName}&masterName=${masterName}${
           from ? `&from=${from}` : ""
@@ -186,8 +189,9 @@ const MDMSAdd = ({ defaultFormData, storedData, updatesToUISchema, screenType = 
 
   const onFormValueChange = (updatedSchema, element) => {
     const { formData } = updatedSchema;
+    // the form sends its whole data, so take it as it is: a field removed in the JSON editor stays removed
     if (!_.isEqual(session, formData)) {
-      setSession((prev) => ({ ...prev, ...formData }));
+      setSession(formData);
     }
   };
 
@@ -222,10 +226,13 @@ const MDMSAdd = ({ defaultFormData, storedData, updatesToUISchema, screenType = 
   }, [schema]);
 
   const debouncedSave = useRef(_.debounce((newSession) => {
-  setSessionFormData((prev) => ({ ...prev, ...newSession }));
+  setSessionFormData(newSession);
 }, 500)).current;
 // a save still waiting when the page closes would bring the old draft back next time
-useEffect(() => () => debouncedSave.cancel(), []);
+useEffect(() => () => {
+  debouncedSave.cancel();
+  clearTimeout(redirectTimer.current);
+}, []);
 
 useEffect(() => {
   if (!_.isEqual(sessionFormData, session)) {
@@ -237,7 +244,7 @@ useEffect(() => {
   useEffect(() => {
     if (!_.isEqual(sessionFormData, session)) {
       const timer = setTimeout(() => {
-        setSessionFormData((prev) => ({ ...prev, ...session }));
+        setSessionFormData(session);
       }, 1000);
       return () => {
         clearTimeout(timer);

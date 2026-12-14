@@ -22,6 +22,11 @@ const CloseButton = ({ onClick }) => (
 );
 
 const GOOD_NOTES = ["WBH_LOC_SUGGESTED", "WBH_LOC_CHECK_CAREFULLY"];
+// English for the notes added by Selco, until their keys are loaded in every language
+const NOTE_FALLBACKS = {
+  WBH_LOC_CANNOT_CLEAR: "A translation can't be emptied here",
+  WBH_LOC_RELOADED: "Loaded again. Check the text and submit again.",
+};
 
 /**
  * Selco: edits the text of one key in every language at once. Boxes have several lines, so the line breaks of SMS and
@@ -36,6 +41,8 @@ const LocalisationEditModal = ({ row, languages, onSubmit, closeModal, isSaving 
   const [notes, setNotes] = useState({});
   const [isLoading, setIsLoading] = useState(true);
   const [isTranslating, setIsTranslating] = useState(false);
+  // languages whose text could not be loaded: what the server has is unknown, so they are not saved until a load works
+  const [loadFailed, setLoadFailed] = useState({});
   const isOpen = useRef(true);
 
   // the page updates row.messagesByLocale after each language it saved; take those as the new saved values, so a
@@ -69,10 +76,16 @@ const LocalisationEditModal = ({ row, languages, onSubmit, closeModal, isSaving 
         setSaved((current) => ({ ...current, [locale]: text }));
         fillEmpty(locale, text);
       }
-      if (isOpen.current) setNote(locale, null);
+      if (isOpen.current) {
+        setNote(locale, null);
+        setLoadFailed((current) => ({ ...current, [locale]: false }));
+      }
       return text;
     } catch (error) {
-      if (isOpen.current) setNote(locale, "WBH_LOC_LOAD_FAILED");
+      if (isOpen.current) {
+        setNote(locale, "WBH_LOC_LOAD_FAILED");
+        setLoadFailed((current) => ({ ...current, [locale]: true }));
+      }
       return null;
     }
   };
@@ -80,9 +93,9 @@ const LocalisationEditModal = ({ row, languages, onSubmit, closeModal, isSaving 
   // The search page shows a language that failed to load as empty, so every empty one is loaded again first
   useEffect(() => {
     const empty = languages.map(({ code }) => code).filter((code) => !saved[code].trim());
-    Promise.all(empty.map(loadAgain))
-      .catch(() => {}) // loadAgain reports its own failures as notes
-      .then(() => isOpen.current && setIsLoading(false));
+    const done = () => isOpen.current && setIsLoading(false);
+    // loadAgain reports its own failures (a note, and the language stays blocked from saving)
+    Promise.all(empty.map(loadAgain)).then(done, done);
     return () => (isOpen.current = false);
   }, []);
 
@@ -114,8 +127,24 @@ const LocalisationEditModal = ({ row, languages, onSubmit, closeModal, isSaving 
     if (isOpen.current) setIsTranslating(false);
   };
 
-  const submit = () => {
+  const submit = async () => {
     const changed = languages.map(({ code }) => code).filter((code) => texts[code] !== saved[code]);
+    // a changed language that could not be loaded is loaded again first; the admin then checks it and submits again
+    const notLoaded = changed.filter((code) => loadFailed[code]);
+    if (notLoaded.length) {
+      setIsLoading(true);
+      const loaded = await Promise.all(notLoaded.map(loadAgain));
+      if (!isOpen.current) return;
+      notLoaded.forEach((code, index) => loaded[index] !== null && setNote(code, "WBH_LOC_RELOADED"));
+      setIsLoading(false);
+      return;
+    }
+    // a translation that had text can't be emptied here (compared with what was loaded, not only with the search row)
+    const cleared = changed.filter((code) => !texts[code]?.trim() && saved[code]?.trim());
+    if (cleared.length) {
+      cleared.forEach((code) => setNote(code, "WBH_LOC_CANNOT_CLEAR"));
+      return;
+    }
     const wrong = changed.filter(
       (code) => code !== SOURCE_LOCALE && texts[code].trim() && english?.trim() && !samePlaceholders(english, texts[code])
     );
@@ -155,8 +184,10 @@ const LocalisationEditModal = ({ row, languages, onSubmit, closeModal, isSaving 
               disabled={isSaving}
               onChange={(event) => changeText(code, event.target.value)}
             />
-            {notes[code] && (
-              <div id={`note_${code}`} style={{ color: GOOD_NOTES.includes(notes[code]) ? "#00703C" : "#D4351C" }}>{t(notes[code])}</div>
+            {(notes[code] || loadFailed[code]) && (
+              <div id={`note_${code}`} style={{ color: GOOD_NOTES.includes(notes[code]) ? "#00703C" : "#D4351C" }}>
+                {notes[code] ? t(notes[code], NOTE_FALLBACKS[notes[code]]) : t("WBH_LOC_LOAD_FAILED")}
+              </div>
             )}
           </div>
         ))}
