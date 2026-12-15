@@ -182,6 +182,44 @@ public class ActivityFacilityUsersService {
         return matched;
     }
 
+    /**
+     * Soft-deletes every live user row of the given activity facilities, whoever the user is - used
+     * when the activity facility itself is removed, so it drops off every assignee's list.
+     */
+    public List<ActivityFacilityUser> softDeleteByActivityFacilityIds(RequestInfo requestInfo,
+                                                                      Collection<String> activityFacilityIds,
+                                                                      String tenantId) throws Exception {
+        if (activityFacilityIds == null || activityFacilityIds.isEmpty()) {
+            return new ArrayList<>();
+        }
+
+        List<String> facilityIdList = new ArrayList<>(new LinkedHashSet<>(activityFacilityIds));
+        List<ActivityFacilityUser> matched = new ArrayList<>();
+        for (int i = 0; i < facilityIdList.size(); i += FACILITY_USER_DUPLICATE_CHECK_CHUNK_SIZE) {
+            int end = Math.min(i + FACILITY_USER_DUPLICATE_CHECK_CHUNK_SIZE, facilityIdList.size());
+            ActivityFacilityUserSearchCriteria criteria = ActivityFacilityUserSearchCriteria.builder()
+                    .activityFacilityId(new ArrayList<>(facilityIdList.subList(i, end)))
+                    .build();
+            ActivityFacilityUserSearchRequest searchRequest = ActivityFacilityUserSearchRequest.builder()
+                    .criteria(criteria)
+                    .requestInfo(requestInfo)
+                    .build();
+            SearchResponse<ActivityFacilityUser> response = search(searchRequest, 1000, 0, tenantId, null, false);
+            if (response != null && response.getResponse() != null) {
+                matched.addAll(response.getResponse());
+            }
+        }
+
+        if (matched.isEmpty()) {
+            return matched;
+        }
+        delete(ActivityFacilityUserBulkRequest.builder()
+                .requestInfo(requestInfo)
+                .activityFacilityUsers(matched)
+                .build());
+        return matched;
+    }
+
     private Set<String> findExistingFacilityUserPairs(List<ActivityFacilityUser> activityFacilityUsers, RequestInfo requestInfo) throws Exception {
         List<String> activityFacilityIds = activityFacilityUsers.stream()
                 .map(ActivityFacilityUser::getActivityFacilityId)
