@@ -23,12 +23,12 @@ import '../repositories/activity_facility_repo.dart';
 import '../repositories/activity_facility_workflow_repo.dart';
 import '../repositories/dynamic_form_repo.dart';
 import '../router/app_router.dart';
-import '../utils/bom_applicability.dart';
 import '../utils/extensions.dart';
 import '../utils/i18_key_constants.dart' as i18;
 import '../utils/utils.dart';
 import '../widgets/customized_digit_widget/image_uploader.dart';
 import '../widgets/header/back_navigation_help_header.dart';
+import '../widgets/summary/summary.dart';
 import '../utils/error_localization.dart';
 
 @RoutePage()
@@ -465,7 +465,7 @@ class _InstallationImagesPageState extends State<InstallationImagesPage> {
       loaded: (items) {
         final requirements = items
             .where((item) =>
-                isApplicable(_bomValues, item.applicabilityKey))
+                isBomSectionApplicable(_bomValues, item.applicabilityKey))
             .toList();
 
         if (requirements.isEmpty) {

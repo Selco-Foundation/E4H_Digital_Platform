@@ -36,7 +36,6 @@ import '../repositories/app_init_repo.dart';
 import '../repositories/asset_handover_document_repo.dart';
 import '../repositories/asset_repo.dart';
 import '../repositories/dynamic_form_repo.dart';
-import 'bom_applicability.dart';
 import '../repositories/installation_completion_certificate_repo.dart';
 import '../repositories/installation_images_repo.dart';
 import '../repositories/operation_progress_repo.dart';
@@ -1138,35 +1137,8 @@ Future<void> _performSubmissionForActivityFacility({
 
     final workflowMediaItems =
         workflowMedia.where((item) => item.filePath.isNotEmpty).toList();
-    // A section or image group switched on/off on the server after the user
-    // filled the report (e.g. while offline) must not go in unreviewed. Stop
-    // here, before anything is uploaded; opening the report brings the
-    // device up to date and the next submit (or Sync All) goes through.
-    final changedSections =
-        await BomRepository().applicabilityChangedOnServer(
-      isar: isar,
-      activityFacilityId: activityFacilityId,
-      userType: userType,
-    );
-    if (changedSections.isNotEmpty) {
-      throw Exception(ErrorKeys.reportSectionsChanged);
-    }
-
-    // Images of a group switched off for this facility stay on the device
-    // (in case it is switched back on) but are not submitted.
-    final bomValues = await BomRepository().getInitialFormValues(
-      isar: isar,
-      activityFacilityId: activityFacilityId,
-      userType: userType,
-    );
-    final installationImageItems = installationImages
-        .where((item) =>
-            item.photoPath.isNotEmpty &&
-            isApplicable(
-              bomValues,
-              installationImageApplicabilityKey(item.code),
-            ))
-        .toList();
+    final installationImageItems =
+        installationImages.where((item) => item.photoPath.isNotEmpty).toList();
     final completionCertificateItems = completionCertificates
         .where((item) => item.filePath.isNotEmpty)
         .toList();

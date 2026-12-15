@@ -11,7 +11,6 @@ import '../data/nosql/cache_bom_doc.dart';
 import '../data/nosql/cache_schedule_visit_form_values.dart';
 import '../data/remote_client.dart';
 import '../utils/app_logger.dart';
-import '../utils/bom_applicability.dart';
 import '../utils/envConfig.dart' as env;
 import '../utils/utils.dart';
 import 'activity_facility_repo.dart';
@@ -210,14 +209,6 @@ class BomRepository {
 
     if (mergedKV.isEmpty) return;
 
-    // The *_applicable toggles belong to the backend (ICC ingestion): send
-    // its current values, never the device's copy, which can be stale and
-    // would otherwise overwrite a change made after the user started.
-    mergedKV = withServerApplicability(
-      mergedKV,
-      await _fetchServerBomData(activityFacilityId),
-    );
-
     final existingId = allDocs
         .firstWhere(
           (d) => (d.serverBomId != null && d.serverBomId!.trim().isNotEmpty),
@@ -302,83 +293,6 @@ class BomRepository {
     }
 
     return null;
-  }
-
-  /// The server's current BOM data for the facility; null when it has none.
-  Future<Map<String, dynamic>?> _fetchServerBomData(
-    String activityFacilityId,
-  ) async {
-    final res = await searchBom(activityFacilityIds: [activityFacilityId]);
-    final boms = (res['bom'] as List?) ?? const [];
-    if (boms.isEmpty || boms.first is! Map) return null;
-    final data = (boms.first as Map)['data'];
-    return data is Map ? Map<String, dynamic>.from(data) : null;
-  }
-
-  /// Brings the facility's `*_applicable` toggles up to date with the server
-  /// without touching anything the user entered, so a toggle changed after
-  /// the user started (e.g. by an ICC re-upload) still reaches the device.
-  /// When a toggle switches a section or image group on, server values for
-  /// fields the device doesn't have yet are copied too, so it opens
-  /// prefilled.
-  ///
-  /// Returns the toggles whose effect changed (shown <-> hidden); empty when
-  /// nothing changed. Throws when the server can't be reached.
-  Future<Set<String>> refreshApplicabilityFromServer({
-    required Isar isar,
-    required String activityFacilityId,
-    required String userType,
-  }) async {
-    final server = await _fetchServerBomData(activityFacilityId);
-    if (server == null) return const {};
-
-    final local = await getInitialFormValues(
-      isar: isar,
-      activityFacilityId: activityFacilityId,
-      userType: userType,
-    );
-
-    final changed = changedApplicabilityKeys(local, server);
-    final update = <String, dynamic>{};
-    for (final key in applicabilityKeys) {
-      if (server[key] != local[key]) update[key] = server[key];
-    }
-
-    if (changed.any((key) => isApplicable(server, key))) {
-      server.forEach((key, value) {
-        if (!local.containsKey(key)) update[key] = value;
-      });
-    }
-    if (update.isEmpty) return changed;
-
-    // Write the full resolved map: a record holding only the toggles would
-    // hide the activity-facility BOM the forms otherwise fall back to.
-    await mergeKvForEntryKey(
-      isar: isar,
-      projectId: activityFacilityId,
-      userType: userType,
-      kvUpdate: {...local, ...update},
-    );
-    return changed;
-  }
-
-  /// The toggles that differ between the server and the device, without
-  /// changing anything on the device: the device copy is only brought up to
-  /// date when the user opens the report ([refreshApplicabilityFromServer]),
-  /// so they see what changed. Throws when the server can't be reached.
-  Future<Set<String>> applicabilityChangedOnServer({
-    required Isar isar,
-    required String activityFacilityId,
-    required String userType,
-  }) async {
-    final server = await _fetchServerBomData(activityFacilityId);
-    if (server == null) return const {};
-    final local = await getInitialFormValues(
-      isar: isar,
-      activityFacilityId: activityFacilityId,
-      userType: userType,
-    );
-    return changedApplicabilityKeys(local, server);
   }
 
   Future<Map<String, dynamic>> searchBom({

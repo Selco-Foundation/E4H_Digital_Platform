@@ -70,17 +70,6 @@ class ActivityFacilityBomBloc
       final isPrefilled = await _isPrefilledActivityFacility(
           _isar, event.activityFacilityId, event.userType);
       if (isPrefilled) {
-        // The user's draft must not be overwritten, but the section/image
-        // toggles still have to follow the server.
-        try {
-          await _bomRepo.refreshApplicabilityFromServer(
-            isar: _isar,
-            activityFacilityId: event.activityFacilityId,
-            userType: event.userType,
-          );
-        } catch (_) {
-          // Offline: keep the last known toggles; Submit checks again.
-        }
         emit(const ActivityFacilityBomState.success(
           savedBomValues: false,
         ));
