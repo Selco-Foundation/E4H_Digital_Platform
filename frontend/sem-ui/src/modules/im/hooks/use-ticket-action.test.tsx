@@ -4,6 +4,12 @@ import { act, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("../services/incident", () => ({ updateIncident: vi.fn() }));
+// One translated error code, so a coded 400 can show its translation.
+vi.mock("@/shared", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/shared")>();
+  const translations: Record<string, string> = { ACTION_OUTSIDE_JURISDICTION: "This ticket is outside your area" };
+  return { ...actual, useTranslate: () => ({ t: (key: string) => translations[key] ?? key }) };
+});
 vi.mock("@/ui", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/ui")>();
   return { ...actual, toast: { success: vi.fn(), error: vi.fn() } };
@@ -73,13 +79,50 @@ describe("useTicketAction", () => {
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ["im-inbox"] });
   });
 
-  it("reports a failed action", async () => {
+  it("reports a failed action without refreshing anything", async () => {
     vi.mocked(updateIncident).mockRejectedValue(new Error("boom"));
-    const { result } = setup();
+    const { result, invalidate } = setup();
 
     act(() => result.current.mutate({ action: "RESOLVE", input: { comments: "Fixed", documents: [] } }));
 
     await waitFor(() => expect(result.current.isError).toBe(true));
-    expect(toast.error).toHaveBeenCalledWith("The ticket could not be updated", expect.any(Object));
+    expect(toast.error).toHaveBeenCalledWith("The ticket could not be updated", {
+      description: "Something went wrong. Please try again.",
+    });
+    expect(invalidate).not.toHaveBeenCalled();
+  });
+
+  it("says the ticket was already actioned on a 409 and reloads it", async () => {
+    vi.mocked(updateIncident).mockRejectedValue({
+      response: { status: 409, data: { Errors: [{ code: "TICKET_ALREADY_ACTIONED", message: "Stale" }] } },
+    });
+    const { result, invalidate } = setup();
+
+    act(() => result.current.mutate({ action: "RESOLVE", input: { comments: "Fixed", documents: [] } }));
+
+    await waitFor(() => expect(result.current.isError).toBe(true));
+    expect(toast.error).toHaveBeenCalledWith("The ticket could not be updated", {
+      description: "This ticket was already actioned, reassigned or closed by someone else. The page has been refreshed.",
+    });
+    await waitFor(() => {
+      expect(invalidate).toHaveBeenCalledWith({ queryKey: ["complaint-details", "ka", "KA-1"] });
+      expect(invalidate).toHaveBeenCalledWith({ queryKey: ["workflow-details", "ka", "KA-1"] });
+    });
+    expect(invalidate).not.toHaveBeenCalledWith({ queryKey: ["im-inbox"] });
+  });
+
+  it("shows a coded 400 by its translated code", async () => {
+    vi.mocked(updateIncident).mockRejectedValue({
+      response: { status: 400, data: { Errors: [{ code: "ACTION_OUTSIDE_JURISDICTION", message: "Outside your area" }] } },
+    });
+    const { result, invalidate } = setup();
+
+    act(() => result.current.mutate({ action: "RESOLVE", input: { comments: "Fixed", documents: [] } }));
+
+    await waitFor(() => expect(result.current.isError).toBe(true));
+    expect(toast.error).toHaveBeenCalledWith("The ticket could not be updated", {
+      description: "This ticket is outside your area",
+    });
+    expect(invalidate).not.toHaveBeenCalled();
   });
 });

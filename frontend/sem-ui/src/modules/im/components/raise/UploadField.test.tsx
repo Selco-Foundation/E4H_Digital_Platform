@@ -13,8 +13,10 @@ function uploadsWith(list: TicketUpload[] = []): ReturnType<typeof useTicketUplo
     errors: {},
     add: vi.fn(),
     remove: vi.fn(),
+    retry: vi.fn(),
     isUploading: false,
     hasFir: false,
+    doneCount: list.filter((upload) => upload.status === "done").length,
     documents: [],
   };
 }
@@ -37,7 +39,7 @@ describe("UploadField", () => {
 
   it("shows each file with its size and status, and removes it", async () => {
     const user = userEvent.setup();
-    const uploads = uploadsWith([{ id: "u1", kind: "image", file: photo, status: "done", fileStoreId: "f1" }]);
+    const uploads = uploadsWith([{ id: "u1", kind: "image", file: photo, status: "done", progress: 100, fileStoreId: "f1" }]);
     render(
       <UploadField kind="image" label="Upload Images" emptyText="Tap to upload images" hint="Max 5" uploads={uploads} />,
     );
@@ -49,6 +51,34 @@ describe("UploadField", () => {
 
     await user.click(screen.getByRole("button", { name: "Remove panel.png" }));
     expect(uploads.remove).toHaveBeenCalledWith("u1");
+  });
+
+  it("shows how much of an uploading file has been sent", () => {
+    const uploads = uploadsWith([{ id: "u1", kind: "image", file: photo, status: "uploading", progress: 40 }]);
+    render(<UploadField kind="image" label="Upload Images" emptyText="Tap" uploads={uploads} />);
+
+    expect(screen.getByText("40%")).toBeInTheDocument();
+    expect(screen.getByText("Uploading…")).toBeInTheDocument();
+  });
+
+  it("offers Retry beside Remove on a failed file, and only there", async () => {
+    const user = userEvent.setup();
+    const uploads = uploadsWith([{ id: "u1", kind: "image", file: photo, status: "failed", progress: 30 }]);
+    const { rerender } = render(<UploadField kind="image" label="Upload Images" emptyText="Tap" uploads={uploads} />);
+
+    expect(screen.getByRole("button", { name: "Remove panel.png" })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Retry panel.png" }));
+    expect(uploads.retry).toHaveBeenCalledWith("u1");
+
+    rerender(
+      <UploadField
+        kind="image"
+        label="Upload Images"
+        emptyText="Tap"
+        uploads={uploadsWith([{ id: "u1", kind: "image", file: photo, status: "done", progress: 100, fileStoreId: "f1" }])}
+      />,
+    );
+    expect(screen.queryByRole("button", { name: "Retry panel.png" })).not.toBeInTheDocument();
   });
 
   it("marks a required field and shows the uploader's error", () => {
@@ -72,7 +102,7 @@ describe("UploadField", () => {
         label="Upload Videos"
         emptyText="Tap to upload videos"
         hint="Max 2"
-        uploads={uploadsWith([{ id: "v1", kind: "video", file: clip, status: "done", fileStoreId: "f1" }])}
+        uploads={uploadsWith([{ id: "v1", kind: "video", file: clip, status: "done", progress: 100, fileStoreId: "f1" }])}
       />,
     );
     expect(screen.queryByText("No file selected")).not.toBeInTheDocument();

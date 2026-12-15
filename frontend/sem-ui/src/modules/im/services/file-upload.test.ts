@@ -64,6 +64,16 @@ describe("uploadIncidentFile", () => {
       "FILE_UPLOAD_FAILED",
     );
   });
+
+  it("passes the progress callback on to the upload request", async () => {
+    vi.mocked(apiClient.post).mockResolvedValue({ data: { files: [{ fileStoreId: "fs1" }] } });
+    const file = new File(["content"], "photo.png", { type: "image/png" });
+    const onUploadProgress = vi.fn();
+
+    await uploadIncidentFile(file, "tenant-1", "token-1", onUploadProgress);
+
+    expect(vi.mocked(apiClient.post).mock.calls[0][2]).toMatchObject({ onUploadProgress });
+  });
 });
 
 describe("uploadIncidentVideo", () => {
@@ -116,5 +126,15 @@ describe("uploadIncidentVideo", () => {
     await expect(uploadIncidentVideo(file, "tenant-1", "token-1")).rejects.toThrow(
       "VIDEO_UPLOAD_FAILED",
     );
+  });
+
+  it("passes the progress callback on to the upload request", async () => {
+    vi.mocked(apiClient.post).mockResolvedValue({ data: { files: [{ fileStoreId: "fs2" }] } });
+    const file = new File(["content"], "clip.mp4", { type: "video/mp4" });
+    const onUploadProgress = vi.fn();
+
+    await uploadIncidentVideo(file, "tenant-1", "token-1", onUploadProgress);
+
+    expect(vi.mocked(apiClient.post).mock.calls[0][2]).toMatchObject({ timeout: 600_000, onUploadProgress });
   });
 });

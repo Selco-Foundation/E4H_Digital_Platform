@@ -33,7 +33,35 @@ describe("buildInboxStatusOptions", () => {
       { code: "OUT_OF_SCOPE", statuses: ["OUT_OF_SCOPE"], count: 0 },
       { code: "PENDING_RESOLUTION_OUT_OF_SCOPE", statuses: ["PENDING_RESOLUTION_OUT_OF_SCOPE"], count: 3 },
     ]);
-    expect(options).toHaveLength(15);
+    expect(options).toHaveLength(17);
+  });
+
+  it("counts SEM 4.0's new states under their groups", () => {
+    const options = buildInboxStatusOptions([
+      { statusid: "PENDINGRESOLUTION", count: 1 },
+      { statusid: "PENDING_RESOLUTION_SENT_BACK", count: 2 },
+      { statusid: "PENDING_REVISION_ROUND_2", count: 3 },
+      { statusid: "PENDING_REVISION_ROUND_3", count: 4 },
+      { statusid: "OUT_OF_WARRANTY_PENDING_TECH_POC_ROUND_3", count: 1 },
+      { statusid: "OUT_OF_WARRANTY_PENDING_TECH_POC_ROUND_4", count: 2 },
+      { statusid: "REJECTED", count: 1 },
+      { statusid: "RMS_DEVICE_REJECTED", count: 5 },
+      { statusid: "PENDING_UPDATED_QUOTATION", count: 1 },
+      { statusid: "PENDING_UPDATED_QUOTATION_ROUND_2", count: 1 },
+      { statusid: "PENDING_UPDATED_QUOTATION_ROUND_3", count: 1 },
+      { statusid: "PENDING_SPOC_QUOTATION_REVIEW", count: 2 },
+      { statusid: "PENDING_SPOC_QUOTATION_REVIEW_ROUND_2", count: 2 },
+      { statusid: "PENDING_SPOC_QUOTATION_REVIEW_ROUND_3", count: 2 },
+    ]);
+    const countOf = (code: string) => options.find((option) => option.code === code)?.count;
+
+    expect(countOf("PENDINGRESOLUTION")).toBe(10);
+    expect(countOf("OUT_OF_WARRANTY_PENDING_TECH_POC")).toBe(3);
+    expect(countOf("REJECTED")).toBe(6);
+    expect(countOf("PENDING_UPDATED_QUOTATION")).toBe(3);
+    expect(countOf("PENDING_SPOC_QUOTATION_REVIEW")).toBe(6);
+    // None of them is left over as an option of its own.
+    expect(options).toHaveLength(INBOX_STATUS_GROUPS.length);
   });
 });
 
@@ -59,6 +87,8 @@ describe("statusesForOptionCodes", () => {
       "RESOLVED",
       "OUT_OF_WARRANTY_PENDING_TECH_POC",
       "OUT_OF_WARRANTY_PENDING_TECH_POC_ROUND_2",
+      "OUT_OF_WARRANTY_PENDING_TECH_POC_ROUND_3",
+      "OUT_OF_WARRANTY_PENDING_TECH_POC_ROUND_4",
     ]);
   });
 });

@@ -158,6 +158,67 @@ describe("ComplaintDetailsPage", () => {
     );
   });
 
+  it("closes the dialog when someone else actioned the ticket first (409)", async () => {
+    Element.prototype.hasPointerCapture ??= () => false;
+    Element.prototype.scrollIntoView ??= () => {};
+    mutate.mockImplementation((_variables, options) => options.onError({ response: { status: 409 } }));
+    const user = userEvent.setup();
+    render(<ComplaintDetailsPage />);
+
+    await user.click(screen.getByRole("button", { name: "Take action" }));
+    await user.click(screen.getByRole("menuitem", { name: "Close Ticket" }));
+    await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Submit" }));
+
+    expect(mutate).toHaveBeenCalled();
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  it("keeps the dialog open with what was entered when the action fails otherwise", async () => {
+    Element.prototype.hasPointerCapture ??= () => false;
+    Element.prototype.scrollIntoView ??= () => {};
+    mutate.mockImplementation((_variables, options) => options.onError({ response: { status: 500 } }));
+    const user = userEvent.setup();
+    render(<ComplaintDetailsPage />);
+
+    await user.click(screen.getByRole("button", { name: "Take action" }));
+    await user.click(screen.getByRole("menuitem", { name: "Reopen" }));
+    const dialog = screen.getByRole("dialog");
+    await user.click(within(dialog).getByRole("combobox", { name: /Reason/ }));
+    await user.click(screen.getByRole("option", { name: "Not fixed" }));
+    await user.type(within(dialog).getByLabelText(/Comments/), "Still not charging");
+    await user.click(within(dialog).getByRole("button", { name: "Submit" }));
+
+    expect(mutate).toHaveBeenCalled();
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+    expect(within(screen.getByRole("dialog")).getByLabelText(/Comments/)).toHaveValue("Still not charging");
+  });
+
+  it("sends Revise back to the vendor who marked it out of warranty with a spare part", async () => {
+    Element.prototype.hasPointerCapture ??= () => false;
+    Element.prototype.scrollIntoView ??= () => {};
+    mockDetails({
+      workflowDetails: makeWorkflowDetails({
+        nextActions: [{ action: "REVISE", roles: ["COMPLAINANT"] } as never],
+        processInstances: [
+          { action: "OOW_SPARE_PART", assigner: { uuid: "vendor-1" }, state: { state: "OUT_OF_WARRANTY_PENDING_TECH_POC" } },
+        ] as never,
+      }),
+    });
+    const user = userEvent.setup();
+    render(<ComplaintDetailsPage />);
+
+    await user.click(screen.getByRole("button", { name: "Take action" }));
+    await user.click(screen.getByRole("menuitem", { name: "Revise" }));
+    const dialog = screen.getByRole("dialog");
+    await user.type(within(dialog).getByLabelText(/Comments/), "Please revise the quotation with the correct spare part cost.");
+    await user.click(within(dialog).getByRole("button", { name: "Submit" }));
+
+    expect(mutate).toHaveBeenCalledWith(
+      { action: "REVISE", input: expect.objectContaining({ assigneeUuid: "vendor-1" }) },
+      expect.any(Object),
+    );
+  });
+
   it("lists several actions under Take action and opens the one picked", async () => {
     Element.prototype.hasPointerCapture ??= () => false;
     Element.prototype.scrollIntoView ??= () => {};

@@ -2,9 +2,11 @@ import { describe, expect, it } from "vitest";
 import type { Incident } from "../types/incident-details";
 import {
   type ActionValues,
+  actionErrorMessage,
   buildActionRequest,
   commentRule,
   getActionForm,
+  isAlreadyActioned,
   listTicketActions,
   previousOutOfWarrantyAnswers,
   resolveAssignee,
@@ -56,6 +58,19 @@ describe("listTicketActions", () => {
     ]);
     expect(listTicketActions(next, makeIncident({ applicationStatus: "RESOLVED" }), [])).toEqual(["REOPEN", "CLOSE"]);
   });
+
+  it("offers SEM 4.0's new actions", () => {
+    const actions = [
+      "OOS_SEND_BACK",
+      "OOW_SEND_BACK",
+      "ASSIGN_NEW_VENDOR",
+      "OOW_SPARE_PART",
+      "REQUEST_UPDATED_QUOTATION",
+      "SUBMIT_UPDATED_QUOTATION",
+      "DECLINE",
+    ];
+    expect(listTicketActions(actions.map((action) => ({ action })), makeIncident(), [])).toEqual(actions);
+  });
 });
 
 describe("getActionForm", () => {
@@ -71,10 +86,19 @@ describe("getActionForm", () => {
 
   it("sets each action's files", () => {
     expect(getActionForm("OUT_OF_WARRANTY").documents).toMatchObject({ required: true, accept: ".pdf" });
-    expect(getActionForm("SPARE_PART_NEEDED").documents).toMatchObject({ min: 2, max: 3, accept: ".jpg,.jpeg,.png" });
+    expect(getActionForm("SPARE_PART_NEEDED").documents).toMatchObject({ min: 2, max: 5, accept: ".jpg,.jpeg,.png" });
     expect(getActionForm("RESOLVE", "RMS_DEVICE_PENDING_TECH_POC").documents.required).toBe(false);
     expect(getActionForm("REOPEN").documents.required).toBe(false);
     expect(getActionForm("STATUS_UPDATE").documents.max).toBe(5);
+  });
+
+  it("takes up to 5 files and 2 videos by default, and fewer where an action has its own rule", () => {
+    expect(getActionForm("REOPEN").documents).toMatchObject({ max: 5, videoMax: 2, accept: ".pdf,.jpg,.jpeg,.png" });
+    expect(getActionForm("DECLINE").documents).toMatchObject({ max: 5, videoMax: 2 });
+    expect(getActionForm("RESOLVE").documents).toMatchObject({ max: 5, videoMax: 2 });
+    expect(getActionForm("OUT_OF_WARRANTY").documents).toMatchObject({ max: 5, videoMax: 0 });
+    expect(getActionForm("SPARE_PART_NEEDED").documents).toMatchObject({ max: 5, videoMax: 0 });
+    expect(getActionForm("REJECT", "OUT_OF_SCOPE").documents).toMatchObject({ max: 3, videoMax: 1 });
   });
 });
 
@@ -157,7 +181,7 @@ describe("validateAction", () => {
     expect(validateAction(form, values({ oow: { ...answers, oowTotalCostOfSolution: "5000" }, documentCount: 1 }))).toBeUndefined();
   });
 
-  it("needs two to three photos for a spare part", () => {
+  it("needs two to five photos for a spare part", () => {
     const form = getActionForm("SPARE_PART_NEEDED");
     const spc = { spcRootAnalysis: "Burnt fuse", spcSparePartToBeReplaced: "Fuse" };
     expect(validateAction(form, values({ spc, documentCount: 1 }))?.key).toBe("SPARE_PART_NEEDED_MIN_FILE_ERROR");
@@ -221,5 +245,31 @@ describe("buildActionRequest", () => {
     ).toMatchObject({ action: "ASSIGN", assignes: ["v1"] });
     const spc = { spcRootAnalysis: "Burnt", spcSparePartToBeReplaced: "Fuse" };
     expect(buildActionRequest(makeIncident(), {}, "SPARE_PART_NEEDED", { ...base, spc }).incident.additionalDetail?.spcResponses).toEqual([spc]);
+  });
+});
+
+describe("isAlreadyActioned", () => {
+  it("is true only for a 409", () => {
+    expect(isAlreadyActioned({ response: { status: 409 } })).toBe(true);
+    expect(isAlreadyActioned({ response: { status: 400 } })).toBe(false);
+    expect(isAlreadyActioned(new Error("Network Error"))).toBe(false);
+    expect(isAlreadyActioned(undefined)).toBe(false);
+  });
+});
+
+describe("actionErrorMessage", () => {
+  it("says the ticket was already actioned on a 409", () => {
+    const error = { response: { status: 409, data: { Errors: [{ code: "INVALID_ACTION", message: "Stale" }] } } };
+    expect(actionErrorMessage(error)).toEqual({
+      key: "IM_TICKET_ALREADY_ACTIONED",
+      fallback: "This ticket was already actioned, reassigned or closed by someone else. The page has been refreshed.",
+    });
+  });
+
+  it("uses a coded 400's code as the key and its message as the fallback", () => {
+    const error = {
+      response: { status: 400, data: { Errors: [{ code: "ACTION_OUTSIDE_JURISDICTION", message: "Outside your area" }] } },
+    };
+    expect(actionErrorMessage(error)).toEqual({ key: "ACTION_OUTSIDE_JURISDICTION", fallback: "Outside your area" });
   });
 });

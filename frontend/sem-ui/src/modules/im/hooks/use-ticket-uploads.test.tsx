@@ -28,7 +28,7 @@ describe("useTicketUploads", () => {
     expect(result.current.isUploading).toBe(true);
 
     await waitFor(() => expect(result.current.isUploading).toBe(false));
-    expect(uploadIncidentFile).toHaveBeenCalledWith(expect.any(File), "ka", "token-1");
+    expect(uploadIncidentFile).toHaveBeenCalledWith(expect.any(File), "ka", "token-1", expect.any(Function));
     expect(result.current.documents).toEqual([
       { fileStoreId: "img-1", documentUid: "", documentType: "image/png", additionalDetails: {} },
     ]);
@@ -102,5 +102,45 @@ describe("useTicketUploads", () => {
     act(() => result.current.add("fir", [file("fir.pdf", "application/pdf")]));
     await waitFor(() => expect(result.current.hasFir).toBe(true));
     expect(result.current.documents[0].documentType).toBe("FIR_DOCUMENT");
+  });
+
+  it("shows how much of a file has been sent", async () => {
+    vi.mocked(uploadIncidentFile).mockReturnValue(new Promise(() => {}));
+    const { result } = renderHook(() => useTicketUploads());
+
+    act(() => result.current.add("image", [file("panel.png", "image/png")]));
+    expect(result.current.uploads[0].progress).toBe(0);
+
+    const onUploadProgress = vi.mocked(uploadIncidentFile).mock.calls[0][3]!;
+    act(() => onUploadProgress({ loaded: 410, total: 1024, progress: 0.4, bytes: 410, lengthComputable: true }));
+    expect(result.current.uploads[0].progress).toBe(40);
+  });
+
+  it("retries a failed upload in the same entry until it is done", async () => {
+    vi.mocked(uploadIncidentFile).mockRejectedValueOnce(new Error("down"));
+    const { result } = renderHook(() => useTicketUploads());
+
+    act(() => result.current.add("image", [file("panel.png", "image/png")]));
+    await waitFor(() => expect(result.current.uploads[0].status).toBe("failed"));
+    const { id } = result.current.uploads[0];
+
+    act(() => result.current.retry(id));
+    expect(result.current.uploads).toHaveLength(1);
+    expect(result.current.uploads[0]).toMatchObject({ id, status: "uploading", progress: 0 });
+    expect(result.current.errors.image).toBeUndefined();
+
+    await waitFor(() => expect(result.current.uploads[0]).toMatchObject({ id, status: "done", fileStoreId: "img-1" }));
+    expect(uploadIncidentFile).toHaveBeenCalledTimes(2);
+  });
+
+  it("counts a video once in doneCount, though documents lists its HLS copy too", async () => {
+    const { result } = renderHook(() => useTicketUploads());
+
+    act(() => result.current.add("image", [file("panel.png", "image/png")]));
+    act(() => result.current.add("video", [file("clip.mp4", "video/mp4")]));
+
+    await waitFor(() => expect(result.current.isUploading).toBe(false));
+    expect(result.current.documents).toHaveLength(3);
+    expect(result.current.doneCount).toBe(2);
   });
 });

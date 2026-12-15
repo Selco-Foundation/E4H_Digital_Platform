@@ -20,6 +20,13 @@ export const TICKET_ACTIONS = [
   "SUBMIT",
   "ON_HOLD",
   "RESUME",
+  "OOS_SEND_BACK",
+  "OOW_SEND_BACK",
+  "ASSIGN_NEW_VENDOR",
+  "OOW_SPARE_PART",
+  "REQUEST_UPDATED_QUOTATION",
+  "SUBMIT_UPDATED_QUOTATION",
+  "DECLINE",  
 ] as const;
 
 export type TicketAction = (typeof TICKET_ACTIONS)[number];
@@ -47,6 +54,7 @@ export interface DocumentRule {
   max: number;
   accept: string;
   pattern: RegExp;
+  videoMax: number;
 }
 
 export interface ActionForm {
@@ -59,6 +67,7 @@ export interface ActionForm {
   /** "Assign" on an out of scope ticket explains its 50-character comment. */
   assignOutOfScopeHint: boolean;
   documents: DocumentRule;
+  submitLabel: LocalizedText;
 }
 
 export interface ActionValues {
@@ -102,6 +111,13 @@ const ACTION_NAMES: Record<TicketAction, string> = {
   ON_HOLD: "On Hold",
   RESUME: "Resume",
   SPARE_PART_NEEDED: "Spare Part Needed",
+  OOS_SEND_BACK : "Not out of scope - send back to vendor",
+  OOW_SEND_BACK : "Not out of warranty - send back to vendor",
+  ASSIGN_NEW_VENDOR : "Assign to another vendor",
+  OOW_SPARE_PART : "Out of Warranty",
+  REQUEST_UPDATED_QUOTATION : "Request for Updated Quotation",
+  SUBMIT_UPDATED_QUOTATION : "Submit Revision",
+  DECLINE : "Decline"
 };
 
 /** The drop-up's label for an action, as micro-ui's Menu names it. */
@@ -120,6 +136,8 @@ const PHOTOS = { accept: ".jpg,.jpeg,.png", pattern: /(jpe?g|png)$/i };
 const REPORTS = { accept: ".pdf,.xlsx,.docx,.doc,.jpeg,.jpg,.png", pattern: /(pdf|jpe?g|png|msword|document|sheet|docx?|xlsx)$/i };
 const PDF_OR_PHOTOS = { accept: ".pdf,.jpg,.jpeg,.png", pattern: /(pdf|jpe?g|png)$/i };
 const UPLOAD_FILES = { key: "IM_UPLOAD_FILES", fallback: "Upload Files" };
+/** R-11's standard limits: up to 5 photos or PDFs, and up to 2 videos in their own box. */
+const STANDARD_ATTACHMENTS = { max: 5, videoMax: 2, ...PDF_OR_PHOTOS };
 
 /** The ticket's open workflow actions this user can take, as micro-ui lists them under Take Action. */
 export function listTicketActions(
@@ -174,16 +192,18 @@ export function getActionForm(action: TicketAction, currentState?: string): Acti
       hint: { key: "CS_OOW_FILE_DESC", fallback: "Upload the quotation as a PDF, up to 5 MB" },
       required: true,
       min: 1,
-      max: 10,
+      max: 5,
+      videoMax: 0,
       ...PDF,
     };
   } else if (action === "SPARE_PART_NEEDED") {
     documents = {
       label: { key: "INCIDENT_UPLOAD_IMAGE", fallback: "Upload Images" },
-      hint: { key: "CS_SPARE_PART_NEEDED_FILE_LIMIT", fallback: "Upload 2 to 3 photos (JPG or PNG), up to 5 MB each" },
+      hint: { key: "CS_SPARE_PART_NEEDED_FILE_LIMIT", fallback: "Upload 2 to 5 photos (JPG or PNG), up to 5 MB each" },
       required: true,
       min: 2,
-      max: 3,
+      max: 5,
+      videoMax: 0,
       ...PHOTOS,
     };
   } else if (action === "RESOLVE") {
@@ -192,7 +212,8 @@ export function getActionForm(action: TicketAction, currentState?: string): Acti
       hint: { key: "RESOLVE_RESOLUTION_REPORT", fallback: "Upload the resolution report" },
       required: !isTechPocResolution,
       min: isTechPocResolution ? 0 : 1,
-      max: 10,
+      max: 5,
+      videoMax: 2,
       ...REPORTS,
     };
   } else {
@@ -209,8 +230,9 @@ export function getActionForm(action: TicketAction, currentState?: string): Acti
       hint,
       required: needsOne,
       min: needsOne ? 1 : 0,
-      max: action === "STATUS_UPDATE" ? 5 : isRejectOutOfScope ? 3 : 10,
-      ...PDF_OR_PHOTOS,
+      ...STANDARD_ATTACHMENTS,
+      // Rejecting an out of scope ticket takes fewer files.
+      ...(isRejectOutOfScope ? { max: 3, videoMax: 1 } : {}),
     };
   }
 
@@ -224,6 +246,7 @@ export function getActionForm(action: TicketAction, currentState?: string): Acti
     sparePart: action === "SPARE_PART_NEEDED",
     assignOutOfScopeHint: action === "ASSIGN" && currentState === OPEN_STATES.outOfScope,
     documents,
+    submitLabel: { key: "IM_SUBMIT", fallback: "Submit" },
   };
 }
 
@@ -297,12 +320,40 @@ export function validateAction(form: ActionForm, values: ActionValues, currentSt
     [form.documents.required && form.documents.min === 1 && count === 0, { key: "CS_MANDATORY_FILE_UPLOAD", fallback: "Please upload a document" }],
     [action === "STATUS_UPDATE" && count > 5, { key: "OOW_STATUS_UPDATE_MAX_FILE_ERROR", fallback: "You can upload up to 5 files" }],
     [form.sparePart && count < 2, { key: "SPARE_PART_NEEDED_MIN_FILE_ERROR", fallback: "Upload at least 2 photos" }],
-    [form.sparePart && count > 3, { key: "SPARE_PART_NEEDED_MAX_FILE_ERROR", fallback: "You can upload up to 3 photos" }],
+    [form.sparePart && count > 5, { key: "SPARE_PART_NEEDED_MAX_FILE_ERROR", fallback: "You can upload up to 5 photos" }],
     [isRejectOutOfScope && count > 3, { key: "REJECT_OOS_TICKET_MAX_FILE_ERROR", fallback: "You can upload up to 3 files" }],
     [action === "REVISE" && comments.length < 50, { key: "CS_REVISE_ACTION_COMMENT_LENGTH", fallback: "Comments must be at least 50 characters" }],
   ];
 
   return checks.find(([failed]) => failed)?.[1];
+}
+
+/** A failed _update as axios hands it over: the HTTP status and DIGIT's Errors body. */
+interface ActionFailure {
+  response?: { status?: number; data?: { Errors?: Array<{ code?: string; message?: string }> } };
+}
+
+/** True when the backend refused the action because someone else acted on the ticket first (HTTP 409). */
+export function isAlreadyActioned(error: unknown): boolean {
+  return (error as ActionFailure | undefined)?.response?.status === 409;
+}
+
+/**
+ * What to tell the user when an action fails. A 409 means someone else acted on the ticket first;
+ * anything else shows the backend's error code as a key, with its message as the fallback.
+ */
+export function actionErrorMessage(error: unknown): LocalizedText {
+  if (isAlreadyActioned(error)) {
+    return {
+      key: "IM_TICKET_ALREADY_ACTIONED",
+      fallback: "This ticket was already actioned, reassigned or closed by someone else. The page has been refreshed.",
+    };
+  }
+  const first = (error as ActionFailure | undefined)?.response?.data?.Errors?.[0];
+  return {
+    key: first?.code || "CS_COMMON_SOMETHING_WENT_WRONG",
+    fallback: first?.message || "Something went wrong. Please try again.",
+  };
 }
 
 /** Answers saved last time, so Submit (a revised quotation) starts from the previous one. */

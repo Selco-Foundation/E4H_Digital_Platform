@@ -9,7 +9,7 @@ export async function searchWorkflowProcess(
   user?: AuthUser | null,
 ): Promise<WorkflowProcessSearchResponse> {
   const { data } = await apiClient.post<WorkflowProcessSearchResponse>(
-    "/egov-workflow-v2/egov-wf/process/_search",
+    "/im-services/v2/process/_search",
     {
       RequestInfo: createRequestInfo(accessToken, user),
     },

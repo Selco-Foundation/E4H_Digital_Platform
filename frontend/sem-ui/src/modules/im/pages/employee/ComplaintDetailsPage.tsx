@@ -13,7 +13,7 @@ import { TicketTimeline } from "../../components/summary/TicketTimeline";
 import { IM_ROUTES } from "../../constants/routes";
 import { useComplaintDetails } from "../../hooks/use-complaint-details";
 import { useTicketAction } from "../../hooks/use-ticket-action";
-import { actionMenuLabel, listTicketActions, type TicketAction } from "../../utils/ticket-actions";
+import { actionMenuLabel, isAlreadyActioned, listTicketActions, type TicketAction } from "../../utils/ticket-actions";
 import { buildTicketTimeline, toTicketDetailFields } from "../../utils/ticket-summary";
 
 const APPLY_ACTIONS = ["APPLY", "APPLY_THEFT", "APPLY_RMS_DEVICE"];
@@ -100,8 +100,10 @@ export function ComplaintDetailsPage() {
   const actionContext: ActionContext = {
     currentState: latest?.state?.state,
     currentOwnerUuid: latest?.assignes?.[0]?.uuid,
-    outOfWarrantyVendorUuid: workflowDetails.processInstances.find((step) => step.action === "OUT_OF_WARRANTY")
-      ?.assigner?.uuid,
+    // The vendor may have marked it out of warranty either way: plain OOW or OOW with a spare part.
+    outOfWarrantyVendorUuid: workflowDetails.processInstances.find(
+      (step) => step.action === "OUT_OF_WARRANTY" || step.action === "OOW_SPARE_PART",
+    )?.assigner?.uuid,
     selfUuid: user?.uuid,
     assigneeRoles:
       workflowDetails.actionState?.nextActions?.find((next) => next.action === openAction)?.assigneeRoles ?? [],
@@ -150,7 +152,19 @@ export function ComplaintDetailsPage() {
           isSubmitting={takeAction.isPending}
           onClose={() => setOpenAction(undefined)}
           onSubmit={(input) =>
-            takeAction.mutate({ action: openAction, input }, { onSuccess: () => setOpenAction(undefined) })
+            takeAction.mutate(
+              { action: openAction, input },
+              {
+                onSuccess: () => setOpenAction(undefined),
+                // Someone else acted first: this action is stale, so close it and let the reloaded page show what's next.
+                // Any other failure keeps the dialog open with everything entered, for a retry.
+                onError: (error) => {
+                  if (isAlreadyActioned(error)) {
+                    setOpenAction(undefined);
+                  }
+                },
+              },
+            )
           }
         />
       ) : null}

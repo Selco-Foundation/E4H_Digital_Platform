@@ -1,6 +1,6 @@
 import { translateOr, useTranslate } from "@/shared";
 import { cn } from "@/ui";
-import { CheckCircle2, FileText, Image, PlayCircle, Plus, Trash2, Upload, Video, XCircle, type LucideIcon } from "lucide-react";
+import { CheckCircle2, FileText, Image, PlayCircle, Plus, RotateCw, Trash2, Upload, Video, XCircle, type LucideIcon } from "lucide-react";
 import { useId, useRef } from "react";
 import { UPLOAD_LIMITS, type UploadKind } from "../../constants/create-ticket";
 import type { TicketUpload, useTicketUploads } from "../../hooks/use-ticket-uploads";
@@ -101,7 +101,12 @@ export function UploadField({ kind, label, emptyText, hint, required, uploads, e
       ) : (
         <div className="space-y-3">
           {mine.map((upload) => (
-            <UploadCard key={upload.id} upload={upload} onRemove={() => uploads.remove(upload.id)} />
+            <UploadCard
+              key={upload.id}
+              upload={upload}
+              onRemove={() => uploads.remove(upload.id)}
+              onRetry={() => uploads.retry(upload.id)}
+            />
           ))}
           {canAdd ? (
             <button
@@ -137,7 +142,7 @@ function EmptyIcon({ icon: Icon }: { icon: LucideIcon }) {
   );
 }
 
-function UploadCard({ upload, onRemove }: { upload: TicketUpload; onRemove: () => void }) {
+function UploadCard({ upload, onRemove, onRetry }: { upload: TicketUpload; onRemove: () => void; onRetry: () => void }) {
   const { t } = useTranslate();
   const Icon = KIND_ICON[upload.kind];
   const size = formatFileSize(upload.file.size);
@@ -169,14 +174,26 @@ function UploadCard({ upload, onRemove }: { upload: TicketUpload; onRemove: () =
       <div className="min-w-0 flex-1 space-y-1">
         <div className="flex items-start justify-between gap-2">
           <p className="truncate text-body-10 text-neutral-950">{upload.file.name}</p>
-          <button
-            type="button"
-            onClick={onRemove}
-            aria-label={`${translateOr(t, "IM_REMOVE_FILE", "Remove")} ${upload.file.name}`}
-            className="shrink-0 cursor-pointer text-neutral-400 hover:text-failure-100"
-          >
-            <Trash2 className="size-4" aria-hidden="true" />
-          </button>
+          <div className="flex shrink-0 items-center gap-2">
+            {upload.status === "failed" ? (
+              <button
+                type="button"
+                onClick={onRetry}
+                aria-label={`${translateOr(t, "IM_UPLOAD_RETRY", "Retry")} ${upload.file.name}`}
+                className="cursor-pointer text-neutral-400 hover:text-primary-500"
+              >
+                <RotateCw className="size-4" aria-hidden="true" />
+              </button>
+            ) : null}
+            <button
+              type="button"
+              onClick={onRemove}
+              aria-label={`${translateOr(t, "IM_REMOVE_FILE", "Remove")} ${upload.file.name}`}
+              className="cursor-pointer text-neutral-400 hover:text-failure-100"
+            >
+              <Trash2 className="size-4" aria-hidden="true" />
+            </button>
+          </div>
         </div>
         <p className="flex flex-wrap items-center gap-2 text-body-12 text-neutral-500">
           {/* "200 KB of 200 KB" once it is up, as in the Figma. */}
@@ -190,16 +207,18 @@ function UploadCard({ upload, onRemove }: { upload: TicketUpload; onRemove: () =
         </p>
         <div className="flex items-center gap-2">
           <div className="h-1 flex-1 overflow-hidden rounded-full bg-neutral-100">
+            {/* The width changes with every progress event, so it is a style, not a Tailwind class. */}
             <div
               className={cn(
-                "h-full rounded-full",
-                upload.status === "failed" ? "w-full bg-failure-100" : "bg-primary-500",
-                upload.status === "uploading" && "w-1/2 animate-pulse",
-                upload.status === "done" && "w-full",
+                "h-full rounded-full transition-[width]",
+                upload.status === "failed" ? "bg-failure-100" : "bg-primary-500",
               )}
+              style={{ width: `${upload.status === "uploading" ? upload.progress : 100}%` }}
             />
           </div>
-          <span className="text-body-12 text-neutral-700">{upload.status === "done" ? "100%" : ""}</span>
+          <span className="text-body-12 text-neutral-700">
+            {upload.status === "failed" ? "" : `${upload.status === "done" ? 100 : upload.progress}%`}
+          </span>
         </div>
       </div>
     </div>

@@ -182,6 +182,10 @@ describe("duplicate check", () => {
       limit: 100,
     });
     expect(filters.applicationStatus?.split(",")).toContain("PENDINGFORASSIGNMENT");
+    // SEM 4.0's in-progress states count as open too.
+    expect(filters.applicationStatus?.split(",")).toEqual(
+      expect.arrayContaining(["PENDING_RESOLUTION_SENT_BACK", "PENDING_SPOC_QUOTATION_REVIEW"]),
+    );
     expect(filters.applicationStatus?.split(",")).not.toContain("RESOLVED");
   });
 

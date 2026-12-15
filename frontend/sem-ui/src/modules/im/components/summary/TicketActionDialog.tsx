@@ -15,9 +15,9 @@ import {
   SelectValue,
   cn,
 } from "@/ui";
-import { Camera, Files } from "lucide-react";
+import { Camera, Files, Video } from "lucide-react";
 import { useId, useState } from "react";
-import { UPLOAD_LIMITS } from "../../constants/create-ticket";
+import { ACTION_UPLOAD_LIMITS } from "../../constants/create-ticket";
 import { useTicketActionOptions } from "../../hooks/use-ticket-action-options";
 import { useTicketUploads } from "../../hooks/use-ticket-uploads";
 import type { Incident } from "../../types/incident-details";
@@ -36,6 +36,7 @@ import {
 import { DIALOG_FOOTER_BUTTON, TEXTAREA_CLASS } from "../common/control-styles";
 import { Field } from "../raise/StepCard";
 import { UploadField } from "../raise/UploadField";
+import { fillPlaceholders } from "../../utils/mobile-change-review";
 
 type ActionInput = Parameters<typeof buildActionRequest>[3];
 
@@ -68,6 +69,13 @@ const EMPTY_OOW: OutOfWarrantyAnswers = {
   oowTotalCostOfSolution: "",
 };
 
+/** The answers with each one's leading and trailing spaces dropped, as they are sent. */
+function trimAll<T extends object>(answers: T): T {
+  return Object.fromEntries(
+    Object.entries(answers).map(([key, value]) => [key, typeof value === "string" ? value.trim() : value]),
+  ) as T;
+}
+
 /** One Take Action form (reopen, assign, resolve…), with micro-ui's fields and checks for that action. */
 export function TicketActionDialog({ action, incident, context, isSubmitting, onClose, onSubmit }: TicketActionDialogProps) {
   const { t } = useTranslate();
@@ -78,11 +86,12 @@ export function TicketActionDialog({ action, incident, context, isSubmitting, on
   const options = useTicketActionOptions(form, incident, context.assigneeRoles);
   const uploads = useTicketUploads({
     document: {
-      ...UPLOAD_LIMITS.document,
+      ...ACTION_UPLOAD_LIMITS.document,
       maxFiles: form.documents.max,
       accept: form.documents.accept,
       pattern: form.documents.pattern,
     },
+    video: { ...ACTION_UPLOAD_LIMITS.video, maxFiles: form.documents.videoMax },
   });
 
   const [reasonCode, setReasonCode] = useState("");
@@ -92,34 +101,35 @@ export function TicketActionDialog({ action, incident, context, isSubmitting, on
     () => (action === "SUBMIT" ? previousOutOfWarrantyAnswers(incident) : undefined) ?? EMPTY_OOW,
   );
   const [spc, setSpc] = useState<SparePartAnswers>({ spcRootAnalysis: "", spcSparePartToBeReplaced: "" });
-  const [error, setError] = useState<LocalizedText>();
 
   // Spare part photos only; every other action takes documents as well.
   const imagesOnly = !/pdf/i.test(form.documents.accept);
   const reason = options.reasons.find((option) => option.code === reasonCode);
   const comment = commentRule(form, reason, context.currentState);
 
+  const values = {
+    reason,
+    assigneeUuid: assigneeUuid || undefined,
+    comments,
+    // A video counts once here, though documents lists its HLS copy as well.
+    documentCount: uploads.doneCount,
+    oow,
+    spc,
+  };
+  // Checked as the form is filled in: Submit stays off, and the hint says why, until it passes.
+  const problem = validateAction(form, values, context.currentState);
+
   const submit = () => {
-    const values = {
-      reason,
-      assigneeUuid: assigneeUuid || undefined,
-      comments,
-      documentCount: uploads.documents.length,
-      oow,
-      spc,
-    };
-    const problem = validateAction(form, values, context.currentState);
-    setError(problem);
     if (problem) {
       return;
     }
     onSubmit({
       assigneeUuid: resolveAssignee(action, { ...context, picked: values.assigneeUuid }),
-      comments,
+      comments: comments.trim(),
       documents: uploads.documents,
       reason,
-      oow: form.outOfWarranty ? oow : undefined,
-      spc: form.sparePart ? spc : undefined,
+      oow: form.outOfWarranty ? trimAll(oow) : undefined,
+      spc: form.sparePart ? trimAll(spc) : undefined,
     });
   };
 
@@ -266,11 +276,25 @@ export function TicketActionDialog({ action, incident, context, isSubmitting, on
             hint={say(form.documents.hint)}
             uploads={uploads}
           />
+
+          {form.documents.videoMax > 0 ? (
+            <UploadField
+              kind="video"
+              label={translateOr(t, "IM_ACTION_UPLOAD_VIDEO", "Upload Videos")}
+              emptyText={translateOr(t, "IM_TAP_TO_UPLOAD_VIDEOS", "Tap to upload videos")}
+              emptyIcon={Video}
+              hint={fillPlaceholders(
+                translateOr(t, "IM_ACTION_VIDEO_LIMIT", "Videos (MP4, MOV, AVI, WMV) up to 50 MB each, at most {{max}}"),
+                { max: form.documents.videoMax },
+              )}
+              uploads={uploads}
+            />
+          ) : null}
         </div>
 
-        {error ? (
-          <p role="alert" className="text-body-12 text-failure-100">
-            {say(error)}
+        {problem ? (
+          <p role="status" className="text-body-12 text-neutral-500">
+            {say(problem)}
           </p>
         ) : null}
 
@@ -278,9 +302,13 @@ export function TicketActionDialog({ action, incident, context, isSubmitting, on
           <Button type="button" variant="outline" className={DIALOG_FOOTER_BUTTON} onClick={onClose} disabled={isSubmitting}>
             {translateOr(t, "CORE_COMMON_CANCEL", "Cancel")}
           </Button>
-          <Button type="button" className={DIALOG_FOOTER_BUTTON} onClick={submit} disabled={isSubmitting || uploads.isUploading}>
-            {/* Not CS_COMMON_SUBMIT: micro-ui's message for it is "Submit Revision". */}
-            {translateOr(t, "IM_SUBMIT", "Submit")}
+          <Button
+            type="button"
+            className={DIALOG_FOOTER_BUTTON}
+            onClick={submit}
+            disabled={Boolean(problem) || uploads.isUploading || isSubmitting}
+          >
+            {say(form.submitLabel)}
           </Button>
         </DialogFooter>
       </DialogContent>

@@ -1,9 +1,9 @@
-import { extractApiErrorMessage, translateOr, useAuthStore, useTranslate } from "@/shared";
+import { translateOr, useAuthStore, useTranslate } from "@/shared";
 import { toast } from "@/ui";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { updateIncident } from "../services/incident";
 import type { ComplaintDetailsData } from "../types/incident-details";
-import { buildActionRequest, type TicketAction } from "../utils/ticket-actions";
+import { actionErrorMessage, buildActionRequest, isAlreadyActioned, type TicketAction } from "../utils/ticket-actions";
 
 type ActionInput = Parameters<typeof buildActionRequest>[3];
 
@@ -31,12 +31,18 @@ export function useTicketAction(details: ComplaintDetailsData | undefined) {
         queryClient.invalidateQueries({ queryKey: ["im-inbox-summary"] }),
       ]);
     },
-    onError: (error) => {
+    onError: async (error) => {
+      const message = actionErrorMessage(error);
       toast.error(translateOr(t, "IM_TICKET_UPDATE_FAILED", "The ticket could not be updated"), {
-        description:
-          extractApiErrorMessage(error) ??
-          translateOr(t, "CS_COMMON_SOMETHING_WENT_WRONG", "Something went wrong. Please try again."),
+        description: translateOr(t, message.key, message.fallback),
       });
+      // Someone else acted first: reload the ticket so its current actions replace the stale ones.
+      if (isAlreadyActioned(error)) {
+        await Promise.all([
+          queryClient.invalidateQueries({ queryKey: ["complaint-details", details?.tenantId, details?.incidentId] }),
+          queryClient.invalidateQueries({ queryKey: ["workflow-details", details?.tenantId, details?.incidentId] }),
+        ]);
+      }
     },
   });
 }
