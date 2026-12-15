@@ -18,7 +18,6 @@ import org.egov.field_planner.web.models.ActivityFacilityBulkRequest;
 import org.egov.field_planner.web.models.FieldPlan;
 import org.egov.field_planner.web.models.FieldPlanFacility;
 import org.egov.field_planner.web.models.FieldPlanRequest;
-import org.egov.tracer.model.CustomException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -42,8 +41,6 @@ import static org.egov.field_planner.util.FieldPlannerConstants.FIELD_SUPERVISOR
 import static org.egov.field_planner.util.FieldPlannerConstants.INSTALLATION_REVIEWER_ROLE;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
-import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyInt;
@@ -52,7 +49,6 @@ import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -151,18 +147,15 @@ class FieldPlannerServiceScheduledUpdateTest {
     }
 
     /**
-     * Activity facilities already on the plan, as the activity search answers: facility id -> whether
-     * any of its rows is live. A false entry only shows up when deleted rows are included.
+     * Facilities with a live activity facility on the plan, as the activity search answers it (deleted
+     * rows excluded).
      */
-    private void existingActivityFacilities(Map<String, Boolean> liveByFacilityId) {
-        String[] live = liveByFacilityId.entrySet().stream().filter(Map.Entry::getValue).map(Map.Entry::getKey).toArray(String[]::new);
-        String[] all = liveByFacilityId.keySet().toArray(String[]::new);
-        searchAnswers(false, activityPage(live.length, live));
-        searchAnswers(true, activityPage(all.length, all));
+    private void liveActivityFacilities(String... facilityIds) {
+        searchAnswers(activityPage(facilityIds.length, facilityIds));
     }
 
-    private void searchAnswers(boolean includeDeleted, Object firstPage, Object... morePages) {
-        when(serviceRequestRepository.fetchResult(urlContaining(ACTIVITY_FACILITY_SEARCH_URL, "includeDeleted=" + includeDeleted), any()))
+    private void searchAnswers(Object firstPage, Object... morePages) {
+        when(serviceRequestRepository.fetchResult(urlContaining(ACTIVITY_FACILITY_SEARCH_URL, "includeDeleted=false"), any()))
                 .thenReturn(firstPage, morePages);
     }
 
@@ -195,7 +188,7 @@ class FieldPlannerServiceScheduledUpdateTest {
     @DisplayName("should create activity facilities only for facilities added to a scheduled plan")
     void rescheduleCreatesOnlyForAddedFacilities() throws Exception {
         linkedFacilities("F1", "F2");
-        existingActivityFacilities(Map.of("F1", true));
+        liveActivityFacilities("F1");
 
         service.updateFieldPlan(scheduledSaveOf("SCHEDULED"));
 
@@ -216,7 +209,7 @@ class FieldPlannerServiceScheduledUpdateTest {
     @DisplayName("should create nothing when a scheduled plan is saved again without new facilities")
     void rescheduleWithoutNewFacilitiesCreatesNothing() throws Exception {
         linkedFacilities("F1", "F2");
-        existingActivityFacilities(Map.of("F1", true, "F2", true));
+        liveActivityFacilities("F1", "F2");
 
         service.updateFieldPlan(scheduledSaveOf("SCHEDULED"));
 
@@ -228,7 +221,7 @@ class FieldPlannerServiceScheduledUpdateTest {
     @DisplayName("should create activity facilities for every linked facility on first scheduling")
     void firstSchedulingCreatesForAll() throws Exception {
         linkedFacilities("F1", "F2");
-        existingActivityFacilities(Map.of());
+        liveActivityFacilities();
 
         service.updateFieldPlan(scheduledSaveOf("DRAFT"));
 
@@ -239,9 +232,10 @@ class FieldPlannerServiceScheduledUpdateTest {
     @Test
     @DisplayName("should ignore a removed facility that stays unlinked")
     void removedAndUnlinkedFacilityIsIgnored() throws Exception {
-        // F9 was removed: its row is soft-deleted and it is no longer linked.
+        // F9 was removed: its row is soft-deleted, so the live search does not return it, and it is
+        // no longer linked.
         linkedFacilities("F1", "F2");
-        existingActivityFacilities(Map.of("F1", true, "F9", false));
+        liveActivityFacilities("F1");
 
         service.updateFieldPlan(scheduledSaveOf("SCHEDULED"));
 
@@ -250,31 +244,31 @@ class FieldPlannerServiceScheduledUpdateTest {
     }
 
     @Test
-    @DisplayName("should refuse, naming it, a facility linked again after being removed from the plan")
-    void rejectsReAddedFacility() throws Exception {
+    @DisplayName("should send a facility linked again after being removed, for the activity service to revive")
+    void sendsReAddedFacility() throws Exception {
+        // F9 was removed and linked again: only a soft-deleted row is left, which the live search
+        // does not return. It goes with the new facilities; the activity service un-deletes its row.
         linkedFacilities("F1", "F2", "F9");
-        existingActivityFacilities(Map.of("F1", true, "F9", false));
+        liveActivityFacilities("F1");
 
-        CustomException e = assertThrows(CustomException.class, () -> service.updateFieldPlan(scheduledSaveOf("SCHEDULED")));
+        service.updateFieldPlan(scheduledSaveOf("SCHEDULED"));
 
-        // A CustomException, not a wrapped RuntimeException, so the UI shows this message.
-        assertEquals("FIELDPLAN_FACILITY_READDED", e.getCode());
-        assertTrue(e.getMessage().contains("F9"));
-        verifyNothingCreated();
-        verify(producer, never()).push(eq(UPDATE_TOPIC), any());
+        assertEquals(List.of("F2", "F9"), createdActivityFacilities().stream()
+                .map(ActivityFacility::getFacilityId).collect(Collectors.toList()));
+        verify(producer).push(eq(UPDATE_TOPIC), any());
     }
 
     @Test
     @DisplayName("should search activity facilities with the RequestInfo the UI sent")
     void searchesWithCallersRequestInfo() throws Exception {
         linkedFacilities("F1", "F2");
-        existingActivityFacilities(Map.of("F1", true));
+        liveActivityFacilities("F1");
         FieldPlanRequest request = scheduledSaveOf("SCHEDULED");
 
         service.updateFieldPlan(request);
 
         ArgumentCaptor<Object> body = ArgumentCaptor.forClass(Object.class);
-        verify(serviceRequestRepository, times(2)).fetchResult(urlContaining(ACTIVITY_FACILITY_SEARCH_URL), body.capture());
+        verify(serviceRequestRepository).fetchResult(urlContaining(ACTIVITY_FACILITY_SEARCH_URL), body.capture());
         // The project manager's own identity: the search only shows them every facility of the plan
         // because of their role, which a substituted system identity does not carry.
         for (Object sent : body.getAllValues()) {
@@ -288,8 +282,7 @@ class FieldPlannerServiceScheduledUpdateTest {
         linkedFacilities("F1", "F2");
         // The activity service can cap a page below the limit asked for: a 1-row page out of 2 is
         // not the end, and stopping there would send F2 to be created again.
-        searchAnswers(false, activityPage(2, "F1"), activityPage(2, "F2"));
-        searchAnswers(true, activityPage(2, "F1"), activityPage(2, "F2"));
+        searchAnswers(activityPage(2, "F1"), activityPage(2, "F2"));
 
         service.updateFieldPlan(scheduledSaveOf("SCHEDULED"));
 
@@ -300,7 +293,7 @@ class FieldPlannerServiceScheduledUpdateTest {
     @DisplayName("should create one set for a facility linked twice")
     void dedupesFacilityLinkedTwice() throws Exception {
         linkedFacilities("F3", "F3");
-        existingActivityFacilities(Map.of());
+        liveActivityFacilities();
 
         service.updateFieldPlan(scheduledSaveOf("SCHEDULED"));
 
