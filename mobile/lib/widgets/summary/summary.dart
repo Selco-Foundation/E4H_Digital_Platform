@@ -5,6 +5,7 @@ import 'package:path/path.dart' as p;
 import '../../model/appconfig/mdmsRequest.dart';
 import '../../model/document/document.dart';
 import '../../repositories/app_init_repo.dart';
+import '../../utils/bom_applicability.dart';
 import '../../utils/bom_form_config_selector.dart';
 
 typedef FileTapCallback = void Function(String path);
@@ -239,36 +240,4 @@ Future<
     isSystemParameters: isSystemParameters,
     applicabilityKey: applicabilityKey,
   );
-}
-
-/// BOM-data key (written by the ICC ingestion converter) that says whether a
-/// BOM section applies to this facility; null for forms without a toggle
-/// (e.g. System Parameters).
-String? bomApplicabilityKeyForToken(String token) {
-  switch (token) {
-    case 'solar':
-    case 'solarsystem':
-      return 'bom_solar_system_applicable';
-    case 'luminaries':
-    case 'luminary':
-    case 'fan':
-    case 'fans':
-      return 'bom_luminaries_fans_applicable';
-    case 'rms':
-      return 'bom_rms_applicable';
-    case 'wiring':
-    case 'load':
-    case 'loadwiring':
-      return 'bom_load_wiring_applicable';
-    default:
-      return null;
-  }
-}
-
-/// A BOM section is shown unless its applicability key is explicitly "No".
-/// A missing key (older BOMs, no toggle in the ICC workbook) means "Yes".
-bool isBomSectionApplicable(Map<String, dynamic>? bomValues, String? key) {
-  if (key == null || bomValues == null) return true;
-  final value = bomValues[key];
-  return value == null || value.toString().trim().toLowerCase() != 'no';
 }

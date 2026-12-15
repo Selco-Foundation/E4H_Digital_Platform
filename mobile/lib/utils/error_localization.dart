@@ -52,6 +52,7 @@ class ErrorKeys {
   static const visitSubmission = 'COMMON_ERROR_VISIT_SUBMISSION';
   static const partialSubmission = 'COMMON_ERROR_PARTIAL_SUBMISSION';
   static const completedAssetRequired = 'COMMON_ERROR_COMPLETED_ASSET_REQUIRED';
+  static const reportSectionsChanged = 'COMMON_ERROR_REPORT_SECTIONS_CHANGED';
   static const assetDetailsMissing = 'COMMON_ERROR_ASSET_DETAILS_MISSING';
   static const formIncomplete = 'COMMON_ERROR_FORM_INCOMPLETE';
   static const bomIncomplete = 'COMMON_ERROR_BOM_INCOMPLETE';

@@ -4,6 +4,7 @@ import '../data/nosql/cache_installation_image.dart';
 import '../model/appconfig/mdmsRequest.dart';
 import '../model/installation_images/installation_images.dart';
 import '../model/mdms/mdms.dart';
+import '../utils/bom_applicability.dart';
 import '../utils/envConfig.dart';
 import 'app_init_repo.dart' hide envConfig;
 
@@ -109,6 +110,30 @@ class InstallationImagesRepository {
     );
 
     return entries.isNotEmpty;
+  }
+
+  /// Image groups that apply to this facility (per the `*_applicable`
+  /// toggles in [bomValues]) but don't have their required number of images
+  /// on the device. A group switched on after the user filled the Installation
+  /// Images screen shows up here.
+  Future<List<InstallationImageItem>> missingRequiredImages({
+    required String activityFacilityId,
+    required String systemType,
+    required Map<String, dynamic>? bomValues,
+  }) async {
+    final requirements = await fetchMdms(systemType: systemType);
+    final cached = await getCachedImages(
+      activityFacilityId: activityFacilityId,
+    );
+    final countByCode = <String, int>{};
+    for (final image in cached) {
+      if (image.photoPath.isEmpty) continue;
+      countByCode[image.code] = (countByCode[image.code] ?? 0) + 1;
+    }
+    return requirements
+        .where((item) => isApplicable(bomValues, item.applicabilityKey))
+        .where((item) => (countByCode[item.code] ?? 0) < item.requiredCount)
+        .toList();
   }
 
   Future<void> deleteAllCachedImages({

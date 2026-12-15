@@ -563,6 +563,10 @@ class OverallAssetSummary {
       'OVERALL_ASSET_SUMMARY_REQUIRED_WARRANTY_CARD';
   String get uploadRequiredWarrantyCard =>
       'OVERALL_ASSET_SUMMARY_UPLOAD_REQUIRED_WARRANTY_CARD';
+  String get reportSectionsUpdated =>
+      'OVERALL_ASSET_SUMMARY_REPORT_SECTIONS_UPDATED';
+  String get reviewUpdatedReportSections =>
+      'OVERALL_ASSET_SUMMARY_REVIEW_UPDATED_REPORT_SECTIONS';
 }
 
 class SubmitForApproval {
@@ -588,6 +592,10 @@ class SubmitForApproval {
       'SUBMIT_FOR_APPROVAL_REQUIRED_WARRANTY_CARD';
   String get uploadRequiredWarrantyCard =>
       'SUBMIT_FOR_APPROVAL_UPLOAD_REQUIRED_WARRANTY_CARD';
+  String get reportSectionsUpdated =>
+      'SUBMIT_FOR_APPROVAL_REPORT_SECTIONS_UPDATED';
+  String get reviewUpdatedReportSections =>
+      'SUBMIT_FOR_APPROVAL_REVIEW_UPDATED_REPORT_SECTIONS';
   String get summary => 'SUBMIT_FOR_APPROVAL_SUMMARY';
   String get installationCompletionReport =>
       'SUBMIT_FOR_APPROVAL_INSTALLATION_COMPLETION_REPORT';

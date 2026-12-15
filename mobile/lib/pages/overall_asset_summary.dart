@@ -28,6 +28,7 @@ import '../model/solution_design_type/solution_design_type.dart';
 import '../repositories/asset_submission_eligibility_repo.dart';
 import '../repositories/activity_facility_workflow_repo.dart';
 import '../repositories/asset_handover_document_repo.dart';
+import '../repositories/dynamic_form_repo.dart';
 import '../repositories/installation_completion_certificate_repo.dart';
 import '../repositories/installation_images_repo.dart';
 import '../repositories/warranty_card_repo.dart';
@@ -257,6 +258,45 @@ class _OverallAssetSummaryPageState extends State<OverallAssetSummaryPage> {
     return repo.hasCachedImages(
       activityFacilityId: _currentProjectId!,
     );
+  }
+
+  /// Re-reads the section/image toggles from the server just before Submit.
+  /// True when one changed since the user filled the report, so they review
+  /// it first. Offline it is false: the last known toggles stand.
+  Future<bool> _reportSectionsChanged(String userType) async {
+    if (_currentProjectId == null) return false;
+    try {
+      final changed = await BomRepository().refreshApplicabilityFromServer(
+        isar: context.read<ActivityFacilityBloc>().isar,
+        activityFacilityId: _currentProjectId!,
+        userType: userType,
+      );
+      return changed.isNotEmpty;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Every image group that applies to this facility has its required number
+  /// of images; also catches a group switched on after the images were taken.
+  Future<bool> _hasRequiredInstallationImages(String userType) async {
+    final isar = context.read<CacheAssetBloc>().isar;
+    if (!await _hasInstallationImages()) return false;
+    final systemType = _system;
+    if (systemType == null || systemType.isEmpty) return true;
+
+    final bomValues = await BomRepository().getInitialFormValues(
+      isar: isar,
+      activityFacilityId: _currentProjectId!,
+      userType: userType,
+    );
+    final missing = await InstallationImagesRepository(isar)
+        .missingRequiredImages(
+      activityFacilityId: _currentProjectId!,
+      systemType: systemType,
+      bomValues: bomValues,
+    );
+    return missing.isEmpty;
   }
 
   Future<bool> _hasInstallationCompletionCertificate() async {
@@ -599,11 +639,28 @@ class _OverallAssetSummaryPageState extends State<OverallAssetSummaryPage> {
                                                     .read<
                                                         ActivityFacilityBloc>()
                                                     .isar;
+                                                if (await _reportSectionsChanged(
+                                                    resolvedUserType)) {
+                                                  if (!mounted) return;
+                                                  _showRequiredDocumentPopup(
+                                                    MissingRequiredDocumentMessage(
+                                                      titleKey: i18
+                                                          .overallAssetSummary
+                                                          .reportSectionsUpdated,
+                                                      messageKey: i18
+                                                          .overallAssetSummary
+                                                          .reviewUpdatedReportSections,
+                                                    ),
+                                                  );
+                                                  return;
+                                                }
                                                 if (resolvedUserType ==
                                                         USER_TYPES
                                                             .SUPERVISOR.name &&
                                                     !_isRectification &&
-                                                    !await _hasInstallationImages()) {
+                                                    !await _hasRequiredInstallationImages(
+                                                        resolvedUserType)) {
+                                                  if (!mounted) return;
                                                   _showInstallationImagesRequiredPopup();
                                                   return;
                                                 }

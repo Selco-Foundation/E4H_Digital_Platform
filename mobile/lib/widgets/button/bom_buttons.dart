@@ -10,6 +10,7 @@ import '../../blocs/activity_facility/activity_facility.dart';
 import '../../blocs/user_type/user_type.dart';
 import '../../repositories/dynamic_form_repo.dart';
 import '../../router/app_router.dart';
+import '../../utils/bom_applicability.dart';
 import '../../utils/extensions.dart';
 import '../../utils/i18_key_constants.dart' as i18;
 import '../../utils/utils.dart';
@@ -153,7 +154,7 @@ class _BomButtonsSectionState extends State<BomButtonsSection>
       final results = <_BtnModel>[];
       for (final entry in _entries) {
         final r = await bomRouteAndLabel(entry.name);
-        if (!isBomSectionApplicable(bomValues, r.applicabilityKey)) continue;
+        if (!isApplicable(bomValues, r.applicabilityKey)) continue;
         final action = await BomRepository().resolveBomActionLabel(
           isar: isar,
           projectId: widget.projectId,
