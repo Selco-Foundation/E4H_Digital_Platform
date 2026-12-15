@@ -16,7 +16,7 @@ function uploadsWith(list: TicketUpload[] = []): ReturnType<typeof useTicketUplo
     retry: vi.fn(),
     isUploading: false,
     hasFir: false,
-    doneCount: list.filter((upload) => upload.status === "done").length,
+    doneCount: (kind) => list.filter((upload) => upload.kind === kind && upload.status === "done").length,
     documents: [],
   };
 }

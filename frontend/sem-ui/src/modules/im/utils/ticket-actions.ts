@@ -75,7 +75,10 @@ export interface ActionValues {
   reason?: ReasonOption;
   assigneeUuid?: string;
   comments: string;
+  /** Finished files in the document box. */
   documentCount: number;
+  /** Finished files in the video box. */
+  videoCount: number;
   oow: OutOfWarrantyAnswers;
   spc: SparePartAnswers;
   /** Optional: blank keeps the ticket's current assessed issue. */
@@ -321,11 +324,13 @@ export function validateAction(form: ActionForm, values: ActionValues, currentSt
     [isTechPocResolution && comments.length < 100, { key: "RMS_TECH_POC_RESOLUTION_COMMENT_MANDATORY", fallback: "Comments must be at least 100 characters" }],
     [isRejectOutOfScope && Boolean(comments) && comments.length < 50, { key: "REJECT_OOS_TICKET_COMMENT_MANDATORY", fallback: "Comments must be at least 50 characters" }],
     [isAssignOutOfScope && comments.length < 50, { key: "ASSIGN_OOS_TICKET_COMMENT_MANDATORY", fallback: "Comments must be at least 50 characters" }],
-    [form.documents.required && form.documents.min === 1 && count === 0, { key: "CS_MANDATORY_FILE_UPLOAD", fallback: "Please upload a document" }],
-    [action === "STATUS_UPDATE" && count > 5, { key: "OOW_STATUS_UPDATE_MAX_FILE_ERROR", fallback: "You can upload up to 5 files" }],
+    // A video alone still counts as the required file, as before.
+    [form.documents.required && form.documents.min === 1 && count + values.videoCount === 0, { key: "CS_MANDATORY_FILE_UPLOAD", fallback: "Please upload a document" }],
+    [action === "STATUS_UPDATE" && count > form.documents.max, { key: "OOW_STATUS_UPDATE_MAX_FILE_ERROR", fallback: "You can upload up to 5 files" }],
     [form.sparePart && count < 2, { key: "SPARE_PART_NEEDED_MIN_FILE_ERROR", fallback: "Upload at least 2 photos" }],
     [form.sparePart && count > 5, { key: "SPARE_PART_NEEDED_MAX_FILE_ERROR", fallback: "You can upload up to 5 photos" }],
-    [isRejectOutOfScope && count > 3, { key: "REJECT_OOS_TICKET_MAX_FILE_ERROR", fallback: "You can upload up to 3 files" }],
+    [isRejectOutOfScope && count > form.documents.max, { key: "REJECT_OOS_TICKET_MAX_FILE_ERROR", fallback: "You can upload up to 3 files" }],
+    [values.videoCount > form.documents.videoMax, { key: "IM_VIDEOS_TOO_MANY", fallback: `You can upload up to ${form.documents.videoMax} videos` }],
     [action === "REVISE" && comments.length < 50, { key: "CS_REVISE_ACTION_COMMENT_LENGTH", fallback: "Comments must be at least 50 characters" }],
   ];
 

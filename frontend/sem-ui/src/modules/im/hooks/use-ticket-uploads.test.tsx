@@ -133,7 +133,7 @@ describe("useTicketUploads", () => {
     expect(uploadIncidentFile).toHaveBeenCalledTimes(2);
   });
 
-  it("counts a video once in doneCount, though documents lists its HLS copy too", async () => {
+  it("counts finished files per kind, a video once though documents lists its HLS copy too", async () => {
     const { result } = renderHook(() => useTicketUploads());
 
     act(() => result.current.add("image", [file("panel.png", "image/png")]));
@@ -141,6 +141,7 @@ describe("useTicketUploads", () => {
 
     await waitFor(() => expect(result.current.isUploading).toBe(false));
     expect(result.current.documents).toHaveLength(3);
-    expect(result.current.doneCount).toBe(2);
+    expect(result.current.doneCount("image")).toBe(1);
+    expect(result.current.doneCount("video")).toBe(1);
   });
 });

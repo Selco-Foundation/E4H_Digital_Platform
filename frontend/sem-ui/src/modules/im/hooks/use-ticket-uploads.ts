@@ -116,8 +116,8 @@ export function useTicketUploads(overrides: Partial<Record<UploadKind, UploadLim
     retry,
     isUploading: uploads.some((upload) => upload.status === "uploading"),
     hasFir: done.some((upload) => upload.kind === "fir"),
-    /** Finished files as the user picked them: a video is one, though documents lists its HLS copy too. */
-    doneCount: done.length,
+    /** Finished files of one kind, as the user picked them: a video is one, though documents lists its HLS copy too. */
+    doneCount: (kind: UploadKind) => done.filter((upload) => upload.kind === kind).length,
     /** What the ticket carries: the finished uploads, as micro-ui lists them. */
     documents: buildUploadedDocuments(
       done.map((upload) => ({

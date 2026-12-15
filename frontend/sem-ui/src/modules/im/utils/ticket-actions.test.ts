@@ -28,6 +28,7 @@ function values(overrides: Partial<ActionValues> = {}): ActionValues {
   return {
     comments: "",
     documentCount: 0,
+    videoCount: 0,
     oow: { oowIssue: "", oowRootCause: "", oowRecommendedSolution: "", oowTimeToResolve: "", oowTotalCostOfSolution: "" },
     spc: { spcRootAnalysis: "", spcSparePartToBeReplaced: "" },
     ...overrides,
@@ -193,6 +194,27 @@ describe("validateAction", () => {
     const spc = { spcRootAnalysis: "Burnt fuse", spcSparePartToBeReplaced: "Fuse" };
     expect(validateAction(form, values({ spc, documentCount: 1 }))?.key).toBe("SPARE_PART_NEEDED_MIN_FILE_ERROR");
     expect(validateAction(form, values({ spc, documentCount: 2 }))).toBeUndefined();
+  });
+
+  it("checks documents and videos against their own limits, not their total", () => {
+    const statusUpdate = getActionForm("STATUS_UPDATE");
+    const update = { comments: "Waiting for the part" };
+    expect(validateAction(statusUpdate, values({ ...update, documentCount: 5, videoCount: 2 }))).toBeUndefined();
+    expect(validateAction(statusUpdate, values({ ...update, documentCount: 6 }))?.key).toBe("OOW_STATUS_UPDATE_MAX_FILE_ERROR");
+    expect(validateAction(statusUpdate, values({ ...update, documentCount: 1, videoCount: 3 }))?.key).toBe("IM_VIDEOS_TOO_MANY");
+
+    const rejectOutOfScope = getActionForm("REJECT", "OUT_OF_SCOPE");
+    const reject = { reason: reason("REJECT_OOS_OPTION_ONE") };
+    expect(validateAction(rejectOutOfScope, values({ ...reject, documentCount: 3, videoCount: 1 }), "OUT_OF_SCOPE")).toBeUndefined();
+    expect(validateAction(rejectOutOfScope, values({ ...reject, documentCount: 4 }), "OUT_OF_SCOPE")?.key).toBe(
+      "REJECT_OOS_TICKET_MAX_FILE_ERROR",
+    );
+    expect(validateAction(rejectOutOfScope, values({ ...reject, videoCount: 2 }), "OUT_OF_SCOPE")?.key).toBe("IM_VIDEOS_TOO_MANY");
+  });
+
+  it("still takes a video alone as the required file", () => {
+    const statusUpdate = getActionForm("STATUS_UPDATE");
+    expect(validateAction(statusUpdate, values({ comments: "Update", videoCount: 1 }))).toBeUndefined();
   });
 });
 

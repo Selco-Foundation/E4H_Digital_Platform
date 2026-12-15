@@ -117,8 +117,9 @@ export function TicketActionDialog({ action, incident, context, isSubmitting, on
     reason,
     assigneeUuid: assigneeUuid || undefined,
     comments,
-    // A video counts once here, though documents lists its HLS copy as well.
-    documentCount: uploads.doneCount,
+    // Counted per box, as im-services counts them (IM_FILES_TOO_MANY, IM_VIDEOS_TOO_MANY).
+    documentCount: uploads.doneCount("document"),
+    videoCount: uploads.doneCount("video"),
     oow,
     spc,
     assessedIssue,
