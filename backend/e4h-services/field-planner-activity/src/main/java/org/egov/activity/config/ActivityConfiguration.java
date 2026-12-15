@@ -254,4 +254,19 @@ public class ActivityConfiguration {
      */
     @Value("${activity.kafka.user.analytics.topic:user-analytics-event}")
     private String userAnalyticsTopic;
+
+    /**
+     * Guards the one-off INSTALLATION_REPORT_BOM backfill endpoint. Off by default: it regenerates
+     * production PDFs and hands out UPDATE statements for eg_wf_document_v2, so it is switched on
+     * for the duration of a backfill and switched back off.
+     */
+    @Value("${activity.installation-report.regenerate.enabled:false}")
+    private Boolean installationReportRegenerateEnabled;
+
+    /**
+     * Documents accepted per backfill call. Each one is a pdf-service round trip inside a single
+     * synchronous request, so the cap keeps the call well short of any gateway read timeout.
+     */
+    @Value("${activity.installation-report.regenerate.max-batch-size:25}")
+    private Integer installationReportRegenerateMaxBatchSize;
 }
