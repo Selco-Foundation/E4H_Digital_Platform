@@ -17,7 +17,6 @@ import org.egov.field_planner.repository.FieldPlannerRepository;
 import org.egov.field_planner.service.enrichment.FieldPlannerEnrichment;
 import org.egov.field_planner.util.FieldPlannerServiceUtil;
 import org.egov.field_planner.util.MDMSUtils;
-import org.egov.field_planner.util.SystemRequestInfo;
 import org.egov.field_planner.validator.FieldPlannerValidator;
 import org.egov.field_planner.web.models.*;
 import org.egov.tracer.model.CustomException;
@@ -533,11 +532,13 @@ public class FieldPlannerService {
                     throw new CustomException("FIELDPLAN", "No facility is linked to the installation plan");
                 }
                 // Only facilities without an ActivityFacility yet: on first scheduling that is all of
-                // them, on a re-sent SCHEDULED update it is those linked since - re-creating the rest
-                // would duplicate every facility already on field staff's list.
+                // them, on a re-sent SCHEDULED update it is those linked since. Re-creating the rest
+                // would break the unique index on facility_activities and fail the whole batch,
+                // the new facilities included.
+                Map<String, Boolean> liveByFacilityId = fetchActivityFacilityLiveFlags(request.getRequestInfo(), fieldPlan.getId());
+                rejectReAddedFacilities(fieldPlanFacilitySearchResponse.getResponse(), liveByFacilityId);
                 List<FieldPlanFacility> fieldPlanFacilities = withoutActivityFacility(
-                        fieldPlanFacilitySearchResponse.getResponse(),
-                        fetchFacilityIdsWithActivityFacility(request.getRequestInfo(), fieldPlan.getId()));
+                        fieldPlanFacilitySearchResponse.getResponse(), liveByFacilityId.keySet());
                 if (!fieldPlanFacilities.isEmpty()){
                     log.info("Creating activity facilities for {} facilities of installation plan {}",
                             fieldPlanFacilities.size(), fieldPlan.getId());
@@ -545,6 +546,9 @@ public class FieldPlannerService {
                             buildActivityFacilities(request, fieldPlan, fieldPlanFacilities, activityAssignmentList);
                     createFacilityActivity(request.getRequestInfo(), activityFacilities);
                 }
+            } catch (CustomException e) {
+                // Kept as is so its code and message reach the caller; wrapping it showed a bare 500.
+                throw e;
             } catch (Exception e) {
                 e.printStackTrace();
                 throw new RuntimeException(e);
@@ -625,14 +629,35 @@ public class FieldPlannerService {
     }
 
     /**
-     * Facility ids that already have a (non-deleted) ActivityFacility on the installation plan.
+     * Every facility that has an activity facility on the installation plan, mapped to whether any of
+     * its rows is still live (not soft-deleted).
      *
-     * <p>Fails rather than returning a partial set: an incomplete answer would make the scheduling
-     * update create duplicates for every facility it missed. Pages until
-     * totalCount is reached instead of stopping on a short page, since the activity service may cap
-     * the page size below the limit asked for.
+     * <p>Deleted rows are included on purpose: the unique index on facility_activities
+     * (tenant_id, facility_id, activity_id, field_plan_id) covers them too, so inserting a new row for
+     * a facility that only has deleted ones fails - and fails its whole persister batch with it. The
+     * search API does not return the deleted flag, so it is asked twice: live rows only, then with
+     * deleted ones; a facility only in the second answer has deleted rows alone.
+     *
+     * <p>Sent with the caller's own RequestInfo. The activity search is scoped to the caller's
+     * assignments unless they are a PROJECT_MANAGER or FACILITY_ADMIN - the roles that submit the
+     * installation plan wizard - so for any other caller this answer would be incomplete.
      */
-    private Set<String> fetchFacilityIdsWithActivityFacility(RequestInfo requestInfo, String fieldPlanId) {
+    private Map<String, Boolean> fetchActivityFacilityLiveFlags(RequestInfo requestInfo, String fieldPlanId) {
+        Set<String> live = searchActivityFacilityIds(requestInfo, fieldPlanId, false);
+        Set<String> withDeleted = searchActivityFacilityIds(requestInfo, fieldPlanId, true);
+        Map<String, Boolean> liveByFacilityId = new HashMap<>();
+        withDeleted.forEach(facilityId -> liveByFacilityId.put(facilityId, live.contains(facilityId)));
+        live.forEach(facilityId -> liveByFacilityId.put(facilityId, true));
+        return liveByFacilityId;
+    }
+
+    /**
+     * Facility ids with an activity facility on the plan, from the activity search API. Pages until
+     * totalCount instead of stopping on a short page, since the activity service may cap the page
+     * below the limit asked for - an incomplete answer would send existing facilities to be created
+     * again. Fails rather than returning a partial set.
+     */
+    private Set<String> searchActivityFacilityIds(RequestInfo requestInfo, String fieldPlanId, boolean includeDeleted) {
         String baseUrl = fieldPlannerConfiguration.getFieldPlanActivityServiceHost() + fieldPlannerConfiguration.getFacilityActivitySearchUrl();
         int limit = fieldPlannerConfiguration.getMaxLimit();
 
@@ -640,14 +665,13 @@ public class FieldPlannerService {
         criteria.put("tenantId", "in");
         criteria.put("fieldPlanIds", List.of(fieldPlanId));
         Map<String, Object> body = new HashMap<>();
-        // Unscoped: an existence check for the whole plan, not the caller's own view of it.
-        body.put("RequestInfo", SystemRequestInfo.of(requestInfo));
+        body.put("RequestInfo", requestInfo);
         body.put("ActivityFacility", criteria);
 
         Set<String> facilityIds = new HashSet<>();
         int offset = 0;
         while (true) {
-            String url = baseUrl + "?tenantId=in&limit=" + limit + "&offset=" + offset + "&includeDeleted=false";
+            String url = baseUrl + "?tenantId=in&limit=" + limit + "&offset=" + offset + "&includeDeleted=" + includeDeleted;
             JsonNode response = mapper.valueToTree(serviceRequestRepository.fetchResult(new StringBuilder(url), body));
             JsonNode rows = response.path("facility");
             if (!rows.isArray() || rows.isEmpty()) {
@@ -666,6 +690,29 @@ public class FieldPlannerService {
         }
         return facilityIds;
     }
+
+    /**
+     * Refuses a facility linked to the plan again after it was removed from it: its old activity
+     * facility row is soft-deleted but still counted by the unique index on facility_activities, so
+     * a new one cannot be inserted. Thrown before anything is created, naming the facilities, rather
+     * than letting the insert fail the whole batch with no explanation.
+     */
+    private static void rejectReAddedFacilities(List<FieldPlanFacility> linkedFacilities, Map<String, Boolean> liveByFacilityId) {
+        if (linkedFacilities == null) {
+            return;
+        }
+        List<String> reAdded = linkedFacilities.stream()
+                .map(FieldPlanFacility::getFacilityId)
+                .filter(facilityId -> Boolean.FALSE.equals(liveByFacilityId.get(facilityId)))
+                .distinct()
+                .toList();
+        if (!reAdded.isEmpty()) {
+            throw new CustomException("FIELDPLAN_FACILITY_READDED",
+                    "These facilities were removed from this installation plan earlier and cannot be added back to it: "
+                            + String.join(", ", reAdded) + ". Unlink them again to save the plan.");
+        }
+    }
+
 
     /**
      * Builds the additionalDetails for an ActivityFacility being created on SCHEDULED installation plan
