@@ -34,6 +34,7 @@ import {
   type SparePartAnswers,
   type TicketAction,
 } from "../../utils/ticket-actions";
+import { CountedTextarea } from "../common/CountedTextarea";
 import { DIALOG_FOOTER_BUTTON, SELECT_TRIGGER, TEXTAREA_CLASS } from "../common/control-styles";
 import { Field } from "../raise/StepCard";
 import { UploadField } from "../raise/UploadField";
@@ -192,7 +193,7 @@ export function TicketActionDialog({ action, incident, context, isSubmitting, on
           ) : null}
 
           {form.pickAssignee ? (
-            <Field label={translateOr(t, "CS_COMMON_EMPLOYEE_NAME", "Employee name")} required htmlFor={`${ids}-assignee`}>
+            <Field label={translateOr(t, "CS_COMMON_EMPLOYEE_NAME", "Vendor Name")} required htmlFor={`${ids}-assignee`}>
               <Select value={assigneeUuid} onValueChange={setAssigneeUuid}>
                 <SelectTrigger id={`${ids}-assignee`} className={SELECT_TRIGGER}>
                   <SelectValue
@@ -270,14 +271,25 @@ export function TicketActionDialog({ action, incident, context, isSubmitting, on
                   : undefined
               }
             >
-              <textarea
-                id={`${ids}-comments`}
-                value={comments}
-                maxLength={1000}
-                onChange={(event) => setComments(event.target.value)}
-                placeholder={translateOr(t, "IM_DESCRIBE_ISSUE_PLACEHOLDER", "Describe the issue in detail...")}
-                className={cn(TEXTAREA_CLASS, "h-[119px]")}
-              />
+              {form.commentMax ? (
+                <CountedTextarea
+                  id={`${ids}-comments`}
+                  value={comments}
+                  maxLength={form.commentMax}
+                  onChange={setComments}
+                  placeholder={translateOr(t, "IM_DESCRIBE_ISSUE_PLACEHOLDER", "Describe the issue in detail...")}
+                  className="h-[119px]"
+                />
+              ) : (
+                <textarea
+                  id={`${ids}-comments`}
+                  value={comments}
+                  maxLength={1000}
+                  onChange={(event) => setComments(event.target.value)}
+                  placeholder={translateOr(t, "IM_DESCRIBE_ISSUE_PLACEHOLDER", "Describe the issue in detail...")}
+                  className={cn(TEXTAREA_CLASS, "h-[119px]")}
+                />
+              )}
             </Field>
           ) : null}
 

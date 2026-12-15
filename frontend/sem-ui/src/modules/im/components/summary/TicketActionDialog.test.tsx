@@ -87,7 +87,7 @@ describe("TicketActionDialog", () => {
     options({ assignees: [{ uuid: "v1", name: "vendor1" }] });
     render(<TicketActionDialog action="ASSIGN" incident={incident} context={context} isSubmitting={false} onClose={vi.fn()} onSubmit={onSubmit} />);
 
-    await user.click(screen.getByRole("combobox", { name: /Employee name/ }));
+    await user.click(screen.getByRole("combobox", { name: /Vendor name/i }));
     await user.click(screen.getByRole("option", { name: "vendor1" }));
     await user.click(screen.getByRole("button", { name: "Submit" }));
 
@@ -122,7 +122,7 @@ describe("TicketActionDialog", () => {
     options({ assignees: [{ uuid: "v1", name: "vendor1" }] });
     render(<TicketActionDialog action="ASSIGN" incident={incident} context={context} isSubmitting={false} onClose={vi.fn()} onSubmit={onSubmit} />);
 
-    await user.click(screen.getByRole("combobox", { name: /Employee name/ }));
+    await user.click(screen.getByRole("combobox", { name: /Vendor name/i }));
     await user.click(screen.getByRole("option", { name: "vendor1" }));
     await user.click(screen.getByRole("combobox", { name: "Issue Type" }));
     await user.click(screen.getByRole("option", { name: "Battery" }));
@@ -232,6 +232,45 @@ describe("TicketActionDialog", () => {
     uploading = false;
     rerender(dialog());
     expect(screen.getByRole("button", { name: "Submit" })).toBeEnabled();
+  });
+
+  it("keeps the CRM's Resolve off until Resolved By is picked and a file has finished uploading", async () => {
+    const user = userEvent.setup();
+    const onSubmit = vi.fn();
+    let documentsDone = 0;
+    let uploading = false;
+    vi.mocked(useTicketUploads).mockImplementation((overrides) => ({
+      ...realUploads.useTicketUploads(overrides),
+      isUploading: uploading,
+      doneCount: (kind) => (kind === "document" ? documentsDone : 0),
+    }));
+    options({ reasons: [{ code: "RESOLVED_BY_SELCO_CRM", label: "SELCO CRM", wantsComment: false }] });
+    const crm = { ...context, currentState: "PENDINGFORASSIGNMENT" };
+    const dialog = () => (
+      <TicketActionDialog action="RESOLVE" incident={incident} context={crm} isSubmitting={false} onClose={vi.fn()} onSubmit={onSubmit} />
+    );
+    const { rerender } = render(dialog());
+    const resolve = () => screen.getByRole("button", { name: "Resolve" });
+
+    expect(screen.getByRole("status")).toHaveTextContent("Select who resolved the issue");
+    expect(resolve()).toBeDisabled();
+
+    await user.click(screen.getByRole("combobox", { name: /Resolved By/ }));
+    await user.click(screen.getByRole("option", { name: "SELCO CRM" }));
+    expect(screen.getByRole("status")).toHaveTextContent("Please upload a document");
+    expect(resolve()).toBeDisabled();
+
+    documentsDone = 1;
+    uploading = true;
+    rerender(dialog());
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+    expect(resolve()).toBeDisabled();
+
+    uploading = false;
+    rerender(dialog());
+    expect(resolve()).toBeEnabled();
+    await user.click(resolve());
+    expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ reason: expect.objectContaining({ code: "RESOLVED_BY_SELCO_CRM" }) }));
   });
 
   it("keeps what was entered when the submit fails", async () => {

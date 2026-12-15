@@ -32,7 +32,7 @@ export const TICKET_ACTIONS = [
 
 export type TicketAction = (typeof TICKET_ACTIONS)[number];
 
-export type ReasonList = "reopen" | "reject" | "rejectOutOfScope" | "sendBack" | "outOfScope" | "onHold";
+export type ReasonList = "reopen" | "reject" | "rejectOutOfScope" | "sendBack" | "outOfScope" | "onHold" | "resolvedBy";
 
 export interface ReasonOption {
   code: string;
@@ -67,6 +67,8 @@ export interface ActionForm {
   sparePart: boolean;
   /** "Assign" on an out of scope ticket explains its 50-character comment. */
   assignOutOfScopeHint: boolean;
+  /** Set when the comment box has its own limit and shows a counter. */
+  commentMax?: number;
   documents: DocumentRule;
   submitLabel: LocalizedText;
 }
@@ -135,6 +137,7 @@ const OPEN_STATES = {
   rmsAssignment: "PENDINGFORASSIGNMENT_RMS_DEVICE",
   rmsTechPoc: "RMS_DEVICE_PENDING_TECH_POC",
   outOfScope: "OUT_OF_SCOPE",
+  crmAssignment: "PENDINGFORASSIGNMENT",
 };
 
 const PDF = { accept: ".pdf", pattern: /pdf$/i };
@@ -178,6 +181,7 @@ export function getActionForm(action: TicketAction, currentState?: string): Acti
   const isRmsAssignment = action === "ASSIGN" && currentState === OPEN_STATES.rmsAssignment;
   const isTechPocResolution = action === "RESOLVE" && currentState === OPEN_STATES.rmsTechPoc;
   const isRejectOutOfScope = action === "REJECT" && currentState === OPEN_STATES.outOfScope;
+  const isCrmAssignment = action === "RESOLVE" && currentState === OPEN_STATES.crmAssignment;
 
   const reasons: Partial<Record<TicketAction, { list: ReasonList; label: LocalizedText }>> = {
     REOPEN: { list: "reopen", label: { key: "CS_REOPEN_COMPLAINT", fallback: "Reason" } },
@@ -189,6 +193,8 @@ export function getActionForm(action: TicketAction, currentState?: string): Acti
     SENDBACK: { list: "sendBack", label: { key: "CS_SENDBACK_COMPLAINT", fallback: "Reason" } },
     MARK_OUT_OF_SCOPE: { list: "outOfScope", label: { key: "CS_MARK_OUT_OF_SCOPE_COMPLAINT", fallback: "Reason" } },
     ON_HOLD: { list: "onHold", label: { key: "CS_ON_HOLD_REASON", fallback: "Reason" } },
+    // Only the CRM's Resolve asks who resolved it.
+    ...(isCrmAssignment ? { RESOLVE: { list: "resolvedBy" as const, label: { key: "IM_RESOLVED_BY", fallback: "Resolved By" } } } : {}),
   };
 
   let documents: DocumentRule;
@@ -211,6 +217,14 @@ export function getActionForm(action: TicketAction, currentState?: string): Acti
       max: 5,
       videoMax: 0,
       ...PHOTOS,
+    };
+  } else if (isCrmAssignment) {
+    documents = {
+      label: { key: "IM_PROOF_OF_RESOLUTION", fallback: "Proof of resolution" },
+      hint: { key: "IM_FILE_LIMIT", fallback: "Only .jpg, .jpeg, .png and .pdf files. 5 MB max file size." },
+      required: true,
+      min: 1,
+      ...STANDARD_ATTACHMENTS,
     };
   } else if (action === "RESOLVE") {
     documents = {
@@ -251,8 +265,9 @@ export function getActionForm(action: TicketAction, currentState?: string): Acti
     outOfWarranty: action === "OUT_OF_WARRANTY" || action === "SUBMIT",
     sparePart: action === "SPARE_PART_NEEDED",
     assignOutOfScopeHint: action === "ASSIGN" && currentState === OPEN_STATES.outOfScope,
+    commentMax: isCrmAssignment ? 500 : undefined,
     documents,
-    submitLabel: { key: "IM_SUBMIT", fallback: "Submit" },
+    submitLabel: isCrmAssignment ? actionMenuLabel("RESOLVE") : { key: "IM_SUBMIT", fallback: "Submit" },
   };
 }
 
@@ -268,7 +283,9 @@ export function commentRule(form: ActionForm, reason?: ReasonOption, currentStat
     ((action === "SENDBACK" || action === "MARK_OUT_OF_SCOPE") && reasonWantsComment);
   const required =
     (["SENDBACK", "REJECT", "MARK_OUT_OF_SCOPE"].includes(action) && reasonWantsComment) ||
-    ["RESOLVE", "REVISE", "STATUS_UPDATE"].includes(action) ||
+    // The CRM's Resolve leaves the comment optional.
+    (action === "RESOLVE" && currentState !== OPEN_STATES.crmAssignment) ||
+    ["REVISE", "STATUS_UPDATE"].includes(action) ||
     // Reopen asks for a comment as well as the reason (the Figma's Reopen frame; micro-ui leaves it optional).
     action === "REOPEN" ||
     action === "REOPEN_RMS" ||
@@ -286,6 +303,7 @@ const reasonMissing: Partial<Record<TicketAction, LocalizedText>> = {
   ON_HOLD: { key: "CS_MANDATORY_ON_HOLD_REASON", fallback: "Please select a reason" },
   REOPEN: { key: "CS_REOPEN_REASON_MANDATORY", fallback: "Please select a reason" },
   REOPEN_RMS: { key: "CS_REOPEN_REASON_MANDATORY", fallback: "Please select a reason" },
+  RESOLVE: { key: "IM_RESOLVED_BY_MANDATORY", fallback: "Select who resolved the issue" },
 };
 
 const tooLong = (value: string, max: number) => !value.trim() || value.length > max;
@@ -298,6 +316,7 @@ export function validateAction(form: ActionForm, values: ActionValues, currentSt
   const isTechPocResolution = action === "RESOLVE" && currentState === OPEN_STATES.rmsTechPoc;
   const isRejectOutOfScope = action === "REJECT" && currentState === OPEN_STATES.outOfScope;
   const isAssignOutOfScope = action === "ASSIGN" && currentState === OPEN_STATES.outOfScope;
+  const isCrmResolution = action === "RESOLVE" && currentState === OPEN_STATES.crmAssignment;
   const { oow, spc } = values;
   const count = values.documentCount;
 
@@ -305,6 +324,7 @@ export function validateAction(form: ActionForm, values: ActionValues, currentSt
     [Boolean(form.reason) && !values.reason, reasonMissing[action] ?? { key: "CS_MANDATORY_REASON", fallback: "Please select a reason" }],
     [commentsRequired && !comments, { key: "CS_MANDATORY_COMMENTS", fallback: "Please enter comments" }],
     [action === "ON_HOLD" && values.comments.length > 500, { key: "CS_ON_HOLD_COMMENT_LENGTH_LIMIT_EXCEED", fallback: "Comments can't be longer than 500 characters" }],
+    [isCrmResolution && values.comments.length > 500, { key: "IM_COMMENT_MAX_500", fallback: "Comments can't be longer than 500 characters" }],
     [values.comments.length > 1000, { key: "CS_COMMENT_LENGTH_LIMIT_EXCEED", fallback: "Comments can't be longer than 1000 characters" }],
     [form.pickAssignee && !values.assigneeUuid, { key: "CS_ASSIGNEE_MANDATORY", fallback: "Please select an employee" }],
     [Boolean(assessedIssueProblem(values.assessedIssue)), assessedIssueProblem(values.assessedIssue)!],
@@ -472,6 +492,10 @@ export function buildActionRequest(
   const assessedIssue = changedAssessedIssue(incident, input.assessedIssue);
   if (assessedIssue) {
     nextWorkflow.additionalDetail = { assessedIssue };
+  }
+  // The CRM's Resolve: im-services takes the MDMS Incident.ResolvedBy code here.
+  if (action === "RESOLVE" && input.reason) {
+    nextWorkflow.additionalDetail = { ...(nextWorkflow.additionalDetail as object | undefined), resolvedBy: input.reason.code };
   }
 
   if (saved) {

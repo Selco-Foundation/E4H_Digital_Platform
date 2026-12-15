@@ -101,6 +101,19 @@ describe("getActionForm", () => {
     expect(getActionForm("SPARE_PART_NEEDED").documents).toMatchObject({ max: 5, videoMax: 0 });
     expect(getActionForm("REJECT", "OUT_OF_SCOPE").documents).toMatchObject({ max: 3, videoMax: 1 });
   });
+
+  it("gives the CRM's Resolve its own form: Resolved By, proof of resolution, a 500-character comment and a Resolve button", () => {
+    const crm = getActionForm("RESOLVE", "PENDINGFORASSIGNMENT");
+    expect(crm.reason?.list).toBe("resolvedBy");
+    expect(crm.documents).toMatchObject({ required: true, min: 1, max: 5, videoMax: 2, accept: ".pdf,.jpg,.jpeg,.png" });
+    expect(crm.commentMax).toBe(500);
+    expect(crm.submitLabel.fallback).toBe("Resolve");
+
+    const vendor = getActionForm("RESOLVE");
+    expect(vendor.reason).toBeUndefined();
+    expect(vendor.commentMax).toBeUndefined();
+    expect(vendor.submitLabel.fallback).toBe("Submit");
+  });
 });
 
 describe("commentRule", () => {
@@ -171,6 +184,36 @@ describe("validateAction", () => {
     expect(validateAction(techPoc, values({ comments: "Fixed" }), "RMS_DEVICE_PENDING_TECH_POC")?.key).toBe(
       "RMS_TECH_POC_RESOLUTION_COMMENT_MANDATORY",
     );
+  });
+
+  it("needs Resolved By and a file for the CRM's Resolve, with an optional comment of up to 500 characters", () => {
+    const state = "PENDINGFORASSIGNMENT";
+    const form = getActionForm("RESOLVE", state);
+    const picked = reason("RESOLVED_BY_SELCO_CRM");
+
+    expect(validateAction(form, values({ documentCount: 1 }), state)?.key).toBe("IM_RESOLVED_BY_MANDATORY");
+    expect(validateAction(form, values({ reason: picked }), state)?.key).toBe("CS_MANDATORY_FILE_UPLOAD");
+    expect(validateAction(form, values({ reason: picked, documentCount: 1 }), state)).toBeUndefined();
+    expect(validateAction(form, values({ reason: picked, videoCount: 1 }), state)).toBeUndefined();
+    expect(validateAction(form, values({ reason: picked, documentCount: 1, comments: "x".repeat(500) }), state)).toBeUndefined();
+    expect(validateAction(form, values({ reason: picked, documentCount: 1, comments: "x".repeat(501) }), state)?.key).toBe(
+      "IM_COMMENT_MAX_500",
+    );
+  });
+
+  it("lets Assign through with only a vendor picked, and an RMS Device assign with nothing filled in", () => {
+    for (const state of ["PENDINGFORASSIGNMENT", "PENDINGFORASSIGNMENT_THEFT"]) {
+      expect(validateAction(getActionForm("ASSIGN", state), values({ assigneeUuid: "v1" }), state)).toBeUndefined();
+    }
+    const rms = "PENDINGFORASSIGNMENT_RMS_DEVICE";
+    expect(validateAction(getActionForm("ASSIGN", rms), values(), rms)).toBeUndefined();
+  });
+
+  it("declines a Duplicate without a comment, but needs one for Other", () => {
+    const form = getActionForm("REJECT");
+    expect(validateAction(form, values({ reason: reason("DUPLICATE") }))).toBeUndefined();
+    expect(validateAction(form, values({ reason: reason("OTHER", true) }))?.key).toBe("CS_MANDATORY_COMMENTS");
+    expect(validateAction(form, values({ reason: reason("OTHER", true), comments: "Raised by mistake" }))).toBeUndefined();
   });
 
   it("checks every out of warranty answer and the quotation", () => {

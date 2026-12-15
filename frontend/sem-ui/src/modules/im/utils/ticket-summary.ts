@@ -1,4 +1,4 @@
-import type { AssessedIssueRecord, Incident, WorkflowTimelineCheckpoint } from "../types/incident-details";
+import type { Incident, WorkflowTimelineCheckpoint } from "../types/incident-details";
 import { formatEpochDdMmYyyy } from "./date-format";
 import { getAttachmentKind, getFileName } from "./file";
 
@@ -127,15 +127,16 @@ function toDocuments(checkpoint: WorkflowTimelineCheckpoint): TimelineDocument[]
 }
 
 /**
- * Which timeline step each assessed issue change belongs to: the step of the same action closest in
- * time to the change (im-services stamps it just before the workflow records the step). Matched from
- * the change's side, so a later step of the same action can't take an earlier step's change.
+ * Which timeline step each record im-services stamped with an action and a time belongs to (an
+ * assessed issue change, a Resolve's answers): the step of the same action closest in time to the
+ * record (im-services stamps it just before the workflow records the step). Matched from the record's
+ * side, so a later step of the same action can't take an earlier step's record.
  */
-function assessedIssueSteps(
+function assessedIssueSteps<T extends { action?: string; at?: number }>(
   steps: WorkflowTimelineCheckpoint[],
-  history: AssessedIssueRecord[] | undefined,
-): Map<number, AssessedIssueRecord> {
-  const byStep = new Map<number, AssessedIssueRecord>();
+  history: T[] | undefined,
+): Map<number, T> {
+  const byStep = new Map<number, T>();
   for (const change of history ?? []) {
     if (!change.action || change.at === undefined) {
       continue;
@@ -199,6 +200,7 @@ export function buildTicketTimeline(
   const oowResponses = newestFirst(extra?.oowResponses);
   const spcResponses = newestFirst(extra?.spcResponses);
   const assessedByStep = assessedIssueSteps(list, extra?.assessedIssueHistory);
+  const resolutionByStep = assessedIssueSteps(list, extra?.resolveResponses);
 
   return list.map((checkpoint, index) => {
     const action = checkpoint.performedAction ?? "";
@@ -255,6 +257,12 @@ export function buildTicketTimeline(
           ]),
         );
         break;
+    }
+
+    // The CRM's Resolve: who resolved it, an MDMS Incident.ResolvedBy code.
+    const resolvedBy = resolutionByStep.get(index)?.resolvedBy;
+    if (resolvedBy) {
+      fields.push({ labelKey: "IM_RESOLVED_BY", label: "Resolved By", value: resolvedBy, valueKey: resolvedBy });
     }
 
     const assessed = assessedByStep.get(index);

@@ -72,6 +72,47 @@ describe("useTicketActionOptions", () => {
     ]);
   });
 
+  it("reads the CRM's Resolved By options from MDMS, hiding inactive ones", async () => {
+    vi.mocked(fetchMdmsMasters).mockResolvedValue({
+      ResolvedBy: [
+        { code: "RESOLVED_BY_SELCO_TECHNICIAN", active: true },
+        { code: "RESOLVED_BY_SELCO_CRM", active: true },
+        { code: "RESOLVED_BY_OLD", active: false },
+      ],
+    });
+
+    const { result } = renderHook(
+      () => useTicketActionOptions(getActionForm("RESOLVE", "PENDINGFORASSIGNMENT"), incident, []),
+      { wrapper },
+    );
+
+    await waitFor(() => expect(result.current.reasons).toHaveLength(2));
+    expect(fetchMdmsMasters).toHaveBeenCalledWith(expect.any(String), "Incident", ["ResolvedBy"], "token-1", { uuid: "u1" });
+    expect(result.current.reasons).toEqual([
+      { code: "RESOLVED_BY_SELCO_TECHNICIAN", label: "RESOLVED_BY_SELCO_TECHNICIAN", wantsComment: false },
+      { code: "RESOLVED_BY_SELCO_CRM", label: "RESOLVED_BY_SELCO_CRM", wantsComment: false },
+    ]);
+  });
+
+  it("hides inactive reject reasons and notes the one that asks for a comment", async () => {
+    vi.mocked(fetchMdmsMasters).mockResolvedValue({
+      RejectReasons: [
+        { code: "DUPLICATE", active: true },
+        { code: "OTHER", active: true, additionalInputs: [{ type: "textarea" }] },
+        { code: "OLD_REASON", active: false },
+      ],
+    });
+
+    const { result } = renderHook(() => useTicketActionOptions(getActionForm("REJECT"), incident, []), { wrapper });
+
+    await waitFor(() => expect(result.current.reasons).toHaveLength(2));
+    expect(fetchMdmsMasters).toHaveBeenCalledWith(expect.any(String), "Incident", ["RejectReasons"], "token-1", { uuid: "u1" });
+    expect(result.current.reasons).toEqual([
+      { code: "DUPLICATE", label: "DUPLICATE", wantsComment: false },
+      { code: "OTHER", label: "OTHER", wantsComment: true },
+    ]);
+  });
+
   it("lists the employees who can take the ticket next, by user name", async () => {
     vi.mocked(searchTicketAssignees).mockResolvedValue({
       Employees: [{ user: { uuid: "v1", userName: "vendor1", name: "Vendor One" } }, { user: {} }],

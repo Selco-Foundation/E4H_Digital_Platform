@@ -35,6 +35,10 @@ export interface IncidentAdditionalDetail {
   assessedIssue?: AssessedIssueRecord;
   /** Every change to the assessed issue, oldest first. */
   assessedIssueHistory?: AssessedIssueRecord[];
+  /** The latest Resolved By code (MDMS Incident.ResolvedBy), owned by im-services. */
+  resolvedBy?: string;
+  /** One entry per Resolve that sent its own fields, oldest first, owned by im-services. */
+  resolveResponses?: Array<{ action?: string; by?: string; at?: number; resolvedBy?: string }>;
 }
 
 export interface Incident {
