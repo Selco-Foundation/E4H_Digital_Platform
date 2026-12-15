@@ -7,7 +7,7 @@ Analyse a backend ticket before any code is changed. This skill makes **no code 
 
 ## 1. Read the ticket
 
-- With an issue number:
+- With an issue number (same commands as the `github` skill):
   - `gh issue view <n> --json number,title,state,labels,assignees,body --jq '{number, title, state, labels: [.labels[].name], assignees: [.assignees[].login], body}'`
   - Latest comments only: `gh issue view <n> --json comments --jq '.comments[-5:][] | {author: .author.login, body}'`
 - Without a number, or if `gh` isn't available: use the ticket text the developer pasted.
@@ -19,7 +19,7 @@ Map the ticket's wording to services with the **Services** table in `backend/CLA
 ## 3. Affected APIs
 
 - Grep the service's `web/controllers/` (or `web/controller/`) for `@RequestMapping`, `@PostMapping` and `@GetMapping`.
-- Prefix each path with `server.servlet.context-path` from `src/main/resources/application.properties`.
+- Prefix each path with the context path from `src/main/resources/application.properties`. Check both keys: `server.servlet.context-path` (Spring Boot 2+/3) and the older `server.context-path` (used in im-services, inbox, rms-service, egov-idgen, egov-mdms-service-v2 and others).
 - Output a table: full path | controller#method | request model | new or changed.
 
 ## 4. Workflow states
@@ -28,19 +28,21 @@ Find the business service the code uses:
 - **Constants:** for example `im-services/src/main/java/org/egov/im/util/IMConstants.java` (`IM_BUSINESSSERVICE = "Incident"`, `Incident_High`, …).
 - **Configs:**
   - `im-services/src/main/resources/workflowConfig.json`
-  - `field-planner/src/test/resources/workflow/*.businessservice.json`
   - Java migrations that change workflow data, e.g. `im-services/src/main/java/db/migration/main/V20250819140200__update_business_service.java`
 
 For the part the ticket touches, output: state → action → next state → allowed roles.
 
-The deployed workflow can differ from the repo. Give the request to confirm it: `POST {{workflowBaseUrl}}/egov-workflow-v2/egov-wf/businessservice/_search?tenantId={{tenantId}}&businessServices=<name>`.
+The deployed workflow can differ from the repo. Give the request to confirm it: `POST {{base_url}}/egov-workflow-v2/egov-wf/businessservice/_search?tenantId={{tenantId}}&businessServices=<name>`.
 
 ## 5. Postman requests and test cases
 
-Match the existing collections. The reference is `backend/e4h-services/field-planner/src/test/resources/postman/Assessment_Module.postman_collection.json`.
+Match the existing collections. First look for a collection in the ticket's service (`git ls-files '*postman_collection.json'`). If it has none, use `backend/e4h-services/project/src/test/resources/postman/Project_Works.postman_collection.json` as the reference.
 
-- **Variables:** collection-level only. Use one base URL per service (e.g. `{{fieldPlannerBaseUrl}}`, `{{imServicesBaseUrl}}`), plus `{{token}}` and `{{tenantId}}`. IDs that a later request needs start empty and are filled as the collection runs.
-- **`RequestInfo`:** write it into every request body. The only header is `Content-Type: application/json`.
+- **Variables:**
+  - One `{{base_url}}`, with the service's context path in the request URL (e.g. `{{base_url}}/project/v1/_create`).
+  - `{{token}}` and `{{base_url}}` come from the developer's Postman environment; don't add them as collection variables.
+  - `{{tenantId}}` and IDs that a later request needs are collection variables. IDs start empty and are filled as the collection runs.
+- **`RequestInfo`:** write it into every request body, with `"authToken": "{{token}}"`. Don't add an auth header.
   ```json
   "RequestInfo": {
     "apiId": "Rainmaker", "ver": "1.0", "msgId": "{{$timestamp}}|en_IN",
@@ -49,7 +51,7 @@ Match the existing collections. The reference is `backend/e4h-services/field-pla
                   "roles": [ { "code": "<ROLE_CODE>", "tenantId": "{{tenantId}}" } ] }
   }
   ```
-- **Folders:** numbered, so they run in order: setup first, then the flow.
+- **Order:** a flat list of requests in the order they run (create, then search, then update), as in the reference. Put them in folders only if the service's existing collection does.
 - **Tests:** `pm.test("status 200", () => pm.response.to.have.status(200));`. Save IDs for later requests with `pm.collectionVariables.set('planId', pm.response.json().plan.id);`. Check the real response envelope key in the code first; envelopes differ between services.
 - **Cases to cover:**
   - valid request
