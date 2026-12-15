@@ -30,6 +30,7 @@ Foundation: `FieldColors`, `FieldText`, `FieldSpace`, `FieldRadius`, `FieldSize`
 | `FieldNotice` / `FieldNotice.hint` | info box (or tone) / plain hint line |
 | `FieldHelpCard` / `FieldContactButton` / `FieldAccordion` | Help Section card (round icon, title, grey line, children) / tinted "label + blue value" button / FAQ rows `items: [(question, answer)]`, one open at a time |
 | `FieldModal` / `showFieldModal(ctx, builder:)` | `title`, `icon` success/warning/error, `meta`, `body`, `actions`, `compact` (default true) |
+| `FieldLoadingModal` | blocking "please wait" box: spinner + `text` (show with `showFieldModal(dismissible: false)` or a dialog route) |
 | `FieldBottomSheet` / `showFieldBottomSheet(ctx, builder:)` | `title`, `headerActionLabel`+`onHeaderAction`, `child`, `actions` (equal width) |
 | `FieldSpinner` | `size`, `color` |
 | `FieldProgressBar` | `value` 0..1, `caption`, `onDark` |
@@ -62,6 +63,12 @@ Foundation: `FieldColors`, `FieldText`, `FieldSpace`, `FieldRadius`, `FieldSize`
 | `showFieldSortSheet<T>(ctx, title:, options:, current:, cancelLabel:, applyLabel:)` | radio list; returns the new value (Apply only when changed) |
 | `showFieldFilterSheet(ctx, categories: [FieldFilterCategory(key, label, options)], selected:, strings: FieldFilterStrings)` | category list + searchable checkboxes; returns `Map<key, Set<value>>` |
 | `FieldTabbedListScreen<T>` | `header`, `title`, `onBack`, `search`, `tools`, `tabs`, `value`, `onTabChanged`, `paneBuilder(ctx, tab)`, `bottomNav`; swipeable panes kept alive |
+| `FieldReportHubScreen` | `header`, `title`, `onBack`, `name`, `subtitle`, `notice` (blue saved line) or `banner`, `progressCaption`, `steps: List<FieldReportStep(title, subtitle, state: FieldReportStepState, stateLabel, onTap)>`, `loading`, `onLockedTap`, `footer`, `bottomNav`, `onRefresh`; progress = done steps / all steps |
+| `FieldCountStepper` | `label`, `value`, `onChanged`, `min`, `max`, `required`, `decreaseLabel`, `increaseLabel` |
+| `FieldPhotoField` | `label`, `photos: List<FieldPhotoItem(image, name)>` or `FieldPhotoItem.file(name, icon)` for videos, `onAdd`, `onRemove(index)`, `addText`, `addLabel`, `removeLabel`, `doneText`, `required`, `max`, `error`, `busy` |
+| `showFieldPhotoSourceSheet` | `title`, `cameraText`, `cameraHint`, `galleryText`, `galleryHint`; returns `FieldPhotoSource.camera` / `.gallery` or null |
+| `FieldScanScreen` | `strings: FieldScanStrings(title, close, hint, found, searching, codeLabel, scanAgain, use, manual)`, `onManual`, `preview` (camera widget from the app), `foundCode`, `message` (shown instead of the camera), `onClose`, `onScanAgain`, `onUse(code)` |
+| `FieldButton(onDark: true)` | secondary with white outline and text, for camera screens |
 | `FieldListPane` | `items`, `empty`, `countText`, `trailing`, `loading`, `loadingMore`, `hasMore`, `onLoadMore`, `onRefresh`, `notice` |
 
 `FieldBrand` also takes `splashLogo`, `loginLogo`, `loginHero`. `FieldAppHeader(elevated: false)` when a blue band follows; `FieldModal(iconName:)` swaps the glyph. `FieldIconButton(badge: n)` shows a count bubble.

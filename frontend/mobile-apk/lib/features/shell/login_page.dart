@@ -173,7 +173,7 @@ class _ConsentState extends State<_Consent> {
         Expanded(
           child: Text.rich(
             TextSpan(
-              style: FieldText.body10,
+              style: FieldText.body9,
               children: [
                 TextSpan(text: '${context.translate(i18.login.consentPrefix)} '),
                 TextSpan(text: context.translate(i18.login.privacyPolicy), style: link, recognizer: _privacy),

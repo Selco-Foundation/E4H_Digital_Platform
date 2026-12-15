@@ -84,11 +84,16 @@ class _FieldTabbedListScreenState<T> extends State<FieldTabbedListScreen<T>> {
                 padding: const EdgeInsets.only(right: FieldSpace.s6),
                 child: Row(children: [
                   if (widget.search != null) Expanded(child: widget.search!),
-                  for (final t in widget.tools) ...[const SizedBox(width: FieldSpace.s2), t],
+                  // Design: 12px after the search bar, 8px between tools.
+                  for (var i = 0; i < widget.tools.length; i++) ...[
+                    SizedBox(width: i == 0 && widget.search != null ? FieldSpace.s3 : FieldSpace.s2),
+                    widget.tools[i],
+                  ],
                 ]),
               ),
-            ],
-            const SizedBox(height: FieldSpace.s3),
+              const SizedBox(height: 17),
+            ] else
+              const SizedBox(height: FieldSpace.s3),
             FieldTabs<T>(
               items: widget.tabs,
               value: widget.value,
@@ -222,7 +227,7 @@ class _FieldListPaneState extends State<FieldListPane> {
               return const Padding(padding: EdgeInsets.all(FieldSpace.s4), child: Center(child: FieldSpinner()));
             }
             return Padding(
-              padding: EdgeInsets.only(top: j == 0 ? FieldSpace.s2 : FieldSpace.s4),
+              padding: EdgeInsets.only(top: j == 0 ? (head.isEmpty ? FieldSpace.s2 : 0) : FieldSpace.s4),
               child: widget.items[j],
             );
           },

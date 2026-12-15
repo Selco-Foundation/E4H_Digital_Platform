@@ -5,6 +5,7 @@ import '../foundation/dimens.dart';
 import '../foundation/icons.dart';
 import '../foundation/typography.dart';
 import 'pressable.dart';
+import 'progress.dart';
 
 enum FieldModalIcon { success, warning, error }
 
@@ -93,6 +94,36 @@ class FieldModal extends StatelessWidget {
             ],
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// Blocking "please wait" box: spinner and one line (e.g. "Loading app data").
+/// Show it with [showFieldModal] (`dismissible: false`) or any dialog route.
+class FieldLoadingModal extends StatelessWidget {
+  const FieldLoadingModal({super.key, required this.text});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      liveRegion: true,
+      label: text,
+      child: Container(
+        constraints: const BoxConstraints(maxWidth: 327),
+        padding: const EdgeInsets.symmetric(horizontal: FieldSpace.s6, vertical: FieldSpace.s5),
+        decoration: BoxDecoration(
+          color: FieldColors.surface,
+          border: Border.all(color: FieldColors.borderDefault),
+          borderRadius: BorderRadius.circular(FieldRadius.xl4),
+        ),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          const FieldSpinner(),
+          const SizedBox(width: FieldSpace.s3),
+          Flexible(child: ExcludeSemantics(child: Text(text, style: FieldText.body10))),
+        ]),
       ),
     );
   }

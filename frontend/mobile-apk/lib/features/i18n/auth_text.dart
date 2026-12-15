@@ -2,39 +2,39 @@ import 'ui_text.dart';
 
 /// Forgot password texts (L2). Not in the design; written in its voice.
 abstract final class ForgotText {
-  static const back = UiText('NEW_UI_BACK', 'Back');
-  static const phoneTitle = UiText('NEW_UI_FORGOT_TITLE', 'Forgot password?');
+  static const back = UiText('CORE_COMMON_BACK', 'Back');
+  static const phoneTitle = UiText.direct('Enter your mobile number');
   static const phoneBody = UiText(
     'NEW_UI_FORGOT_BODY',
     'Enter the mobile number registered with your account. We will send an OTP to it.',
   );
-  static const phoneLabel = UiText('NEW_UI_FORGOT_PHONE', 'Registered mobile number');
+  static const phoneLabel = UiText.direct('Registered mobile number');
   static const phonePlaceholder = UiText('NEW_UI_FORGOT_PHONE_PLACEHOLDER', 'Enter 10-digit mobile number');
-  static const phoneRequired = UiText('NEW_UI_FORGOT_PHONE_REQUIRED', 'Enter your registered mobile number');
+  static const phoneRequired = UiText('MOBILE_NUMBER_PLACEHOLDER_IS_REQUIRED', 'Enter your registered mobile number');
   static const phoneInvalid = UiText('NEW_UI_FORGOT_PHONE_INVALID', 'Enter a 10-digit mobile number');
-  static const sendOtp = UiText('NEW_UI_FORGOT_SEND_OTP', 'Send OTP');
+  static const sendOtp = UiText('CORE_COMMON_NEXT', 'Send OTP');
   static const sending = UiText('NEW_UI_FORGOT_SENDING', 'Sending');
 
-  static const otpTitle = UiText('NEW_UI_FORGOT_OTP_TITLE', 'Enter OTP');
+  static const otpTitle = UiText.direct('OTP Verification');
   static const otpBody = UiText('NEW_UI_FORGOT_OTP_BODY', 'We sent a 4-digit OTP to +91 {phone}.');
-  static const otpLabel = UiText('NEW_UI_FORGOT_OTP_LABEL', 'OTP');
-  static const otpRequired = UiText('NEW_UI_FORGOT_OTP_REQUIRED', 'Enter the 4-digit OTP');
+  static const otpLabel = UiText.direct('Enter OTP');
+  static const otpRequired = UiText('OTP_PLACEHOLDER_IS_REQUIRED', 'Enter the 4-digit OTP');
   static const resendOtp = UiText('NEW_UI_FORGOT_RESEND_OTP', 'Resend OTP');
   static const otpResent = UiText('NEW_UI_FORGOT_OTP_RESENT', 'OTP sent again');
-  static const verify = UiText('NEW_UI_FORGOT_VERIFY', 'Continue');
+  static const verify = UiText.direct('Submit');
 
-  static const passwordTitle = UiText('NEW_UI_FORGOT_PASSWORD_TITLE', 'Set a new password');
+  static const passwordTitle = UiText.direct('Setup your new password');
   static const passwordBody = UiText('NEW_UI_FORGOT_PASSWORD_BODY', 'You will use it to log in from now on.');
-  static const newPassword = UiText('NEW_UI_FORGOT_NEW_PASSWORD', 'New password');
+  static const newPassword = UiText.direct('Enter new password');
   static const newPasswordPlaceholder = UiText('NEW_UI_FORGOT_NEW_PASSWORD_PLACEHOLDER', 'Enter new password');
-  static const confirmPassword = UiText('NEW_UI_FORGOT_CONFIRM_PASSWORD', 'Re-enter new password');
+  static const confirmPassword = UiText.direct('Re-enter new password');
   static const confirmPasswordPlaceholder = UiText(
     'NEW_UI_FORGOT_CONFIRM_PASSWORD_PLACEHOLDER',
     'Enter the same password again',
   );
-  static const passwordRequired = UiText('NEW_UI_FORGOT_PASSWORD_REQUIRED', 'Enter a password');
+  static const passwordRequired = UiText('PASSWORD_PLACEHOLDER_IS_REQUIRED', 'Enter a password');
   static const passwordMismatch = UiText('NEW_UI_FORGOT_PASSWORD_MISMATCH', 'Passwords do not match');
-  static const savePassword = UiText('NEW_UI_FORGOT_SAVE', 'Save password');
+  static const savePassword = UiText.direct('Save');
   static const saving = UiText('NEW_UI_FORGOT_SAVING', 'Saving');
   static const changed = UiText('NEW_UI_FORGOT_CHANGED', 'Password changed');
   static const changedBody = UiText('NEW_UI_FORGOT_CHANGED_BODY', 'Log in with your new password.');

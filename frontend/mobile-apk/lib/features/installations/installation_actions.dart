@@ -12,7 +12,8 @@ import '../../utils/utils.dart';
 import 'installation_item.dart';
 
 /// Opens a record in the old report screens, setting the same blocs the old
-/// lists set. P6 (hub), P11 (rejected) and P13 (review) replace these.
+/// lists set. New and in-progress reports open the new hub (I1); rejected
+/// (I6) and review (I8) still open the old screens.
 Future<void> openInstallation(
   BuildContext context,
   ActivityFacilityWorkflow wf,
@@ -31,7 +32,7 @@ Future<void> openInstallation(
       context.read<CacheActivityFacilityAssetBloc>().add(
         CacheActivityFacilityAssetEvent.add(CacheActivityFacilityAsset(activityFacilityId: wf.activityFacility.id)),
       );
-      await context.router.push(OverallAssetSummaryRoute(refresh: refresh));
+      await context.router.push(const FieldReportHubRoute());
     case InstallationStatus.waitingSync:
       report('submitted');
       await context.router.push(OverallAssetSummaryRoute(refresh: refresh));

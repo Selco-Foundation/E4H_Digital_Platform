@@ -15,9 +15,15 @@ class FieldPageScaffold extends StatelessWidget {
     this.scrollable = true,
     this.padding = const EdgeInsets.fromLTRB(24, 16, 24, 24),
     this.onRefresh,
+    this.bodyTopColor,
   });
 
   final Widget? header;
+
+  /// Colour painted behind the first pixels under [header]. Set it when the
+  /// body starts with a band of the header's colour (Home): on phones with a
+  /// fractional pixel ratio the join would otherwise show a thin light line.
+  final Color? bodyTopColor;
   final Widget body;
   final Widget? footer;
   final Widget? bottomNav;
@@ -41,6 +47,12 @@ class FieldPageScaffold extends StatelessWidget {
         : Padding(padding: padding, child: body);
     if (scrollable && onRefresh != null) {
       content = RefreshIndicator(onRefresh: onRefresh!, color: FieldColors.primary600, child: content);
+    }
+    if (bodyTopColor != null) {
+      content = Stack(children: [
+        Positioned(top: 0, left: 0, right: 0, height: 2, child: ColoredBox(color: bodyTopColor!)),
+        Positioned.fill(child: content),
+      ]);
     }
     return Scaffold(
       backgroundColor: background,

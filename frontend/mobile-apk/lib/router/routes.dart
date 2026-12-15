@@ -5,6 +5,9 @@ class Routes {
   static const fieldHome = 'overview';
   static const fieldInstallations = 'installations';
   static const fieldBookmarked = 'bookmarked';
+  static const fieldReportHub = 'report-hub';
+  static const fieldUnitStep = 'report-unit';
+  static const fieldFormStep = 'report-form';
   static const fieldForgotPassword = 'reset-password';
   static const fieldHelp = 'help';
   static const fieldLegal = 'policy';

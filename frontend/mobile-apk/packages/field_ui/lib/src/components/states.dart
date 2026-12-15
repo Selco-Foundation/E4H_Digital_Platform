@@ -41,13 +41,14 @@ class FieldEmptyState extends StatelessWidget {
             alignment: Alignment.center,
             child: FieldIcon(icon, size: FieldSize.iconLg, color: FieldColors.actionPrimary),
           ),
-          Text(title, textAlign: TextAlign.center, style: FieldText.body7),
+          // Design `.empty`: title 15/22 medium, text 13/20.
+          Text(title, textAlign: TextAlign.center, style: FieldText.body7.copyWith(fontSize: 15, height: 22 / 15)),
           if (body != null)
             Padding(
-              padding: const EdgeInsets.only(top: FieldSpace.s1),
+              padding: const EdgeInsets.only(top: 2),
               child: Text(body!,
                   textAlign: TextAlign.center,
-                  style: FieldText.body9.copyWith(color: FieldColors.textTertiary)),
+                  style: FieldText.body9.copyWith(fontSize: 13, height: 20 / 13, color: FieldColors.textTertiary)),
             ),
           if (actionLabel != null)
             Padding(

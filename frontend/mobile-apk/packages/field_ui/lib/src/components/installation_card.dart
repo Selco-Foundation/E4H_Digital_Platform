@@ -96,23 +96,29 @@ class FieldInstallationCard extends StatelessWidget {
             ]),
           ),
           const SizedBox(width: FieldSpace.s2),
+          // Design `.ic-act`: chip, 8px, bookmark, 4px, chevron; 24px icon boxes.
           Padding(
             padding: const EdgeInsets.only(top: 3),
-            child: FieldChip(statusLabel, tone: statusTone),
-          ),
-          if (onBookmark != null)
-            _CardIcon(
-              icon: bookmarkBusy ? null : FieldIcons.bookmark,
-              filled: bookmarked,
-              label: bookmarked ? removeBookmarkLabel : bookmarkLabel,
-              toggled: bookmarked,
-              onTap: bookmarkBusy ? null : onBookmark,
-            ),
-          _CardIcon(
-            icon: expanded ? FieldIcons.chevronUp : FieldIcons.chevronDown,
-            label: expanded ? collapseLabel : expandLabel,
-            expanded: expanded,
-            onTap: onToggle,
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              FieldChip(statusLabel, tone: statusTone),
+              if (onBookmark != null) ...[
+                const SizedBox(width: FieldSpace.s2),
+                _CardIcon(
+                  icon: bookmarkBusy ? null : FieldIcons.bookmark,
+                  filled: bookmarked,
+                  label: bookmarked ? removeBookmarkLabel : bookmarkLabel,
+                  toggled: bookmarked,
+                  onTap: bookmarkBusy ? null : onBookmark,
+                ),
+              ],
+              SizedBox(width: onBookmark != null ? FieldSpace.s1 : FieldSpace.s2),
+              _CardIcon(
+                icon: expanded ? FieldIcons.chevronUp : FieldIcons.chevronDown,
+                label: expanded ? collapseLabel : expandLabel,
+                expanded: expanded,
+                onTap: onToggle,
+              ),
+            ]),
           ),
         ]),
         if (alert != null)
@@ -141,10 +147,12 @@ class FieldInstallationCard extends StatelessWidget {
                   Padding(
                     padding: EdgeInsets.only(top: i == 0 ? 0 : FieldSpace.s2),
                     child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      // Labels 40%, values 60%, so long system names fit on one line.
                       Expanded(
+                        flex: 2,
                         child: Text(details[i].$1, style: FieldText.caption.copyWith(color: FieldColors.textSecondary)),
                       ),
-                      Expanded(child: Text(details[i].$2, style: FieldText.captionMedium)),
+                      Expanded(flex: 3, child: Text(details[i].$2, style: FieldText.captionMedium)),
                     ]),
                   ),
               ]),
@@ -198,8 +206,8 @@ class _CardIcon extends StatelessWidget {
         onTap: onTap,
         semanticLabel: label,
         builder: (context, pressed) => SizedBox(
-          width: 32,
-          height: FieldSize.touchTarget - 16,
+          width: FieldSize.iconLg,
+          height: FieldSize.iconLg,
           child: Center(
             child: icon == null
                 ? const FieldSpinner(size: FieldSize.iconMd)
@@ -207,7 +215,7 @@ class _CardIcon extends StatelessWidget {
                     if (filled)
                       // The icon set is outline-only: fill the shape behind it.
                       const _BookmarkFill(),
-                    FieldIcon(icon!, color: pressed ? FieldColors.primary800 : FieldColors.primary600),
+                    FieldIcon(icon!, color: pressed ? FieldColors.primary800 : FieldColors.primary500),
                   ]),
           ),
         ),
@@ -240,7 +248,7 @@ class _BookmarkPainter extends CustomPainter {
       ..lineTo(17 * s, 3 * s)
       ..quadraticBezierTo(19 * s, 3 * s, 19 * s, 5 * s)
       ..close();
-    canvas.drawPath(p, Paint()..color = FieldColors.primary600);
+    canvas.drawPath(p, Paint()..color = FieldColors.primary500);
   }
 
   @override

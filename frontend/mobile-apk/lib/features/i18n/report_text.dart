@@ -1,0 +1,118 @@
+import 'ui_text.dart';
+
+/// Texts of the installation report (hub and steps).
+abstract final class ReportText {
+  static const saved = UiText('NEW_UI_REPORT_SAVED', 'Saved on this phone as you type. Do the steps in any order.');
+  static const stepsDone = UiText('NEW_UI_REPORT_STEPS_DONE', '{n} of {m} steps done');
+  static const systemPlace = UiText('NEW_UI_REPORT_SYSTEM_PLACE', 'Solar system · {place}');
+
+  // Step chips.
+  static const done = UiText('NEW_UI_REPORT_STEP_DONE', 'Done');
+  static const inProgress = UiText('NEW_UI_STATUS_IN_PROGRESS', 'In progress');
+  static const notStarted = UiText('NEW_UI_REPORT_STEP_NOT_STARTED', 'Not started');
+  static const locked = UiText('NEW_UI_REPORT_STEP_LOCKED', 'Locked');
+  static const needsFix = UiText('NEW_UI_REPORT_STEP_NEEDS_FIX', 'Needs fix');
+
+  // Unit steps (titles reuse the old ASSET_COUNT_* keys).
+  static const batteries = UiText('ASSET_COUNT_BATTERIES', 'Batteries');
+  static const inverters = UiText('ASSET_COUNT_INVERTERS', 'Inverter/ PCU');
+  static const panels = UiText('ASSET_COUNT_PANELS', 'Solar Panels');
+  static const batteryCount = UiText('NEW_UI_REPORT_BATTERY_COUNT', '{n} batteries');
+  static const inverterCount = UiText('NEW_UI_REPORT_INVERTER_COUNT', '{n} units');
+  static const panelCount = UiText('NEW_UI_REPORT_PANEL_COUNT', '{n} panels');
+
+  // MDMS form steps (titles come from the form config).
+  static const checkList = UiText('NEW_UI_REPORT_CHECK_LIST', 'Check the list');
+  static const fillReadings = UiText('NEW_UI_REPORT_FILL_READINGS', 'Readings, settings and tests');
+
+  static const photos = UiText('NEW_UI_REPORT_PHOTOS', 'Photos');
+  static const photosSub = UiText('NEW_UI_REPORT_PHOTOS_SUB', 'Photos of the installation');
+
+  // Documents stay in the report (old keys for the names).
+  static const warrantyCard = UiText('BOM_BUTTON_WARRANTY_CARD', 'Warranty Card');
+  static const handover = UiText('BOM_BUTTON_ASSET_HANDOVER_DOCUMENT', 'Asset Handover Document');
+  static const certificate = UiText('BOM_BUTTON_INSTALLATION_COMPLETION_CERTIFICATE', 'Installation Completion Certificate');
+  static const uploadDoc = UiText('NEW_UI_REPORT_UPLOAD_DOC', 'Photo or PDF');
+
+  static const send = UiText('NEW_UI_REPORT_SEND', 'Send for approval');
+  static const sendSub = UiText('NEW_UI_REPORT_SEND_SUB', 'Check the report and send it');
+  static const rectification = UiText('COMMON_LABEL_RECTIFICATION', 'Rectification');
+
+  // Unit pages (Batteries / Inverter / Panels). Old keys where the old pages had the text.
+  static const batteryDetails = UiText('NEW_UI_UNIT_BATTERY_DETAILS', 'Battery Details');
+  static const inverterDetails = UiText('NEW_UI_UNIT_INVERTER_DETAILS', 'Inverter / PCU Details');
+  static const panelDetails = UiText('NEW_UI_UNIT_PANEL_DETAILS', 'Solar Panel Details');
+  static const howManyBatteries = UiText('NEW_UI_UNIT_HOW_MANY_BATTERIES', 'How many batteries');
+  static const howManyInverters = UiText('NEW_UI_UNIT_HOW_MANY_INVERTERS', 'How many inverter/ PCU units?');
+  static const howManyPanels = UiText('NEW_UI_UNIT_HOW_MANY_PANELS', 'How many panels');
+  static const batteryN = UiText('NEW_UI_UNIT_BATTERY_N', 'Battery {n}');
+  static const inverterN = UiText('NEW_UI_UNIT_INVERTER_N', 'Inverter {n}');
+  static const panelN = UiText('NEW_UI_UNIT_PANEL_N', 'Panel {n}');
+  static const photoOfBattery = UiText('NEW_UI_UNIT_PHOTO_OF_BATTERY', 'Photo of battery');
+  static const photoOfInverter = UiText('NEW_UI_UNIT_PHOTO_OF_INVERTER', 'Photo of inverter');
+  static const photoOfPanel = UiText('NEW_UI_UNIT_PHOTO_OF_PANEL', 'Photo of panel');
+  static const photosOfBatteries = UiText('NEW_UI_UNIT_PHOTOS_OF_BATTERIES', 'Photos of all batteries');
+  static const photosOfInverters = UiText('NEW_UI_UNIT_PHOTOS_OF_INVERTERS', 'Photos of all inverters');
+  static const photosOfPanels = UiText('NEW_UI_UNIT_PHOTOS_OF_PANELS', 'Photos of all panels');
+  static const warranty = UiText('ASSET_SUMMARY_WARRANTY_DURATION', 'Warranty (years)');
+  static const warrantyStart = UiText('ASSET_SUMMARY_WARRANTY_START_DATE', 'Warranty start date');
+  static const make = UiText('ASSET_SUMMARY_BRAND', 'Make');
+  static const capacity = UiText('CORE_COMMON_CAPACITY', 'Capacity');
+  static const batteryType = UiText('ADD_NEW_ASSET_TYPE', 'Battery type');
+  static const serialNumber = UiText('CORE_COMMON_SERIAL_NUMBER', 'Serial number');
+  static const scan = UiText('ADD_NEW_ASSET_SCAN_SERIAL_NUMBER', 'Scan barcode');
+  static const fillOrScan = UiText('NEW_UI_UNIT_FILL_OR_SCAN', 'Fill or scan');
+  static const filledForYou = UiText('NEW_UI_UNIT_FILLED_FOR_YOU', 'Filled for you');
+  static const select = UiText('NEW_UI_UNIT_SELECT', 'Select');
+  static const completed = UiText('NEW_UI_UNIT_COMPLETED', 'Completed');
+  static const saveNext = UiText('NEW_UI_UNIT_SAVE_NEXT', 'Save and next');
+  static const fewer = UiText('NEW_UI_UNIT_FEWER', 'Fewer');
+  static const more = UiText('NEW_UI_UNIT_MORE', 'More');
+  static const addPhoto = UiText('NEW_UI_UNIT_ADD_PHOTO', 'Add photo');
+  static const removePhoto = UiText('NEW_UI_UNIT_REMOVE_PHOTO', 'Remove photo');
+  static const photoAdded = UiText('NEW_UI_UNIT_PHOTO_ADDED', 'Added');
+  static const takePhoto = UiText('NEW_UI_UNIT_TAKE_PHOTO', 'Take photo');
+  static const takePhotoSub = UiText('NEW_UI_UNIT_TAKE_PHOTO_SUB', 'Use the phone camera');
+  static const uploadPhoto = UiText('NEW_UI_UNIT_UPLOAD_PHOTO', 'Upload from phone');
+  static const uploadPhotoSub = UiText('NEW_UI_UNIT_UPLOAD_PHOTO_SUB', 'Pick a photo from the gallery');
+  static const saveFailed = UiText('NEW_UI_UNIT_SAVE_FAILED', "Couldn't save. Please try again.");
+  static const noLocation = UiText('CORE_COMMON_COULD_NOT_FETCH_LOCATION', "Couldn't get the location. Turn on location and try again.");
+  static const cameraPermission = UiText('ADD_NEW_ASSET_CAMERA_PERMISSION_REQUIRED', 'Camera permission is needed to take photos.');
+  static const photoFailed = UiText('ADD_NEW_ASSET_COULD_NOT_PROCESS_IMAGE', "Couldn't use this photo. Please try again.");
+
+  // Barcode scanner (design scan screen).
+  static const scanTitle = UiText('NEW_UI_SCAN_TITLE', 'Scan the serial number');
+  static const scanClose = UiText('NEW_UI_SCAN_CLOSE', 'Close scanner');
+  static const scanHint = UiText('NEW_UI_SCAN_HINT', 'Hold steady over the barcode on the label');
+  static const scanFound = UiText('NEW_UI_SCAN_FOUND', 'Barcode found');
+  static const scanSearching = UiText('NEW_UI_SCAN_SEARCHING', 'Looking for a barcode…');
+  static const scanAgain = UiText('NEW_UI_SCAN_AGAIN', 'Scan again');
+  static const scanUse = UiText('NEW_UI_SCAN_USE', 'Use number');
+  static const scanNoCamera = UiText(
+    'NEW_UI_SCAN_NO_CAMERA',
+    "Couldn't start the camera. Close this and type the serial number.",
+  );
+  static const scanManual = UiText('NEW_UI_SCAN_MANUAL', 'Type the number');
+  static const enterSerial = UiText('ENTER_MANUAL_CODE', 'Enter serial number');
+  static const cancel = UiText('NEW_UI_CANCEL', 'Cancel');
+
+  // Optional videos of all units (old media upload step).
+  static const videosOfBatteries = UiText('NEW_UI_UNIT_VIDEOS_OF_BATTERIES', 'Videos of all batteries');
+  static const videosOfInverters = UiText('NEW_UI_UNIT_VIDEOS_OF_INVERTERS', 'Videos of all inverters');
+  static const videosOfPanels = UiText('NEW_UI_UNIT_VIDEOS_OF_PANELS', 'Videos of all panels');
+  static const optional = UiText('CORE_COMMON_OPTIONAL', '(Optional)');
+  static const addVideo = UiText('NEW_UI_UNIT_ADD_VIDEO', 'Add video');
+  static const removeVideo = UiText('NEW_UI_UNIT_REMOVE_VIDEO', 'Remove video');
+  static const recordVideo = UiText('NEW_UI_UNIT_RECORD_VIDEO', 'Record video');
+  static const recordVideoSub = UiText('NEW_UI_UNIT_RECORD_VIDEO_SUB', 'Use the phone camera');
+  static const uploadVideoSub = UiText('NEW_UI_UNIT_UPLOAD_VIDEO_SUB', 'Pick a video from the phone');
+  static const videoFailed = UiText('NEW_UI_UNIT_VIDEO_FAILED', "Couldn't use this video. Please try again.");
+
+  // MDMS forms (Bill of Material, System Parameters…).
+  static const formMissing = UiText('CORE_COMMON_FORM_SCHEMA_MISSING', "This form isn't on the phone yet. Sync and try again.");
+  static const toFill = UiText('NEW_UI_FORM_TO_FILL', '{n} to fill');
+  static const pickDate = UiText('NEW_UI_PICK_DATE', 'Select date');
+  static const pickTime = UiText('NEW_UI_PICK_TIME', 'Select time');
+  static const pickSelect = UiText('NEW_UI_PICK_SELECT', 'Select');
+  static const save = UiText('NEW_UI_FORM_SAVE', 'Save');
+}

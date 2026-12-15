@@ -214,10 +214,10 @@ class _FieldInputState extends State<FieldInput> {
               style: FieldText.body9.copyWith(
                 color: greyed ? FieldColors.textDisabled : FieldColors.textPrimary,
               ),
-              decoration: InputDecoration.collapsed(
+              decoration: _bareDecoration(
                 hintText: widget.placeholder,
                 hintStyle: FieldText.body9.copyWith(color: FieldColors.textPlaceholder),
-              ).copyWith(counterText: ''),
+              ),
             ),
           ),
           if (prefilled)
@@ -367,7 +367,7 @@ class _FieldSearchBarState extends State<FieldSearchBar> {
                 textInputAction: TextInputAction.search,
                 cursorColor: FieldColors.primary500,
                 style: FieldText.body9.copyWith(color: fg),
-                decoration: InputDecoration.collapsed(
+                decoration: _bareDecoration(
                   hintText: widget.placeholder,
                   hintStyle: FieldText.body9.copyWith(
                     color: disabled ? FieldColors.textOnPrimary : FieldColors.textPlaceholder,
@@ -592,7 +592,7 @@ class _FieldDropdownState<T> extends State<FieldDropdown<T>> {
                         onChanged: (_) => setMenu(() {}),
                         style: FieldText.body9,
                         cursorColor: FieldColors.primary500,
-                        decoration: InputDecoration.collapsed(
+                        decoration: _bareDecoration(
                           hintText: widget.searchPlaceholder,
                           hintStyle: FieldText.body9.copyWith(color: FieldColors.textPlaceholder),
                         ),
@@ -746,7 +746,7 @@ class _FieldCodeInputState extends State<FieldCodeInput> {
               autofillHints: const [AutofillHints.oneTimeCode],
               showCursor: false,
               enableInteractiveSelection: false,
-              decoration: InputDecoration(border: InputBorder.none, counterText: '', labelText: widget.label),
+              decoration: _bareDecoration(labelText: widget.label),
               onChanged: (v) {
                 setState(() {});
                 widget.onChanged(v);
@@ -760,3 +760,23 @@ class _FieldCodeInputState extends State<FieldCodeInput> {
     ]);
   }
 }
+
+/// A field with no frame of its own (field_ui draws the box). Every border
+/// slot is set, so an app theme's InputDecorationTheme (e.g. a square
+/// outline) cannot draw a second box inside ours.
+InputDecoration _bareDecoration({String? hintText, TextStyle? hintStyle, String? labelText}) => InputDecoration(
+      hintText: hintText,
+      hintStyle: hintStyle,
+      labelText: labelText,
+      isDense: true,
+      isCollapsed: true,
+      filled: false,
+      counterText: '',
+      contentPadding: EdgeInsets.zero,
+      border: InputBorder.none,
+      enabledBorder: InputBorder.none,
+      focusedBorder: InputBorder.none,
+      disabledBorder: InputBorder.none,
+      errorBorder: InputBorder.none,
+      focusedErrorBorder: InputBorder.none,
+    );

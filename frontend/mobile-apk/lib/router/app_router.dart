@@ -10,6 +10,9 @@ import '../features/auth/forgot_password_page.dart';
 import '../features/home/home_page.dart';
 import '../features/installations/bookmarked_page.dart';
 import '../features/installations/installations_page.dart';
+import '../features/report/report_hub_page.dart';
+import '../features/report/form_step_page.dart';
+import '../features/report/unit_step_page.dart';
 import '../features/shell/help_page.dart';
 import '../features/shell/legal_page.dart';
 import '../features/shell/login_page.dart';
@@ -108,6 +111,9 @@ class AppRouter extends _$AppRouter {
               page: FieldHomeRoute.page, initial: true, path: Routes.fieldHome),
           AutoRoute(page: FieldInstallationsRoute.page, path: Routes.fieldInstallations),
           AutoRoute(page: FieldBookmarkedRoute.page, path: Routes.fieldBookmarked),
+          AutoRoute(page: FieldReportHubRoute.page, path: Routes.fieldReportHub),
+          AutoRoute(page: FieldUnitStepRoute.page, path: Routes.fieldUnitStep),
+          AutoRoute(page: FieldFormStepRoute.page, path: Routes.fieldFormStep),
           AutoRoute(page: FieldHelpRoute.page, path: Routes.fieldHelp),
           AutoRoute(page: FieldLegalRoute.page, path: Routes.fieldLegal),
           AutoRoute(page: HomeRoute.page, path: Routes.home),

@@ -91,4 +91,14 @@ abstract final class FieldColors {
   static const iconInteractive = primary500;
   static const iconOnPrimary = neutral25;
   static const iconDisabled = neutral300;
+
+  // Camera and barcode scanner (design `.cam`, `.vf`, `.scanbox`, `.laser`, `.found`).
+  static const cameraBg = Color(0xFF000000);
+  static const cameraViewfinder = Color(0xFF111111);
+  static const cameraHintBg = Color(0x73000000); // black 45%
+  static const cameraCardBg = Color(0x14FFFFFF); // white 8%
+  static const cameraTextMuted = Color(0xFFC9C9CF);
+  static const cameraTextSoft = neutral200;
+  static const scanFound = Color(0xFF3DDC97);
+  static const scanLaser = Color(0xFFFF4D4D);
 }

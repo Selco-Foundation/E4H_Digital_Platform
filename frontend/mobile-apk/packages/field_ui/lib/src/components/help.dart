@@ -31,15 +31,15 @@ class FieldHelpCard extends StatelessWidget {
       decoration: BoxDecoration(
         color: FieldColors.surface,
         borderRadius: BorderRadius.circular(FieldRadius.xl),
-        border: Border.all(color: FieldColors.borderInput, width: 0.5),
+        border: Border.all(color: FieldColors.primary300, width: 0.5),
       ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         if (title != null)
           Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
             if (icon != null) ...[
               Container(
-                width: 34,
-                height: 34,
+                width: 36,
+                height: 36,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
                   color: FieldColors.primary50,

@@ -10,7 +10,7 @@ import '../../blocs/asset_submission/asset_submission.dart';
 import '../../blocs/auth/authbloc.dart';
 import '../../router/app_router.dart';
 import '../../utils/utils.dart';
-import '../../widgets/mdms/mdms_gate.dart';
+import '../shell/field_mdms_gate.dart';
 import '../i18n/installations_text.dart';
 import '../i18n/shell_text.dart';
 import '../i18n/ui_text.dart';
@@ -307,7 +307,7 @@ class _FieldInstallationsPageState extends State<FieldInstallationsPage>
   Widget build(BuildContext context) {
     return BlocListener<AssetSubmissionBloc, AssetSubmissionState>(
       listener: _onSubmission,
-      child: MdmsGate(
+      child: FieldMdmsGate(
         module: MdmsModule.installation,
         child: FieldTabbedListScreen<InstallationTab>(
           header: FieldAppHeader(
@@ -336,6 +336,8 @@ class _FieldInstallationsPageState extends State<FieldInstallationsPage>
               icon: FieldIcons.arrowUpDown,
               label: context.ui(InstallationsText.sort),
               variant: FieldIconButtonVariant.secondary,
+              size: FieldIconButtonSize.sm,
+              compactHitArea: true,
               active: _q.sort != InstallationSort.newest,
               onPressed: _pickSort,
             ),
@@ -343,6 +345,8 @@ class _FieldInstallationsPageState extends State<FieldInstallationsPage>
               icon: FieldIcons.filter,
               label: context.ui(InstallationsText.filter),
               variant: FieldIconButtonVariant.secondary,
+              size: FieldIconButtonSize.sm,
+              compactHitArea: true,
               badge: _q.filterCount,
               onPressed: _pickFilters,
             ),

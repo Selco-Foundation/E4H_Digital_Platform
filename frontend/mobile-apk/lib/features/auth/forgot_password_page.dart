@@ -15,7 +15,7 @@ import '../shell/app_languages.dart';
 
 enum _Step { phone, otp, password }
 
-/// Forgot password in the new look (not in the design). Same calls and
+/// Forgot password in the Welcome page look (not in the design). Same calls and
 /// rules as the old three pages: send OTP to the registered mobile number,
 /// keep the 4-digit OTP, then reset the password with both.
 @RoutePage(name: 'FieldForgotPasswordRoute')
@@ -163,19 +163,26 @@ class _FieldForgotPasswordPageState extends State<FieldForgotPasswordPage> {
         listener: _onState,
         builder: (context, state) {
           final loading = state.maybeWhen(loading: () => true, orElse: () => false);
-          return FieldPageScaffold(
-            header: FieldAppHeader(
-              onBack: _back,
-              backLabel: context.ui(ForgotText.back),
-              languages: appLanguages(context),
-              currentLanguage: currentLanguage(context),
-              onLanguageChanged: (code) => switchLanguage(context, code),
-              languageLabel: context.ui(ShellText.changeLanguage),
-            ),
-            background: FieldColors.surface,
-            padding: const EdgeInsets.fromLTRB(FieldSpace.s6, 30, FieldSpace.s6, FieldSpace.s6),
-            body: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: _fields(context, loading)),
-            footer: _footer(context, loading),
+          final (title, body) = switch (_step) {
+            _Step.phone => (context.ui(ForgotText.phoneTitle), context.ui(ForgotText.phoneBody)),
+            _Step.otp => (context.ui(ForgotText.otpTitle), context.uiArgs(ForgotText.otpBody, {'phone': _phoneText})),
+            _Step.password => (context.ui(ForgotText.passwordTitle), context.ui(ForgotText.passwordBody)),
+          };
+          // Same look as the Welcome (login) page.
+          return FieldAuthLayout(
+            title: title,
+            subtitle: body,
+            changeLanguageLabel: context.ui(ShellText.changeLanguage),
+            languages: appLanguages(context),
+            currentLanguage: currentLanguage(context),
+            onLanguageChanged: (code) => switchLanguage(context, code),
+            children: [
+              ..._fields(context, loading),
+              const SizedBox(height: FieldSpace.s6),
+              _button(context, loading),
+              const SizedBox(height: FieldSpace.s5),
+              Center(child: FieldButton.tertiary(label: context.ui(ForgotText.back), onPressed: loading ? null : _back)),
+            ],
           );
         },
       ),
@@ -183,20 +190,9 @@ class _FieldForgotPasswordPageState extends State<FieldForgotPasswordPage> {
   }
 
   List<Widget> _fields(BuildContext context, bool loading) {
-    Widget heading(UiText title, String body) => Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Semantics(header: true, child: Text(context.ui(title), style: FieldText.h6.copyWith(height: 32 / 24))),
-        const SizedBox(height: 5),
-        Text(body, style: FieldText.body9.copyWith(color: FieldColors.textSecondary)),
-        const SizedBox(height: FieldSpace.s5),
-      ],
-    );
-
     switch (_step) {
       case _Step.phone:
         return [
-          heading(ForgotText.phoneTitle, context.ui(ForgotText.phoneBody)),
           FieldInput(
             label: context.ui(ForgotText.phoneLabel),
             required: true,
@@ -215,7 +211,6 @@ class _FieldForgotPasswordPageState extends State<FieldForgotPasswordPage> {
         ];
       case _Step.otp:
         return [
-          heading(ForgotText.otpTitle, context.uiArgs(ForgotText.otpBody, {'phone': _phoneText})),
           FieldCodeInput(
             length: _otpLength,
             controller: _otp,
@@ -232,7 +227,6 @@ class _FieldForgotPasswordPageState extends State<FieldForgotPasswordPage> {
         ];
       case _Step.password:
         return [
-          heading(ForgotText.passwordTitle, context.ui(ForgotText.passwordBody)),
           AutofillGroup(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -274,28 +268,19 @@ class _FieldForgotPasswordPageState extends State<FieldForgotPasswordPage> {
     }
   }
 
-  Widget _footer(BuildContext context, bool loading) {
+  Widget _button(BuildContext context, bool loading) {
     final (label, busy) = switch (_step) {
       _Step.phone => (ForgotText.sendOtp, ForgotText.sending),
       _Step.otp => (ForgotText.verify, ForgotText.verify),
       _Step.password => (ForgotText.savePassword, ForgotText.saving),
     };
     final working = loading && !_resending;
-    return Container(
-      color: FieldColors.surface,
-      padding: EdgeInsets.fromLTRB(
-        FieldSpace.s6,
-        FieldSpace.s3,
-        FieldSpace.s6,
-        FieldSpace.s4 + MediaQuery.paddingOf(context).bottom,
-      ),
-      child: FieldButton(
-        label: context.ui(working ? busy : label),
-        size: FieldButtonSize.md,
-        fullWidth: true,
-        processing: working,
-        onPressed: _valid && !loading ? _submit : null,
-      ),
+    return FieldButton(
+      label: context.ui(working ? busy : label),
+      size: FieldButtonSize.md,
+      fullWidth: true,
+      processing: working,
+      onPressed: _valid && !loading ? _submit : null,
     );
   }
 }

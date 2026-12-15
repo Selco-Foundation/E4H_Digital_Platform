@@ -6,11 +6,11 @@ Widget _app(Widget child) => MaterialApp(home: Scaffold(body: SingleChildScrollV
 
 void main() {
   testWidgets('help card and accordion open one answer at a time', (tester) async {
-    await tester.pumpWidget(_app(FieldHelpCard(
+    await tester.pumpWidget(_app(const FieldHelpCard(
       icon: FieldIcons.help,
       title: 'FAQs',
       body: 'Quick answers',
-      children: const [
+      children: [
         FieldContactButton(label: 'Toll-free Number:', value: '1800'),
         FieldAccordion(items: [('Q1', 'A1'), ('Q2', 'A2')]),
       ],
@@ -52,5 +52,29 @@ void main() {
     await tester.pumpWidget(_app(FieldCodeInput(onChanged: (_) {}, error: 'Enter the 4-digit OTP')));
     expect(find.text('Enter the 4-digit OTP'), findsOneWidget);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('fields ignore the app theme border (no box inside the box)', (tester) async {
+    const square = OutlineInputBorder(borderRadius: BorderRadius.zero);
+    await tester.pumpWidget(MaterialApp(
+      theme: ThemeData(
+        inputDecorationTheme: const InputDecorationTheme(
+          enabledBorder: square,
+          focusedBorder: square,
+          contentPadding: EdgeInsets.all(12),
+        ),
+      ),
+      home: Scaffold(
+        body: Column(children: [
+          const FieldInput(label: 'User ID', placeholder: 'Enter user ID'),
+          FieldSearchBar(placeholder: 'Search', onChanged: (_) {}),
+        ]),
+      ),
+    ));
+    for (final d in tester.widgetList<InputDecorator>(find.byType(InputDecorator))) {
+      expect(d.decoration.enabledBorder, InputBorder.none);
+      expect(d.decoration.focusedBorder, InputBorder.none);
+      expect(d.decoration.contentPadding, EdgeInsets.zero);
+    }
   });
 }

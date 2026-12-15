@@ -232,7 +232,8 @@ class FieldAppHeader extends StatelessWidget {
                     _OnDarkIconButton(icon: FieldIcons.arrowLeft, label: backLabel, onPressed: onBack)
                   else if (onMenu != null)
                     _OnDarkIconButton(icon: FieldIcons.menu, label: menuLabel, onPressed: onMenu),
-                  const SizedBox(width: FieldSpace.s1),
+                  // Without a button the logo lines up with the 24px page margin.
+                  SizedBox(width: onBack == null && onMenu == null ? FieldSpace.s3 : FieldSpace.s1),
                   if (brand != null)
                     Semantics(
                       label: brand.appName,
@@ -403,22 +404,20 @@ class FieldSideNav extends StatelessWidget {
     return Container(
       width: 280,
       color: FieldColors.headerBg,
-      padding: EdgeInsets.fromLTRB(28, 72 + pad.top * 0.5, 28, 28 + pad.bottom),
+      // Design: logo 28px under the status bar, 24px to the line, 18px to the links.
+      padding: EdgeInsets.fromLTRB(28, pad.top + 28, 28, 28 + pad.bottom),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           if (brand != null)
-            Padding(
-              padding: const EdgeInsets.only(bottom: FieldSpace.s1),
-              child: Semantics(
-                label: brand.appName,
-                image: true,
-                child: ExcludeSemantics(child: SizedBox(height: 64, child: Center(child: brand.logoMarkOnDark))),
-              ),
+            Semantics(
+              label: brand.appName,
+              image: true,
+              child: ExcludeSemantics(child: SizedBox(height: 64, child: Center(child: brand.logoMarkOnDark))),
             ),
-          const SizedBox(height: FieldSpace.s5),
+          const SizedBox(height: FieldSpace.s6),
           const Divider(height: 1, thickness: 1, color: FieldColors.dividerOnPrimary),
-          const SizedBox(height: FieldSpace.s5),
+          const SizedBox(height: 18),
           Expanded(
             child: SingleChildScrollView(
               child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -486,7 +485,7 @@ class FieldSideNav extends StatelessWidget {
             borderRadius: BorderRadius.circular(FieldRadius.md),
           ),
           child: Row(children: [
-            FieldIcon(it.icon, color: fg),
+            FieldIcon(it.icon, color: fg, size: 22),
             const SizedBox(width: FieldSpace.s2),
             Expanded(child: Text(it.label, style: FieldText.body10.copyWith(color: fg))),
           ]),

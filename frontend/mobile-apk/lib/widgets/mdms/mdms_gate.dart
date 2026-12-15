@@ -13,11 +13,20 @@ class MdmsGate extends StatefulWidget {
   final MdmsModule module;
   final Future<void> Function()? load;
 
+  /// New UI: the loading box and the failed view in its own look.
+  /// Null keeps the old DIGIT dialog and Retry view.
+  final WidgetBuilder? loadingBuilder;
+  final Widget Function(BuildContext context, VoidCallback retry)? failedBuilder;
+  final Color? barrierColor;
+
   const MdmsGate({
     super.key,
     required this.module,
     required this.child,
     this.load,
+    this.loadingBuilder,
+    this.failedBuilder,
+    this.barrierColor,
   });
 
   @override
@@ -62,9 +71,12 @@ class _MdmsGateState extends State<MdmsGate> {
     final dialog = DialogRoute<void>(
       context: context,
       barrierDismissible: false,
+      barrierColor: widget.barrierColor ?? Colors.black54,
       builder: (_) => PopScope(
         canPop: false,
-        child: Dialog(
+        child: widget.loadingBuilder != null
+            ? Center(child: Material(type: MaterialType.transparency, child: widget.loadingBuilder!(context)))
+            : Dialog(
           child: Padding(
             padding: const EdgeInsets.all(spacer6),
             child: Row(children: [
@@ -122,7 +134,9 @@ class _MdmsGateState extends State<MdmsGate> {
         fit: StackFit.expand,
         children: [
           IgnorePointer(ignoring: !_ready, child: widget.child),
-          if (_failed)
+          if (_failed && widget.failedBuilder != null)
+            widget.failedBuilder!(context, _load)
+          else if (_failed)
             Material(
               color: Theme.of(context).scaffoldBackgroundColor,
               child: Center(

@@ -14,7 +14,7 @@ import '../../router/app_router.dart';
 import '../../utils/extensions.dart';
 import '../../utils/sync_popup_guard.dart';
 import '../../utils/utils.dart';
-import '../../widgets/mdms/mdms_gate.dart';
+import '../shell/field_mdms_gate.dart';
 import '../i18n/shell_text.dart';
 import '../installations/installation_item.dart';
 import '../installations/installations_page.dart';
@@ -24,6 +24,7 @@ import '../shell/bottom_nav.dart';
 import '../shell/side_menu.dart';
 import '../shell/user_modules.dart';
 import 'home_counts.dart';
+import 'home_summary.dart';
 
 enum _HomeTab { installation, amc }
 
@@ -42,6 +43,7 @@ class _FieldHomePageState extends State<FieldHomePage> with AutoRouteAwareStateM
   late final UserModules _modules = UserModules.of(context);
   late _HomeTab _tab = _modules.installation != null ? _HomeTab.installation : _HomeTab.amc;
   InstallationCounts? _counts;
+  AmcSummary? _amc;
   bool _routeActive = false;
   bool _popupShown = false;
   Route<void>? _syncRoute;
@@ -51,6 +53,8 @@ class _FieldHomePageState extends State<FieldHomePage> with AutoRouteAwareStateM
   @override
   void initState() {
     super.initState();
+    // Home is built once per login: ask the summary APIs again for this user.
+    resetSummaryRefusals();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _selectUserType();
       unawaited(_refresh());
@@ -83,7 +87,9 @@ class _FieldHomePageState extends State<FieldHomePage> with AutoRouteAwareStateM
   }
 
   Future<void> _refresh() async {
-    if (!mounted || _modules.installation == null) return;
+    if (!mounted) return;
+    if (_modules.amc) unawaited(_refreshAmc());
+    if (_modules.installation == null) return;
     context.read<CacheSyncRecordBloc>().add(CacheSyncRecordEvent.fetch(_installType.name));
     final marks = installationBookmarksFor(context, _installType);
     final counts = await fetchInstallationCounts(
@@ -93,6 +99,16 @@ class _FieldHomePageState extends State<FieldHomePage> with AutoRouteAwareStateM
     );
     marks.dispose();
     if (mounted) setState(() => _counts = counts);
+  }
+
+  /// AMC numbers from asset-amc/v1/visit/_summary; offline they show a dash.
+  Future<void> _refreshAmc() async {
+    try {
+      final amc = await fetchAmcSummary();
+      if (mounted) setState(() => _amc = amc);
+    } catch (_) {
+      // Keep the last numbers (or the dash) when the call fails.
+    }
   }
 
   void _openInstallations([InstallationTab? tab]) {
@@ -232,16 +248,16 @@ class _FieldHomePageState extends State<FieldHomePage> with AutoRouteAwareStateM
   }
 
   List<Widget> _amcRows() {
-    // AMC numbers arrive with the AMC part (P14); rows show a dash until then.
-    FieldStatusCard row(UiText label, String icon, FieldStatusTone tone) =>
-        FieldStatusCard(label: context.ui(label), icon: icon, count: null, tone: tone, onTap: _openAmc);
+    final a = _amc;
+    FieldStatusCard row(UiText label, String icon, int? n, FieldStatusTone tone) =>
+        FieldStatusCard(label: context.ui(label), icon: icon, count: n, tone: tone, onTap: _openAmc);
     return [
-      row(HomeText.assigned, FieldIcons.stAssigned, FieldStatusTone.primary),
-      row(HomeText.delayed, FieldIcons.stPending, FieldStatusTone.error),
-      row(HomeText.pendingApproval, FieldIcons.stPending, FieldStatusTone.warning),
-      row(HomeText.pendingCode, FieldIcons.stCode, FieldStatusTone.primary),
-      row(HomeText.rejected, FieldIcons.stRejected, FieldStatusTone.error),
-      row(HomeText.approved, FieldIcons.stApproved, FieldStatusTone.success),
+      row(HomeText.amcAssigned, FieldIcons.stAssigned, a?.assigned, FieldStatusTone.primary),
+      row(HomeText.delayed, FieldIcons.stPending, a?.delayed, FieldStatusTone.error),
+      row(HomeText.amcPendingApproval, FieldIcons.stPending, a?.pendingApproval, FieldStatusTone.warning),
+      row(HomeText.pendingCode, FieldIcons.stCode, a?.pendingCode, FieldStatusTone.primary),
+      row(HomeText.rejected, FieldIcons.stRejected, a?.rejected, FieldStatusTone.error),
+      row(HomeText.approved, FieldIcons.stApproved, a?.approved, FieldStatusTone.success),
     ];
   }
 
@@ -261,7 +277,7 @@ class _FieldHomePageState extends State<FieldHomePage> with AutoRouteAwareStateM
         FieldDueCard(
           label: context.ui(HomeText.dueAmcs),
           icon: FieldIcons.cogs,
-          count: null,
+          count: _amc?.due,
           full: !m.both,
           onTap: _openAmc,
         ),
@@ -272,7 +288,7 @@ class _FieldHomePageState extends State<FieldHomePage> with AutoRouteAwareStateM
         BlocListener<AssetSubmissionBloc, AssetSubmissionState>(listener: _onSubmission),
         BlocListener<CacheSyncRecordBloc, CacheSyncRecordState>(listener: (_, s) => _maybeAskToSend(s)),
       ],
-      child: MdmsGate(
+      child: FieldMdmsGate(
         module: m.installation != null ? MdmsModule.installation : MdmsModule.amc,
         child: FieldHomeScreen(
           header: FieldAppHeader(

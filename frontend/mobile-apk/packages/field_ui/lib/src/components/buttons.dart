@@ -25,6 +25,7 @@ class FieldButton extends StatelessWidget {
     this.iconLeft,
     this.iconRight,
     this.fullWidth = false,
+    this.onDark = false,
   });
 
   const FieldButton.secondary({
@@ -36,6 +37,7 @@ class FieldButton extends StatelessWidget {
     this.iconLeft,
     this.iconRight,
     this.fullWidth = false,
+    this.onDark = false,
   }) : variant = FieldButtonVariant.secondary;
 
   const FieldButton.tertiary({
@@ -47,6 +49,7 @@ class FieldButton extends StatelessWidget {
     this.iconLeft,
     this.iconRight,
     this.fullWidth = false,
+    this.onDark = false,
   }) : variant = FieldButtonVariant.tertiary;
 
   final String label;
@@ -59,6 +62,9 @@ class FieldButton extends StatelessWidget {
   final String? iconLeft;
   final String? iconRight;
   final bool fullWidth;
+
+  /// Secondary on a dark background (camera screens): white outline and text.
+  final bool onDark;
 
   @override
   Widget build(BuildContext context) {
@@ -85,6 +91,10 @@ class FieldButton extends StatelessWidget {
                 : pressed
                     ? FieldColors.actionPrimaryPressed
                     : FieldColors.actionPrimary;
+          case FieldButtonVariant.secondary when onDark:
+            bg = pressed ? FieldColors.cameraCardBg : const Color(0x00000000);
+            border = disabled ? FieldColors.actionDisabled : FieldColors.textOnPrimary;
+            fg = disabled ? FieldColors.actionDisabled : FieldColors.textOnPrimary;
           case FieldButtonVariant.secondary:
             if (disabled) {
               bg = FieldColors.surface;
@@ -128,12 +138,14 @@ class FieldButton extends StatelessWidget {
           if (iconRight != null) FieldIcon(iconRight!, size: iconSize, color: fg),
         ];
 
+        final tertiary = variant == FieldButtonVariant.tertiary;
         return Container(
-          height: height,
+          // Design: a text button is as tall as its text plus 2px (`.btn-t`).
+          height: tertiary ? null : height,
           width: fullWidth ? double.infinity : null,
-          padding: EdgeInsets.symmetric(
-            horizontal: variant == FieldButtonVariant.tertiary ? FieldSpace.s1 : padding,
-          ),
+          padding: tertiary
+              ? const EdgeInsets.symmetric(horizontal: FieldSpace.s1, vertical: 2)
+              : EdgeInsets.symmetric(horizontal: padding),
           decoration: BoxDecoration(
             color: bg,
             borderRadius: BorderRadius.circular(radius),

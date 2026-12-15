@@ -43,8 +43,8 @@ class InstallationQuery {
 }
 
 /// One tab's records, loaded page by page from activities/_search (offline:
-/// from the phone). The Assigned tab also lists reports saved on the phone
-/// and not sent yet ("Waiting to sync").
+/// from the phone). Pending Approval also lists reports saved on the phone
+/// and not sent yet ("Waiting to sync"), like the old Draft page.
 class InstallationsTabData extends ChangeNotifier {
   InstallationsTabData({required this.isar, required this.tab, required this.type});
 
@@ -61,6 +61,7 @@ class InstallationsTabData extends ChangeNotifier {
   bool fromCache = false;
   bool failed = false;
   int? total;
+  int? _serverTotal;
   int _offset = 0;
   int _gen = 0;
   bool _disposed = false;
@@ -92,7 +93,7 @@ class InstallationsTabData extends ChangeNotifier {
     );
     try {
       List<ActivityFacilityWorkflow> page;
-      if (tab == InstallationTab.assigned) {
+      if (tab == InstallationTab.pending) {
         final r = await UnsubmittedActivityFacilityRepository(isar).fetchPage(
           userType: type.name,
           workflowStatuses: _statuses,
@@ -105,7 +106,7 @@ class InstallationsTabData extends ChangeNotifier {
         _offset = r.nextOffset;
         hasMore = r.hasMore;
         fromCache = r.fromCache;
-        if (total == null || _items.isEmpty) total = await _assignedTotal(body);
+        if (_serverTotal == null || _items.isEmpty) _serverTotal = await _serverCount(body);
       } else {
         final r = await ActivityFacilityRepository(isar).fetchByWorkflowPaginated(
           body: body,
@@ -122,7 +123,9 @@ class InstallationsTabData extends ChangeNotifier {
       if (gen != _gen) return;
       final seen = _items.map((e) => e.activityFacility.id).toSet();
       _items.addAll(page.where((e) => seen.add(e.activityFacility.id)));
-      if (tab == InstallationTab.assigned) await _readLocal();
+      // Chips ("Waiting to sync", "In progress") need the phone's state.
+      if (tab == InstallationTab.assigned || tab == InstallationTab.pending) await _readLocal();
+      if (tab == InstallationTab.pending) total = _pendingCount();
     } catch (_) {
       if (gen != _gen) return;
       failed = _items.isEmpty;
@@ -132,7 +135,17 @@ class InstallationsTabData extends ChangeNotifier {
     _notify();
   }
 
-  Future<int?> _assignedTotal(ActivityFacilitySearchModel body) async {
+  /// Server count plus reports waiting to sync whose last known status is
+  /// outside this tab (e.g. still "assigned" on the server).
+  int? _pendingCount() {
+    final server = _serverTotal;
+    if (server == null) return null;
+    final statuses = _statuses.toSet();
+    final extra = _items.where((e) => localIds.contains(e.activityFacility.id) && !statuses.contains(e.status)).length;
+    return server + extra;
+  }
+
+  Future<int?> _serverCount(ActivityFacilitySearchModel body) async {
     try {
       return await ActivityFacilityRemoteRepository().searchByWorkflowCount(body: body, workflowStatuses: _statuses);
     } catch (_) {

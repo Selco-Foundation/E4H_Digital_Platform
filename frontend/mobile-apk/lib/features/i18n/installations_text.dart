@@ -5,14 +5,14 @@ abstract final class InstallationsText {
   static const title = UiText('NEW_UI_INST_TITLE', 'Installations');
   static const search = UiText('NEW_UI_INST_SEARCH', 'Search end users');
   static const clearSearch = UiText('NEW_UI_INST_CLEAR_SEARCH', 'Clear search');
-  static const sort = UiText('NEW_UI_INST_SORT', 'Sort');
+  static const sort = UiText('CORE_COMMON_SORT', 'Sort');
   static const filter = UiText('NEW_UI_INST_FILTER', 'Filter');
   static const count = UiText('NEW_UI_INST_COUNT', '{n} installations');
   static const countOne = UiText('NEW_UI_INST_COUNT_ONE', '1 installation');
   static const download = UiText('NEW_UI_INST_DOWNLOAD', 'Download');
   static const offline = UiText('NEW_UI_INST_OFFLINE', 'No network. Showing what is saved on this phone.');
   static const loadFailed = UiText('NEW_UI_INST_LOAD_FAILED', 'Could not load installations');
-  static const retry = UiText('NEW_UI_RETRY', 'Try again');
+  static const retry = UiText('CORE_COMMON_RETRY', 'Try again');
 
   static const emptyTitle = UiText('NEW_UI_INST_EMPTY', 'No installations here');
   static const noMatchTitle = UiText('NEW_UI_INST_NO_MATCH', 'No installations match');
@@ -45,14 +45,14 @@ abstract final class InstallationsText {
 
   static const expand = UiText('NEW_UI_EXPAND', 'Expand');
   static const collapse = UiText('NEW_UI_COLLAPSE', 'Collapse');
-  static const bookmark = UiText('NEW_UI_BOOKMARK', 'Bookmark');
-  static const removeBookmark = UiText('NEW_UI_REMOVE_BOOKMARK', 'Remove bookmark');
-  static const bookmarkOnline = UiText('NEW_UI_BOOKMARK_ONLINE', 'Connect to the internet to bookmark');
-  static const bookmarkFailed = UiText('NEW_UI_BOOKMARK_FAILED', 'Could not save the bookmark');
+  static const bookmark = UiText('INSTALLATION_BOOKMARKS_ADD', 'Bookmark');
+  static const removeBookmark = UiText('INSTALLATION_BOOKMARKS_REMOVE', 'Remove bookmark');
+  static const bookmarkOnline = UiText('INSTALLATION_BOOKMARKS_ONLINE_REQUIRED', 'Connect to the internet to bookmark');
+  static const bookmarkFailed = UiText('INSTALLATION_BOOKMARKS_SAVE_FAILED', 'Could not save the bookmark');
 
-  static const sortTitle = UiText('NEW_UI_SORT_TITLE', 'Sort by');
-  static const sortNewest = UiText('NEW_UI_SORT_NEWEST', 'Start date: newest first');
-  static const sortOldest = UiText('NEW_UI_SORT_OLDEST', 'Start date: oldest first');
+  static const sortTitle = UiText('CORE_COMMON_SORT_BY', 'Sort by');
+  static const sortNewest = UiText('CORE_COMMON_NEWEST_FIRST', 'Start date: newest first');
+  static const sortOldest = UiText('CORE_COMMON_OLDEST_FIRST', 'Start date: oldest first');
   static const sortName = UiText('NEW_UI_SORT_NAME', 'End user name: A to Z');
   static const sortPlace = UiText('NEW_UI_SORT_PLACE', 'Place: district, block, village');
   static const apply = UiText('NEW_UI_APPLY', 'Apply');
@@ -64,14 +64,14 @@ abstract final class InstallationsText {
   static const filterSearch = UiText('NEW_UI_FILTER_SEARCH', 'Search');
   static const filterNoMatch = UiText('NEW_UI_FILTER_NO_MATCH', 'No matches');
   static const fProject = UiText('NEW_UI_FILTER_PROJECT', 'Project');
-  static const fDistrict = UiText('NEW_UI_FILTER_DISTRICT', 'District');
-  static const fBlock = UiText('NEW_UI_FILTER_BLOCK', 'Block');
+  static const fDistrict = UiText('CORE_COMMON_DISTRICT', 'District');
+  static const fBlock = UiText('CORE_COMMON_BLOCK', 'Block');
   static const fDate = UiText('NEW_UI_FILTER_DATE', 'Date');
   static const last7 = UiText('NEW_UI_FILTER_LAST_7', 'Last 7 days');
   static const last30 = UiText('NEW_UI_FILTER_LAST_30', 'Last 30 days');
   static const last3m = UiText('NEW_UI_FILTER_LAST_3M', 'Last 3 months');
 
-  static const bookmarkedTitle = UiText('NEW_UI_BM_TITLE', 'Bookmarked');
+  static const bookmarkedTitle = UiText('INSTALLATION_BOOKMARKS_TITLE', 'Bookmarked');
   static const bookmarkedHint = UiText(
     'NEW_UI_BM_HINT',
     'Bookmarked work opens and submits with no network. Remove the bookmark when you are done.',

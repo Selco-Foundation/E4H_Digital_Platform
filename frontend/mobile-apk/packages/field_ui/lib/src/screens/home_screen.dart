@@ -54,6 +54,7 @@ class FieldHomeScreen extends StatelessWidget {
       bottomNav: bottomNav,
       onRefresh: onRefresh,
       padding: EdgeInsets.zero,
+      bodyTopColor: FieldColors.headerBg,
       body: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Container(
           color: FieldColors.headerBg,

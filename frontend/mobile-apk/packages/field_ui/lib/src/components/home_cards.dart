@@ -43,10 +43,14 @@ class FieldDueCard extends StatelessWidget {
         child: Stack(children: [
           Padding(
             padding: const EdgeInsetsDirectional.only(end: 44),
-            child: Text(label,
+            // Design: the two-card label wraps at 90px ("Due / Installations").
+            child: ConstrainedBox(
+              constraints: BoxConstraints(maxWidth: full ? double.infinity : 90),
+              child: Text(label,
                 maxLines: full ? 1 : 2,
                 overflow: TextOverflow.ellipsis,
-                style: FieldText.caption.copyWith(color: FieldColors.textOnPrimary)),
+                  style: FieldText.caption.copyWith(color: FieldColors.textOnPrimary)),
+            ),
           ),
           PositionedDirectional(
             top: 0,

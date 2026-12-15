@@ -298,6 +298,19 @@ abstract class _$AppRouter extends RootStackRouter {
         child: const ForgotPasswordPage(),
       );
     },
+    FieldFormStepRoute.name: (routeData) {
+      final args = routeData.argsAs<FieldFormStepRouteArgs>();
+      return AutoRoutePage<dynamic>(
+        routeData: routeData,
+        child: FormStepPage(
+          key: args.key,
+          form: args.form,
+          activityFacilityId: args.activityFacilityId,
+          userType: args.userType,
+          next: args.next,
+        ),
+      );
+    },
     HomeRoute.name: (routeData) {
       return AutoRoutePage<dynamic>(
         routeData: routeData,
@@ -395,6 +408,12 @@ abstract class _$AppRouter extends RootStackRouter {
         ),
       );
     },
+    FieldReportHubRoute.name: (routeData) {
+      return AutoRoutePage<dynamic>(
+        routeData: routeData,
+        child: const ReportHubPage(),
+      );
+    },
     RoleSelectionRoute.name: (routeData) {
       return AutoRoutePage<dynamic>(
         routeData: routeData,
@@ -457,6 +476,16 @@ abstract class _$AppRouter extends RootStackRouter {
       return AutoRoutePage<dynamic>(
         routeData: routeData,
         child: const UnauthenticatedScreenWrapper(),
+      );
+    },
+    FieldUnitStepRoute.name: (routeData) {
+      final args = routeData.argsAs<FieldUnitStepRouteArgs>();
+      return AutoRoutePage<dynamic>(
+        routeData: routeData,
+        child: UnitStepPage(
+          key: args.key,
+          code: args.code,
+        ),
       );
     },
     VideoPlayerRoute.name: (routeData) {
@@ -1367,6 +1396,59 @@ class ForgotPasswordRoute extends PageRouteInfo<void> {
 }
 
 /// generated route for
+/// [FormStepPage]
+class FieldFormStepRoute extends PageRouteInfo<FieldFormStepRouteArgs> {
+  FieldFormStepRoute({
+    Key? key,
+    required FormStepRef form,
+    required String activityFacilityId,
+    required String userType,
+    List<FormStepRef> next = const [],
+    List<PageRouteInfo>? children,
+  }) : super(
+          FieldFormStepRoute.name,
+          args: FieldFormStepRouteArgs(
+            key: key,
+            form: form,
+            activityFacilityId: activityFacilityId,
+            userType: userType,
+            next: next,
+          ),
+          initialChildren: children,
+        );
+
+  static const String name = 'FieldFormStepRoute';
+
+  static const PageInfo<FieldFormStepRouteArgs> page =
+      PageInfo<FieldFormStepRouteArgs>(name);
+}
+
+class FieldFormStepRouteArgs {
+  const FieldFormStepRouteArgs({
+    this.key,
+    required this.form,
+    required this.activityFacilityId,
+    required this.userType,
+    this.next = const [],
+  });
+
+  final Key? key;
+
+  final FormStepRef form;
+
+  final String activityFacilityId;
+
+  final String userType;
+
+  final List<FormStepRef> next;
+
+  @override
+  String toString() {
+    return 'FieldFormStepRouteArgs{key: $key, form: $form, activityFacilityId: $activityFacilityId, userType: $userType, next: $next}';
+  }
+}
+
+/// generated route for
 /// [HomePage]
 class HomeRoute extends PageRouteInfo<void> {
   const HomeRoute({List<PageRouteInfo>? children})
@@ -1679,6 +1761,20 @@ class PdfViewerRouteArgs {
 }
 
 /// generated route for
+/// [ReportHubPage]
+class FieldReportHubRoute extends PageRouteInfo<void> {
+  const FieldReportHubRoute({List<PageRouteInfo>? children})
+      : super(
+          FieldReportHubRoute.name,
+          initialChildren: children,
+        );
+
+  static const String name = 'FieldReportHubRoute';
+
+  static const PageInfo<void> page = PageInfo<void>(name);
+}
+
+/// generated route for
 /// [RoleSelectionPage]
 class RoleSelectionRoute extends PageRouteInfo<void> {
   const RoleSelectionRoute({List<PageRouteInfo>? children})
@@ -1851,6 +1947,44 @@ class UnauthenticatedRouteWrapper extends PageRouteInfo<void> {
   static const String name = 'UnauthenticatedRouteWrapper';
 
   static const PageInfo<void> page = PageInfo<void>(name);
+}
+
+/// generated route for
+/// [UnitStepPage]
+class FieldUnitStepRoute extends PageRouteInfo<FieldUnitStepRouteArgs> {
+  FieldUnitStepRoute({
+    Key? key,
+    required String code,
+    List<PageRouteInfo>? children,
+  }) : super(
+          FieldUnitStepRoute.name,
+          args: FieldUnitStepRouteArgs(
+            key: key,
+            code: code,
+          ),
+          initialChildren: children,
+        );
+
+  static const String name = 'FieldUnitStepRoute';
+
+  static const PageInfo<FieldUnitStepRouteArgs> page =
+      PageInfo<FieldUnitStepRouteArgs>(name);
+}
+
+class FieldUnitStepRouteArgs {
+  const FieldUnitStepRouteArgs({
+    this.key,
+    required this.code,
+  });
+
+  final Key? key;
+
+  final String code;
+
+  @override
+  String toString() {
+    return 'FieldUnitStepRouteArgs{key: $key, code: $code}';
+  }
 }
 
 /// generated route for

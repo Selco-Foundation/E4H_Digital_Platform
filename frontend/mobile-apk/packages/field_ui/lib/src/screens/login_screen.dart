@@ -142,127 +142,179 @@ class _FieldLoginScreenState extends State<FieldLoginScreen> {
   @override
   Widget build(BuildContext context) {
     final s = widget.strings;
-    final brand = FieldBrandScope.maybeOf(context);
-    final top = MediaQuery.paddingOf(context).top;
     final uErr = _userTouched && _user.text.trim().isEmpty;
     final pErr = _passTouched && _pass.text.isEmpty;
     final bad = widget.serverError != null;
+
+    return FieldAuthLayout(
+      title: s.title,
+      subtitle: s.subtitle,
+      changeLanguageLabel: s.changeLanguage,
+      languages: widget.languages,
+      currentLanguage: widget.currentLanguage,
+      onLanguageChanged: widget.onLanguageChanged,
+      children: [
+        FieldInput(
+          label: s.userIdLabel,
+          required: true,
+          controller: _user,
+          placeholder: s.userIdPlaceholder,
+          textInputAction: TextInputAction.next,
+          autofillHints: const [AutofillHints.username],
+          onSubmitted: (_) => _passFocus.requestFocus(),
+          error: uErr ? s.userIdRequired : (bad ? '' : null),
+        ),
+        const SizedBox(height: FieldSpace.s4),
+        FieldInput(
+          label: s.passwordLabel,
+          required: true,
+          controller: _pass,
+          focusNode: _passFocus,
+          placeholder: s.passwordPlaceholder,
+          obscureText: !_show,
+          textInputAction: TextInputAction.done,
+          autofillHints: const [AutofillHints.password],
+          onSubmitted: (_) => _submit(),
+          endIcon: FieldIcons.eye,
+          endIconLabel: _show ? s.hidePassword : s.showPassword,
+          onEndIcon: () => setState(() => _show = !_show),
+          error: pErr ? s.passwordRequired : widget.serverError,
+        ),
+        if (s.forgotPassword != null && widget.onForgotPassword != null)
+          Align(
+            alignment: AlignmentDirectional.centerEnd,
+            child: FieldButton.tertiary(label: s.forgotPassword!, onPressed: widget.onForgotPassword),
+          )
+        else
+          const SizedBox(height: FieldSpace.s3),
+        if (widget.consent != null) widget.consent!,
+        const SizedBox(height: FieldSpace.s4),
+        FieldButton(
+          label: widget.loading ? s.loggingIn : s.login,
+          size: FieldButtonSize.md,
+          fullWidth: true,
+          processing: widget.loading,
+          onPressed: _filled && widget.canSubmit ? _submit : null,
+        ),
+        if (s.helpPrefix != null && s.helpLink != null && widget.onHelp != null) ...[
+          const SizedBox(height: 49),
+          Wrap(
+            alignment: WrapAlignment.center,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              Text('${s.helpPrefix!} ', style: FieldText.captionMedium),
+              FieldPressable(
+                onTap: widget.onHelp,
+                semanticLabel: s.helpLink,
+                builder:
+                    (_, pressed) => Text(
+                      s.helpLink!,
+                      style: FieldText.captionMedium.copyWith(
+                        color: pressed ? FieldColors.primary800 : FieldColors.primary600,
+                        decoration: pressed ? TextDecoration.underline : null,
+                      ),
+                    ),
+              ),
+            ],
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+/// The login look shared by the sign-in screens (Welcome, forgot password,
+/// OTP, new password): photo with logo and language switch on top, then the
+/// title, the description and the [children] on white.
+class FieldAuthLayout extends StatelessWidget {
+  const FieldAuthLayout({
+    super.key,
+    required this.title,
+    required this.subtitle,
+    required this.children,
+    this.changeLanguageLabel = 'Change language',
+    this.languages,
+    this.currentLanguage,
+    this.onLanguageChanged,
+  });
+
+  final String title;
+  final String subtitle;
+  final List<Widget> children;
+  final String changeLanguageLabel;
+  final List<FieldLanguage>? languages;
+  final String? currentLanguage;
+  final ValueChanged<String>? onLanguageChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final brand = FieldBrandScope.maybeOf(context);
+    final top = MediaQuery.paddingOf(context).top;
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.light.copyWith(statusBarColor: const Color(0x00000000)),
       child: Scaffold(
         backgroundColor: FieldColors.surface,
         body: SingleChildScrollView(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            SizedBox(
-              height: 350 + top * 0.5,
-              child: Stack(fit: StackFit.expand, children: [
-                if (brand?.loginHero != null) ExcludeSemantics(child: brand!.loginHero!),
-                PositionedDirectional(
-                  top: top + FieldSpace.s5,
-                  start: FieldSpace.s6,
-                  child: Semantics(
-                    label: brand?.appName,
-                    image: true,
-                    child: ExcludeSemantics(
-                      child: SizedBox(height: 40, child: brand?.loginLogo ?? brand?.logoMarkOnDark),
-                    ),
-                  ),
-                ),
-                if (widget.languages != null && widget.onLanguageChanged != null)
-                  PositionedDirectional(
-                    end: FieldSpace.s6,
-                    bottom: 29,
-                    child: Builder(
-                      builder: (btnContext) => _LanguageSwitch(
-                        label: s.changeLanguage,
-                        onTap: () async {
-                          final code = await showFieldLanguageMenu(
-                            btnContext,
-                            languages: widget.languages!,
-                            selected: widget.currentLanguage,
-                          );
-                          if (code != null && code != widget.currentLanguage) widget.onLanguageChanged!(code);
-                        },
-                      ),
-                    ),
-                  ),
-              ]),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(FieldSpace.s6, 30, FieldSpace.s6, FieldSpace.s6),
-              child: AutofillGroup(
-                child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                  Semantics(
-                    header: true,
-                    child: Text(s.title, style: FieldText.h6.copyWith(height: 32 / 24)),
-                  ),
-                  const SizedBox(height: 5),
-                  Text(s.subtitle, style: FieldText.body9.copyWith(color: FieldColors.textSecondary)),
-                  const SizedBox(height: FieldSpace.s5),
-                  FieldInput(
-                    label: s.userIdLabel,
-                    required: true,
-                    controller: _user,
-                    placeholder: s.userIdPlaceholder,
-                    textInputAction: TextInputAction.next,
-                    autofillHints: const [AutofillHints.username],
-                    onSubmitted: (_) => _passFocus.requestFocus(),
-                    error: uErr ? s.userIdRequired : (bad ? '' : null),
-                  ),
-                  const SizedBox(height: FieldSpace.s4),
-                  FieldInput(
-                    label: s.passwordLabel,
-                    required: true,
-                    controller: _pass,
-                    focusNode: _passFocus,
-                    placeholder: s.passwordPlaceholder,
-                    obscureText: !_show,
-                    textInputAction: TextInputAction.done,
-                    autofillHints: const [AutofillHints.password],
-                    onSubmitted: (_) => _submit(),
-                    endIcon: FieldIcons.eye,
-                    endIconLabel: _show ? s.hidePassword : s.showPassword,
-                    onEndIcon: () => setState(() => _show = !_show),
-                    error: pErr ? s.passwordRequired : widget.serverError,
-                  ),
-                  if (s.forgotPassword != null && widget.onForgotPassword != null)
-                    Align(
-                      alignment: AlignmentDirectional.centerEnd,
-                      child: FieldButton.tertiary(label: s.forgotPassword!, onPressed: widget.onForgotPassword),
-                    )
-                  else
-                    const SizedBox(height: FieldSpace.s3),
-                  if (widget.consent != null) widget.consent!,
-                  const SizedBox(height: FieldSpace.s4),
-                  FieldButton(
-                    label: widget.loading ? s.loggingIn : s.login,
-                    size: FieldButtonSize.md,
-                    fullWidth: true,
-                    processing: widget.loading,
-                    onPressed: _filled && widget.canSubmit ? _submit : null,
-                  ),
-                  if (s.helpPrefix != null && s.helpLink != null && widget.onHelp != null) ...[
-                    const SizedBox(height: 49),
-                    Wrap(alignment: WrapAlignment.center, crossAxisAlignment: WrapCrossAlignment.center, children: [
-                      Text('${s.helpPrefix!} ', style: FieldText.captionMedium),
-                      FieldPressable(
-                        onTap: widget.onHelp,
-                        semanticLabel: s.helpLink,
-                        builder: (_, pressed) => Text(
-                          s.helpLink!,
-                          style: FieldText.captionMedium.copyWith(
-                            color: pressed ? FieldColors.primary800 : FieldColors.primary600,
-                            decoration: pressed ? TextDecoration.underline : null,
-                          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              SizedBox(
+                height: 350 + top * 0.5,
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    if (brand?.loginHero != null) ExcludeSemantics(child: brand!.loginHero!),
+                    PositionedDirectional(
+                      top: top + FieldSpace.s5,
+                      start: FieldSpace.s6,
+                      child: Semantics(
+                        label: brand?.appName,
+                        image: true,
+                        child: ExcludeSemantics(
+                          child: SizedBox(height: 40, child: brand?.loginLogo ?? brand?.logoMarkOnDark),
                         ),
                       ),
-                    ]),
+                    ),
+                    if (languages != null && onLanguageChanged != null)
+                      PositionedDirectional(
+                        end: FieldSpace.s6,
+                        bottom: 29,
+                        child: Builder(
+                          builder:
+                              (btnContext) => _LanguageSwitch(
+                                label: changeLanguageLabel,
+                                onTap: () async {
+                                  final code = await showFieldLanguageMenu(
+                                    btnContext,
+                                    languages: languages!,
+                                    selected: currentLanguage,
+                                  );
+                                  if (code != null && code != currentLanguage) onLanguageChanged!(code);
+                                },
+                              ),
+                        ),
+                      ),
                   ],
-                ]),
+                ),
               ),
-            ),
-          ]),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(FieldSpace.s6, 30, FieldSpace.s6, FieldSpace.s6),
+                child: AutofillGroup(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Semantics(header: true, child: Text(title, style: FieldText.h6.copyWith(height: 32 / 24))),
+                      const SizedBox(height: 5),
+                      Text(subtitle, style: FieldText.body9.copyWith(color: FieldColors.textSecondary)),
+                      const SizedBox(height: FieldSpace.s5),
+                      ...children,
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -281,22 +333,26 @@ class _LanguageSwitch extends StatelessWidget {
     return FieldPressable(
       onTap: onTap,
       semanticLabel: label,
-      builder: (context, pressed) => Container(
-        height: 24,
-        padding: const EdgeInsets.symmetric(horizontal: 6),
-        decoration: BoxDecoration(
-          color: pressed ? FieldColors.primary50 : FieldColors.surface,
-          border: Border.all(color: FieldColors.primary500),
-          borderRadius: BorderRadius.circular(FieldRadius.xs),
-        ),
-        child: const Row(mainAxisSize: MainAxisSize.min, children: [
-          FieldIcon(FieldIcons.translate, size: 14, color: FieldColors.primary500),
-          SizedBox(width: 6),
-          SizedBox(height: 14, child: VerticalDivider(width: 1, thickness: 1, color: FieldColors.neutral300)),
-          SizedBox(width: 6),
-          FieldIcon(FieldIcons.chevronDown, size: 12, color: FieldColors.primary500),
-        ]),
-      ),
+      builder:
+          (context, pressed) => Container(
+            height: 24,
+            padding: const EdgeInsets.symmetric(horizontal: 6),
+            decoration: BoxDecoration(
+              color: pressed ? FieldColors.primary50 : FieldColors.surface,
+              border: Border.all(color: FieldColors.primary500),
+              borderRadius: BorderRadius.circular(FieldRadius.xs),
+            ),
+            child: const Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                FieldIcon(FieldIcons.translate, size: 14, color: FieldColors.primary500),
+                SizedBox(width: 6),
+                SizedBox(height: 14, child: VerticalDivider(width: 1, thickness: 1, color: FieldColors.neutral300)),
+                SizedBox(width: 6),
+                FieldIcon(FieldIcons.chevronDown, size: 12, color: FieldColors.primary500),
+              ],
+            ),
+          ),
     );
   }
 }

@@ -75,17 +75,27 @@ re-checking fixes. P0–P5 (about 8,300 lines) took about 7 hours to build.
 
 ### Installation – field staff
 
-- [ ] **I1 Report hub + unit steps** (build 3 h · test 1 d)
-  - Hub with step rows and status; Batteries / Inverter / Panels pages; unit count stepper; serial scan; unit photo; add new unit. Resume card on Home.
-  - Replaces: installation report home, select asset type, asset count, asset type detail, add new asset, asset summary, overall asset summary.
-- [ ] **I2 MDMS form renderer** (build 3 h · test 1 d)
-  - Renderer for the MDMS form schemas (text, number, dropdown, date, time, hidden fields, sections, checks). Bill of Material and System Parameters on it. Every saved value shows (including Make in rejected reports).
-  - Replaces: dynamic form. Checked against every BOM form in dev, since AMC and Assessment reuse it.
+- [x] **I1a Report hub** (build 1 h · test 0.5 d)
+  - `lib/features/report/report_hub_page.dart` (`FieldReportHubRoute`) on field_ui `FieldReportHubScreen`. New and in-progress cards open it instead of the old overall summary.
+  - Steps: Batteries, Inverter/ PCU, Solar Panels; the MDMS forms of the installation's system (BOM, System Parameters, …, as many as the system has); Photos; Warranty Card, Asset Handover Document, Installation Completion Certificate; Send for approval.
+  - Step state from the phone: units saved → Done, unit flow started → In progress; form saved, photos or file cached → Done; else Not started. Send has no lock yet (the old submit checks everything).
+  - On open it runs the old summary's setup (location, asset sync, BOM sync, submission watch). Each step still opens its old page until I1b–I5; Send opens the old summary, which does the submit.
+- [x] **I1b Unit steps** (build 2 h · test 1 d)
+  - One page per type (`FieldUnitStepRoute(code)`, `lib/features/report/unit_step_page.dart`): details card with count stepper (MDMS AssetCount min/max), Warranty (required for everyone), Battery type, warranty start date, Make and Capacity filled for you (editable on rectification sites), required group photos of all units and optional videos of all units (old media upload); one card per unit with serial (type or scan) and unit photo with location; progress; "Save and next" goes Batteries → Inverter → Panels → hub.
+  - Saves to the old tables with the old rules in one transaction (`unit_store.dart`): CacheAssetCount (count, progress 6), CacheAssetDetail, CacheAddNewAsset (replace all, keeps assetId/documentId), CacheMediaUpload images and videos; then `saveCacheSpecification`. Photo sheet: Take photo / Upload from phone, same camera page and compression as the old uploader.
+  - Scan button opens the design scan screen (`scan_serial_page.dart` + field_ui `FieldScanScreen`): camera + ML Kit like the old scanner, stops at the first code, "Scan again" / "Use number"; "Type the number" opens a manual entry sheet (also when the camera can't start).
+  - Not done: the supervisor's old Specification page (skipped); Resume card on Home.
+  - Replaces: asset type detail, add new asset, media upload, asset summary (from the hub).
+- [x] **I2 MDMS form renderer** (build 3 h · test 1 d)
+  - `FieldFormStepRoute` (`lib/features/report/form_step_page.dart`): one screen per form; every MDMS `section` is a collapsible card (first group takes the page label); text, number, phone, dropdown, date, time; help text; read-only "UOM" fields show as the unit after the value; hidden fields keep and save their value; a saved dropdown value missing from today's options still shows. Required = `validations: required` only (as the old engine; the plain `required: true` flag stays ignored). "Save and next" goes through the installation's forms, the last one "Save" returns to the hub.
+  - Loads and saves with the old page's steps (`form_store.dart`): cached transformed schema or MDMS doc transformed; values from `getOrCreateInitialFormValuesForSchema`; save = `injectValuesIntoRawDoc` → `saveLocal` → `mergeKvForEntryKey` → prefilled mark. Schema reader (`form_schema.dart`) tested on 3 real forms (fixture) and checked once on all 16 forms of `mobile/bomformschema.json` (26 Nov copy).
+  - Not done: inbox / submitted (read-only) forms and AMC still use the old page; check against the live dev forms.
 - [ ] **I3 Photos + documents** (build 2 h · test 0.5 d)
   - Photo groups from MDMS, camera flow, retake; Documents step: warranty card, handover document, completion certificate; image and PDF viewers.
   - Replaces: installation images, media upload, warranty card, asset handover document, installation completion certificate.
 - [ ] **I4 Invoice + Send** (build 1.5 h · test 0.25 d)
-  - Invoice upload + number; completion code (dummy until the backend API); check everything required is filled before Send.
+  - Invoice upload + number; completion code; check everything required is filled before Send.
+  - Completion code API is ready (`frontend-integration-curls.md` §1, branch `rectification_dev`): `activity/v1/activities/_generate-otp` / `_resend-otp` with `activityFacilityId` (reply `sent`, `maskedMobile`, `resendAfterSeconds`; 429 `OTP_RESEND_TOO_SOON` / `OTP_SEND_LIMIT_REACHED`), `_validate-otp` with `otp` (always 200, read `valid`; `OTP_INVALID` + `remainingAttempts`, `OTP_EXPIRED`, `OTP_TOO_MANY_ATTEMPTS`). Test servers may use the fixed code 1234. Invoice number in the submit (`workflow.additionalDetails.invoiceNumber`) still to confirm with backend.
   - Replaces: submit for approval.
 - [ ] **I5 Sending + results** (build 1.5 h · test 0.5 d)
   - Sending progress, sent, not sent (reason + retry), submit later, waiting for network. Unsent prompt on Home uses it.
@@ -93,7 +103,8 @@ re-checking fixes. P0–P5 (about 8,300 lines) took about 7 hours to build.
 - [ ] **I6 Rejected + fixes** (not in the design) (build 1.5 h · test 0.5 d)
   - Rejection banner, reviewer notes, Needs fix steps, resubmit. Field-level flags are a dummy until the backend API.
 - [ ] **I7 Download** (build 1 h · test 0.25 d)
-  - Download one installation for offline work (as designed); bulk download is a dummy until the backend API.
+  - Download one installation for offline work (as designed).
+  - Bulk "Download Reports" API is ready (`frontend-integration-curls.md` §2): `installation-report/_count` for "Download N reports" and `installation-report/_download` for the list (`reports[] {activityFacilityId, facilityName, filestoreId, projectId, projectName, approvedAt}`, `missingReportCount`, `truncated` over 500), criteria `approvedFrom/approvedTo` (epoch ms, on the APPROVED_BY_QC_SPOC date), `projectIds`, `districtCodes`; each PDF from filestore one by one.
 
 ### Installation – supervisor (not in the design)
 
@@ -167,3 +178,13 @@ Update this line at the end of each session.
 
 - 2026-12-11: Plan rewritten for phases (module order: Login, Installation, AMC, Assessment). P0–P5 done. Next: L1 login screen fixes.
 - 2026-12-11: L1–L3 built (login fixes, forgot password, Help / Privacy / Terms). field_ui analyze + 14 tests pass; debug APK builds. Next: Login checkpoint on a phone, then I1.
+- 2026-12-11: Fixes from phone test: no old theme box inside field_ui inputs; new-look "Loading app data" box and failed view (`FieldMdmsGate`) on Home and Installations; Assigned count includes reports waiting to sync.
+- 2026-12-11: Texts follow the old UI: old localisation keys or old direct text where the old UI had the text (tab names: New Report, For review, Approved, Pending Approval, Rejected); `NEW_UI_` keys only for new texts.
+- 2026-12-14: Design review fixes: blue help-card border; logged-out logo at the 24px margin; side menu 28px under the status bar with the design lock/file icons; search 32px with 32px Sort/Filter (12/8px gaps); text buttons auto height and first card 8px under the count; card chip/bookmark/chevron 8/4px with 24px icons; details 40/60; due-card label wraps at 90px; no light line under the Home header on fractional-density phones; empty state 15/13px, consent 14/400. Font sizes checked against the prototype CSS.
+- 2026-12-14: I1a report hub built; steps open the old pages until I1b–I5.
+- 2026-12-14: I1b unit pages built; the hub's Batteries / Inverter / Panels rows open them.
+- 2026-12-14: Home counts use `activities/_summary` (one call; cards sum the tab statuses from `statusCounts`; real Projects count) and the AMC tab shows `asset-amc/v1/visit/_summary`; old per-status counts stay as fallback.
+- 2026-12-14: I2 form renderer built; the hub's form rows open it.
+- 2026-12-14: scan screen gets manual entry; optional videos added to the unit details card.
+- 2026-12-14: design scan screen replaces the old scanner page on the unit pages; fixed unit pages keeping the previous type's data and every + showing a spinner.
+- 2026-12-14: Installations tabs now copy the old app exactly: New Report = ASSIGNED_TO_FIELD_SUPERVISOR + ASSIGNED_TO_FIELD_STAFF for every role (was one status per role, so supervisors saw 0); field staff Approved again holds SUBMITTED_BY_SUPERVISOR and PENDING_APPROVAL_FLAGGED_FOR_QC; unsent reports on the phone are listed under Pending Approval (old Draft page), not New Report. Pinned by test/features/installation_tabs_test.dart.
