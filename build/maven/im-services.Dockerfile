@@ -3,8 +3,11 @@ FROM eclipse-temurin:17-jre
 
 # ffmpeg and cpulimit come from Ubuntu's apt repos (Temurin images are Ubuntu-based).
 # Installed as root, before switching to the non-root user, and before the JAR copy so this layer stays cached.
+# apt puts ffmpeg/ffprobe in /usr/bin; the symlinks keep the old /usr/local/bin paths working.
 RUN apt-get update \
     && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends ffmpeg cpulimit \
+    && ln -sf /usr/bin/ffmpeg /usr/local/bin/ffmpeg \
+    && ln -sf /usr/bin/ffprobe /usr/local/bin/ffprobe \
     && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /opt/egov
