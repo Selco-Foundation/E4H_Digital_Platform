@@ -40,6 +40,7 @@ public class ActivityRowMapper implements RowMapper<ActivityFacility> {
                     .activatedAt(resultSet.getLong("fa_activatedAt"))
                     .completedAt(resultSet.getLong("fa_completedAt"))
                     .status(resultSet.getString("fa_status"))
+                    .isDeleted(resultSet.getBoolean("fa_isDeleted"))
                     .linkedUsers(linkedUsers)
                     .additionalDetails(
                             resultSet.getString("fa_additionalDetails") == null

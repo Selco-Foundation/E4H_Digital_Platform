@@ -132,9 +132,28 @@ public class ActivityService {
             Map<String, Activity> activityByCode = activityFacilityRepository.getActivitiesByCodes(activityCodes).stream()
                     .collect(Collectors.toMap(Activity::getCode, activity -> activity, (a, b) -> a));
 
+            // A facility removed from a scheduled installation plan keeps its row, soft-deleted. When it is
+            // linked to the same plan again, that row is brought back instead of inserting a new one: the
+            // (tenant, facility, activity, plan) unique index counts deleted rows, and a duplicate insert
+            // would fail the whole persister batch, taking every other new facility down with it.
+            Map<String, ActivityFacility> softDeletedByKey = findSoftDeletedActivityFacilities(activityFacilities, request.getRequestInfo());
+            List<ActivityFacility> toCreate = new ArrayList<>();
+            List<ActivityFacility> toRevive = new ArrayList<>();
+
             for (ActivityFacility activityFacility : activityFacilities) {
-                log.trace("Enriching activity facility with id: {}", activityFacility.getId());
-                activityEnrichment.enrichActivityFacilityRequestOnCreate(activityFacility, request.getRequestInfo(), activityByCode);
+                Activity activity = activityByCode.get(activityFacility.getActivityId());
+                ActivityFacility softDeleted = activity == null ? null
+                        : softDeletedByKey.get(activityFacilityKey(activityFacility.getFacilityId(), activity.getId(), activityFacility.getFieldPlanId()));
+                if (softDeleted != null) {
+                    log.info("Reviving soft-deleted activity facility {} for facility {} on installation plan {}",
+                            softDeleted.getId(), activityFacility.getFacilityId(), activityFacility.getFieldPlanId());
+                    enrichActivityFacilityOnRevive(activityFacility, softDeleted, request.getRequestInfo());
+                    toRevive.add(activityFacility);
+                } else {
+                    log.trace("Enriching activity facility with id: {}", activityFacility.getId());
+                    activityEnrichment.enrichActivityFacilityRequestOnCreate(activityFacility, request.getRequestInfo(), activityByCode);
+                    toCreate.add(activityFacility);
+                }
                 List<ActivityFacilityUser> usersFacility = new ArrayList<>();
                 // Get reviewer users. Can see facility activity on UI directly by getting installation plan first
                 if(activityFacility.getReviewerUser() != null && !activityFacility.getReviewerUser().isEmpty()){
@@ -195,14 +214,89 @@ public class ActivityService {
                 facilityUsersService.createMissingActivityFacilityUsers(activityFacilityUserBulkRequest);
             }
 
-            log.debug("Pushing activity facilities to topic: {}", activityConfiguration.getCreateActivityFacilityTopic());
-            pushActivityFacilitiesInSizeBatches(activityFacilities, request.getRequestInfo());
-            log.info("Successfully created {} activity facilities", facilityCount);
+            if (!toCreate.isEmpty()) {
+                log.debug("Pushing activity facilities to topic: {}", activityConfiguration.getCreateActivityFacilityTopic());
+                pushActivityFacilitiesInSizeBatches(toCreate, request.getRequestInfo());
+            }
+            if (!toRevive.isEmpty()) {
+                // The delete topic is the one that writes isDeleted; with isDeleted=false it un-deletes.
+                // No create-topic push, so the auto SCHEDULED -> ASSIGN_FIELD_STAFF workflow run is not
+                // repeated: the row keeps the workflow state it had when it was removed, and removal is
+                // only allowed in SCHEDULED / ASSIGNED_TO_FIELD_STAFF / ASSIGNED_TO_FIELD_SUPERVISOR.
+                log.debug("Pushing {} revived activity facilities to topic: {}", toRevive.size(), activityConfiguration.getDeleteActivityFacilityTopic());
+                producer.push(activityConfiguration.getDeleteActivityFacilityTopic(), ActivityFacilityBulkRequest.builder()
+                        .requestInfo(request.getRequestInfo())
+                        .activityFacilities(toRevive)
+                        .build());
+            }
+            log.info("Successfully created {} and revived {} activity facilities", toCreate.size(), toRevive.size());
         } catch (Exception exception) {
             log.error("Error occurred while creating activity facilities, count: {}", facilityCount, exception);
         }
 
         return activityFacilities;
+    }
+
+    /**
+     * The soft-deleted activity facilities of the requested installation plans and facilities, keyed by
+     * {@link #activityFacilityKey}. Unscoped and with deleted rows included: an internal existence check,
+     * not a listing.
+     */
+    private Map<String, ActivityFacility> findSoftDeletedActivityFacilities(List<ActivityFacility> requested, RequestInfo requestInfo) {
+        List<String> fieldPlanIds = requested.stream().map(ActivityFacility::getFieldPlanId)
+                .filter(StringUtils::isNotBlank).distinct().toList();
+        List<String> facilityIds = requested.stream().map(ActivityFacility::getFacilityId)
+                .filter(StringUtils::isNotBlank).distinct().toList();
+        if (fieldPlanIds.isEmpty() || facilityIds.isEmpty()) {
+            return Collections.emptyMap();
+        }
+
+        String tenantId = activityConfiguration.getTenantId();
+        int limit = activityConfiguration.getMaxLimit();
+        Map<String, ActivityFacility> softDeletedByKey = new HashMap<>();
+        for (int offset = 0; ; offset += limit) {
+            ActivityFacilitySearchRequest searchRequest = ActivityFacilitySearchRequest.builder()
+                    .criteria(ActivityFacilitySearchCriteria.builder()
+                            .fieldPlanId(fieldPlanIds)
+                            .facilityId(facilityIds)
+                            .tenantId(tenantId)
+                            .build())
+                    .requestInfo(requestInfo)
+                    .build();
+            List<ActivityFacility> page = activityFacilityRepository.getActivitiesFacilityUnscoped(
+                    searchRequest, limit, offset, tenantId, true, null);
+            if (page == null || page.isEmpty()) {
+                break;
+            }
+            for (ActivityFacility stored : page) {
+                if (Boolean.TRUE.equals(stored.getIsDeleted())) {
+                    softDeletedByKey.putIfAbsent(activityFacilityKey(stored.getFacilityId(), stored.getActivityId(), stored.getFieldPlanId()), stored);
+                }
+            }
+            if (page.size() < limit) {
+                break;
+            }
+        }
+        return softDeletedByKey;
+    }
+
+    private static String activityFacilityKey(String facilityId, String activityId, String fieldPlanId) {
+        return facilityId + "|" + activityId + "|" + fieldPlanId;
+    }
+
+    /**
+     * Turns a create request item into the un-delete of its stored row: the stored id, activity uuid and
+     * workflow status, the request's (current) additional details, and update audit details.
+     */
+    private void enrichActivityFacilityOnRevive(ActivityFacility activityFacility, ActivityFacility softDeleted, RequestInfo requestInfo) {
+        activityFacility.setId(softDeleted.getId());
+        activityFacility.setActivityId(softDeleted.getActivityId());
+        activityFacility.setStatus(softDeleted.getStatus());
+        activityFacility.setIsDeleted(false);
+        if (activityFacility.getAdditionalDetails() == null) {
+            activityFacility.setAdditionalDetails(softDeleted.getAdditionalDetails());
+        }
+        activityEnrichment.enrichActivityFacilityRequestOnUpdate(activityFacility, softDeleted, requestInfo);
     }
 
     /**
