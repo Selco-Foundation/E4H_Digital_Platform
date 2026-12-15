@@ -21,12 +21,14 @@ import '../model/mdms/mdms.dart';
 import '../model/solution_design_type/solution_design_type.dart';
 import '../repositories/activity_facility_repo.dart';
 import '../repositories/activity_facility_workflow_repo.dart';
+import '../repositories/dynamic_form_repo.dart';
 import '../router/app_router.dart';
 import '../utils/extensions.dart';
 import '../utils/i18_key_constants.dart' as i18;
 import '../utils/utils.dart';
 import '../widgets/customized_digit_widget/image_uploader.dart';
 import '../widgets/header/back_navigation_help_header.dart';
+import '../widgets/summary/summary.dart';
 import '../utils/error_localization.dart';
 
 @RoutePage()
@@ -50,6 +52,7 @@ class _InstallationImagesPageState extends State<InstallationImagesPage> {
   late final String _currentActivityFacilityId;
   String? _userType;
   String? _systemType;
+  Map<String, dynamic>? _bomValues;
   double? _latitude;
   double? _longitude;
   StreamSubscription<LocationState>? _locSub;
@@ -121,13 +124,31 @@ class _InstallationImagesPageState extends State<InstallationImagesPage> {
 
   Future<void> _resolveSystemTypeAndFetch() async {
     final systemType = await _resolveSystemType();
+    final bomValues = await _loadBomValues();
     if (!mounted) return;
     setState(() {
       _systemType = systemType;
+      _bomValues = bomValues;
     });
     context
         .read<InstallationImagesBloc>()
         .add(InstallationImagesEvent.fetch(systemType: systemType));
+  }
+
+  /// The facility's BOM values carry the Yes/No toggles of the optional image
+  /// groups (see [InstallationImageItem.applicabilityKey]).
+  Future<Map<String, dynamic>?> _loadBomValues() async {
+    if (_userType == null) return null;
+    try {
+      return await BomRepository().getInitialFormValues(
+        isar: context.read<ActivityFacilityBloc>().isar,
+        activityFacilityId: _currentActivityFacilityId,
+        userType: _userType!,
+      );
+    } catch (_) {
+      // No BOM values: every image group stays visible.
+      return null;
+    }
   }
 
   @override
@@ -442,7 +463,10 @@ class _InstallationImagesPageState extends State<InstallationImagesPage> {
         ],
       ),
       loaded: (items) {
-        final requirements = items;
+        final requirements = items
+            .where((item) =>
+                isBomSectionApplicable(_bomValues, item.applicabilityKey))
+            .toList();
 
         if (requirements.isEmpty) {
           return DigitCard(
