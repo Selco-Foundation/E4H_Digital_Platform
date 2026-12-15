@@ -310,6 +310,7 @@ const DigitJSONForm = ({
   setShowErrorToast,
   v2 = true,
   storedData,
+  textsNotLoaded = false,
 }) => {
   const { t } = useTranslation();
   const transformErrors = useMemo(() => makeTransformErrors(t), [t]);
@@ -415,7 +416,24 @@ const DigitJSONForm = ({
     return messages;
   };
 
+  // Selco: when editing and the record's texts could not be loaded, the translatable fields show the stored codes.
+  // Saving them would write each code as its own translation, so the record waits for a reload of the page.
+  const hasTranslatableFields = Object.keys(additionalProperties).length > 0;
+  const blockedByTexts = textsNotLoaded && hasTranslatableFields;
+  const textsNotLoadedLabel = t("WBH_LOC_TEXTS_NOT_LOADED", "The texts of this record could not be loaded. Reload the page and try again.");
+  const showTextsNotLoaded = () => {
+    setShowErrorToast?.(true);
+    setShowToast?.(textsNotLoadedLabel);
+  };
+  useEffect(() => {
+    if (blockedByTexts) showTextsNotLoaded();
+  }, [blockedByTexts]);
+
   const onSubmitV2 = async ({ formData }, e) => {
+    if (blockedByTexts) {
+      showTextsNotLoaded();
+      return;
+    }
     const locale = Digit.StoreData.getCurrentLanguage();
     const transformedFormData = transformFormDataWithProperties(formData, additionalProperties);
     const secondFormatMessages = buildSecondFormatMessages(additionalProperties, schema?.code, locale);

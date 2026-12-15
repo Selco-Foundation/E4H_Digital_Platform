@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useMemo, useState } from "react";
 import MDMSAdd from "./MDMSAddV2";
 import { Toast } from "@egovernments/digit-ui-components";
 import { useTranslation } from "react-i18next";
@@ -134,19 +134,12 @@ const MDMSEdit = ({ ...props }) => {
   };
 
   const mutation = Digit.Hooks.useCustomAPIMutationHook(reqCriteriaUpdate);
-  // Selco: when the record's texts could not be loaded, the form shows the stored codes. Saving then would write each
-  // code as its own translation (e.g. "PUMP" over "Pump"), so saving waits for a reload of the page.
+  // Selco: when the record's texts could not be loaded, the form shows the stored codes. Saving the translatable fields
+  // then would write each code as its own translation (e.g. "PUMP" over "Pump"), so the form refuses to save a record
+  // with such fields until the page is reloaded. Records without translatable fields still save.
   const textsNotLoaded = !!data && !isLocalizationLoading && !localizationMap;
-  const textsNotLoadedLabel = t("WBH_LOC_TEXTS_NOT_LOADED", "The texts of this record could not be loaded. Reload the page and try again.");
-  useEffect(() => {
-    if (textsNotLoaded) setShowToast({ label: textsNotLoadedLabel, type: "error" });
-  }, [textsNotLoaded]);
 
   const handleUpdate = async (formData, additionalProperties) => {
-    if (textsNotLoaded) {
-      setShowToast({ label: textsNotLoadedLabel, type: "error" });
-      return;
-    }
     const schemaCodeToValidate = `${moduleName}.${masterName}`;
     // both hooks are optional (e.g. WORKS-SOR.Composition has getTransformedData but no validateForm)
     const customConfig = Digit?.Customizations?.["commonUiConfig"]?.["AddMdmsConfig"]?.[schemaCodeToValidate];
@@ -214,6 +207,7 @@ const MDMSEdit = ({ ...props }) => {
         storedData={data?.data}
         screenType={"edit"}
         onSubmitEditAction={handleUpdate}
+        textsNotLoaded={textsNotLoaded}
         updatesToUISchema={schemaData?.updatesToUiSchema}
       />
       {showToast && <Toast label={t(showToast?.label)} type={showToast?.type} onClose={() => setShowToast(null)} />}

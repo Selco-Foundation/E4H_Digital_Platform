@@ -16,7 +16,7 @@ https://rjsf-team.github.io/react-jsonschema-form/docs/
 */
 const onFormError = (errors) => console.log("I have", errors.length, "errors to fix");
 
-const MDMSAdd = ({ defaultFormData, storedData, updatesToUISchema, screenType = "add", onViewActionsSelect, viewActions, onSubmitEditAction, ...props }) => {
+const MDMSAdd = ({ defaultFormData, storedData, updatesToUISchema, screenType = "add", onViewActionsSelect, viewActions, onSubmitEditAction, textsNotLoaded = false, ...props }) => {
   const tenantId = Digit.ULBService.getCurrentTenantId();
   const [spinner, toggleSpinner] = useState(false);
   const [uiSchema, setUiSchema] = useState({});
@@ -278,6 +278,7 @@ useEffect(() => {
           onFormError={onFormError}
           formData={session}
           storedData={storedData}
+          textsNotLoaded={textsNotLoaded}
           onSubmit={screenType === "add" ? onSubmit : onSubmitEditAction}
           uiSchema={{ ...uiSchema, ...uiJSONSchema, ...updatesToUISchema }}
           showToast={showToast}
