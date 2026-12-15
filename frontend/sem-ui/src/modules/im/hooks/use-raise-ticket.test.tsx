@@ -1,0 +1,261 @@
+import type { ReactNode } from "react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { act, renderHook, waitFor } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+vi.mock("@/shared", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/shared")>();
+  return { ...actual, fetchMdmsMasters: vi.fn(), useBoundary: vi.fn() };
+});
+vi.mock("../services/complainant-facility", () => ({ searchComplainantFacilities: vi.fn() }));
+vi.mock("../services/inbox", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../services/inbox")>();
+  return { ...actual, searchInbox: vi.fn() };
+});
+vi.mock("../services/incident", () => ({ submitIncident: vi.fn() }));
+
+import { fetchMdmsMasters, useAuthStore, useBoundary } from "@/shared";
+import { searchComplainantFacilities } from "../services/complainant-facility";
+import { searchInbox } from "../services/inbox";
+import { submitIncident } from "../services/incident";
+import { useRaiseTicket } from "./use-raise-ticket";
+
+function wrapper({ children }: { children: ReactNode }) {
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
+  return <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>;
+}
+
+const BOUNDARIES = {
+  blocks: [
+    { code: "AURAD", parentCode: "BIDAR" },
+    { code: "BHALKI", parentCode: "BIDAR" },
+  ],
+  facilities: [
+    { code: "FAC_1", parentCode: "AURAD" },
+    { code: "FAC_2", parentCode: "BHALKI" },
+  ],
+};
+
+function facilities(...list: Array<{ boundaryCode: string; facility_status?: string }>) {
+  vi.mocked(searchComplainantFacilities).mockResolvedValue({ facilities: list });
+}
+
+async function renderReady(layout: "wizard" | "form" = "wizard") {
+  const hook = renderHook(() => useRaiseTicket(layout), { wrapper });
+  await waitFor(() => expect(hook.result.current.isLoading).toBe(false));
+  await waitFor(() => expect(hook.result.current.options.components.length).toBeGreaterThan(0));
+  return hook;
+}
+
+beforeEach(() => {
+  useAuthStore.setState({
+    accessToken: "token-1",
+    employeeTenantId: "ka",
+    user: { uuid: "u1", tenantId: "ka", roles: [{ code: "COMPLAINANT" }] },
+  });
+  vi.mocked(fetchMdmsMasters).mockResolvedValue({
+    // The signed-in complainant is a facility user, who gets the HF issues; CRM gets the others.
+    ServiceDefs: [
+      { menuPath: "Battery", serviceCode: "NotCharging", channel: "HF" },
+      { menuPath: "Theft", serviceCode: "Stolen", channel: "HF" },
+      { menuPath: "Reinstall", serviceCode: "ReinstallSolarSystem", channel: "HF" },
+      { menuPath: "Battery", serviceCode: "BatteryDead", channel: "CRM" },
+      { menuPath: "Grid", serviceCode: "NoPower" },
+    ],
+    SystemFunctionality: [
+      { code: "FUNCTIONAL", name: "Yes", active: true },
+      { code: "NON_FUNCTIONAL", name: "No", active: true },
+    ],
+  });
+  vi.mocked(useBoundary).mockReturnValue({ data: BOUNDARIES } as never);
+  vi.mocked(searchInbox).mockResolvedValue({ items: [], totalCount: 0 });
+  vi.mocked(submitIncident).mockResolvedValue({ IncidentWrappers: [{ incident: { incidentId: "KA-9" } }] });
+  facilities({ boundaryCode: "FAC_1" });
+});
+
+afterEach(() => {
+  useAuthStore.setState({ accessToken: null, employeeTenantId: null, user: null });
+  vi.clearAllMocks();
+});
+
+describe("useRaiseTicket", () => {
+  it("offers a facility user only the HF issue types and sub types", async () => {
+    const { result } = await renderReady();
+
+    expect(result.current.options.components.map((option) => option.value)).toEqual(["Battery", "Reinstall", "Theft"]);
+    act(() => result.current.set.component("Battery"));
+    expect(result.current.options.observations.map((option) => option.value)).toEqual(["NotCharging"]);
+  });
+
+  it("offers CRM only the issue types and sub types that aren't HF", async () => {
+    useAuthStore.setState({ user: { uuid: "u2", tenantId: "ka", roles: [{ code: "COMPLAINT_ASSESSOR" }] } });
+    const { result } = await renderReady("form");
+
+    expect(result.current.options.components.map((option) => option.value)).toEqual(["Battery", "Grid"]);
+    act(() => result.current.set.component("Battery"));
+    expect(result.current.options.observations.map((option) => option.value)).toEqual(["BatteryDead"]);
+  });
+
+  it("fills in the location for a complainant with one facility", async () => {
+    const { result } = await renderReady();
+
+    await waitFor(() => expect(result.current.values.facility).toBe("FAC_1"));
+    expect(result.current.values).toMatchObject({ district: "BIDAR", block: "AURAD" });
+    expect(result.current.showLocation).toBe(false);
+  });
+
+  it("shows the location pickers when there are several facilities", async () => {
+    facilities({ boundaryCode: "FAC_1" }, { boundaryCode: "FAC_2" });
+    const { result } = await renderReady();
+
+    await waitFor(() => expect(result.current.showLocation).toBe(true));
+    expect(result.current.values.facility).toBeUndefined();
+    expect(result.current.canContinue).toBe(false);
+  });
+
+  it("needs a component and an answer before step 1 can continue", async () => {
+    const { result } = await renderReady();
+    await waitFor(() => expect(result.current.values.facility).toBe("FAC_1"));
+
+    act(() => result.current.set.component("Battery"));
+    expect(result.current.canContinue).toBe(false);
+    act(() => result.current.set.working("NON_FUNCTIONAL"));
+    expect(result.current.canContinue).toBe(true);
+
+    act(() => result.current.next());
+    expect(result.current.step).toBe(2);
+  });
+
+  it("only lets an uninstalled facility ask to be reinstalled, with the answers filled in", async () => {
+    facilities({ boundaryCode: "FAC_1", facility_status: "UNINSTALLED" });
+    const { result } = await renderReady();
+
+    await waitFor(() => expect(result.current.values.component).toBe("Reinstall"));
+    expect(result.current.values).toMatchObject({
+      observation: "ReinstallSolarSystem",
+      working: "NON_FUNCTIONAL",
+    });
+    expect(result.current.componentLocked).toBe(true);
+    expect(result.current.answersLocked).toBe(true);
+  });
+
+  it("stops on step 2 when an open ticket already exists, until the user chooses to continue", async () => {
+    vi.mocked(searchInbox).mockResolvedValue({
+      items: [{ businessObject: { incident: { incidentId: "KA-1", tenantId: "ka" } } }],
+      totalCount: 1,
+    } as never);
+    const { result } = await renderReady();
+    await waitFor(() => expect(result.current.values.facility).toBe("FAC_1"));
+    act(() => {
+      result.current.set.component("Battery");
+      result.current.set.working("NON_FUNCTIONAL");
+    });
+    act(() => result.current.next());
+    act(() => result.current.set.observation("NotCharging"));
+
+    act(() => result.current.next());
+
+    await waitFor(() => expect(result.current.existingTickets).toEqual([{ ticketId: "KA-1", ticketTenantId: "ka" }]));
+    expect(result.current.step).toBe(2);
+    expect(searchInbox).toHaveBeenCalledWith(
+      "ka",
+      undefined,
+      expect.objectContaining({ facility: "FAC_1", incidentType: "Battery", incidentSubType: "NotCharging" }),
+      "token-1",
+      expect.objectContaining({ uuid: "u1" }),
+    );
+
+    act(() => result.current.continueDespiteExisting());
+    expect(result.current.step).toBe(3);
+    expect(result.current.existingTickets).toEqual([]);
+  });
+
+  it("as one form, needs every answer before Submit, then checks for an open ticket and submits", async () => {
+    const { result } = await renderReady("form");
+    await waitFor(() => expect(result.current.values.facility).toBe("FAC_1"));
+    act(() => {
+      result.current.set.component("Battery");
+      result.current.set.working("NON_FUNCTIONAL");
+    });
+    expect(result.current.canContinue).toBe(false);
+    act(() => result.current.set.observation("NotCharging"));
+    expect(result.current.canContinue).toBe(true);
+
+    act(() => result.current.next());
+
+    await waitFor(() => expect(result.current.submittedTicketId).toBe("KA-9"));
+    expect(searchInbox).toHaveBeenCalledTimes(1);
+    expect(result.current.step).toBe(1);
+  });
+
+  it("as one form, submits on Yes, continue when an open ticket exists", async () => {
+    vi.mocked(searchInbox).mockResolvedValue({
+      items: [{ businessObject: { incident: { incidentId: "KA-1", tenantId: "ka" } } }],
+      totalCount: 1,
+    } as never);
+    const { result } = await renderReady("form");
+    await waitFor(() => expect(result.current.values.facility).toBe("FAC_1"));
+    act(() => {
+      result.current.set.component("Battery");
+      result.current.set.working("NON_FUNCTIONAL");
+      result.current.set.observation("NotCharging");
+    });
+
+    act(() => result.current.next());
+    await waitFor(() => expect(result.current.existingTickets).toHaveLength(1));
+    expect(submitIncident).not.toHaveBeenCalled();
+
+    act(() => result.current.continueDespiteExisting());
+    await waitFor(() => expect(result.current.submittedTicketId).toBe("KA-9"));
+  });
+
+  it("goes on to step 3 when there is no open ticket, and submits from step 4", async () => {
+    const { result } = await renderReady();
+    await waitFor(() => expect(result.current.values.facility).toBe("FAC_1"));
+    act(() => {
+      result.current.set.component("Battery");
+      result.current.set.working("NON_FUNCTIONAL");
+    });
+    act(() => result.current.next());
+    act(() => result.current.set.observation("NotCharging"));
+    act(() => result.current.next());
+    await waitFor(() => expect(result.current.step).toBe(3));
+    act(() => result.current.set.comments("Not charging"));
+    act(() => result.current.next());
+    expect(result.current.step).toBe(4);
+
+    act(() => result.current.next());
+
+    await waitFor(() => expect(result.current.submittedTicketId).toBe("KA-9"));
+    const [payload, tenant] = vi.mocked(submitIncident).mock.calls[0];
+    expect(tenant).toBe("ka");
+    expect(payload).toMatchObject({
+      incident: {
+        boundaryCode: "FAC_1",
+        incidentType: "Battery",
+        incidentSubtype: "NotCharging",
+        systemFunctional: "NON_FUNCTIONAL",
+        comments: "Not charging",
+        district: "BIDAR",
+        block: "AURAD",
+      },
+      workflow: { action: "APPLY" },
+    });
+  });
+
+  it("holds a theft ticket on step 3 until an FIR is uploaded", async () => {
+    const { result } = await renderReady();
+    await waitFor(() => expect(result.current.values.facility).toBe("FAC_1"));
+    act(() => {
+      result.current.set.component("Theft");
+      result.current.set.working("NON_FUNCTIONAL");
+    });
+    act(() => result.current.next());
+    act(() => result.current.set.observation("Stolen"));
+    act(() => result.current.next());
+    await waitFor(() => expect(result.current.step).toBe(3));
+
+    expect(result.current.firRequired).toBe(true);
+    expect(result.current.canContinue).toBe(false);
+  });
+});
