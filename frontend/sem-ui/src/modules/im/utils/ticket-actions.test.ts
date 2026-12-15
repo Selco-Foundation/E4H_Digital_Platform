@@ -135,6 +135,13 @@ describe("commentRule", () => {
 });
 
 describe("validateAction", () => {
+  it("asks for the assessed issue's sub-type once a type is picked, and lets a blank one through", () => {
+    const form = getActionForm("CLOSE");
+    expect(validateAction(form, values({ assessedIssue: { type: "Battery", subType: "" } }))?.key).toBe("IM_ASSESSED_SUB_TYPE_REQUIRED");
+    expect(validateAction(form, values({ assessedIssue: { type: "Battery", subType: "Burnt" } }))).toBeUndefined();
+    expect(validateAction(form, values({ assessedIssue: { type: "", subType: "" } }))).toBeUndefined();
+  });
+
   it("needs a reason, then a comment, before a reopen goes through", () => {
     const form = getActionForm("REOPEN");
     expect(validateAction(form, values())?.key).toBe("CS_REOPEN_REASON_MANDATORY");
@@ -211,6 +218,32 @@ describe("previousOutOfWarrantyAnswers", () => {
 });
 
 describe("buildActionRequest", () => {
+  describe("assessed issue", () => {
+    const base = { comments: "Fixed", documents: [] };
+    const current = { type: "Battery", subType: "Burnt", action: "ASSIGN", by: "u1", at: 1 };
+
+    it("sends a new one in workflow.additionalDetail", () => {
+      const incident = makeIncident({ additionalDetail: { assessedIssue: current } });
+      const request = buildActionRequest(incident, {}, "RESOLVE", { ...base, assessedIssue: { type: "Battery", subType: "NotCharging" } });
+
+      expect(request.workflow.additionalDetail).toEqual({ assessedIssue: { type: "Battery", subType: "NotCharging" } });
+      expect(request.incident.additionalDetail).toEqual({ assessedIssue: current });
+    });
+
+    it("sends nothing when it is blank or the same as the current one", () => {
+      const incident = makeIncident({ additionalDetail: { assessedIssue: current } });
+
+      for (const assessedIssue of [undefined, { type: "", subType: "" }, { type: "Battery", subType: "Burnt" }]) {
+        expect(buildActionRequest(incident, {}, "RESOLVE", { ...base, assessedIssue }).workflow.additionalDetail).toBeUndefined();
+      }
+    });
+
+    it("never resends the loaded workflow's answers", () => {
+      const request = buildActionRequest(makeIncident(), { action: "ASSIGN", additionalDetail: { resolvedBy: "OLD" } }, "RESOLVE", base);
+      expect(request.workflow.additionalDetail).toBeUndefined();
+    });
+  });
+
   it("saves the reopen reason on the ticket and the workflow, with trimmed comments and the files", () => {
     const incident = makeIncident({ additionalDetail: { reopenreason: ["Old"], fileStoreId: [] } });
     const documents = [{ fileStoreId: "f1", documentUid: "", documentType: "application/pdf", additionalDetails: {} }];

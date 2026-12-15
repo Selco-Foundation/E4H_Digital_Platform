@@ -20,7 +20,8 @@ import { useId, useState } from "react";
 import { ACTION_UPLOAD_LIMITS } from "../../constants/create-ticket";
 import { useTicketActionOptions } from "../../hooks/use-ticket-action-options";
 import { useTicketUploads } from "../../hooks/use-ticket-uploads";
-import type { Incident } from "../../types/incident-details";
+import type { AssessedIssue, Incident } from "../../types/incident-details";
+import { assessedIssuePrompt, assessedIssueRule, currentAssessedIssue } from "../../utils/assessed-issue";
 import {
   buildActionRequest,
   commentRule,
@@ -33,9 +34,10 @@ import {
   type SparePartAnswers,
   type TicketAction,
 } from "../../utils/ticket-actions";
-import { DIALOG_FOOTER_BUTTON, TEXTAREA_CLASS } from "../common/control-styles";
+import { DIALOG_FOOTER_BUTTON, SELECT_TRIGGER, TEXTAREA_CLASS } from "../common/control-styles";
 import { Field } from "../raise/StepCard";
 import { UploadField } from "../raise/UploadField";
+import { AssessedIssueField } from "./AssessedIssueField";
 import { fillPlaceholders } from "../../utils/mobile-change-review";
 
 type ActionInput = Parameters<typeof buildActionRequest>[3];
@@ -58,8 +60,6 @@ interface TicketActionDialogProps {
   onClose: () => void;
   onSubmit: (input: ActionInput) => void;
 }
-
-const SELECT_TRIGGER = "h-10 w-full rounded-md border-neutral-300 bg-neutral-25 text-body-9 text-neutral-950";
 
 const EMPTY_OOW: OutOfWarrantyAnswers = {
   oowIssue: "",
@@ -101,6 +101,12 @@ export function TicketActionDialog({ action, incident, context, isSubmitting, on
     () => (action === "SUBMIT" ? previousOutOfWarrantyAnswers(incident) : undefined) ?? EMPTY_OOW,
   );
   const [spc, setSpc] = useState<SparePartAnswers>({ spcRootAnalysis: "", spcSparePartToBeReplaced: "" });
+  // Pre-filled with the ticket's current assessed issue; sent only if it changes (buildActionRequest).
+  const assessedRule = assessedIssueRule(incident, action, context.currentState);
+  const [assessed, setAssessed] = useState<AssessedIssue>(
+    () => currentAssessedIssue(incident) ?? { type: "", subType: "" },
+  );
+  const assessedIssue = assessedRule.show ? assessed : undefined;
 
   // Spare part photos only; every other action takes documents as well.
   const imagesOnly = !/pdf/i.test(form.documents.accept);
@@ -115,6 +121,7 @@ export function TicketActionDialog({ action, incident, context, isSubmitting, on
     documentCount: uploads.doneCount,
     oow,
     spc,
+    assessedIssue,
   };
   // Checked as the form is filled in: Submit stays off, and the hint says why, until it passes.
   const problem = validateAction(form, values, context.currentState);
@@ -130,6 +137,7 @@ export function TicketActionDialog({ action, incident, context, isSubmitting, on
       reason,
       oow: form.outOfWarranty ? trimAll(oow) : undefined,
       spc: form.sparePart ? trimAll(spc) : undefined,
+      assessedIssue,
     });
   };
 
@@ -205,6 +213,15 @@ export function TicketActionDialog({ action, incident, context, isSubmitting, on
                 </SelectContent>
               </Select>
             </Field>
+          ) : null}
+
+          {assessedRule.show ? (
+            <AssessedIssueField
+              rule={assessedRule}
+              prompt={say(assessedIssuePrompt(action, context.currentState))}
+              value={assessed}
+              onChange={setAssessed}
+            />
           ) : null}
 
           {form.outOfWarranty ? (

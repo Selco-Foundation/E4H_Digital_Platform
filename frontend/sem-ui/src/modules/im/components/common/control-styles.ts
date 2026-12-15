@@ -8,3 +8,6 @@ export const TEXTAREA_CLASS =
 
 // The Reopen frame's buttons: 40px, 16px text, 8px corners; full width side by side on phones.
 export const DIALOG_FOOTER_BUTTON = "h-10 flex-1 rounded-lg px-4 text-body-7 sm:flex-none";
+
+// The Take Action dialog's dropdowns: 40px, the text box's colours.
+export const SELECT_TRIGGER = "h-10 w-full rounded-md border-neutral-300 bg-neutral-25 text-body-9 text-neutral-950";

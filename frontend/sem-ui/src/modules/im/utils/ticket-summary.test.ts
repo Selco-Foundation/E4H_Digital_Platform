@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Incident, WorkflowTimelineCheckpoint } from "../types/incident-details";
-import { buildTicketTimeline, toTicketDetailFields } from "./ticket-summary";
+import { buildTicketTimeline, toTicketDetailFields, type TimelineEntry } from "./ticket-summary";
 
 function makeIncident(overrides: Partial<Incident> = {}): Incident {
   return {
@@ -18,7 +18,7 @@ function step(overrides: Partial<WorkflowTimelineCheckpoint>): WorkflowTimelineC
 }
 
 describe("toTicketDetailFields", () => {
-  it("lists only the Figma's six fields, with keys for the coded values", () => {
+  it("lists the Figma's six fields and the reported and assessed issue, with keys for the coded values", () => {
     const fields = toTicketDetailFields(
       makeIncident({
         incidentId: "KA-1/2",
@@ -37,6 +37,8 @@ describe("toTicketDetailFields", () => {
       "Application Status",
       "Filed Date",
       "Component",
+      "Reported",
+      "Assessed",
       "Is the Solar System Working?",
       "Comments",
     ]);
@@ -46,6 +48,39 @@ describe("toTicketDetailFields", () => {
     expect(byLabel["Component"].valueKey).toBe("SERVICEDEFS.INVERTER");
     expect(byLabel["Is the Solar System Working?"]).toMatchObject({ value: "No", valueKey: "NON_FUNCTIONAL" });
     expect(byLabel["Comments"].value).toBe("-");
+  });
+
+  it("shows the reported issue and the current assessed issue, each part translated", () => {
+    const fields = toTicketDetailFields(
+      makeIncident({
+        incidentType: "Battery",
+        incidentSubType: "Burnt",
+        additionalDetail: { assessedIssue: { type: "Inverter", subType: "NoDisplay", action: "RESOLVE", by: "u1", at: 1 } },
+      }),
+    );
+    const byLabel = Object.fromEntries(fields.map((field) => [field.label, field]));
+
+    expect(byLabel["Reported"]).toMatchObject({
+      labelKey: "IM_REPORTED",
+      value: "Battery / Burnt",
+      valueParts: [
+        { key: "SERVICEDEFS.BATTERY", fallback: "Battery" },
+        { key: "SERVICEDEFS.BURNT", fallback: "Burnt" },
+      ],
+    });
+    expect(byLabel["Assessed"]).toMatchObject({
+      labelKey: "IM_ASSESSED",
+      value: "Inverter / NoDisplay",
+      valueParts: [
+        { key: "SERVICEDEFS.INVERTER", fallback: "Inverter" },
+        { key: "SERVICEDEFS.NODISPLAY", fallback: "NoDisplay" },
+      ],
+    });
+  });
+
+  it("shows - for the assessed issue when none was set", () => {
+    const assessed = toTicketDetailFields(makeIncident()).find((field) => field.label === "Assessed");
+    expect(assessed).toEqual({ labelKey: "IM_ASSESSED", label: "Assessed", value: "-" });
   });
 
   it("uses the created time when the filed date is empty (sent as 0)", () => {
@@ -64,6 +99,53 @@ describe("toTicketDetailFields", () => {
 });
 
 describe("buildTicketTimeline", () => {
+  describe("assessed issue", () => {
+    const at = (day: number, seconds = 0) => new Date(2026, 9, day, 10, 0, seconds).getTime();
+    const assessedField = (entry: TimelineEntry) =>
+      entry.fields.find((field) => field.labelKey === "IM_ASSESSED_ISSUE");
+
+    it("attaches each change to its step by action and time, not by position", () => {
+      const timeline = buildTicketTimeline(
+        [
+          step({ performedAction: "RESOLVE", status: "RESOLVED", auditDetails: { lastModifiedEpoch: at(5, 2) } }),
+          step({ performedAction: "ASSIGN", status: "PENDINGRESOLUTION", auditDetails: { lastModifiedEpoch: at(3) } }),
+          step({ performedAction: "SENDBACK", status: "PENDINGFORASSIGNMENT", auditDetails: { lastModifiedEpoch: at(2) } }),
+          step({ performedAction: "ASSIGN", status: "PENDINGRESOLUTION", auditDetails: { lastModifiedEpoch: at(1, 1) } }),
+          step({ performedAction: "APPLY", status: "PENDINGFORASSIGNMENT", auditDetails: { lastModifiedEpoch: at(1) } }),
+        ],
+        makeIncident({
+          additionalDetail: {
+            assessedIssueHistory: [
+              { type: "Battery", subType: "Burnt", action: "ASSIGN", by: "crm", at: at(1) },
+              { type: "Inverter", subType: "NoDisplay", action: "RESOLVE", by: "vendor", at: at(5), previous: { type: "Battery", subType: "Burnt" } },
+            ],
+          },
+        }),
+      );
+      const byAction = (action: string) => timeline.filter((entry) => entry.id.endsWith(`-${action}`));
+
+      expect(assessedField(byAction("RESOLVE")[0])).toEqual({
+        labelKey: "IM_ASSESSED_ISSUE",
+        label: "Assessed issue",
+        value: "Inverter / NoDisplay",
+        valueParts: [
+          { key: "SERVICEDEFS.INVERTER", fallback: "Inverter" },
+          { key: "SERVICEDEFS.NODISPLAY", fallback: "NoDisplay" },
+        ],
+      });
+      // The older Assign changed it, the later one didn't.
+      const [laterAssign, olderAssign] = byAction("ASSIGN");
+      expect(assessedField(olderAssign)?.value).toBe("Battery / Burnt");
+      expect(assessedField(laterAssign)).toBeUndefined();
+      expect(assessedField(byAction("SENDBACK")[0])).toBeUndefined();
+    });
+
+    it("adds nothing when the ticket has no assessed issue history", () => {
+      const timeline = buildTicketTimeline([step({ performedAction: "RESOLVE", status: "RESOLVED" })], makeIncident());
+      expect(assessedField(timeline[0])).toBeUndefined();
+    });
+  });
+
   it("moves the create step's comments and files to a Ticket Filed step at the bottom", () => {
     const timeline = buildTicketTimeline(
       [

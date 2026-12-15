@@ -5,6 +5,21 @@ export interface IncidentAuditDetails {
   lastModifiedTime?: number;
 }
 
+/** An assessed issue as the user picks it: type = ServiceDefs menuPath, subType = its serviceCode. */
+export interface AssessedIssue {
+  type: string;
+  subType: string;
+}
+
+/** An assessed issue as im-services stores it: the action that set it, by whom (user uuid) and when (epoch ms). */
+export interface AssessedIssueRecord extends Partial<AssessedIssue> {
+  action?: string;
+  by?: string;
+  at?: number;
+  /** In assessedIssueHistory: the value it replaced. */
+  previous?: Partial<AssessedIssue>;
+}
+
 export interface IncidentAdditionalDetail {
   outOfScopeReason?: unknown[];
   declineReason?: unknown[];
@@ -16,6 +31,10 @@ export interface IncidentAdditionalDetail {
   oowResponses?: unknown[];
   spcResponses?: unknown[];
   onHoldReason?: unknown[];
+  /** The current assessed issue, owned by im-services. */
+  assessedIssue?: AssessedIssueRecord;
+  /** Every change to the assessed issue, oldest first. */
+  assessedIssueHistory?: AssessedIssueRecord[];
 }
 
 export interface Incident {
@@ -24,6 +43,8 @@ export interface Incident {
   applicationStatus: string;
   incidentType: string;
   incidentSubType: string;
+  /** Who raised it: HCR (facility user), CRM or RMS (auto-generated). */
+  reporterType?: string;
   systemFunctional?: string;
   district?: string;
   block?: string;
@@ -50,6 +71,8 @@ export interface IncidentWorkflow {
   outOfScopeReason?: unknown;
   declineReason?: unknown;
   reopenreason?: string;
+  /** The action's own answers (assessed issue, resolvedBy, …), which im-services validates and stores. */
+  additionalDetail?: Record<string, unknown>;
 }
 
 export interface IncidentWrapper {

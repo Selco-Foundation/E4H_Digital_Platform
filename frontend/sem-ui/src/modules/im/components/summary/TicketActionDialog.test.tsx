@@ -4,9 +4,11 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("../../hooks/use-ticket-action-options", () => ({ useTicketActionOptions: vi.fn() }));
 vi.mock("../../hooks/use-ticket-uploads", () => ({ useTicketUploads: vi.fn() }));
+vi.mock("../../hooks/use-assessed-issue-options", () => ({ useAssessedIssueOptions: vi.fn() }));
 
 import { useTicketActionOptions } from "../../hooks/use-ticket-action-options";
 import { useTicketUploads } from "../../hooks/use-ticket-uploads";
+import { useAssessedIssueOptions } from "../../hooks/use-assessed-issue-options";
 import type { Incident } from "../../types/incident-details";
 import { TicketActionDialog, type ActionContext } from "./TicketActionDialog";
 
@@ -31,6 +33,22 @@ beforeEach(() => {
   Element.prototype.scrollIntoView ??= () => {};
   options();
   vi.mocked(useTicketUploads).mockImplementation(realUploads.useTicketUploads);
+  vi.mocked(useAssessedIssueOptions).mockImplementation((type) => ({
+    types: [
+      { value: "Battery", label: "Battery" },
+      { value: "Inverter", label: "Inverter" },
+    ],
+    subTypes:
+      type === "Battery"
+        ? [
+            { value: "Burnt", label: "Burnt" },
+            { value: "NotCharging", label: "Not charging" },
+          ]
+        : type === "Inverter"
+          ? [{ value: "NoDisplay", label: "No display" }]
+          : [],
+    isLoading: false,
+  }));
 });
 
 describe("TicketActionDialog", () => {
@@ -74,6 +92,50 @@ describe("TicketActionDialog", () => {
     await user.click(screen.getByRole("button", { name: "Submit" }));
 
     expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ assigneeUuid: "v1" }));
+  });
+
+  it("offers the CRM the assessed issue on a new ticket's Resolve, but not on Decline", () => {
+    const newTicket = { ...context, currentState: "PENDINGFORASSIGNMENT" };
+    const { unmount } = render(
+      <TicketActionDialog action="RESOLVE" incident={incident} context={newTicket} isSubmitting={false} onClose={vi.fn()} onSubmit={vi.fn()} />,
+    );
+    expect(screen.getByRole("group", { name: /Assessed issue/ })).toBeInTheDocument();
+    expect(screen.getByText("Was the problem different from what was reported? Select the assessed issue.")).toBeInTheDocument();
+    unmount();
+
+    render(<TicketActionDialog action="REJECT" incident={incident} context={newTicket} isSubmitting={false} onClose={vi.fn()} onSubmit={vi.fn()} />);
+    expect(screen.queryByRole("group", { name: /Assessed issue/ })).not.toBeInTheDocument();
+  });
+
+  it("gives the vendor their prompt, pre-filled with the current assessed issue", () => {
+    const assessed = { ...incident, additionalDetail: { assessedIssue: { type: "Inverter", subType: "NoDisplay" } } };
+    render(<TicketActionDialog action="SPARE_PART_NEEDED" incident={assessed} context={context} isSubmitting={false} onClose={vi.fn()} onSubmit={vi.fn()} />);
+
+    expect(screen.getByText("Was the problem different from what was reported? Update it here if so.")).toBeInTheDocument();
+    expect(screen.getByRole("combobox", { name: "Issue Type" })).toHaveTextContent("Inverter");
+    expect(screen.getByRole("combobox", { name: "Issue Sub-Type" })).toHaveTextContent("No display");
+  });
+
+  it("needs a sub-type once a type is picked, then sends the assessed issue", async () => {
+    const user = userEvent.setup();
+    const onSubmit = vi.fn();
+    options({ assignees: [{ uuid: "v1", name: "vendor1" }] });
+    render(<TicketActionDialog action="ASSIGN" incident={incident} context={context} isSubmitting={false} onClose={vi.fn()} onSubmit={onSubmit} />);
+
+    await user.click(screen.getByRole("combobox", { name: /Employee name/ }));
+    await user.click(screen.getByRole("option", { name: "vendor1" }));
+    await user.click(screen.getByRole("combobox", { name: "Issue Type" }));
+    await user.click(screen.getByRole("option", { name: "Battery" }));
+    expect(screen.getByRole("status")).toHaveTextContent("Select the issue sub-type");
+    expect(screen.getByRole("button", { name: "Submit" })).toBeDisabled();
+
+    await user.click(screen.getByRole("combobox", { name: "Issue Sub-Type" }));
+    await user.click(screen.getByRole("option", { name: "Not charging" }));
+    await user.click(screen.getByRole("button", { name: "Submit" }));
+
+    expect(onSubmit).toHaveBeenCalledWith(
+      expect.objectContaining({ assigneeUuid: "v1", assessedIssue: { type: "Battery", subType: "NotCharging" } }),
+    );
   });
 
   it("rejects to the user themself", async () => {

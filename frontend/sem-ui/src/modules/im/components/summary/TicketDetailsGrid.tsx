@@ -4,6 +4,9 @@ import type { SummaryField } from "../../utils/ticket-summary";
 type Translate = (key: string) => string;
 
 export function fieldValue(t: Translate, field: SummaryField): string {
+  if (field.valueParts) {
+    return field.valueParts.map((part) => translateOr(t, part.key, part.fallback)).join(" / ");
+  }
   return field.valueKey ? translateOr(t, field.valueKey, field.value) : field.value;
 }
 

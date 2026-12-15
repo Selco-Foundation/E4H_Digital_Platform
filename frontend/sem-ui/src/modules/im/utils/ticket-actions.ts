@@ -1,5 +1,6 @@
-import type { Incident, IncidentWorkflow } from "../types/incident-details";
+import type { AssessedIssue, Incident, IncidentWorkflow } from "../types/incident-details";
 import type { VerificationDocument } from "../types/create-incident";
+import { assessedIssueProblem, currentAssessedIssue } from "./assessed-issue";
 
 /** The actions micro-ui's Ticket Summary opens a form for; any other next action is not offered. */
 export const TICKET_ACTIONS = [
@@ -77,6 +78,8 @@ export interface ActionValues {
   documentCount: number;
   oow: OutOfWarrantyAnswers;
   spc: SparePartAnswers;
+  /** Optional: blank keeps the ticket's current assessed issue. */
+  assessedIssue?: AssessedIssue;
 }
 
 export interface OutOfWarrantyAnswers {
@@ -301,6 +304,7 @@ export function validateAction(form: ActionForm, values: ActionValues, currentSt
     [action === "ON_HOLD" && values.comments.length > 500, { key: "CS_ON_HOLD_COMMENT_LENGTH_LIMIT_EXCEED", fallback: "Comments can't be longer than 500 characters" }],
     [values.comments.length > 1000, { key: "CS_COMMENT_LENGTH_LIMIT_EXCEED", fallback: "Comments can't be longer than 1000 characters" }],
     [form.pickAssignee && !values.assigneeUuid, { key: "CS_ASSIGNEE_MANDATORY", fallback: "Please select an employee" }],
+    [Boolean(assessedIssueProblem(values.assessedIssue)), assessedIssueProblem(values.assessedIssue)!],
     [form.sparePart && tooLong(spc.spcRootAnalysis, 1000), { key: "CS_SPC_ROOT_ANALYSIS_MANDATORY", fallback: "Enter the root cause analysis (up to 1000 characters)" }],
     [form.sparePart && tooLong(spc.spcSparePartToBeReplaced, 200), { key: "CS_SPC_SPARE_PART_TO_BE_REPLACED_MANDATORY", fallback: "Enter the spare part to be replaced (up to 200 characters)" }],
     [form.outOfWarranty && tooLong(oow.oowIssue, 1000), { key: "CS_OOW_ISSUE_MANDATORY", fallback: "Enter the issue observed (up to 1000 characters)" }],
@@ -402,6 +406,19 @@ interface ActionInput {
   reason?: ReasonOption;
   oow?: OutOfWarrantyAnswers;
   spc?: SparePartAnswers;
+  assessedIssue?: AssessedIssue;
+}
+
+/**
+ * The assessed issue to send: only a complete one that differs from the ticket's current value.
+ * im-services logs every one it gets as a change, so a pre-filled value left as it was is not sent.
+ */
+function changedAssessedIssue(incident: Incident, picked: AssessedIssue | undefined): AssessedIssue | undefined {
+  if (!picked?.type || !picked.subType) {
+    return undefined;
+  }
+  const current = currentAssessedIssue(incident);
+  return current?.type === picked.type && current.subType === picked.subType ? undefined : picked;
 }
 
 /** The value micro-ui saves for the action's reason or answers, and where it saves it. */
@@ -444,7 +461,13 @@ export function buildActionRequest(
     assignes: input.assigneeUuid ? [input.assigneeUuid] : null,
     comments: input.comments.trim(),
     verificationDocuments: input.documents,
+    // This action's own answers only (im-services reads them here), never the loaded workflow's.
+    additionalDetail: undefined,
   };
+  const assessedIssue = changedAssessedIssue(incident, input.assessedIssue);
+  if (assessedIssue) {
+    nextWorkflow.additionalDetail = { assessedIssue };
+  }
 
   if (saved) {
     const [key, value] = saved;

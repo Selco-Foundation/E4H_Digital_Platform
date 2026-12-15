@@ -1,4 +1,4 @@
-import type { Incident, WorkflowTimelineCheckpoint } from "../types/incident-details";
+import type { AssessedIssueRecord, Incident, WorkflowTimelineCheckpoint } from "../types/incident-details";
 import { formatEpochDdMmYyyy } from "./date-format";
 import { getAttachmentKind, getFileName } from "./file";
 
@@ -11,6 +11,8 @@ export interface SummaryField {
   label: string;
   value: string;
   valueKey?: string;
+  /** For a value of several translated parts ("Type / Sub-Type"): each part's key and fallback, joined by " / ". */
+  valueParts?: Array<{ key: string; fallback: string }>;
 }
 
 export interface TimelineDocument {
@@ -41,7 +43,19 @@ const WORKING_ANSWERS: Record<string, string> = { FUNCTIONAL: "Yes", NON_FUNCTIO
 
 const orDash = (value?: string | null) => (value && value.trim() ? value : "-");
 
-/** The Ticket Details card: the Figma's six fields, for every role. */
+/** An issue's type and sub-type, each translated as its SERVICEDEFS label; "-" when there is none. */
+function issueValue(type?: string, subType?: string): Pick<SummaryField, "value" | "valueParts"> {
+  const codes = [type, subType].filter((code): code is string => Boolean(code && code.trim()));
+  if (!codes.length) {
+    return { value: "-" };
+  }
+  return {
+    value: codes.join(" / "),
+    valueParts: codes.map((code) => ({ key: `SERVICEDEFS.${code.toUpperCase()}`, fallback: code })),
+  };
+}
+
+/** The Ticket Details card: the Figma's six fields, plus the Reported and Assessed issue (R-14), for every role. */
 export function toTicketDetailFields(incident: Incident): SummaryField[] {
   const type = incident.incidentType ?? "";
   const working = incident.systemFunctional ?? "";
@@ -66,6 +80,12 @@ export function toTicketDetailFields(incident: Incident): SummaryField[] {
       label: "Component",
       value: orDash(type),
       valueKey: type ? `SERVICEDEFS.${type.toUpperCase()}` : undefined,
+    },
+    { labelKey: "IM_REPORTED", label: "Reported", ...issueValue(incident.incidentType, incident.incidentSubType) },
+    {
+      labelKey: "IM_ASSESSED",
+      label: "Assessed",
+      ...issueValue(incident.additionalDetail?.assessedIssue?.type, incident.additionalDetail?.assessedIssue?.subType),
     },
     {
       labelKey: "IM_IS_SOLAR_SYSTEM_WORKING",
@@ -107,6 +127,40 @@ function toDocuments(checkpoint: WorkflowTimelineCheckpoint): TimelineDocument[]
 }
 
 /**
+ * Which timeline step each assessed issue change belongs to: the step of the same action closest in
+ * time to the change (im-services stamps it just before the workflow records the step). Matched from
+ * the change's side, so a later step of the same action can't take an earlier step's change.
+ */
+function assessedIssueSteps(
+  steps: WorkflowTimelineCheckpoint[],
+  history: AssessedIssueRecord[] | undefined,
+): Map<number, AssessedIssueRecord> {
+  const byStep = new Map<number, AssessedIssueRecord>();
+  for (const change of history ?? []) {
+    if (!change.action || change.at === undefined) {
+      continue;
+    }
+    let nearest: number | undefined;
+    let nearestGap = Infinity;
+    steps.forEach((step, index) => {
+      const time = step.auditDetails?.lastModifiedEpoch;
+      if (step.performedAction !== change.action || time === undefined) {
+        return;
+      }
+      const gap = Math.abs(time - change.at!);
+      if (gap < nearestGap) {
+        nearest = index;
+        nearestGap = gap;
+      }
+    });
+    if (nearest !== undefined) {
+      byStep.set(nearest, change);
+    }
+  }
+  return byStep;
+}
+
+/**
  * The Ticket Summary timeline, newest first, as micro-ui builds it:
  * - a RATE replaces the CLOSE it followed;
  * - the create step's comments and files move to a "Ticket Filed" step added at the bottom;
@@ -144,6 +198,7 @@ export function buildTicketTimeline(
   const onHoldReasons = newestFirst(extra?.onHoldReason);
   const oowResponses = newestFirst(extra?.oowResponses);
   const spcResponses = newestFirst(extra?.spcResponses);
+  const assessedByStep = assessedIssueSteps(list, extra?.assessedIssueHistory);
 
   return list.map((checkpoint, index) => {
     const action = checkpoint.performedAction ?? "";
@@ -200,6 +255,11 @@ export function buildTicketTimeline(
           ]),
         );
         break;
+    }
+
+    const assessed = assessedByStep.get(index);
+    if (assessed) {
+      fields.push({ labelKey: "IM_ASSESSED_ISSUE", label: "Assessed issue", ...issueValue(assessed.type, assessed.subType) });
     }
 
     if (checkpoint.rating) {
