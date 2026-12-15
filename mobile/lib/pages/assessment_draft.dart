@@ -245,7 +245,8 @@ class _AssessmentDraftPageState extends State<AssessmentDraftPage> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final textTheme = theme.digitTextTheme(context);
-    final roleCodes = context.read<AuthBloc>().state.maybeWhen(
+    // Watched so remote/on-site tabs follow a live role update.
+    final roleCodes = context.watch<AuthBloc>().state.maybeWhen(
           authenticated: (_, __, userRequest) =>
               userRequest?.roles.map((role) => role.code).toSet() ?? const {},
           orElse: () => const <String?>{},

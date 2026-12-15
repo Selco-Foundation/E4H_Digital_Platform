@@ -24,12 +24,16 @@ class RoleSelectionPage extends StatefulWidget {
 class _RoleSelectionPageState extends State<RoleSelectionPage> {
   @override
   Widget build(BuildContext context) {
-    final List<Roles> roles = context.read<AuthBloc>().state.maybeWhen(
+    // Watched, not read: a live role update must refresh the module cards.
+    final List<Roles> roles = context.watch<AuthBloc>().state.maybeWhen(
           authenticated: (_, __, userRequest) => userRequest?.roles ?? const [],
           orElse: () => const [],
         );
+    final rolesKey =
+        (roles.map((role) => role.code ?? '').toList()..sort()).join(',');
 
     return BlocProvider(
+      key: ValueKey(rolesKey),
       create: (_) => RoleSelectionBloc(roles: roles),
       child: const _RoleSelectionView(),
     );

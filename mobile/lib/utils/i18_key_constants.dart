@@ -54,6 +54,9 @@ class Common {
   String get noMatchingFacilitiesFound => 'COMMON_NO_MATCHING_FACILITIES_FOUND';
   String get rectification => 'COMMON_LABEL_RECTIFICATION';
   String get sessionExpired => 'COMMON_SESSION_EXPIRED';
+  String get rolesUpdated => 'COMMON_ROLES_PERMISSIONS_UPDATED';
+  String get moduleAccessRemoved => 'COMMON_MODULE_ACCESS_REMOVED';
+  String get allAccessRemoved => 'COMMON_ALL_ACCESS_REMOVED';
   String get coreCommonProceed => 'CORE_COMMON_PROCEED';
   String get coreCommonSubmit => 'CORE_COMMON_SUBMIT';
   String get coreCommonSave => 'CORE_COMMON_SAVE';

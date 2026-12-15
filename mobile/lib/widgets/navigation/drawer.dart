@@ -14,8 +14,7 @@ import '../../blocs/user_type/user_type.dart';
 import '../../model/response/responsemodel.dart';
 import '../../router/app_router.dart';
 import '../../utils/i18_key_constants.dart' as i18;
-import '../../utils/role_login_resolver.dart';
-import '../../utils/utils.dart';
+import '../../utils/module_navigation.dart';
 import '../privacy_policy/policy_dialog_launcher.dart';
 
 class CustomDrawer extends StatelessWidget {
@@ -58,28 +57,10 @@ class CustomDrawer extends StatelessWidget {
                         userRequest?.roles ?? const [],
                     orElse: () => const [],
                   );
-                  final resolution = RoleLoginResolver.resolveRoles(roles);
-
-                  if (resolution.requiresSelection) {
-                    context.router.replaceAll([const RoleSelectionRoute()]);
-                    return;
-                  }
-
-                  final userType =
-                      resolution.directUserType ?? USER_TYPES.FIELD_STAFF;
-                  context.read<UserTypeBloc>().add(
-                        UserTypeEvent.typeSelected(
-                          userType.name.toLowerCase(),
-                        ),
-                      );
-
-                  if (userType == USER_TYPES.AMC) {
-                    context.router.replaceAll([const AmcHomeRoute()]);
-                  } else if (userType == USER_TYPES.ASSESSOR) {
-                    context.router.replaceAll([const AssessmentHomeRoute()]);
-                  } else {
-                    context.router.replaceAll([const HomeRoute()]);
-                  }
+                  context.router.replaceAll(moduleHomeRoutes(
+                    roles.map((role) => role.code),
+                    context.read<UserTypeBloc>(),
+                  ));
                 },
                 icon: Icons.home,
               ),

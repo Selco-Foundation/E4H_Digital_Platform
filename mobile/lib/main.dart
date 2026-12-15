@@ -52,7 +52,11 @@ import 'data/app_shared_preferences.dart';
 import 'data/nosql/localization.dart';
 import 'data/remote_client.dart';
 import 'data/api_interceptors.dart';
+import 'data/secure_storage/secureStore.dart';
+import 'repositories/auth_repo.dart';
 import 'utils/extensions.dart';
+import 'utils/module_navigation.dart';
+import 'utils/role_update.dart';
 import 'utils/i18_key_constants.dart' as i18;
 import 'model/appconfig/mdmsResponse.dart';
 import 'model/data_model.init.dart';
@@ -120,15 +124,29 @@ class MainApp extends StatefulWidget {
   State<MainApp> createState() => _MainAppState();
 }
 
-class _MainAppState extends State<MainApp> {
+class _MainAppState extends State<MainApp> with WidgetsBindingObserver {
   final _approuter = AppRouter();
   late final AuthBloc _authBloc;
   late final SessionExpiredCallback _sessionExpiredCallback;
+  final UserTypeBloc _userTypeBloc = UserTypeBloc();
+  StreamSubscription<AuthState>? _authSub;
+
+  /// Role codes the UI currently reflects; null while logged out.
+  Set<String>? _appliedRoleCodes;
 
   @override
   void initState() {
     super.initState();
     _authBloc = AuthBloc()..add(const AuthEvent.attemptLoad());
+    _authSub = _authBloc.stream.listen((state) {
+      state.maybeWhen(
+        authenticated: (_, __, user) => _appliedRoleCodes = roleCodesOf(user),
+        loading: () {},
+        orElse: () => _appliedRoleCodes = null,
+      );
+    });
+    AuthRepository.onTokensRefreshed = _syncRolesFromStorage;
+    WidgetsBinding.instance.addObserver(this);
     _sessionExpiredCallback = () async {
       if (!mounted) return;
       _authBloc.add(const AuthEvent.logout());
@@ -148,10 +166,109 @@ class _MainAppState extends State<MainApp> {
   }
 
   @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    // The background service refreshes tokens in its own isolate and can't
+    // call back into the UI; it only updates the shared secure storage.
+    if (state == AppLifecycleState.resumed) {
+      unawaited(_syncRolesFromStorage());
+    }
+  }
+
+  /// Applies roles that a token refresh saved to secure storage, keeping the
+  /// user on the current screen unless its module was taken away.
+  Future<void> _syncRolesFromStorage() async {
+    if (_appliedRoleCodes == null) return;
+    final stored = (await SecureStore().getAccessInfo())?.userRequest;
+    final previous = _appliedRoleCodes;
+    final currentUser = _authBloc.state.maybeWhen(
+      authenticated: (_, __, user) => user,
+      orElse: () => null,
+    );
+    if (!mounted ||
+        stored == null ||
+        previous == null ||
+        currentUser == null ||
+        stored.uuid != currentUser.uuid) {
+      return;
+    }
+
+    final next = roleCodesOf(stored);
+    final action = decideRoleUpdateAction(
+      previous: previous,
+      next: next,
+      currentModule: moduleForUserType(_userTypeBloc.state),
+    );
+    if (action == RoleUpdateAction.none) return;
+    // Set before any await so an overlapping sync sees the change as applied.
+    _appliedRoleCodes = next;
+
+    switch (action) {
+      case RoleUpdateAction.none:
+        return;
+      case RoleUpdateAction.notify:
+        _authBloc.add(AuthEvent.userUpdated(stored));
+        _showMessage(
+          i18.common.rolesUpdated,
+          'Your roles and permissions have been updated.',
+        );
+        return;
+      case RoleUpdateAction.leaveModule:
+        _authBloc.add(AuthEvent.userUpdated(stored));
+        _showMessage(
+          i18.common.moduleAccessRemoved,
+          'Your roles and permissions have been updated. You no longer have '
+              'access to this module.',
+        );
+        final routes = moduleHomeRoutes(next, _userTypeBloc);
+        // Swap only the authenticated wrapper's child stack, so app-wide
+        // blocs and the wrapper itself survive.
+        final inner = _approuter
+            .innerRouterOf<StackRouter>(AuthenticatedRouteWrapper.name);
+        if (inner != null) {
+          await inner.replaceAll(routes);
+        } else {
+          await _approuter
+              .replaceAll([AuthenticatedRouteWrapper(children: routes)]);
+        }
+        return;
+      case RoleUpdateAction.logout:
+        _authBloc.add(const AuthEvent.logout());
+        await _approuter.replaceAll(const [
+          UnauthenticatedRouteWrapper(children: [WelcomeRoute()])
+        ]);
+        _showMessage(
+          i18.common.allAccessRemoved,
+          'Your access to this app has been removed. Please contact your '
+              'administrator.',
+        );
+        return;
+    }
+  }
+
+  /// Snackbar with a translated message. [fallback] is shown until the key is
+  /// uploaded to localization (translate returns the key itself when missing).
+  void _showMessage(String key, String fallback) {
+    final messenger = scaffoldMessengerKey.currentState;
+    if (messenger == null) return;
+    final translated = messenger.context.translate(key);
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(content: Text(translated == key ? fallback : translated)),
+      );
+  }
+
+  @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _authSub?.cancel();
+    if (AuthRepository.onTokensRefreshed == _syncRolesFromStorage) {
+      AuthRepository.onTokensRefreshed = null;
+    }
     if (AuthTokenInterceptor.onSessionExpired == _sessionExpiredCallback) {
       AuthTokenInterceptor.onSessionExpired = null;
     }
+    _userTypeBloc.close();
     _authBloc.close();
     _approuter.dispose();
     super.dispose();
@@ -172,7 +289,7 @@ class _MainAppState extends State<MainApp> {
             BlocProvider<ActivityFacilityBloc>(
                 create: (context) => ActivityFacilityBloc(widget.isar)),
             BlocProvider(create: (_) => LocationBloc(location: Location())),
-            BlocProvider(create: (context) => UserTypeBloc()),
+            BlocProvider<UserTypeBloc>.value(value: _userTypeBloc),
             BlocProvider(
                 create: (context) =>
                     CacheActivityFacilityAssetBloc(widget.isar)),
