@@ -206,6 +206,19 @@ abstract class _$AppRouter extends RootStackRouter {
         ),
       );
     },
+    FieldDocumentStepRoute.name: (routeData) {
+      final args = routeData.argsAs<FieldDocumentStepRouteArgs>();
+      return AutoRoutePage<dynamic>(
+        routeData: routeData,
+        child: DocumentStepPage(
+          key: args.key,
+          kind: args.kind,
+          activityFacilityId: args.activityFacilityId,
+          userType: args.userType,
+          store: args.store,
+        ),
+      );
+    },
     DraftRoute.name: (routeData) {
       return AutoRoutePage<dynamic>(
         routeData: routeData,
@@ -408,6 +421,20 @@ abstract class _$AppRouter extends RootStackRouter {
         ),
       );
     },
+    FieldPhotoStepRoute.name: (routeData) {
+      final args = routeData.argsAs<FieldPhotoStepRouteArgs>();
+      return AutoRoutePage<dynamic>(
+        routeData: routeData,
+        child: PhotoStepPage(
+          key: args.key,
+          activityFacilityId: args.activityFacilityId,
+          userType: args.userType,
+          systemType: args.systemType,
+          rectification: args.rectification,
+          store: args.store,
+        ),
+      );
+    },
     FieldReportHubRoute.name: (routeData) {
       return AutoRoutePage<dynamic>(
         routeData: routeData,
@@ -434,6 +461,21 @@ abstract class _$AppRouter extends RootStackRouter {
         child: SelectHealthFacilityPage(
           key: args.key,
           bookmarksOnly: args.bookmarksOnly,
+        ),
+      );
+    },
+    FieldSendStepRoute.name: (routeData) {
+      final args = routeData.argsAs<FieldSendStepRouteArgs>();
+      return AutoRoutePage<dynamic>(
+        routeData: routeData,
+        child: SendStepPage(
+          key: args.key,
+          activityFacilityId: args.activityFacilityId,
+          userType: args.userType,
+          systemType: args.systemType,
+          rectification: args.rectification,
+          units: args.units,
+          store: args.store,
         ),
       );
     },
@@ -1128,6 +1170,59 @@ class DigitScannerRouteArgs {
 }
 
 /// generated route for
+/// [DocumentStepPage]
+class FieldDocumentStepRoute extends PageRouteInfo<FieldDocumentStepRouteArgs> {
+  FieldDocumentStepRoute({
+    Key? key,
+    required ReportDocument kind,
+    required String activityFacilityId,
+    required String userType,
+    DocumentStore? store,
+    List<PageRouteInfo>? children,
+  }) : super(
+          FieldDocumentStepRoute.name,
+          args: FieldDocumentStepRouteArgs(
+            key: key,
+            kind: kind,
+            activityFacilityId: activityFacilityId,
+            userType: userType,
+            store: store,
+          ),
+          initialChildren: children,
+        );
+
+  static const String name = 'FieldDocumentStepRoute';
+
+  static const PageInfo<FieldDocumentStepRouteArgs> page =
+      PageInfo<FieldDocumentStepRouteArgs>(name);
+}
+
+class FieldDocumentStepRouteArgs {
+  const FieldDocumentStepRouteArgs({
+    this.key,
+    required this.kind,
+    required this.activityFacilityId,
+    required this.userType,
+    this.store,
+  });
+
+  final Key? key;
+
+  final ReportDocument kind;
+
+  final String activityFacilityId;
+
+  final String userType;
+
+  final DocumentStore? store;
+
+  @override
+  String toString() {
+    return 'FieldDocumentStepRouteArgs{key: $key, kind: $kind, activityFacilityId: $activityFacilityId, userType: $userType, store: $store}';
+  }
+}
+
+/// generated route for
 /// [DraftPage]
 class DraftRoute extends PageRouteInfo<void> {
   const DraftRoute({List<PageRouteInfo>? children})
@@ -1761,6 +1856,64 @@ class PdfViewerRouteArgs {
 }
 
 /// generated route for
+/// [PhotoStepPage]
+class FieldPhotoStepRoute extends PageRouteInfo<FieldPhotoStepRouteArgs> {
+  FieldPhotoStepRoute({
+    Key? key,
+    required String activityFacilityId,
+    required String userType,
+    required String systemType,
+    bool rectification = false,
+    PhotoStore? store,
+    List<PageRouteInfo>? children,
+  }) : super(
+          FieldPhotoStepRoute.name,
+          args: FieldPhotoStepRouteArgs(
+            key: key,
+            activityFacilityId: activityFacilityId,
+            userType: userType,
+            systemType: systemType,
+            rectification: rectification,
+            store: store,
+          ),
+          initialChildren: children,
+        );
+
+  static const String name = 'FieldPhotoStepRoute';
+
+  static const PageInfo<FieldPhotoStepRouteArgs> page =
+      PageInfo<FieldPhotoStepRouteArgs>(name);
+}
+
+class FieldPhotoStepRouteArgs {
+  const FieldPhotoStepRouteArgs({
+    this.key,
+    required this.activityFacilityId,
+    required this.userType,
+    required this.systemType,
+    this.rectification = false,
+    this.store,
+  });
+
+  final Key? key;
+
+  final String activityFacilityId;
+
+  final String userType;
+
+  final String systemType;
+
+  final bool rectification;
+
+  final PhotoStore? store;
+
+  @override
+  String toString() {
+    return 'FieldPhotoStepRouteArgs{key: $key, activityFacilityId: $activityFacilityId, userType: $userType, systemType: $systemType, rectification: $rectification, store: $store}';
+  }
+}
+
+/// generated route for
 /// [ReportHubPage]
 class FieldReportHubRoute extends PageRouteInfo<void> {
   const FieldReportHubRoute({List<PageRouteInfo>? children})
@@ -1838,6 +1991,69 @@ class SelectHealthFacilityRouteArgs {
   @override
   String toString() {
     return 'SelectHealthFacilityRouteArgs{key: $key, bookmarksOnly: $bookmarksOnly}';
+  }
+}
+
+/// generated route for
+/// [SendStepPage]
+class FieldSendStepRoute extends PageRouteInfo<FieldSendStepRouteArgs> {
+  FieldSendStepRoute({
+    Key? key,
+    required String activityFacilityId,
+    required String userType,
+    required String systemType,
+    bool rectification = false,
+    List<SendUnitStep> units = const [],
+    SendStore? store,
+    List<PageRouteInfo>? children,
+  }) : super(
+          FieldSendStepRoute.name,
+          args: FieldSendStepRouteArgs(
+            key: key,
+            activityFacilityId: activityFacilityId,
+            userType: userType,
+            systemType: systemType,
+            rectification: rectification,
+            units: units,
+            store: store,
+          ),
+          initialChildren: children,
+        );
+
+  static const String name = 'FieldSendStepRoute';
+
+  static const PageInfo<FieldSendStepRouteArgs> page =
+      PageInfo<FieldSendStepRouteArgs>(name);
+}
+
+class FieldSendStepRouteArgs {
+  const FieldSendStepRouteArgs({
+    this.key,
+    required this.activityFacilityId,
+    required this.userType,
+    required this.systemType,
+    this.rectification = false,
+    this.units = const [],
+    this.store,
+  });
+
+  final Key? key;
+
+  final String activityFacilityId;
+
+  final String userType;
+
+  final String systemType;
+
+  final bool rectification;
+
+  final List<SendUnitStep> units;
+
+  final SendStore? store;
+
+  @override
+  String toString() {
+    return 'FieldSendStepRouteArgs{key: $key, activityFacilityId: $activityFacilityId, userType: $userType, systemType: $systemType, rectification: $rectification, units: $units, store: $store}';
   }
 }
 

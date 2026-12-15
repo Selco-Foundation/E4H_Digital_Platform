@@ -109,7 +109,10 @@ class CameraControlsSafeArea extends StatelessWidget {
 }
 
 class AndroidCameraCapturePage extends StatefulWidget {
-  const AndroidCameraCapturePage({super.key});
+  const AndroidCameraCapturePage({super.key, this.caption});
+
+  /// Shown at the top while taking several photos ("Photo 2 of 3").
+  final String? caption;
 
   @override
   State<AndroidCameraCapturePage> createState() =>
@@ -371,6 +374,28 @@ class _AndroidCameraCapturePageState extends State<AndroidCameraCapturePage>
                         tooltip: 'Cancel',
                       ),
                     ),
+                    if (widget.caption != null)
+                      Positioned(
+                        top: 16,
+                        left: 64,
+                        right: 64,
+                        child: Center(
+                          child: DecoratedBox(
+                            key: const Key('camera-caption'),
+                            decoration: BoxDecoration(
+                              color: Colors.black54,
+                              borderRadius: BorderRadius.circular(16),
+                            ),
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                              child: Text(
+                                widget.caption!,
+                                style: const TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w500),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
                     if (_capturedPhoto == null && _hasBothCameras)
                       Positioned(
                         top: spacer2,

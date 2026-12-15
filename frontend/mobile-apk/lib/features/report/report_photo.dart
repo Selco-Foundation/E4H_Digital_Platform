@@ -19,8 +19,15 @@ const _quality = 60;
 /// Asks Take photo / Upload from phone, then takes or picks the photo the way
 /// the old image uploader did (same camera page, size and compression) and
 /// copies it into the app's folder. Returns the saved paths; empty when the
-/// user cancels. [multiple] lets the gallery pick several photos.
-Future<List<String>> pickReportPhotos(BuildContext context, {required String title, bool multiple = false}) async {
+/// user cancels. [multiple] lets the gallery pick several photos; [max] (when
+/// over 1) caps the gallery at that many and keeps the camera open for that
+/// many shots ("Photo 1 of 3"), stopping early when it is closed.
+Future<List<String>> pickReportPhotos(
+  BuildContext context, {
+  required String title,
+  bool multiple = false,
+  int? max,
+}) async {
   final source = await showFieldPhotoSourceSheet(
     context,
     title: title,
@@ -30,7 +37,20 @@ Future<List<String>> pickReportPhotos(BuildContext context, {required String tit
     galleryHint: context.ui(ReportText.uploadPhotoSub),
   );
   if (source == null || !context.mounted) return const [];
+  return takeReportPhotos(context, source, multiple: multiple, max: max);
+}
 
+/// Takes ([FieldPhotoSource.camera]) or picks ([FieldPhotoSource.gallery])
+/// photos once the source is chosen; same camera, size and compression as
+/// [pickReportPhotos], same [multiple] / [max] rules.
+Future<List<String>> takeReportPhotos(
+  BuildContext context,
+  FieldPhotoSource source, {
+  bool multiple = false,
+  int? max,
+}) async {
+  final cap = max != null && max > 1 ? max : null;
+  final many = multiple || cap != null;
   final navigator = Navigator.of(context);
   final picked = <XFile>[];
   final picker = ImagePicker();
@@ -40,27 +60,41 @@ Future<List<String>> pickReportPhotos(BuildContext context, {required String tit
       if (context.mounted) showFieldToast(context, title: context.ui(ReportText.cameraPermission), tone: FieldTone.error);
       return const [];
     }
-    final shot = Platform.isAndroid
-        ? await navigator.push<XFile>(
-            MaterialPageRoute<XFile>(fullscreenDialog: true, builder: (_) => const AndroidCameraCapturePage()),
-          )
-        : await picker.pickImage(
-            source: ImageSource.camera,
-            imageQuality: _quality,
-            maxWidth: _maxSide,
-            maxHeight: _maxSide,
-            requestFullMetadata: false,
-          );
-    if (shot != null) picked.add(shot);
-  } else if (multiple) {
-    picked.addAll(
-      await picker.pickMultiImage(
-        imageQuality: _quality,
-        maxWidth: _maxSide,
-        maxHeight: _maxSide,
-        requestFullMetadata: false,
-      ),
+    final shots = cap ?? 1;
+    for (var n = 1; n <= shots; n++) {
+      if (!context.mounted) break;
+      final caption = shots > 1 ? context.uiArgs(ReportText.photoOfMax, {'n': n, 'total': shots}) : null;
+      final shot = Platform.isAndroid
+          ? await navigator.push<XFile>(
+              MaterialPageRoute<XFile>(
+                fullscreenDialog: true,
+                builder: (_) => AndroidCameraCapturePage(caption: caption),
+              ),
+            )
+          : await picker.pickImage(
+              source: ImageSource.camera,
+              imageQuality: _quality,
+              maxWidth: _maxSide,
+              maxHeight: _maxSide,
+              requestFullMetadata: false,
+            );
+      // Closing the camera stops; the photos taken so far are kept.
+      if (shot == null) break;
+      picked.add(shot);
+    }
+  } else if (many) {
+    final chosen = await picker.pickMultiImage(
+      imageQuality: _quality,
+      maxWidth: _maxSide,
+      maxHeight: _maxSide,
+      requestFullMetadata: false,
+      limit: cap,
     );
+    // Older Android galleries ignore the limit: keep the first [cap].
+    if (cap != null && chosen.length > cap && context.mounted) {
+      showFieldToast(context, title: context.uiArgs(ReportText.onlyNPhotos, {'n': cap}), tone: FieldTone.warning);
+    }
+    picked.addAll(cap == null ? chosen : chosen.take(cap));
   } else {
     final one = await picker.pickImage(
       source: ImageSource.gallery,

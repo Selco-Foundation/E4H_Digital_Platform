@@ -17,6 +17,7 @@ import '../data/nosql/cache_asset_handover_document.dart';
 import '../data/nosql/cache_warranty_card.dart';
 import '../data/nosql/cache_bom_doc.dart';
 import '../data/nosql/cache_completion_report.dart';
+import '../data/nosql/cache_invoice.dart';
 import '../data/nosql/cache_installation_completion_certificate.dart';
 import '../data/nosql/cache_installation_image.dart';
 import '../data/nosql/cache_operation_checkpoint.dart';
@@ -74,6 +75,7 @@ class Constants {
           CacheUnsubmittedActivityFacilitySchema,
           CacheSyncRecordSchema,
           CacheCompletionReportSchema,
+          CacheInvoiceSchema,
           CacheInstallationCompletionCertificateSchema,
           CacheInstallationImageSchema,
           CacheBomDocSchema,

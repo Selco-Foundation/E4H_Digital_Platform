@@ -44,6 +44,8 @@ import '../repositories/scheduled_visit_repo.dart';
 import '../repositories/warranty_card_repo.dart';
 import '../utils/operation_progress.dart';
 import '../utils/utils.dart';
+import '../data/nosql/cache_invoice.dart';
+import '../features/new_ui_flags.dart';
 import 'app_logger.dart';
 import 'constants.dart';
 import 'error_localization.dart';
@@ -1771,6 +1773,7 @@ Future<void> _performSubmissionForActivityFacility({
       itemKey: activityFacilityId,
     );
     if (workflowCheckpoint?.status != OperationCheckpointStatuses.success) {
+      final invoice = await _invoicePayload(isar, activityFacilityId);
       final newStatus = await remoteRepo.updateActivityFacilityWorkflow(
         activityFacilityId: activityFacilityId,
         action: userType == USER_TYPES.FIELD_STAFF.name
@@ -1783,7 +1786,9 @@ Future<void> _performSubmissionForActivityFacility({
           ...assetHandoverDocumentsPayload,
           ...warrantyCardsPayload,
           ...completionDocuments,
+          ...invoice.documents,
         ],
+        additionalDetails: invoice.additionalDetails,
       );
       await applyWorkflowStatusToCache(isar,
           activityFacilityId: activityFacilityId, status: newStatus);
@@ -2185,4 +2190,34 @@ class PlainError implements Exception {
   PlainError(this.message);
   @override
   String toString() => message;
+}
+
+/// New UI invoice for the final submit (only while [kSendInvoiceToBackend]):
+/// the file as a MANUFACTURER_INVOICE document and the number in
+/// `workflow.additionalDetails`. A filestore id is not uploaded again.
+Future<({List<Document> documents, Map<String, dynamic>? additionalDetails})> _invoicePayload(
+  Isar isar,
+  String activityFacilityId,
+) async {
+  if (!kSendInvoiceToBackend) return (documents: const <Document>[], additionalDetails: null);
+  final row = await isar.cacheInvoices.where().activityFacilityIdEqualTo(activityFacilityId).findFirst();
+  if (row == null) return (documents: const <Document>[], additionalDetails: null);
+  final documents = <Document>[];
+  final path = row.filePath ?? '';
+  if (path.isNotEmpty) {
+    final remoteId = await getFilestoreUrl(path);
+    documents.add(
+      Document(
+        documentType: 'MANUFACTURER_INVOICE',
+        fileStore: remoteId,
+        documentUid: 'MANUFACTURER-INVOICE-${row.fileType}-$remoteId',
+        geoLocation: GeoLocation(latitude: row.latitude, longitude: row.longitude),
+      ),
+    );
+  }
+  final number = row.number?.trim() ?? '';
+  return (
+    documents: documents,
+    additionalDetails: number.isEmpty ? null : <String, dynamic>{'invoiceNumber': number},
+  );
 }

@@ -8,6 +8,9 @@ class Routes {
   static const fieldReportHub = 'report-hub';
   static const fieldUnitStep = 'report-unit';
   static const fieldFormStep = 'report-form';
+  static const fieldPhotoStep = 'report-photos';
+  static const fieldDocumentStep = 'report-document';
+  static const fieldSendStep = 'report-send';
   static const fieldForgotPassword = 'reset-password';
   static const fieldHelp = 'help';
   static const fieldLegal = 'policy';

@@ -115,4 +115,50 @@ abstract final class ReportText {
   static const pickTime = UiText('NEW_UI_PICK_TIME', 'Select time');
   static const pickSelect = UiText('NEW_UI_PICK_SELECT', 'Select');
   static const save = UiText('NEW_UI_FORM_SAVE', 'Save');
+
+  // ---- Photos step (I3) ----
+  static const photosOf = UiText('NEW_UI_PHOTOS_COUNT', '{done} of {total} photos');
+  static const needsN = UiText('NEW_UI_PHOTOS_NEEDS', 'Needs {n}');
+  static const next = UiText('NEW_UI_PHOTOS_NEXT', 'Next');
+  static const photoOfMax = UiText('NEW_UI_PHOTOS_OF_MAX', 'Photo {n} of {total}');
+  static const onlyNPhotos = UiText('NEW_UI_PHOTOS_ONLY_N', 'Only {n} photos needed. The first {n} were added.');
+  static const replacePhoto = UiText('NEW_UI_PHOTOS_REPLACE', 'Replace photo');
+  static const photoN = UiText('NEW_UI_PHOTOS_PHOTO_N', 'Photo {n}');
+  static const photosMissing = UiText('INSTALLATION_IMAGES_NO_CONFIGURATION_FOUND', 'No photo list is set up for this system.');
+  static const photosRectification = UiText('NEW_UI_PHOTOS_RECTIFICATION', 'Rectification site: photos are optional.');
+
+  // ---- Document steps (I3) ----
+  static const docFiles = UiText('NEW_UI_DOC_FILES', 'Photos or PDFs');
+  static const docHint = UiText('WARRANTY_CARD_ACCEPTED_FORMATS', 'Accepted formats: JPG, JPEG, PNG, PDF');
+  static const docMaxSize = UiText('WARRANTY_CARD_MAX_FILE_SIZE', 'Maximum file size: 5 MB');
+  static const docMaxFiles = UiText('WARRANTY_CARD_MAX_FILES_ALLOWED', 'Maximum 3 files allowed');
+  static const docAddFile = UiText('NEW_UI_DOC_ADD_FILE', 'Add photo or PDF');
+  static const docRemove = UiText('NEW_UI_DOC_REMOVE', 'Remove file');
+  static const docUploadPdf = UiText('WARRANTY_CARD_UPLOAD_PDF', 'Upload PDF');
+  static const docUploadPdfSub = UiText('NEW_UI_DOC_UPLOAD_PDF_SUB', 'Pick a PDF from the phone');
+  static const docOnlyPdf = UiText('WARRANTY_CARD_ONLY_PDF_ALLOWED', 'Only PDF files are allowed');
+  static const docFailed = UiText('NEW_UI_DOC_FAILED', "Couldn't use this file. Please try again.");
+
+  // ---- Viewer ----
+  static const viewerClose = UiText('NEW_UI_VIEWER_CLOSE', 'Close');
+  static const viewerFailed = UiText('PDF_VIEWER_FAILED_TO_LOAD_DOCUMENT', "Couldn't open this file.");
+  static const viewerPage = UiText('NEW_UI_VIEWER_PAGE', 'Page {n} of {total}');
+  static const open = UiText('NEW_UI_OPEN_FILE', 'Open {name}');
+
+  // ---- Invoice and Send (I4) ----
+  static const invoiceSend = UiText('NEW_UI_SEND_TITLE', 'Invoice and Send');
+  static const invoice = UiText('NEW_UI_SEND_INVOICE', 'Invoice');
+  static const invoiceFile = UiText('NEW_UI_SEND_INVOICE_FILE', 'Manufacturer invoice (file)');
+  static const invoiceNoFile = UiText('NEW_UI_SEND_INVOICE_NO_FILE', 'No file selected');
+  static const invoiceUpload = UiText('NEW_UI_SEND_INVOICE_UPLOAD', 'Upload invoice');
+  static const invoiceNumber = UiText('NEW_UI_SEND_INVOICE_NUMBER', 'Manufacturer invoice number');
+  static const invoiceNumberHint = UiText('NEW_UI_SEND_INVOICE_NUMBER_HINT', 'e.g. INV-30981');
+  static const otherDocs = UiText('NEW_UI_SEND_OTHER_DOCS', 'Other documents');
+  static const otherDocsHint = UiText('NEW_UI_SEND_OTHER_DOCS_HINT', 'Any other installation papers');
+  static const attention = UiText('NEW_UI_SEND_ATTENTION', 'Attention');
+  static const finishFirst = UiText('NEW_UI_SEND_FINISH_FIRST', 'Finish the other steps first');
+  static const stillOpen = UiText('NEW_UI_SEND_STILL_OPEN', 'Still open: {steps}.');
+  static const continueText = UiText('NEW_UI_CONTINUE', 'Continue');
+  static const sending = UiText('NEW_UI_SEND_SENDING', 'Sending…');
+  static const sent = UiText('OVERALL_ASSET_SUMMARY_ALL_ASSETS_SUBMITTED_SUCCESSFULLY', 'Report sent for approval');
 }

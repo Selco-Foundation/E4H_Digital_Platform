@@ -105,10 +105,16 @@ class FieldPhotoField extends StatelessWidget {
     this.max,
     this.error,
     this.busy = false,
+    this.onOpen,
+    this.openLabel,
   });
 
   final String label;
   final List<FieldPhotoItem> photos;
+
+  /// Tapping a box opens it (viewer); [openLabel] is its screen-reader name.
+  final ValueChanged<int>? onOpen;
+  final String? openLabel;
   final VoidCallback? onAdd;
   final ValueChanged<int>? onRemove;
 
@@ -174,21 +180,44 @@ class FieldPhotoField extends StatelessWidget {
         ),
       ]),
       if (error != null) ...[const SizedBox(height: FieldSpace.s1), FieldHelperText(error: error)],
-      for (var i = 0; i < photos.length; i++) _PhotoBox(photo: photos[i], doneText: doneText, removeLabel: removeLabel, onRemove: onRemove == null ? null : () => onRemove!(i)),
+      for (var i = 0; i < photos.length; i++)
+        _PhotoBox(
+          photo: photos[i],
+          doneText: doneText,
+          removeLabel: removeLabel,
+          onRemove: onRemove == null ? null : () => onRemove!(i),
+          onOpen: onOpen == null ? null : () => onOpen!(i),
+          openLabel: openLabel,
+        ),
     ]);
   }
 }
 
 class _PhotoBox extends StatelessWidget {
-  const _PhotoBox({required this.photo, required this.removeLabel, this.doneText, this.onRemove});
+  const _PhotoBox({
+    required this.photo,
+    required this.removeLabel,
+    this.doneText,
+    this.onRemove,
+    this.onOpen,
+    this.openLabel,
+  });
 
   final FieldPhotoItem photo;
   final String removeLabel;
   final String? doneText;
   final VoidCallback? onRemove;
+  final VoidCallback? onOpen;
+  final String? openLabel;
 
   @override
   Widget build(BuildContext context) {
+    final box = _box();
+    if (onOpen == null) return box;
+    return FieldPressable(onTap: onOpen, semanticLabel: openLabel ?? photo.name, builder: (context, pressed) => box);
+  }
+
+  Widget _box() {
     return Container(
       margin: const EdgeInsets.only(top: FieldSpace.s3),
       padding: const EdgeInsets.fromLTRB(9, FieldSpace.s2, FieldSpace.s2, FieldSpace.s2),
@@ -244,7 +273,7 @@ class _PhotoBox extends StatelessWidget {
 }
 
 /// Where a new photo comes from.
-enum FieldPhotoSource { camera, gallery }
+enum FieldPhotoSource { camera, gallery, file }
 
 /// Design "Add photo" sheet: Take photo / Upload from phone. Returns the
 /// choice, or null when dismissed.
@@ -255,6 +284,8 @@ Future<FieldPhotoSource?> showFieldPhotoSourceSheet(
   required String cameraHint,
   required String galleryText,
   required String galleryHint,
+  String? fileText,
+  String? fileHint,
 }) {
   return showFieldBottomSheet<FieldPhotoSource>(
     context,
@@ -276,6 +307,15 @@ Future<FieldPhotoSource?> showFieldPhotoSourceSheet(
             hint: galleryHint,
             onTap: () => Navigator.of(sheetContext).pop(FieldPhotoSource.gallery),
           ),
+          if (fileText != null) ...[
+            const SizedBox(height: FieldSpace.s3),
+            _SourceOption(
+              icon: FieldIcons.fileText,
+              text: fileText,
+              hint: fileHint ?? '',
+              onTap: () => Navigator.of(sheetContext).pop(FieldPhotoSource.file),
+            ),
+          ],
         ],
       ),
     ),
@@ -320,4 +360,190 @@ class _SourceOption extends StatelessWidget {
       ),
     );
   }
+}
+
+
+/// Design Photos step body: a two-column grid of photo tiles (tap to open,
+/// trash and pencil on top) followed by one dashed + tile per photo still
+/// needed. [busyTile] is the tile index (photos first, then + tiles) showing a
+/// spinner; while it is set every tile is disabled.
+class FieldPhotoTiles extends StatelessWidget {
+  const FieldPhotoTiles({
+    super.key,
+    required this.photos,
+    required this.slots,
+    required this.onAdd,
+    required this.onRemove,
+    required this.onReplace,
+    required this.onOpen,
+    required this.addLabel,
+    required this.removeLabel,
+    required this.replaceLabel,
+    required this.photoLabel,
+    this.busyTile,
+    this.flagged = false,
+  });
+
+  /// A null photo (file not on the phone) shows a camera placeholder.
+  final List<ImageProvider?> photos;
+
+  /// How many + tiles to show after the photos.
+  final int slots;
+  final ValueChanged<int>? onAdd;
+  final ValueChanged<int>? onRemove;
+  final ValueChanged<int>? onReplace;
+  final ValueChanged<int>? onOpen;
+  final String addLabel;
+  final String removeLabel;
+  final String replaceLabel;
+
+  /// Screen-reader name of a photo; `{n}` is its number.
+  final String photoLabel;
+  final int? busyTile;
+
+  /// Red outline on the photos (reviewer flagged this group).
+  final bool flagged;
+
+  static const _gap = 18.0;
+  static const _height = 118.0;
+
+  @override
+  Widget build(BuildContext context) {
+    final busy = busyTile != null;
+    return LayoutBuilder(builder: (context, c) {
+      final w = (c.maxWidth - _gap) / 2;
+      return Wrap(spacing: _gap, runSpacing: _gap, children: [
+        for (var i = 0; i < photos.length; i++)
+          SizedBox(width: w, height: _height, child: _photo(i, busy)),
+        for (var k = 0; k < slots; k++)
+          SizedBox(width: w, height: _height, child: _add(photos.length + k, busy)),
+      ]);
+    });
+  }
+
+  Widget _photo(int i, bool busy) {
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(FieldRadius.xs),
+      child: Stack(fit: StackFit.expand, children: [
+        FieldPressable(
+          onTap: busy || onOpen == null ? null : () => onOpen!(i),
+          semanticLabel: photoLabel.replaceAll('{n}', '${i + 1}'),
+          builder: (context, pressed) => ColoredBox(
+            color: FieldColors.neutral100,
+            child: photos[i] == null
+                ? const Center(child: FieldIcon(FieldIcons.camera, color: FieldColors.iconDisabled))
+                : Image(
+                    image: photos[i]!,
+                    fit: BoxFit.cover,
+                    errorBuilder: (_, __, ___) =>
+                        const Center(child: FieldIcon(FieldIcons.camera, color: FieldColors.iconDisabled)),
+                  ),
+          ),
+        ),
+        if (flagged)
+          IgnorePointer(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                border: Border.all(color: FieldColors.error, width: 2),
+                borderRadius: BorderRadius.circular(FieldRadius.xs),
+              ),
+            ),
+          ),
+        if (busyTile == i)
+          const ColoredBox(
+            color: FieldColors.scrim,
+            child: Center(
+              child: SizedBox.square(
+                dimension: FieldSize.iconSm,
+                child: CircularProgressIndicator(strokeWidth: 2, color: FieldColors.surface),
+              ),
+            ),
+          ),
+        Positioned(
+          top: 6,
+          right: 4,
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            _action(FieldIcons.trash, removeLabel, busy || onRemove == null ? null : () => onRemove!(i)),
+            _action(FieldIcons.edit, replaceLabel, busy || onReplace == null ? null : () => onReplace!(i)),
+          ]),
+        ),
+      ]),
+    );
+  }
+
+  Widget _action(String icon, String label, VoidCallback? onTap) {
+    return FieldPressable(
+      onTap: onTap,
+      semanticLabel: label,
+      builder: (context, pressed) => SizedBox.square(
+        dimension: FieldSize.touchTarget * 0.75,
+        child: Center(
+          child: DecoratedBox(
+            decoration: const BoxDecoration(boxShadow: [BoxShadow(color: FieldColors.photoActionShadow, blurRadius: 2, offset: Offset(0, 1))]),
+            child: FieldIcon(icon, size: 22, color: FieldColors.surface),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _add(int tile, bool busy) {
+    return FieldPressable(
+      onTap: busy || onAdd == null ? null : () => onAdd!(tile),
+      semanticLabel: addLabel,
+      builder: (context, pressed) => CustomPaint(
+        foregroundPainter: const _DashedBorderPainter(color: FieldColors.neutral400, radius: FieldRadius.xs),
+        child: Container(
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: pressed ? FieldColors.primary50 : FieldColors.surface,
+            borderRadius: BorderRadius.circular(FieldRadius.xs),
+          ),
+          child: Container(
+            width: 40,
+            height: 40,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: FieldColors.primary50,
+              shape: BoxShape.circle,
+              border: Border.all(color: FieldColors.primary100),
+            ),
+            child: busyTile == tile
+                ? const SizedBox.square(
+                    dimension: FieldSize.iconSm,
+                    child: CircularProgressIndicator(strokeWidth: 2, color: FieldColors.primary500),
+                  )
+                : const FieldIcon(FieldIcons.plus, size: 30, color: FieldColors.primary500),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _DashedBorderPainter extends CustomPainter {
+  const _DashedBorderPainter({required this.color, required this.radius});
+
+  final Color color;
+  final double radius;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1;
+    final path = Path()
+      ..addRRect(RRect.fromRectAndRadius(Offset.zero & size, Radius.circular(radius)).deflate(0.5));
+    for (final metric in path.computeMetrics()) {
+      var d = 0.0;
+      while (d < metric.length) {
+        canvas.drawPath(metric.extractPath(d, d + 4), paint);
+        d += 7;
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(_DashedBorderPainter old) => old.color != color || old.radius != radius;
 }

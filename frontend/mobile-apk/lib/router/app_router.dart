@@ -11,7 +11,13 @@ import '../features/home/home_page.dart';
 import '../features/installations/bookmarked_page.dart';
 import '../features/installations/installations_page.dart';
 import '../features/report/report_hub_page.dart';
+import '../features/report/document_step_page.dart';
+import '../features/report/document_store.dart';
 import '../features/report/form_step_page.dart';
+import '../features/report/photo_step_page.dart';
+import '../features/report/photo_store.dart';
+import '../features/report/send_step_page.dart';
+import '../features/report/send_store.dart';
 import '../features/report/unit_step_page.dart';
 import '../features/shell/help_page.dart';
 import '../features/shell/legal_page.dart';
@@ -114,6 +120,9 @@ class AppRouter extends _$AppRouter {
           AutoRoute(page: FieldReportHubRoute.page, path: Routes.fieldReportHub),
           AutoRoute(page: FieldUnitStepRoute.page, path: Routes.fieldUnitStep),
           AutoRoute(page: FieldFormStepRoute.page, path: Routes.fieldFormStep),
+          AutoRoute(page: FieldPhotoStepRoute.page, path: Routes.fieldPhotoStep),
+          AutoRoute(page: FieldDocumentStepRoute.page, path: Routes.fieldDocumentStep),
+          AutoRoute(page: FieldSendStepRoute.page, path: Routes.fieldSendStep),
           AutoRoute(page: FieldHelpRoute.page, path: Routes.fieldHelp),
           AutoRoute(page: FieldLegalRoute.page, path: Routes.fieldLegal),
           AutoRoute(page: HomeRoute.page, path: Routes.home),

@@ -47,7 +47,7 @@ Foundation: `FieldColors`, `FieldText`, `FieldSpace`, `FieldRadius`, `FieldSize`
 | `FieldTabs<T>` | `items: [FieldTabItem(value, label, count)]`, `value`, `onChanged`, `variant` primary/secondary/header, `expand` |
 | `FieldCard` | `child`, `variant` normal/accent/done, `onTap`, `padding` |
 | `FieldCardTitle`, `FieldKeyValues([(k, v)])` | card text helpers |
-| `FieldSectionCard` | `icon`, `title`, `description`, `child`, `collapsible`, `initiallyOpen`, `trailing` |
+| `FieldSectionCard` | `icon` (null = none), `title`, `description`, `child`, `collapsible`, `initiallyOpen`, `trailing`, `divider` |
 | `FieldPickerField` | `valueText`, `placeholder`, `onTap`, `icon` (calendar/clock), `label`, `required`, `error` |
 | `FieldCalendar` / `showFieldDatePicker(ctx, initial:, firstDate:, lastDate:, title:, cancelLabel:, selectLabel:)` | month + year view; names from MaterialLocalizations |
 | `FieldTimeWheel` / `showFieldTimePicker(ctx, initial:, title:, cancelLabel:, selectLabel:, amLabel:, pmLabel:)` | 5-minute steps |
@@ -65,9 +65,11 @@ Foundation: `FieldColors`, `FieldText`, `FieldSpace`, `FieldRadius`, `FieldSize`
 | `FieldTabbedListScreen<T>` | `header`, `title`, `onBack`, `search`, `tools`, `tabs`, `value`, `onTabChanged`, `paneBuilder(ctx, tab)`, `bottomNav`; swipeable panes kept alive |
 | `FieldReportHubScreen` | `header`, `title`, `onBack`, `name`, `subtitle`, `notice` (blue saved line) or `banner`, `progressCaption`, `steps: List<FieldReportStep(title, subtitle, state: FieldReportStepState, stateLabel, onTap)>`, `loading`, `onLockedTap`, `footer`, `bottomNav`, `onRefresh`; progress = done steps / all steps |
 | `FieldCountStepper` | `label`, `value`, `onChanged`, `min`, `max`, `required`, `decreaseLabel`, `increaseLabel` |
-| `FieldPhotoField` | `label`, `photos: List<FieldPhotoItem(image, name)>` or `FieldPhotoItem.file(name, icon)` for videos, `onAdd`, `onRemove(index)`, `addText`, `addLabel`, `removeLabel`, `doneText`, `required`, `max`, `error`, `busy` |
-| `showFieldPhotoSourceSheet` | `title`, `cameraText`, `cameraHint`, `galleryText`, `galleryHint`; returns `FieldPhotoSource.camera` / `.gallery` or null |
+| `FieldPhotoField` | `label`, `photos: List<FieldPhotoItem(image, name)>` or `FieldPhotoItem.file(name, icon)` for videos, `onAdd`, `onRemove(index)`, `addText`, `addLabel`, `removeLabel`, `doneText`, `required`, `max`, `error`, `busy`, `onOpen(index)` + `openLabel` (tap a box) |
+| `showFieldPhotoSourceSheet` | `title`, `cameraText`, `cameraHint`, `galleryText`, `galleryHint`, optional `fileText` / `fileHint` (third option); returns `FieldPhotoSource.camera` / `.gallery` / `.file` or null |
 | `FieldScanScreen` | `strings: FieldScanStrings(title, close, hint, found, searching, codeLabel, scanAgain, use, manual)`, `onManual`, `preview` (camera widget from the app), `foundCode`, `message` (shown instead of the camera), `onClose`, `onScanAgain`, `onUse(code)` |
+| `FieldViewerScreen` | `title`, `closeLabel`, `onClose`, `caption` ("Page 2 of 5"), `child` (image or PDF view from the app), `message` (shown instead), `loading` |
+| `FieldPhotoTiles` | Photos step grid: `photos` (`ImageProvider?`, null = placeholder), `slots` (+ tiles), `onAdd(tile)`, `onRemove`, `onReplace`, `onOpen`, labels, `busyTile`, `flagged` |
 | `FieldButton(onDark: true)` | secondary with white outline and text, for camera screens |
 | `FieldListPane` | `items`, `empty`, `countText`, `trailing`, `loading`, `loadingMore`, `hasMore`, `onLoadMore`, `onRefresh`, `notice` |
 

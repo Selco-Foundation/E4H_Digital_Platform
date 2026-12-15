@@ -22,6 +22,9 @@ const _newUiRoutes = {
   FieldReportHubRoute.name,
   FieldUnitStepRoute.name,
   FieldFormStepRoute.name,
+  FieldPhotoStepRoute.name,
+  FieldDocumentStepRoute.name,
+  FieldSendStepRoute.name,
   FieldHelpRoute.name,
   FieldLegalRoute.name,
 };

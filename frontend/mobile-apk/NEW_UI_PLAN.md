@@ -90,13 +90,17 @@ re-checking fixes. P0–P5 (about 8,300 lines) took about 7 hours to build.
   - `FieldFormStepRoute` (`lib/features/report/form_step_page.dart`): one screen per form; every MDMS `section` is a collapsible card (first group takes the page label); text, number, phone, dropdown, date, time; help text; read-only "UOM" fields show as the unit after the value; hidden fields keep and save their value; a saved dropdown value missing from today's options still shows. Required = `validations: required` only (as the old engine; the plain `required: true` flag stays ignored). "Save and next" goes through the installation's forms, the last one "Save" returns to the hub.
   - Loads and saves with the old page's steps (`form_store.dart`): cached transformed schema or MDMS doc transformed; values from `getOrCreateInitialFormValuesForSchema`; save = `injectValuesIntoRawDoc` → `saveLocal` → `mergeKvForEntryKey` → prefilled mark. Schema reader (`form_schema.dart`) tested on 3 real forms (fixture) and checked once on all 16 forms of `mobile/bomformschema.json` (26 Nov copy).
   - Not done: inbox / submitted (read-only) forms and AMC still use the old page; check against the live dev forms.
-- [ ] **I3 Photos + documents** (build 2 h · test 0.5 d)
+- [x] **I3 Photos + documents** (build 2 h · test 0.5 d)
   - Photo groups from MDMS, camera flow, retake; Documents step: warranty card, handover document, completion certificate; image and PDF viewers.
   - Replaces: installation images, media upload, warranty card, asset handover document, installation completion certificate.
-- [ ] **I4 Invoice + Send** (build 1.5 h · test 0.25 d)
-  - Invoice upload + number; completion code; check everything required is filled before Send.
-  - Completion code API is ready (`frontend-integration-curls.md` §1, branch `rectification_dev`): `activity/v1/activities/_generate-otp` / `_resend-otp` with `activityFacilityId` (reply `sent`, `maskedMobile`, `resendAfterSeconds`; 429 `OTP_RESEND_TOO_SOON` / `OTP_SEND_LIMIT_REACHED`), `_validate-otp` with `otp` (always 200, read `valid`; `OTP_INVALID` + `remainingAttempts`, `OTP_EXPIRED`, `OTP_TOO_MANY_ATTEMPTS`). Test servers may use the fixed code 1234. Invoice number in the submit (`workflow.additionalDetails.invoiceNumber`) still to confirm with backend.
-  - Replaces: submit for approval.
+  - Done (2026-12-15): Photos step (design tile grid per MDMS group, Needs N / Done chips, replace, viewer; rectification sites optional) → `photo_step_page.dart`, `photo_store.dart` (CacheInstallationImage; filestore ids kept, so unchanged photos are not uploaded again). Documents step for warranty card, handover, certificate (one screen, Save and next walks the three; up to 3 photos or PDFs, 5 MB each, one needed) → `document_step_page.dart`, `document_store.dart` (old tables). Full-screen viewer for photos and PDFs → `file_viewer_page.dart` + field_ui `FieldViewerScreen`.
+  - Not done: rejection notes on photos (old page showed QC comments per group) wait for I6; the old media upload page was already replaced in I1b; inbox / submitted read-only views still use the old pages.
+- [x] **I4 Invoice + Send** (build 1.5 h · test 0.25 d)
+  - Invoice upload + number; check everything required is filled before Send.
+  - Completion code (OTP) dropped by decision (2026-12-15: not in the old app); the OTP APIs in `frontend-integration-curls.md` §1 are not used.
+  - Done (2026-12-15): `send_step_page.dart` / `send_store.dart`. Invoice file (photo or PDF) + number, required except on rectification sites, kept in the new `CacheInvoice` table (cleared with the report after a successful submit). Optional "Other documents" card = the old summary's upload (CacheCompletionReport, sent as INSTALLATION_REPORT). Send runs the old summary's checks ("Attention: Finish the other steps first — Still open: …") and the same submit. Progress and result still use the old overlay and success page (I5).
+  - Invoice sending is behind `kSendInvoiceToBackend` (off, DUMMY-BACKEND) until the backend confirms `MANUFACTURER_INVOICE` + `workflow.additionalDetails.invoiceNumber`.
+  - Replaces: submit for approval (the hub no longer opens the old summary).
 - [ ] **I5 Sending + results** (build 1.5 h · test 0.5 d)
   - Sending progress, sent, not sent (reason + retry), submit later, waiting for network. Unsent prompt on Home uses it.
   - Replaces: sync loading, data save success, submitted save success.
@@ -188,3 +192,5 @@ Update this line at the end of each session.
 - 2026-12-14: scan screen gets manual entry; optional videos added to the unit details card.
 - 2026-12-14: design scan screen replaces the old scanner page on the unit pages; fixed unit pages keeping the previous type's data and every + showing a spinner.
 - 2026-12-14: Installations tabs now copy the old app exactly: New Report = ASSIGNED_TO_FIELD_SUPERVISOR + ASSIGNED_TO_FIELD_STAFF for every role (was one status per role, so supervisors saw 0); field staff Approved again holds SUBMITTED_BY_SUPERVISOR and PENDING_APPROVAL_FLAGGED_FOR_QC; unsent reports on the phone are listed under Pending Approval (old Draft page), not New Report. Pinned by test/features/installation_tabs_test.dart.
+- 2026-12-15: I3 done (Photos step, Documents step, file viewer). Next: I4 Invoice + Send.
+- 2026-12-15: I4 done (Invoice and Send without completion code; invoice sending switched off until backend confirms). Next: I5 Sending + results.

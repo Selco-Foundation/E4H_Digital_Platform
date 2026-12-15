@@ -37,6 +37,9 @@ import '../installations/installation_item.dart';
 import '../shell/app_languages.dart';
 import '../shell/bottom_nav.dart';
 import '../shell/side_menu.dart';
+import 'document_store.dart';
+import 'send_step_page.dart';
+import 'send_store.dart';
 import 'form_step_page.dart';
 
 /// One MDMS form step (BOM, System Parameters, …) of the installation's system.
@@ -80,6 +83,8 @@ class _ReportHubPageState extends State<ReportHubPage> {
   List<_UnitStep> _units = const [];
   List<_FormStep> _forms = const [];
   bool _photos = false;
+  String _system = '';
+  bool _invoice = false;
   bool _warranty = false;
   bool _handover = false;
   bool _certificate = false;
@@ -199,11 +204,14 @@ class _ReportHubPageState extends State<ReportHubPage> {
     final warranty = await WarrantyCardRepository(isar).hasCachedFiles(activityFacilityId: _id);
     final handover = await AssetHandoverDocumentRepository(isar).hasCachedFiles(activityFacilityId: _id);
     final certificate = await InstallationCompletionCertificateRepository(isar).hasCachedFiles(activityFacilityId: _id);
+    final invoice = await SendStore(isar).loadInvoice(_id);
 
     if (!mounted || gen != _gen) return;
     setState(() {
       _units = units;
       _forms = forms;
+      _system = system;
+      _invoice = invoice.file != null && invoice.number.trim().isNotEmpty;
       _photos = photos;
       _warranty = warranty;
       _handover = handover;
@@ -219,6 +227,17 @@ class _ReportHubPageState extends State<ReportHubPage> {
 
   /// The new unit page (I1b) replaces the old detail → units → media pages.
   Future<void> _openUnit(_UnitStep u) => _open(FieldUnitStepRoute(key: ValueKey(u.code), code: u.code));
+
+  UiText _unitTitle(String code) => switch (code) {
+    'BATTERY' => ReportText.batteries,
+    'INVERTER' => ReportText.inverters,
+    _ => ReportText.panels,
+  };
+
+  /// I3 document page; Save and next walks warranty → handover → certificate.
+  Future<void> _openDocument(ReportDocument kind) => _open(
+    FieldDocumentStepRoute(key: ValueKey(kind), kind: kind, activityFacilityId: _id, userType: _userType),
+  );
 
   FieldReportStep _step(
     UiText title,
@@ -242,16 +261,49 @@ class _ReportHubPageState extends State<ReportHubPage> {
 
   FieldReportStepState _filled(bool v) => v ? FieldReportStepState.done : FieldReportStepState.notStarted;
 
+  /// Steps before Send that are not done yet; Send stays locked while any is
+  /// open (rectification sites: those steps are optional, so never locked).
+  List<String> _openBeforeSend(List<FieldReportStep> steps) => isRectificationSite(_wf)
+      ? const []
+      : [for (final st in steps.take(steps.length - 1)) if (st.state != FieldReportStepState.done) st.title];
+
+  /// Design "Attention" when tapping the locked Send step.
+  Future<void> _showLocked(List<String> open) => showFieldModal<void>(
+    context,
+    builder: (dialogContext) => FieldModal(
+      icon: FieldModalIcon.warning,
+      iconName: FieldIcons.alert,
+      title: context.ui(ReportText.attention),
+      meta: context.ui(ReportText.finishFirst),
+      body: context.uiArgs(ReportText.stillOpen, {'steps': open.join(', ')}),
+      actions: [
+        FieldButton(label: context.ui(ReportText.continueText), onPressed: () => Navigator.of(dialogContext).pop()),
+      ],
+    ),
+  );
+
   List<FieldReportStep> _steps() {
-    const origin = FormOrigin.overallSummary;
+    final steps = _stepsUnlocked();
+    final open = _openBeforeSend(steps);
+    if (open.isEmpty) return steps;
+    final send = steps.last;
+    return [
+      ...steps.take(steps.length - 1),
+      FieldReportStep(
+        title: send.title,
+        subtitle: send.subtitle,
+        state: FieldReportStepState.locked,
+        stateLabel: context.ui(ReportText.locked),
+        onTap: send.onTap,
+      ),
+    ];
+  }
+
+  List<FieldReportStep> _stepsUnlocked() {
     return [
       for (final u in _units)
         _step(
-          switch (u.code) {
-            'BATTERY' => ReportText.batteries,
-            'INVERTER' => ReportText.inverters,
-            _ => ReportText.panels,
-          },
+          _unitTitle(u.code),
           context.uiArgs(switch (u.code) {
             'BATTERY' => ReportText.batteryCount,
             'INVERTER' => ReportText.inverterCount,
@@ -285,33 +337,48 @@ class _ReportHubPageState extends State<ReportHubPage> {
           ReportText.photos,
           context.ui(ReportText.photosSub),
           _filled(_photos),
-          () => _open(InstallationImagesRoute(origin: origin, activityFacilityId: _id)),
+          () => _open(
+            FieldPhotoStepRoute(
+              activityFacilityId: _id,
+              userType: _userType,
+              systemType: _system,
+              rectification: isRectificationSite(_wf),
+            ),
+          ),
         ),
         _step(
           ReportText.warrantyCard,
           context.ui(ReportText.uploadDoc),
           _filled(_warranty),
-          () => _open(WarrantyCardRoute(origin: origin, activityFacilityId: _id)),
+          () => _openDocument(ReportDocument.warrantyCard),
         ),
         _step(
           ReportText.handover,
           context.ui(ReportText.uploadDoc),
           _filled(_handover),
-          () => _open(AssetHandoverDocumentRoute(origin: origin, activityFacilityId: _id)),
+          () => _openDocument(ReportDocument.handover),
         ),
         _step(
           ReportText.certificate,
           context.ui(ReportText.uploadDoc),
           _filled(_certificate),
-          () => _open(InstallationCompletionCertificateRoute(origin: origin, activityFacilityId: _id)),
+          () => _openDocument(ReportDocument.certificate),
         ),
       ],
-      // The old summary still checks everything and submits (until I4 / I5).
+      // I4: invoice, then the old summary's checks and submit.
       _step(
-        ReportText.send,
+        ReportText.invoiceSend,
         context.ui(ReportText.sendSub),
-        FieldReportStepState.notStarted,
-        () => _open(OverallAssetSummaryRoute(refresh: DateTime.now().millisecondsSinceEpoch)),
+        _invoice ? FieldReportStepState.done : FieldReportStepState.notStarted,
+        () => _open(
+          FieldSendStepRoute(
+            activityFacilityId: _id,
+            userType: _userType,
+            systemType: _system,
+            rectification: isRectificationSite(_wf),
+            units: [for (final u in _units) SendUnitStep(context.ui(_unitTitle(u.code)), done: u.count > 0)],
+          ),
+        ),
       ),
     ];
   }
@@ -345,6 +412,7 @@ class _ReportHubPageState extends State<ReportHubPage> {
       banner: rectification ? FieldNotice(context.ui(ReportText.rectification), tone: FieldTone.warning) : null,
       progressCaption: context.uiArgs(ReportText.stepsDone, {'n': done, 'm': steps.length}),
       steps: steps,
+      onLockedTap: () => _showLocked(_openBeforeSend(_stepsUnlocked())),
       loading: _loading,
       onRefresh: _load,
       bottomNav: appBottomNav(context, AppNavTab.installations),

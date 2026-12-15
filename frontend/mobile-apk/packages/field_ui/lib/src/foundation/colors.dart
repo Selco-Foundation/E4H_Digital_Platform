@@ -101,4 +101,7 @@ abstract final class FieldColors {
   static const cameraTextSoft = neutral200;
   static const scanFound = Color(0xFF3DDC97);
   static const scanLaser = Color(0xFFFF4D4D);
+
+  // Photo tile actions (design `.tacts` drop-shadow: black 50%).
+  static const photoActionShadow = Color(0x80000000);
 }

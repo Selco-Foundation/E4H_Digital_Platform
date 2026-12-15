@@ -6,6 +6,7 @@ import 'package:isar_community/isar.dart';
 import '../data/nosql/cache_activity_facility_workflow.dart';
 import '../data/nosql/cache_add_new_asset.dart';
 import '../data/nosql/cache_completion_report.dart';
+import '../data/nosql/cache_invoice.dart';
 import '../data/nosql/cache_prefilled_activity_facility.dart';
 import '../data/nosql/cache_unsubmitted_activity_facility.dart';
 import '../data/remote_client.dart';
@@ -130,6 +131,7 @@ class ActivityFacilityRemoteRepository {
     required String activityFacilityId,
     required String action,
     List<Document>? documents,
+    Map<String, dynamic>? additionalDetails,
   }) async {
     const url = 'activity/v1/activities/workflow/update';
 
@@ -139,7 +141,8 @@ class ActivityFacilityRemoteRepository {
         'action': action,
         if (documents != null) ...{
           'documents': documents.map((d) => d.toJsonForWorkflow()).toList()
-        }
+        },
+        if (additionalDetails != null) 'additionalDetails': additionalDetails,
       }
     };
 
@@ -671,6 +674,8 @@ class CompletionReportRepository {
       for (final report in reports) {
         await col.delete(report.id);
       }
+      // The new UI's invoice goes with the other report files.
+      await _isar.cacheInvoices.where().activityFacilityIdEqualTo(projectId).deleteAll();
     });
   }
 }

@@ -353,9 +353,14 @@ class FieldSectionCard extends StatefulWidget {
     this.initiallyOpen = true,
     this.trailing,
     this.expandLabel,
+    this.divider = true,
   });
 
-  final String icon;
+  /// Round icon before the title; null leaves it out (design photo cards).
+  final String? icon;
+
+  /// Line between the header and the body.
+  final bool divider;
   final String title;
   final String? description;
   final Widget? child;
@@ -379,6 +384,7 @@ class _FieldSectionCardState extends State<FieldSectionCard> {
   Widget build(BuildContext context) {
     final open = !widget.collapsible || _open;
     final head = Row(children: [
+      if (widget.icon != null) ...[
       Container(
         width: 36,
         height: 36,
@@ -388,9 +394,10 @@ class _FieldSectionCardState extends State<FieldSectionCard> {
           border: Border.all(color: FieldColors.primary100),
         ),
         alignment: Alignment.center,
-        child: FieldIcon(widget.icon, size: FieldSize.iconSm, color: FieldColors.primary600),
+        child: FieldIcon(widget.icon!, size: FieldSize.iconSm, color: FieldColors.primary600),
       ),
       const SizedBox(width: FieldSpace.s2),
+      ],
       Expanded(
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
           Text(widget.title, style: FieldText.body11),
@@ -425,9 +432,12 @@ class _FieldSectionCardState extends State<FieldSectionCard> {
         else
           head,
         if (open && widget.child != null) ...[
-          const SizedBox(height: FieldSpace.s3),
-          const Divider(height: 1, thickness: 1, color: FieldColors.borderDefault),
-          const SizedBox(height: FieldSpace.s3 + FieldSpace.s1),
+          if (widget.divider) ...[
+            const SizedBox(height: FieldSpace.s3),
+            const Divider(height: 1, thickness: 1, color: FieldColors.borderDefault),
+            const SizedBox(height: FieldSpace.s3 + FieldSpace.s1),
+          ] else
+            const SizedBox(height: FieldSpace.s4),
           widget.child!,
         ],
       ]),

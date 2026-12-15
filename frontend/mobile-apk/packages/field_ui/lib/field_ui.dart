@@ -35,3 +35,4 @@ export 'src/components/list_sheets.dart';
 export 'src/screens/list_screen.dart';
 export 'src/screens/report_hub_screen.dart';
 export 'src/screens/scan_screen.dart';
+export 'src/screens/viewer_screen.dart';

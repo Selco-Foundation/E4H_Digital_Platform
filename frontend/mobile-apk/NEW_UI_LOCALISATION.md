@@ -5,7 +5,7 @@ All `NEW_UI_` texts added by the new UI, to upload to localisation in one go at 
 from `lib/features/i18n/*.dart`: do not edit by hand, run the script after adding texts.
 Old keys the new UI reuses are not listed; they already exist.
 
-Total: 188 keys.
+Total: 218 keys.
 
 | Key | English | Used in |
 |---|---|---|
@@ -16,6 +16,12 @@ Total: 188 keys.
 | `NEW_UI_COLLAPSE` | Collapse | installations_text.dart |
 | `NEW_UI_COMING_SOON` | Coming soon | shell_text.dart |
 | `NEW_UI_COMING_SOON_BODY` | This part of the new app is not built yet. | shell_text.dart |
+| `NEW_UI_CONTINUE` | Continue | report_text.dart |
+| `NEW_UI_DOC_ADD_FILE` | Add photo or PDF | report_text.dart |
+| `NEW_UI_DOC_FAILED` | Couldn't use this file. Please try again. | report_text.dart |
+| `NEW_UI_DOC_FILES` | Photos or PDFs | report_text.dart |
+| `NEW_UI_DOC_REMOVE` | Remove file | report_text.dart |
+| `NEW_UI_DOC_UPLOAD_PDF_SUB` | Pick a PDF from the phone | report_text.dart |
 | `NEW_UI_EXPAND` | Expand | installations_text.dart |
 | `NEW_UI_FILTER_APPLY` | Show reports | installations_text.dart |
 | `NEW_UI_FILTER_CLEAR` | clear all filters | installations_text.dart |
@@ -119,6 +125,15 @@ Total: 188 keys.
 | `NEW_UI_MENU_HELP` | Help Section | shell_text.dart |
 | `NEW_UI_NAV_AMC` | AMC | shell_text.dart |
 | `NEW_UI_NAV_INSTALLATIONS` | Installations | shell_text.dart |
+| `NEW_UI_OPEN_FILE` | Open {name} | report_text.dart |
+| `NEW_UI_PHOTOS_COUNT` | {done} of {total} photos | report_text.dart |
+| `NEW_UI_PHOTOS_NEEDS` | Needs {n} | report_text.dart |
+| `NEW_UI_PHOTOS_NEXT` | Next | report_text.dart |
+| `NEW_UI_PHOTOS_OF_MAX` | Photo {n} of {total} | report_text.dart |
+| `NEW_UI_PHOTOS_ONLY_N` | Only {n} photos needed. The first {n} were added. | report_text.dart |
+| `NEW_UI_PHOTOS_PHOTO_N` | Photo {n} | report_text.dart |
+| `NEW_UI_PHOTOS_RECTIFICATION` | Rectification site: photos are optional. | report_text.dart |
+| `NEW_UI_PHOTOS_REPLACE` | Replace photo | report_text.dart |
 | `NEW_UI_PICK_DATE` | Select date | report_text.dart |
 | `NEW_UI_PICK_SELECT` | Select | report_text.dart |
 | `NEW_UI_PICK_TIME` | Select time | report_text.dart |
@@ -148,6 +163,19 @@ Total: 188 keys.
 | `NEW_UI_SCAN_SEARCHING` | Looking for a barcode… | report_text.dart |
 | `NEW_UI_SCAN_TITLE` | Scan the serial number | report_text.dart |
 | `NEW_UI_SCAN_USE` | Use number | report_text.dart |
+| `NEW_UI_SEND_ATTENTION` | Attention | report_text.dart |
+| `NEW_UI_SEND_FINISH_FIRST` | Finish the other steps first | report_text.dart |
+| `NEW_UI_SEND_INVOICE` | Invoice | report_text.dart |
+| `NEW_UI_SEND_INVOICE_FILE` | Manufacturer invoice (file) | report_text.dart |
+| `NEW_UI_SEND_INVOICE_NO_FILE` | No file selected | report_text.dart |
+| `NEW_UI_SEND_INVOICE_NUMBER` | Manufacturer invoice number | report_text.dart |
+| `NEW_UI_SEND_INVOICE_NUMBER_HINT` | e.g. INV-30981 | report_text.dart |
+| `NEW_UI_SEND_INVOICE_UPLOAD` | Upload invoice | report_text.dart |
+| `NEW_UI_SEND_OTHER_DOCS` | Other documents | report_text.dart |
+| `NEW_UI_SEND_OTHER_DOCS_HINT` | Any other installation papers | report_text.dart |
+| `NEW_UI_SEND_SENDING` | Sending… | report_text.dart |
+| `NEW_UI_SEND_STILL_OPEN` | Still open: {steps}. | report_text.dart |
+| `NEW_UI_SEND_TITLE` | Invoice and Send | report_text.dart |
 | `NEW_UI_SORT_NAME` | End user name: A to Z | installations_text.dart |
 | `NEW_UI_SORT_PLACE` | Place: district, block, village | installations_text.dart |
 | `NEW_UI_SPLASH_POWERED_BY` | Powered by | shell_text.dart |
@@ -197,3 +225,5 @@ Total: 188 keys.
 | `NEW_UI_UNIT_VIDEOS_OF_INVERTERS` | Videos of all inverters | report_text.dart |
 | `NEW_UI_UNIT_VIDEOS_OF_PANELS` | Videos of all panels | report_text.dart |
 | `NEW_UI_UNIT_VIDEO_FAILED` | Couldn't use this video. Please try again. | report_text.dart |
+| `NEW_UI_VIEWER_CLOSE` | Close | report_text.dart |
+| `NEW_UI_VIEWER_PAGE` | Page {n} of {total} | report_text.dart |
