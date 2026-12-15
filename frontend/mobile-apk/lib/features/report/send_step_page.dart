@@ -13,11 +13,8 @@ import '../../model/activity_facility_workflow/activity_facility_workflow.dart';
 import '../../router/app_router.dart';
 import '../../utils/app_logger.dart';
 import '../../utils/document_upload_validation.dart';
-import '../../utils/error_localization.dart';
 import '../../utils/extensions.dart';
-import '../../utils/sync_popup_guard.dart';
 import '../../utils/utils.dart';
-import '../../widgets/progress_indicator/operation_progress_overlay.dart';
 import '../i18n/report_text.dart';
 import '../i18n/shell_text.dart';
 import '../i18n/ui_text.dart';
@@ -209,9 +206,10 @@ class _SendStepPageState extends State<SendStepPage> {
   void _open(StoredDocument f) =>
       openReportFile(context, path: _local[f.path]?.path ?? f.path, name: f.name, pdf: f.pdf);
 
-  FieldPhotoItem _item(StoredDocument f) => f.pdf || _local[f.path] == null
-      ? FieldPhotoItem.file(name: f.name, icon: f.pdf ? FieldIcons.fileText : FieldIcons.camera)
-      : FieldPhotoItem(image: FileImage(_local[f.path]!), name: f.name);
+  FieldPhotoItem _item(StoredDocument f) =>
+      f.pdf || _local[f.path] == null
+          ? FieldPhotoItem.file(name: f.name, icon: f.pdf ? FieldIcons.fileText : FieldIcons.camera)
+          : FieldPhotoItem(image: FileImage(_local[f.path]!), name: f.name);
 
   // ---- Send ----
 
@@ -274,19 +272,17 @@ class _SendStepPageState extends State<SendStepPage> {
 
   Future<void> _showAttention(List<String> open) => showFieldModal<void>(
     context,
-    builder: (dialogContext) => FieldModal(
-      icon: FieldModalIcon.warning,
-      iconName: FieldIcons.alert,
-      title: context.ui(ReportText.attention),
-      meta: context.ui(ReportText.finishFirst),
-      body: context.uiArgs(ReportText.stillOpen, {'steps': open.join(', ')}),
-      actions: [
-        FieldButton(
-          label: context.ui(ReportText.continueText),
-          onPressed: () => Navigator.of(dialogContext).pop(),
+    builder:
+        (dialogContext) => FieldModal(
+          icon: FieldModalIcon.warning,
+          iconName: FieldIcons.alert,
+          title: context.ui(ReportText.attention),
+          meta: context.ui(ReportText.finishFirst),
+          body: context.uiArgs(ReportText.stillOpen, {'steps': open.join(', ')}),
+          actions: [
+            FieldButton(label: context.ui(ReportText.continueText), onPressed: () => Navigator.of(dialogContext).pop()),
+          ],
         ),
-      ],
-    ),
   );
 
   Future<void> _send() async {
@@ -309,10 +305,20 @@ class _SendStepPageState extends State<SendStepPage> {
       }
       // Same submit as the old summary.
       context.read<ActivityFacilityBloc>().add(ActivityFacilityEvent.addUnSubmitted(wf, widget.userType));
+      final facilityId = wf.activityFacility.facility?.facilityId ?? '';
       context.read<AssetSubmissionBloc>().add(
         AssetSubmissionEvent.submitAll(
           activityFacilityId: wf.activityFacility.id,
-          facilityId: wf.activityFacility.facility?.facilityId ?? '',
+          facilityId: facilityId,
+          userType: widget.userType,
+        ),
+      );
+      // I5: sending, then sent / not sent.
+      _leaving = true;
+      await context.router.replace(
+        FieldSendProgressRoute(
+          activityFacilityId: wf.activityFacility.id,
+          facilityId: facilityId,
           userType: widget.userType,
         ),
       );
@@ -341,31 +347,6 @@ class _SendStepPageState extends State<SendStepPage> {
     });
   }
 
-  void _onSubmission(BuildContext context, AssetSubmissionState state) {
-    state.whenOrNull(
-      success: () {
-        showFieldToast(context, title: context.ui(ReportText.sent), tone: FieldTone.success);
-        final router = context.router.root;
-        SyncPopupGuard.suppressNextHomePopup();
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (router.canPop()) {
-            router.popAndPush(const SubmittedSaveSuccessRoute());
-          } else {
-            router.push(const SubmittedSaveSuccessRoute());
-          }
-        });
-      },
-      failure: (progress) {
-        final error = progress.errorMessage ?? ErrorKeys.generic;
-        if (isSessionExpiredMessage(error)) {
-          handleSessionExpired(context);
-          return;
-        }
-        showFieldToast(context, title: context.localizeError(error), tone: FieldTone.error);
-      },
-    );
-  }
-
   // ---- UI ----
 
   @override
@@ -378,109 +359,98 @@ class _SendStepPageState extends State<SendStepPage> {
       onLanguageChanged: (code) => switchLanguage(context, code),
       languageLabel: context.ui(ShellText.changeLanguage),
     );
-    return BlocConsumer<AssetSubmissionBloc, AssetSubmissionState>(
-      listener: _onSubmission,
+    return BlocBuilder<AssetSubmissionBloc, AssetSubmissionState>(
       builder: (context, state) {
         final progress = state.maybeWhen(inProgress: (p) => p, failure: (p) => p, orElse: () => null);
         final busy = _saving || progress?.isActive == true;
         final canSend = !_loading && !busy && _picking == null && (!_invoiceRequired || _invoiceDone);
-        return Stack(
-          children: [
-            PopScope(
-              canPop: _leaving,
-              onPopInvokedWithResult: (didPop, _) {
-                if (!didPop && !busy) _back();
-              },
-              child: FieldPageScaffold(
-                header: header,
-                bottomNav: appBottomNav(context, AppNavTab.installations),
-                body: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    FieldPageTitle(
-                      context.ui(ReportText.invoiceSend),
-                      onBack: busy ? null : _back,
-                      backLabel: context.ui(ShellText.back),
-                    ),
+        return PopScope(
+          canPop: _leaving,
+          onPopInvokedWithResult: (didPop, _) {
+            if (!didPop && !busy) _back();
+          },
+          child: FieldPageScaffold(
+            header: header,
+            bottomNav: appBottomNav(context, AppNavTab.installations),
+            body: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                FieldPageTitle(
+                  context.ui(ReportText.invoiceSend),
+                  onBack: busy ? null : _back,
+                  backLabel: context.ui(ShellText.back),
+                ),
+                const SizedBox(height: FieldSpace.s4),
+                if (_loading)
+                  const Padding(padding: EdgeInsets.all(FieldSpace.s8), child: Center(child: FieldSpinner()))
+                else ...[
+                  if (widget.rectification) ...[
+                    FieldNotice(context.ui(ReportText.rectification), tone: FieldTone.warning),
                     const SizedBox(height: FieldSpace.s4),
-                    if (_loading)
-                      const Padding(padding: EdgeInsets.all(FieldSpace.s8), child: Center(child: FieldSpinner()))
-                    else ...[
-                      if (widget.rectification) ...[
-                        FieldNotice(context.ui(ReportText.rectification), tone: FieldTone.warning),
-                        const SizedBox(height: FieldSpace.s4),
-                      ],
-                      FieldSectionCard(
-                        icon: FieldIcons.file,
-                        title: context.ui(ReportText.invoice),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            FieldPhotoField(
-                              label: context.ui(ReportText.invoiceFile),
-                              required: _invoiceRequired,
-                              photos: [if (_invoice != null) _item(_invoice!)],
-                              max: 1,
-                              busy: _picking == 'invoice',
-                              onAdd: busy || _picking != null ? null : _addInvoice,
-                              onRemove: busy ? null : (_) => setState(() => _invoice = null),
-                              onOpen: (_) => _open(_invoice!),
-                              addText: context.ui(ReportText.invoiceNoFile),
-                              addLabel: context.ui(ReportText.invoiceUpload),
-                              removeLabel: context.ui(ReportText.docRemove),
-                            ),
-                            const SizedBox(height: FieldSpace.s4),
-                            FieldInput(
-                              label: context.ui(ReportText.invoiceNumber),
-                              controller: _number,
-                              required: _invoiceRequired,
-                              enabled: !busy,
-                              placeholder: context.ui(ReportText.invoiceNumberHint),
-                              textInputAction: TextInputAction.done,
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(height: FieldSpace.s4),
-                      FieldSectionCard(
-                        icon: FieldIcons.fileText,
-                        title: '${context.ui(ReportText.otherDocs)} ${context.ui(ReportText.optional)}',
-                        description: context.ui(ReportText.otherDocsHint),
-                        collapsible: true,
-                        initiallyOpen: _others.isNotEmpty,
-                        child: FieldPhotoField(
-                          label: context.ui(ReportText.docFiles),
-                          required: false,
-                          photos: [for (final f in _others) _item(f)],
-                          busy: _picking == 'others',
-                          onAdd: busy || _picking != null ? null : _addOther,
-                          onRemove: busy ? null : (i) => setState(() => _others = [..._others]..removeAt(i)),
-                          onOpen: (i) => _open(_others[i]),
-                          addText: context.ui(ReportText.docAddFile),
-                          addLabel: context.ui(ReportText.docAddFile),
+                  ],
+                  FieldSectionCard(
+                    icon: FieldIcons.file,
+                    title: context.ui(ReportText.invoice),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        FieldPhotoField(
+                          label: context.ui(ReportText.invoiceFile),
+                          required: _invoiceRequired,
+                          photos: [if (_invoice != null) _item(_invoice!)],
+                          max: 1,
+                          busy: _picking == 'invoice',
+                          onAdd: busy || _picking != null ? null : _addInvoice,
+                          onRemove: busy ? null : (_) => setState(() => _invoice = null),
+                          onOpen: (_) => _open(_invoice!),
+                          addText: context.ui(ReportText.invoiceNoFile),
+                          addLabel: context.ui(ReportText.invoiceUpload),
                           removeLabel: context.ui(ReportText.docRemove),
                         ),
-                      ),
-                      const SizedBox(height: FieldSpace.s6),
-                      FieldButton(
-                        label: context.ui(busy ? ReportText.sending : ReportText.send),
-                        size: FieldButtonSize.md,
-                        fullWidth: true,
-                        processing: busy,
-                        onPressed: canSend ? _send : null,
-                      ),
-                    ],
-                  ],
-                ),
-              ),
+                        const SizedBox(height: FieldSpace.s4),
+                        FieldInput(
+                          label: context.ui(ReportText.invoiceNumber),
+                          controller: _number,
+                          required: _invoiceRequired,
+                          enabled: !busy,
+                          placeholder: context.ui(ReportText.invoiceNumberHint),
+                          textInputAction: TextInputAction.done,
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: FieldSpace.s4),
+                  FieldSectionCard(
+                    icon: FieldIcons.fileText,
+                    title: '${context.ui(ReportText.otherDocs)} ${context.ui(ReportText.optional)}',
+                    description: context.ui(ReportText.otherDocsHint),
+                    collapsible: true,
+                    initiallyOpen: _others.isNotEmpty,
+                    child: FieldPhotoField(
+                      label: context.ui(ReportText.docFiles),
+                      required: false,
+                      photos: [for (final f in _others) _item(f)],
+                      busy: _picking == 'others',
+                      onAdd: busy || _picking != null ? null : _addOther,
+                      onRemove: busy ? null : (i) => setState(() => _others = [..._others]..removeAt(i)),
+                      onOpen: (i) => _open(_others[i]),
+                      addText: context.ui(ReportText.docAddFile),
+                      addLabel: context.ui(ReportText.docAddFile),
+                      removeLabel: context.ui(ReportText.docRemove),
+                    ),
+                  ),
+                  const SizedBox(height: FieldSpace.s6),
+                  FieldButton(
+                    label: context.ui(busy ? ReportText.sending : ReportText.send),
+                    size: FieldButtonSize.md,
+                    fullWidth: true,
+                    processing: busy,
+                    onPressed: canSend ? _send : null,
+                  ),
+                ],
+              ],
             ),
-            OperationProgressOverlay(
-              progress: progress,
-              onClose: progress?.isFailure == true
-                  ? () => context.read<AssetSubmissionBloc>().add(const AssetSubmissionEvent.dismiss())
-                  : null,
-            ),
-          ],
+          ),
         );
       },
     );

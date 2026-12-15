@@ -27,6 +27,7 @@ export 'src/components/navigation.dart';
 export 'src/components/pickers.dart';
 export 'src/components/home_cards.dart';
 export 'src/components/page_scaffold.dart';
+export 'src/components/outcome.dart';
 export 'src/screens/home_screen.dart';
 export 'src/screens/login_screen.dart';
 export 'src/screens/splash_screen.dart';

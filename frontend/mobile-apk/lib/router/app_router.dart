@@ -16,6 +16,7 @@ import '../features/report/document_store.dart';
 import '../features/report/form_step_page.dart';
 import '../features/report/photo_step_page.dart';
 import '../features/report/photo_store.dart';
+import '../features/report/send_progress_page.dart';
 import '../features/report/send_step_page.dart';
 import '../features/report/send_store.dart';
 import '../features/report/unit_step_page.dart';
@@ -123,6 +124,7 @@ class AppRouter extends _$AppRouter {
           AutoRoute(page: FieldPhotoStepRoute.page, path: Routes.fieldPhotoStep),
           AutoRoute(page: FieldDocumentStepRoute.page, path: Routes.fieldDocumentStep),
           AutoRoute(page: FieldSendStepRoute.page, path: Routes.fieldSendStep),
+          AutoRoute(page: FieldSendProgressRoute.page, path: Routes.fieldSendProgress),
           AutoRoute(page: FieldHelpRoute.page, path: Routes.fieldHelp),
           AutoRoute(page: FieldLegalRoute.page, path: Routes.fieldLegal),
           AutoRoute(page: HomeRoute.page, path: Routes.home),

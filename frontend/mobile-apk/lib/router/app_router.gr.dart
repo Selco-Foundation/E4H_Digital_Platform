@@ -464,6 +464,18 @@ abstract class _$AppRouter extends RootStackRouter {
         ),
       );
     },
+    FieldSendProgressRoute.name: (routeData) {
+      final args = routeData.argsAs<FieldSendProgressRouteArgs>();
+      return AutoRoutePage<dynamic>(
+        routeData: routeData,
+        child: SendProgressPage(
+          key: args.key,
+          activityFacilityId: args.activityFacilityId,
+          facilityId: args.facilityId,
+          userType: args.userType,
+        ),
+      );
+    },
     FieldSendStepRoute.name: (routeData) {
       final args = routeData.argsAs<FieldSendStepRouteArgs>();
       return AutoRoutePage<dynamic>(
@@ -1991,6 +2003,54 @@ class SelectHealthFacilityRouteArgs {
   @override
   String toString() {
     return 'SelectHealthFacilityRouteArgs{key: $key, bookmarksOnly: $bookmarksOnly}';
+  }
+}
+
+/// generated route for
+/// [SendProgressPage]
+class FieldSendProgressRoute extends PageRouteInfo<FieldSendProgressRouteArgs> {
+  FieldSendProgressRoute({
+    Key? key,
+    required String activityFacilityId,
+    required String facilityId,
+    required String userType,
+    List<PageRouteInfo>? children,
+  }) : super(
+          FieldSendProgressRoute.name,
+          args: FieldSendProgressRouteArgs(
+            key: key,
+            activityFacilityId: activityFacilityId,
+            facilityId: facilityId,
+            userType: userType,
+          ),
+          initialChildren: children,
+        );
+
+  static const String name = 'FieldSendProgressRoute';
+
+  static const PageInfo<FieldSendProgressRouteArgs> page =
+      PageInfo<FieldSendProgressRouteArgs>(name);
+}
+
+class FieldSendProgressRouteArgs {
+  const FieldSendProgressRouteArgs({
+    this.key,
+    required this.activityFacilityId,
+    required this.facilityId,
+    required this.userType,
+  });
+
+  final Key? key;
+
+  final String activityFacilityId;
+
+  final String facilityId;
+
+  final String userType;
+
+  @override
+  String toString() {
+    return 'FieldSendProgressRouteArgs{key: $key, activityFacilityId: $activityFacilityId, facilityId: $facilityId, userType: $userType}';
   }
 }
 

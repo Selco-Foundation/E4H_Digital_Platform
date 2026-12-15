@@ -9,7 +9,7 @@ import '../../blocs/app_init/app_init.dart';
 import '../../blocs/asset_submission/asset_submission.dart';
 import '../../blocs/cache_sync_record/cache_sync_record.dart';
 import '../../blocs/user_type/user_type.dart';
-import '../../pages/sync_loading.dart';
+import '../report/send_progress_page.dart';
 import '../../router/app_router.dart';
 import '../../utils/extensions.dart';
 import '../../utils/sync_popup_guard.dart';
@@ -172,7 +172,7 @@ class _FieldHomePageState extends State<FieldHomePage> with AutoRouteAwareStateM
     state.whenOrNull(
       bulkProgress: (_) {
         if (_syncRoute != null) return;
-        _syncRoute = MaterialPageRoute(fullscreenDialog: true, builder: (_) => const SyncLoadingPage());
+        _syncRoute = MaterialPageRoute(fullscreenDialog: true, builder: (_) => const BulkSendingPage());
         Navigator.of(context).push(_syncRoute!);
       },
       bulkFailure: (error) {

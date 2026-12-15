@@ -11,6 +11,7 @@ class Routes {
   static const fieldPhotoStep = 'report-photos';
   static const fieldDocumentStep = 'report-document';
   static const fieldSendStep = 'report-send';
+  static const fieldSendProgress = 'report-sending';
   static const fieldForgotPassword = 'reset-password';
   static const fieldHelp = 'help';
   static const fieldLegal = 'policy';

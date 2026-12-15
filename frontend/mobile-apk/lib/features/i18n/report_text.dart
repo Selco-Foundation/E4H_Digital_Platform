@@ -161,4 +161,33 @@ abstract final class ReportText {
   static const continueText = UiText('NEW_UI_CONTINUE', 'Continue');
   static const sending = UiText('NEW_UI_SEND_SENDING', 'Sending…');
   static const sent = UiText('OVERALL_ASSET_SUMMARY_ALL_ASSETS_SUBMITTED_SUCCESSFULLY', 'Report sent for approval');
+
+  // ---- Sending and results (I5) ----
+  static const sendingTitle = UiText('NEW_UI_SENDING_TITLE', 'Sending report');
+  static const sendingBody = UiText('NEW_UI_SENDING_BODY', 'Keep the app open. Your report is already saved on this phone.');
+  static const partDetails = UiText('NEW_UI_SENDING_PART_DETAILS', 'Report details');
+  static const partPhotos = UiText('NEW_UI_SENDING_PART_PHOTOS', 'Photos and documents');
+  static const partForms = UiText('NEW_UI_SENDING_PART_FORMS', 'Forms and units');
+  static const partFinal = UiText('NEW_UI_SENDING_PART_FINAL', 'Final check');
+  static const partSent = UiText('NEW_UI_SENDING_SENT', 'Sent');
+  static const partSending = UiText('NEW_UI_SENDING_NOW', 'Sending');
+  static const partWaiting = UiText('NEW_UI_SENDING_WAITING', 'Waiting');
+  static const sendLater = UiText('NEW_UI_SENDING_LATER', 'Save and send later');
+  static const sentTitle = UiText('NEW_UI_SENT_TITLE', 'Report sent');
+  static const sentBody = UiText('NEW_UI_SENT_BODY', "It's now under Pending approval until the reviewer decides.");
+  static const sentSubmitted = UiText('NEW_UI_SENT_SUBMITTED', 'Submitted for review');
+  static const sentAllParts = UiText('NEW_UI_SENT_ALL_PARTS', 'All parts uploaded');
+  static const sentPending = UiText('NEW_UI_SENT_PENDING', 'Pending approval');
+  static const sentPendingSub = UiText('NEW_UI_SENT_PENDING_SUB', 'The reviewer will decide');
+  static const backToReports = UiText('NEW_UI_SENT_BACK', 'Back to reports');
+  static const nextInstallation = UiText('NEW_UI_SENT_NEXT', 'Next installation');
+  static const notSentTitle = UiText('NEW_UI_NOT_SENT_TITLE', 'Report not sent');
+  static const notSentBody = UiText(
+    'NEW_UI_NOT_SENT_BODY',
+    "Your report is saved on this phone. Nothing is lost. Choose Submit later to send it from Home when you're back online.",
+  );
+  static const submitLater = UiText('NEW_UI_NOT_SENT_LATER', 'Submit later');
+  static const tryAgain = UiText('NEW_UI_NOT_SENT_RETRY', 'Try again');
+  static const sendingMany = UiText('NEW_UI_SENDING_MANY', 'Sending {total} reports');
+  static const sentOfTotal = UiText('NEW_UI_SENDING_N_OF_TOTAL', '{n} of {total} sent');
 }
