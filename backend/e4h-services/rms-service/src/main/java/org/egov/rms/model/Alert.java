@@ -53,7 +53,7 @@ public class Alert {
     private Instant lastSuppressedAt;
 
     @JsonIgnore
-    private String boundaryCode; // Facility boundary code resolved during processing; not persisted
+    private String registryFacilityId; // Registry facility id resolved from hfrId during processing; not persisted
 
     public enum AlertType {
         PANEL,
