@@ -129,6 +129,9 @@ class InstallationsTabData extends ChangeNotifier {
     } catch (_) {
       if (gen != _gen) return;
       failed = _items.isEmpty;
+      // Stop asking for more pages (the list asks again on its own when it
+      // is short); pull to refresh starts over.
+      hasMore = false;
     }
     loading = false;
     loadingMore = false;

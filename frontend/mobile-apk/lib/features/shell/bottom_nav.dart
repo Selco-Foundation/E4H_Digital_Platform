@@ -45,17 +45,26 @@ Widget appBottomNav(BuildContext context, AppNavTab? selected) {
 }
 
 /// Opens the new Installations list on [tab] (index into its tabs).
-Future<void> openInstallationsList(BuildContext context, {String? tab}) {
+///
+/// [fresh]: used after a report is sent or put aside. Rebuilds the stack as
+/// Home → list, so the list loads anew (the sent report has left New Report)
+/// and Back never returns to the finished report's screens.
+Future<void> openInstallationsList(BuildContext context, {String? tab, bool fresh = false}) {
   final m = UserModules.of(context);
   final type = m.installation ?? USER_TYPES.FIELD_STAFF;
   context.read<UserTypeBloc>().add(UserTypeEvent.typeSelected(type.name.toLowerCase()));
   context.read<AppInitialization>().invalidateModule(MdmsModule.installation);
-  return context.router.navigate(FieldInstallationsRoute(initialTab: tab));
+  final list = FieldInstallationsRoute(initialTab: tab);
+  if (fresh) return context.router.replaceAll([const FieldHomeRoute(), list]);
+  return context.router.navigate(list);
 }
 
-/// Opens the old AMC screens until P14.
-Future<void> openAmcModule(BuildContext context) {
+/// Opens the new AMC list (A1) on [tab] (an AmcTab name).
+/// [fresh]: as for [openInstallationsList], after a visit is sent.
+Future<void> openAmcModule(BuildContext context, {String? tab, bool fresh = false}) {
   context.read<UserTypeBloc>().add(UserTypeEvent.typeSelected(USER_TYPES.AMC.name.toLowerCase()));
   context.read<AppInitialization>().invalidateModule(MdmsModule.amc);
-  return context.router.push(const AmcHomeRoute());
+  final list = FieldAmcRoute(initialTab: tab);
+  if (fresh) return context.router.replaceAll([const FieldHomeRoute(), list]);
+  return context.router.navigate(list);
 }

@@ -25,7 +25,9 @@ abstract final class ReportText {
   static const checkList = UiText('NEW_UI_REPORT_CHECK_LIST', 'Check the list');
   static const fillReadings = UiText('NEW_UI_REPORT_FILL_READINGS', 'Readings, settings and tests');
 
-  static const photos = UiText('NEW_UI_REPORT_PHOTOS', 'Photos');
+  // Old summary button text, written directly in the old code.
+  static const photos = UiText.direct('Installation Images');
+  static const photosTitle = UiText('INSTALLATION_IMAGES_TITLE', 'Installation Images');
   static const photosSub = UiText('NEW_UI_REPORT_PHOTOS_SUB', 'Photos of the installation');
 
   // Documents stay in the report (old keys for the names).
@@ -132,6 +134,31 @@ abstract final class ReportText {
   static const docHint = UiText('WARRANTY_CARD_ACCEPTED_FORMATS', 'Accepted formats: JPG, JPEG, PNG, PDF');
   static const docMaxSize = UiText('WARRANTY_CARD_MAX_FILE_SIZE', 'Maximum file size: 5 MB');
   static const docMaxFiles = UiText('WARRANTY_CARD_MAX_FILES_ALLOWED', 'Maximum 3 files allowed');
+
+  // The old document pages' titles, prompts and instruction lines.
+  static const warrantyTitle = UiText('WARRANTY_CARD_TITLE', 'Warranty Card');
+  static const handoverTitle = UiText('ASSET_HANDOVER_DOCUMENT_TITLE', 'Asset Handover Document');
+  static const certificateTitle = UiText('INSTALLATION_COMPLETION_CERTIFICATE_TITLE', 'Installation Completion Certificate');
+  static const warrantyPrompt = UiText('WARRANTY_CARD_UPLOAD_PROMPT', 'Please Upload Warranty Card');
+  static const handoverPrompt = UiText('ASSET_HANDOVER_DOCUMENT_UPLOAD_PROMPT', 'Please Upload Asset Handover Document');
+  static const certificatePrompt = UiText(
+    'INSTALLATION_COMPLETION_CERTIFICATE_UPLOAD_PROMPT',
+    'Please Upload Installation Completion Certificate',
+  );
+  static const warrantyInstructions = UiText('WARRANTY_CARD_UPLOAD_INSTRUCTIONS', 'Upload Instructions');
+  static const iccHandoverInstructions = UiText('ICC_AND_HANDOVER_UPLOAD_INSTRUCTIONS', 'Upload Instructions');
+  static const handoverFormats = UiText('ASSET_HANDOVER_DOCUMENT_ACCEPTED_FORMATS', 'Accepted formats: JPG, JPEG, PNG, PDF');
+  static const handoverMaxSize = UiText('ASSET_HANDOVER_DOCUMENT_MAX_FILE_SIZE', 'Maximum file size: 5 MB');
+  static const handoverMaxFiles = UiText('ASSET_HANDOVER_DOCUMENT_MAX_FILES_ALLOWED', 'Maximum 3 files allowed');
+  static const certificateFormats = UiText(
+    'INSTALLATION_COMPLETION_CERTIFICATE_ACCEPTED_FORMATS',
+    'Accepted formats: JPG, JPEG, PNG, PDF',
+  );
+  static const certificateMaxSize = UiText('INSTALLATION_COMPLETION_CERTIFICATE_MAX_FILE_SIZE', 'Maximum file size: 5 MB');
+  static const certificateMaxFiles = UiText(
+    'INSTALLATION_COMPLETION_CERTIFICATE_MAX_FILES_ALLOWED',
+    'Maximum 3 files allowed',
+  );
   static const docAddFile = UiText('NEW_UI_DOC_ADD_FILE', 'Add photo or PDF');
   static const docRemove = UiText('NEW_UI_DOC_REMOVE', 'Remove file');
   static const docUploadPdf = UiText('WARRANTY_CARD_UPLOAD_PDF', 'Upload PDF');
@@ -190,4 +217,26 @@ abstract final class ReportText {
   static const tryAgain = UiText('NEW_UI_NOT_SENT_RETRY', 'Try again');
   static const sendingMany = UiText('NEW_UI_SENDING_MANY', 'Sending {total} reports');
   static const sentOfTotal = UiText('NEW_UI_SENDING_N_OF_TOTAL', '{n} of {total} sent');
+
+  // I6 rejected report and fixes.
+  static const rejectedOn = UiText('NEW_UI_REJ_ON', 'Rejected on {date}');
+  static const rejectedHint = UiText('NEW_UI_REJ_HINT', 'Fix the steps marked Needs fix, then resubmit.');
+  static const allFixed = UiText('NEW_UI_REJ_ALL_FIXED', 'All fixes done');
+  static const allFixedBody = UiText('NEW_UI_REJ_ALL_FIXED_BODY', 'Tap Re-Submit for Approval to send your fixes to the reviewer.');
+  static const resubmit = UiText.direct('Re-Submit for Approval');
+  static const fixMoreOne = UiText('NEW_UI_REJ_FIX_MORE_ONE', 'Fix 1 more step to resubmit');
+  static const fixMore = UiText('NEW_UI_REJ_FIX_MORE', 'Fix {n} more steps to resubmit');
+  static const reviewer = UiText('NEW_UI_REJ_REVIEWER', 'Reviewer:');
+  static const reviewerNotes = UiText('SUBMIT_FOR_APPROVAL_REJECTION_REASONS', 'Rejection Reasons');
+  static const fixNotesHint = UiText('NEW_UI_REJ_NOTES_HINT', 'Fix what the reviewer asked for below, then tap Save.');
+
+  // Review (I8): read-only summary of a submitted report.
+  static const reviewHint = UiText(
+    'NEW_UI_REVIEW_HINT',
+    'Check what the field staff sent. Tap Add More Details to complete the report and send it for approval.',
+  );
+  static const reviewUnits = UiText('NEW_UI_REVIEW_UNITS', 'Units');
+  static const reviewForms = UiText('NEW_UI_REVIEW_FORMS', 'Forms');
+  static const reviewDocuments = UiText('NEW_UI_REVIEW_DOCUMENTS', 'Documents');
+  static const reviewNone = UiText('NEW_UI_REVIEW_NONE', 'Nothing added yet');
 }

@@ -69,7 +69,14 @@ Foundation: `FieldColors`, `FieldText`, `FieldSpace`, `FieldRadius`, `FieldSize`
 | `showFieldPhotoSourceSheet` | `title`, `cameraText`, `cameraHint`, `galleryText`, `galleryHint`, optional `fileText` / `fileHint` (third option); returns `FieldPhotoSource.camera` / `.gallery` / `.file` or null |
 | `FieldScanScreen` | `strings: FieldScanStrings(title, close, hint, found, searching, codeLabel, scanAgain, use, manual)`, `onManual`, `preview` (camera widget from the app), `foundCode`, `message` (shown instead of the camera), `onClose`, `onScanAgain`, `onUse(code)` |
 | `FieldViewerScreen` | `title`, `closeLabel`, `onClose`, `caption` ("Page 2 of 5"), `child` (image or PDF view from the app), `message` (shown instead), `loading` |
-| `FieldPhotoTiles` | Photos step grid: `photos` (`ImageProvider?`, null = placeholder), `slots` (+ tiles), `onAdd(tile)`, `onRemove`, `onReplace`, `onOpen`, labels, `busyTile`, `flagged` |
+| `FieldOutcomeView` | `top` (ring or result icon), `title`, `message`, `detail`, `content`, `actions`: the Sending / Sent / Not sent layout |
+| `FieldProgressRing` / `FieldResultIcon` | `value`, `label` / `success` |
+| `FieldTimeline` | `items`: `FieldTimelineItem(title, subtitle, state)`, state done / now / waiting / pending |
+| `FieldInstallationInfo` | `name`, `place`, `details` (label/value rows) |
+| `FieldStatusNote` | `title`, `body`, `hint`, `tone` (error = rejected, success = all fixes done) |
+| `FieldReviewerNote` | `text`, `label` ("Reviewer:"): red note under a flagged field or card |
+| `FieldPhotoTiles` | Photos step grid: `photos` (`ImageProvider?`, null = placeholder), `slots` (+ tiles), `onAdd(tile)`, `onRemove`, `onReplace`, `onOpen`, labels, `busyTile`, `flagged`, `readOnly` (view only: no + tiles, no remove / replace) |
+| `FieldFileList` | View-only file rows: `files` (`FieldPhotoItem`), `onOpen(i)` |
 | `FieldButton(onDark: true)` | secondary with white outline and text, for camera screens |
 | `FieldListPane` | `items`, `empty`, `countText`, `trailing`, `loading`, `loadingMore`, `hasMore`, `onLoadMore`, `onRefresh`, `notice` |
 

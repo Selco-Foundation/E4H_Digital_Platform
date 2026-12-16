@@ -60,4 +60,55 @@ void main() {
     expect(formValueToStore(time, '2026-01-01T14:30:00Z'), '14:30');
     expect(initialFormValue(number, {'q': 4}), 4);
   });
+
+  test('visibility conditions: field and page expressions use page.field', () {
+    final schema = FormSchemaDef.fromTransformed({
+      'name': 'AMC',
+      'pages': {
+        'faults': {
+          'page': 'faults',
+          'label': 'Faults',
+          'order': 1,
+          'properties': {
+            'faults_observed': {'fieldName': 'faults_observed', 'type': 'string', 'enums': [{'code': 'YES'}, {'code': 'NO'}], 'order': 1},
+            'fault_details': {
+              'fieldName': 'fault_details',
+              'type': 'string',
+              'order': 2,
+              'validations': [{'type': 'required', 'value': true}],
+              'visibilityCondition': {'expression': 'faults.faults_observed=="YES"'},
+            },
+          },
+        },
+        'repair': {
+          'page': 'repair',
+          'label': 'Repair',
+          'order': 2,
+          'visibilityCondition': {'expression': 'faults.faults_observed=="YES"'},
+          'properties': {
+            'parts': {'fieldName': 'parts', 'type': 'string', 'order': 1},
+          },
+        },
+      },
+    });
+    final details = schema.fields.firstWhere((f) => f.key == 'fault_details');
+    final parts = schema.fields.firstWhere((f) => f.key == 'parts');
+    expect(details.page, 'faults');
+    expect(parts.visibleWhen, isNotNull);
+
+    final yes = formVisibilityContext(schema, {'faults_observed': 'YES'});
+    final no = formVisibilityContext(schema, {'faults_observed': 'NO'});
+    expect(yes['faults.faults_observed'], 'YES');
+    expect(formFieldShown(details, yes), isTrue);
+    expect(formFieldShown(details, no), isFalse);
+    expect(formFieldShown(parts, yes), isTrue);
+    expect(formFieldShown(parts, no), isFalse);
+  });
+
+  test('a field without a condition is always shown; hidden stays hidden', () {
+    final f = FormFieldDef(key: 'a', kind: FormFieldKind.text, label: '', required: false, visible: true, defaultValue: null);
+    final h = FormFieldDef(key: 'b', kind: FormFieldKind.text, label: '', required: false, visible: false, defaultValue: null);
+    expect(formFieldShown(f, const {}), isTrue);
+    expect(formFieldShown(h, const {}), isFalse);
+  });
 }

@@ -23,6 +23,7 @@ import 'installation_bookmarks.dart';
 import 'installation_card_view.dart';
 import 'installation_item.dart';
 import 'installations_data.dart';
+import 'report_download_action.dart';
 
 /// Bookmarks of the signed-in user for installation work of [type].
 InstallationBookmarks installationBookmarksFor(BuildContext context, USER_TYPES type) {
@@ -67,6 +68,7 @@ class _FieldInstallationsPageState extends State<FieldInstallationsPage>
   Timer? _debounce;
   String? _expanded;
   String? _submitting;
+  String? _downloading;
   bool _opened = false;
 
   @override
@@ -80,6 +82,19 @@ class _FieldInstallationsPageState extends State<FieldInstallationsPage>
       unawaited(_bookmarks.load());
       _reloadAll();
     });
+  }
+
+  @override
+  void didUpdateWidget(covariant FieldInstallationsPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // The same list opened again (Home card, bottom bar) with another tab:
+    // show that tab and load fresh numbers.
+    if (widget.initialTab == oldWidget.initialTab) return;
+    final InstallationTab? next = _tabs.where((t) => t.name == widget.initialTab).firstOrNull;
+    if (next == null) return;
+    setState(() => _tab = next);
+    unawaited(_bookmarks.load());
+    _reloadAll();
   }
 
   @override
@@ -255,7 +270,7 @@ class _FieldInstallationsPageState extends State<FieldInstallationsPage>
                 label: context.ui(InstallationsText.download),
                 iconLeft: FieldIcons.download,
                 size: FieldButtonSize.sm,
-                onPressed: () => showComingSoon(context),
+                onPressed: () => context.router.push(const FieldDownloadReportsRoute()),
               )
               : null,
       notice: d.fromCache ? FieldNotice(context.ui(InstallationsText.offline), tone: FieldTone.warning) : null,
@@ -299,8 +314,18 @@ class _FieldInstallationsPageState extends State<FieldInstallationsPage>
       onBookmark: () => _toggleBookmark(f),
       submitting: _submitting == f.id,
       onSubmitNow: _submitting == null ? () => _submitNow(f) : null,
-      onDownload: () => showComingSoon(context),
+      downloading: _downloading == f.id,
+      onDownload: _downloading == null ? () => _download(f) : null,
     );
+  }
+
+  Future<void> _download(InstallationFacts f) async {
+    setState(() => _downloading = f.id);
+    try {
+      await downloadOneReport(context, f.wf);
+    } finally {
+      if (mounted) setState(() => _downloading = null);
+    }
   }
 
   @override

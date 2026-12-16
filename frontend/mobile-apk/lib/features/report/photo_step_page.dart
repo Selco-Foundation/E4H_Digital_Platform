@@ -15,10 +15,11 @@ import '../i18n/ui_text.dart';
 import '../shell/app_languages.dart';
 import '../shell/bottom_nav.dart';
 import '../shell/side_menu.dart';
-import 'document_store.dart';
 import 'file_viewer_page.dart';
 import 'photo_store.dart';
 import 'report_photo.dart';
+import 'rejection.dart';
+import 'reviewer_notes.dart';
 
 /// A photo on screen: what is stored, and the file to show.
 class _Photo {
@@ -39,6 +40,7 @@ class PhotoStepPage extends StatefulWidget {
     required this.userType,
     required this.systemType,
     this.rectification = false,
+    this.rejection,
     this.store,
   });
 
@@ -48,6 +50,10 @@ class PhotoStepPage extends StatefulWidget {
 
   /// Rectification sites may send fewer photos than needed (old rule).
   final bool rectification;
+
+  /// Rejected report (I6): the reviewer's photo notes. Flagged groups get a
+  /// red outline and open first; Save returns to the hub with `true`.
+  final ReportRejection? rejection;
   final PhotoStore? store;
 
   @override
@@ -194,15 +200,8 @@ class _PhotoStepPageState extends State<PhotoStepPage> {
         longitude: loc.$2,
       );
       if (!mounted) return;
-      // Documents follow Photos on the hub.
-      await context.router.replace(
-        FieldDocumentStepRoute(
-          key: const ValueKey(ReportDocument.warrantyCard),
-          kind: ReportDocument.warrantyCard,
-          activityFacilityId: widget.activityFacilityId,
-          userType: widget.userType,
-        ),
-      );
+      // Installation Images is the last step before Invoice and Send.
+      await context.router.maybePop(widget.rejection != null ? true : null);
     } catch (e) {
       AppLogger.instance.info('photo step save failed: $e');
       if (mounted) showFieldToast(context, title: context.ui(ReportText.photoFailed), tone: FieldTone.error);
@@ -213,31 +212,50 @@ class _PhotoStepPageState extends State<PhotoStepPage> {
 
   // ---- UI ----
 
+  /// Photo notes whose group is not in this system's list.
+  List<ReviewerNote> get _unmatchedNotes {
+    final codes = {for (final g in _groups) g.code.trim().toUpperCase()};
+    return [
+      for (final n in widget.rejection?.of(FixStep.photos) ?? const <ReviewerNote>[])
+        if (!codes.contains(n.photoCode)) n,
+    ];
+  }
+
   Widget _group(PhotoGroup g, bool open) {
     final have = _of(g);
     final left = g.need - have.length;
+    final notes = widget.rejection?.photo(g.code) ?? const <ReviewerNote>[];
+    final tiles = FieldPhotoTiles(
+      photos: [for (final p in have) p.file == null ? null : FileImage(p.file!)],
+      slots: left.clamp(0, g.need),
+      busyTile: _busy?.$1 == g.code ? _busy!.$2 : (_busy != null ? -1 : null),
+      flagged: notes.isNotEmpty,
+      onAdd: _saving ? null : (tile) => _add(g, tile),
+      onReplace: _saving ? null : (i) => _replace(g, i),
+      onRemove: _saving ? null : (i) => _remove(g, i),
+      onOpen: (i) => _open(g, i),
+      addLabel: context.ui(ReportText.addPhoto),
+      removeLabel: context.ui(ReportText.removePhoto),
+      replaceLabel: context.ui(ReportText.replacePhoto),
+      photoLabel: context.ui(ReportText.photoN),
+    );
     return FieldSectionCard(
       icon: null,
       divider: false,
       title: g.title,
       collapsible: true,
       initiallyOpen: open,
-      trailing: left > 0
+      trailing: notes.isNotEmpty
+          ? FieldChip(context.ui(ReportText.needsFix), tone: FieldChipTone.failed)
+          : left > 0
           ? FieldChip(context.uiArgs(ReportText.needsN, {'n': left}), tone: FieldChipTone.warning)
           : FieldChip(context.ui(ReportText.done), tone: FieldChipTone.success),
-      child: FieldPhotoTiles(
-        photos: [for (final p in have) p.file == null ? null : FileImage(p.file!)],
-        slots: left.clamp(0, g.need),
-        busyTile: _busy?.$1 == g.code ? _busy!.$2 : (_busy != null ? -1 : null),
-        onAdd: _saving ? null : (tile) => _add(g, tile),
-        onReplace: _saving ? null : (i) => _replace(g, i),
-        onRemove: _saving ? null : (i) => _remove(g, i),
-        onOpen: (i) => _open(g, i),
-        addLabel: context.ui(ReportText.addPhoto),
-        removeLabel: context.ui(ReportText.removePhoto),
-        replaceLabel: context.ui(ReportText.replacePhoto),
-        photoLabel: context.ui(ReportText.photoN),
-      ),
+      child: notes.isEmpty
+          ? tiles
+          : Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [ReviewerNotes(notes), const SizedBox(height: FieldSpace.s3), tiles],
+          ),
     );
   }
 
@@ -251,7 +269,8 @@ class _PhotoStepPageState extends State<PhotoStepPage> {
       onLanguageChanged: (code) => switchLanguage(context, code),
       languageLabel: context.ui(ShellText.changeLanguage),
     );
-    final firstOpen = _groups.indexWhere((g) => _of(g).length < g.need);
+    final flaggedAt = _groups.indexWhere((g) => widget.rejection?.photo(g.code).isNotEmpty ?? false);
+    final firstOpen = flaggedAt >= 0 ? flaggedAt : _groups.indexWhere((g) => _of(g).length < g.need);
     return FieldPageScaffold(
       header: header,
       bottomNav: appBottomNav(context, AppNavTab.installations),
@@ -259,7 +278,7 @@ class _PhotoStepPageState extends State<PhotoStepPage> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           FieldPageTitle(
-            context.ui(ReportText.photos),
+            context.ui(ReportText.photosTitle),
             onBack: () => context.router.maybePop(),
             backLabel: context.ui(ShellText.back),
           ),
@@ -277,6 +296,10 @@ class _PhotoStepPageState extends State<PhotoStepPage> {
               const SizedBox(height: FieldSpace.s3),
               FieldNotice(context.ui(ReportText.photosRectification), tone: FieldTone.info),
             ],
+            if (_unmatchedNotes case final notes when notes.isNotEmpty) ...[
+              const SizedBox(height: FieldSpace.s3),
+              ReviewerNotes(notes),
+            ],
             const SizedBox(height: FieldSpace.s4),
             for (final (i, g) in _groups.indexed) ...[
               if (i > 0) const SizedBox(height: FieldSpace.s4),
@@ -284,7 +307,7 @@ class _PhotoStepPageState extends State<PhotoStepPage> {
             ],
             const SizedBox(height: FieldSpace.s6),
             FieldButton(
-              label: context.ui(ReportText.next),
+              label: context.ui(ReportText.save),
               size: FieldButtonSize.md,
               fullWidth: true,
               processing: _saving,

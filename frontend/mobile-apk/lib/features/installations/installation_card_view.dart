@@ -1,6 +1,7 @@
 import 'package:field_ui/field_ui.dart';
 import 'package:flutter/widgets.dart';
 
+import '../i18n/download_text.dart';
 import '../i18n/installations_text.dart';
 import '../i18n/ui_text.dart';
 import 'installation_item.dart';
@@ -21,6 +22,7 @@ class InstallationCardView extends StatelessWidget {
     this.submitting = false,
     this.onSubmitNow,
     this.onDownload,
+    this.downloading = false,
   });
 
   final InstallationFacts facts;
@@ -35,6 +37,9 @@ class InstallationCardView extends StatelessWidget {
   final bool submitting;
   final VoidCallback? onSubmitNow;
   final VoidCallback? onDownload;
+
+  /// The report PDF is being saved (Download shows a spinner).
+  final bool downloading;
 
   @override
   Widget build(BuildContext context) {
@@ -57,7 +62,7 @@ class InstallationCardView extends StatelessWidget {
       InstallationStatus.review => [primary(InstallationsText.review, onOpen)],
       InstallationStatus.approved => [
         secondary(InstallationsText.viewSummary, onOpen),
-        primary(InstallationsText.download, onDownload),
+        primary(downloading ? DownloadText.downloading : InstallationsText.download, onDownload, busy: downloading),
       ],
     };
 

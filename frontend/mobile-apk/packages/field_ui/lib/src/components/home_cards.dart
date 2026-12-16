@@ -180,13 +180,25 @@ class FieldResumeCard extends StatelessWidget {
       ),
       clipBehavior: Clip.antiAlias,
       child: Stack(clipBehavior: Clip.none, children: [
-        PositionedDirectional(
-          top: -46,
-          end: -30,
-          child: Container(
-            width: 96,
-            height: 96,
-            decoration: BoxDecoration(shape: BoxShape.circle, color: FieldColors.primary100.withValues(alpha: 0.6)),
+        // Design: two circles in the corner, the smaller darker one over the
+        // lighter one, 36px past the right and 50px above the top edge (the
+        // Stack sits inside the 12/16px padding, hence -48 / -66).
+        const PositionedDirectional(
+          top: -66,
+          end: -48,
+          child: SizedBox(
+            width: 89,
+            height: 89,
+            child: DecoratedBox(decoration: BoxDecoration(shape: BoxShape.circle, color: FieldColors.primary200)),
+          ),
+        ),
+        const PositionedDirectional(
+          top: -66,
+          end: -48,
+          child: SizedBox(
+            width: 82,
+            height: 82,
+            child: DecoratedBox(decoration: BoxDecoration(shape: BoxShape.circle, color: FieldColors.primary400)),
           ),
         ),
         Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
@@ -216,7 +228,7 @@ class FieldResumeCard extends StatelessWidget {
               ]),
             ),
             const SizedBox(width: FieldSpace.s5),
-            FieldButton(label: continueLabel, onPressed: onContinue),
+            FieldButton(label: continueLabel, size: FieldButtonSize.sm, onPressed: onContinue),
           ]),
         ]),
       ]),

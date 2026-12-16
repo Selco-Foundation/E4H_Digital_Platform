@@ -275,7 +275,12 @@ class _MainAppState extends State<MainApp> {
                         ),
                         scaffoldMessengerKey: scaffoldMessengerKey,
                         theme: DigitTheme.instance.mobileTheme,
-                        routerDelegate: _approuter.delegate(),
+                        // AutoRouteObserver drives didPopNext (pages reload
+                        // when the user comes back to them); nested routers
+                        // inherit it.
+                        routerDelegate: _approuter.delegate(
+                          navigatorObservers: () => [AutoRouteObserver()],
+                        ),
                         routeInformationParser: _approuter.defaultRouteParser(),
                         supportedLocales: languages?.isNotEmpty == true
                             ? languages!.map((language) {

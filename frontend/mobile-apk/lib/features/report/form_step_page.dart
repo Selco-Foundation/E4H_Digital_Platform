@@ -13,6 +13,7 @@ import '../i18n/ui_text.dart';
 import '../shell/app_languages.dart';
 import '../shell/bottom_nav.dart';
 import '../shell/side_menu.dart';
+import '../shell/user_modules.dart';
 import 'form_schema.dart';
 import 'form_store.dart';
 
@@ -35,6 +36,8 @@ class FormStepPage extends StatefulWidget {
     required this.activityFacilityId,
     required this.userType,
     this.next = const [],
+    this.backend,
+    this.navTab = AppNavTab.installations,
   });
 
   final FormStepRef form;
@@ -44,6 +47,14 @@ class FormStepPage extends StatefulWidget {
   /// The forms after this one: "Save and next" opens the first, the last
   /// form's "Save" goes back to the hub.
   final List<FormStepRef> next;
+
+  /// Load / save of another kind of form (AMC visit); null: the
+  /// installation form [form] through [FormStore]. Save then pops `true`.
+  final FormBackend? backend;
+
+  /// Bottom bar tab to highlight; null highlights none (assessment), and an
+  /// assessment-only user gets no bottom bar.
+  final AppNavTab? navTab;
 
   @override
   State<FormStepPage> createState() => _FormStepPageState();
@@ -56,6 +67,10 @@ class _FormStepPageState extends State<FormStepPage> {
   bool _saving = false;
   final Map<String, dynamic> _values = {};
   final Map<String, TextEditingController> _text = {};
+  String? _error;
+
+  bool get _readOnly => widget.backend?.readOnly ?? false;
+  bool get _rules => widget.backend?.checkRules ?? false;
 
   @override
   void initState() {
@@ -73,11 +88,14 @@ class _FormStepPageState extends State<FormStepPage> {
   }
 
   Future<void> _load() async {
-    final form = await _store.load(
-      schemaName: widget.form.schemaName,
-      activityFacilityId: widget.activityFacilityId,
-      userType: widget.userType,
-    );
+    final backend = widget.backend;
+    final form = backend != null
+        ? await backend.load()
+        : await _store.load(
+          schemaName: widget.form.schemaName,
+          activityFacilityId: widget.activityFacilityId,
+          userType: widget.userType,
+        );
     if (!mounted) return;
     setState(() {
       _form = form;
@@ -91,20 +109,65 @@ class _FormStepPageState extends State<FormStepPage> {
   TextEditingController _controller(FormFieldDef f) =>
       _text.putIfAbsent(f.key, () => TextEditingController(text: _values[f.key]?.toString() ?? ''));
 
-  int _missing(Iterable<FormFieldDef> fields) =>
-      fields.where((f) => f.required && !isFormValueFilled(_values[f.key])).length;
+  /// Visibility conditions read the current values.
+  Map<String, dynamic> get _ctx =>
+      _form == null ? const {} : formVisibilityContext(_form!.schema, _values);
+
+  bool _shown(FormFieldDef f, Map<String, dynamic> ctx) => formFieldShown(f, ctx);
+
+  /// The rule [f]'s value breaks, as a message key (null: none).
+  String? _ruleError(FormFieldDef f) => _rules && !f.readOnly ? formRuleError(f, _values[f.key]) : null;
+
+  /// Fields still to fill or to correct. A read-only form has none.
+  int _missing(Iterable<FormFieldDef> fields) {
+    if (_readOnly) return 0;
+    final ctx = _ctx;
+    return fields
+        .where(
+          (f) =>
+              _shown(f, ctx) &&
+              ((f.required && !f.readOnly && !isFormValueFilled(_values[f.key])) || _ruleError(f) != null),
+        )
+        .length;
+  }
+
+  /// Values to save: a field hidden by its condition goes back to the form's
+  /// default when it has one (the old engine did the same).
+  Map<String, dynamic> _valuesToSave(LoadedForm form) {
+    final ctx = _ctx;
+    return {
+      ..._values,
+      for (final f in form.schema.fields)
+        if (f.visible && f.visibleWhen != null && !_shown(f, ctx) && f.defaultValue != null) f.key: f.defaultValue,
+    };
+  }
 
   Future<void> _save() async {
     final form = _form;
     if (form == null || _saving) return;
-    setState(() => _saving = true);
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
     try {
+      final backend = widget.backend;
+      if (backend != null) {
+        try {
+          await backend.save(form, _valuesToSave(form));
+        } on FormSaveError catch (e) {
+          // Shown above the form; a sent form kept as a draft turns read-only.
+          if (mounted) setState(() => _error = context.translate(e.message));
+          return;
+        }
+        if (mounted) await context.router.maybePop(true);
+        return;
+      }
       await _store.save(
         form: form,
         schemaName: widget.form.schemaName,
         activityFacilityId: widget.activityFacilityId,
         userType: widget.userType,
-        values: _values,
+        values: _valuesToSave(form),
       );
       if (!mounted) return;
       if (widget.next.isNotEmpty) {
@@ -135,7 +198,42 @@ class _FormStepPageState extends State<FormStepPage> {
   Widget _field(FormFieldDef f) {
     final label = _t(f.label);
     final help = _t(f.help);
+    final ruleKey = _ruleError(f);
+    final error = ruleKey == null ? null : context.translate(ruleKey);
+    if (_readOnly || f.readOnly) {
+      return FieldInput(
+        key: ValueKey('ro-${f.key}'),
+        label: label,
+        helper: help,
+        enabled: false,
+        initialValue: formValueText(f, _values, context.translate),
+      );
+    }
     switch (f.kind) {
+      case FormFieldKind.multiSelect:
+        final picked = formChoices(_values[f.key]);
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (label != null) ...[FieldLabel(label, required: f.required), const SizedBox(height: FieldSpace.s1)],
+            for (final o in f.options)
+              FieldCheckbox(
+                dense: true,
+                label: context.translate(o.name),
+                value: picked.contains(o.code),
+                onChanged: (v) => setState(() {
+                  final next = [...picked]..remove(o.code);
+                  if (v) next.add(o.code);
+                  // Kept as the old engine kept it: codes joined by '.'.
+                  _values[f.key] = next.join('.');
+                }),
+              ),
+            if (help != null || error != null) ...[
+              const SizedBox(height: FieldSpace.s1),
+              FieldHelperText(helper: help, error: error),
+            ],
+          ],
+        );
       case FormFieldKind.dropdown:
         final value = _values[f.key]?.toString();
         final options = [for (final o in f.options) FieldOption(o.code, context.translate(o.name))];
@@ -215,6 +313,7 @@ class _FormStepPageState extends State<FormStepPage> {
             FormFieldKind.phone => TextInputType.phone,
             _ => f.unit != null ? const TextInputType.numberWithOptions(decimal: true, signed: true) : TextInputType.text,
           },
+          error: error,
           inputFormatters: digits ? [FilteringTextInputFormatter.digitsOnly] : null,
           maxLength: f.kind == FormFieldKind.phone ? 10 : null,
           onChanged: (v) => setState(() => _values[f.key] = v),
@@ -224,7 +323,8 @@ class _FormStepPageState extends State<FormStepPage> {
 
   Widget _group(FormGroupDef g, bool first) {
     final missing = _missing(g.fields);
-    final fields = g.visibleFields.toList();
+    final ctx = _ctx;
+    final fields = g.visibleFields.where((f) => _shown(f, ctx)).toList();
     return FieldSectionCard(
       icon: FieldIcons.clipboardList,
       title: context.translate(g.title),
@@ -257,11 +357,14 @@ class _FormStepPageState extends State<FormStepPage> {
       languageLabel: context.ui(ShellText.changeLanguage),
     );
     final form = _form;
-    final groups = form?.schema.groups.where((g) => g.visibleFields.isNotEmpty).toList() ?? const <FormGroupDef>[];
-    final required = form?.schema.fields.where((f) => f.required).length ?? 0;
+    final ctx = _ctx;
+    final groups =
+        form?.schema.groups.where((g) => g.visibleFields.any((f) => _shown(f, ctx))).toList() ??
+        const <FormGroupDef>[];
+    final required = form?.schema.fields.where((f) => f.required && !f.readOnly && _shown(f, ctx)).length ?? 0;
     final missing = form == null ? 0 : _missing(form.schema.fields);
     // With no required field, progress follows how many fields are filled.
-    final visible = form?.schema.fields.where((f) => f.visible).toList() ?? const <FormFieldDef>[];
+    final visible = form?.schema.fields.where((f) => _shown(f, ctx)).toList() ?? const <FormFieldDef>[];
     final progress = required > 0
         ? (required - missing) / required
         : visible.isEmpty
@@ -270,7 +373,9 @@ class _FormStepPageState extends State<FormStepPage> {
 
     return FieldPageScaffold(
       header: header,
-      bottomNav: appBottomNav(context, AppNavTab.installations),
+      bottomNav: widget.navTab == null && UserModules.of(context).assessmentOnly
+          ? null
+          : appBottomNav(context, widget.navTab),
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -285,15 +390,20 @@ class _FormStepPageState extends State<FormStepPage> {
           else if (form == null)
             FieldNotice(context.ui(ReportText.formMissing), tone: FieldTone.warning)
           else ...[
-            FieldProgressBar(value: progress.clamp(0, 1).toDouble(), caption: context.ui(ReportText.completed)),
-            const SizedBox(height: FieldSpace.s4),
+            if (_error != null) ...[FieldNotice(_error!, tone: FieldTone.error), const SizedBox(height: FieldSpace.s4)],
+            if (!_readOnly) ...[
+              FieldProgressBar(value: progress.clamp(0, 1).toDouble(), caption: context.ui(ReportText.completed)),
+              const SizedBox(height: FieldSpace.s4),
+            ],
             for (var i = 0; i < groups.length; i++) ...[
               if (i > 0) const SizedBox(height: FieldSpace.s3),
               _group(groups[i], i == 0),
             ],
             const SizedBox(height: FieldSpace.s6),
             FieldButton(
-              label: context.ui(widget.next.isEmpty ? ReportText.save : ReportText.saveNext),
+              label: widget.backend?.saveLabel != null
+                  ? context.translate(widget.backend!.saveLabel!)
+                  : context.ui(widget.next.isEmpty || widget.backend != null ? ReportText.save : ReportText.saveNext),
               size: FieldButtonSize.md,
               fullWidth: true,
               processing: _saving,

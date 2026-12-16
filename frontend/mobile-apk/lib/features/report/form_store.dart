@@ -19,6 +19,34 @@ class LoadedForm {
   final Map<String, dynamic> values;
 }
 
+/// Where a form screen loads its form from and saves it to (installation
+/// BOM forms by default; the AMC visit form passes its own).
+/// A save the backend refused. [message] is a key to translate; [field]
+/// the field it is about, if any.
+class FormSaveError implements Exception {
+  const FormSaveError(this.message, {this.field});
+
+  final String message;
+  final String? field;
+}
+
+abstract class FormBackend {
+  /// The form cannot be edited (a sent assessment kept as a draft).
+  bool get readOnly => false;
+
+  /// Read-only fields are drawn (disabled) instead of hidden.
+  bool get showReadOnlyFields => false;
+
+  /// The form's other rules (lengths, min / max, pattern) are checked too.
+  bool get checkRules => false;
+
+  /// Text key for the save button; null: Save.
+  String? get saveLabel => null;
+
+  Future<LoadedForm?> load();
+  Future<void> save(LoadedForm form, Map<String, dynamic> values);
+}
+
 /// Loads and saves an installation's MDMS form (Bill of Material, System
 /// Parameters…) with the same steps as the old dynamic form page, so the
 /// hub, the old summary, submit and sync see the same data.

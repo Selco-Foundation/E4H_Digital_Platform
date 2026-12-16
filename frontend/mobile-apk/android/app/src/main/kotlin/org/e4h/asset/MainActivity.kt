@@ -12,6 +12,12 @@ import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.*
 import android.os.Handler
 import android.os.Looper
+import android.Manifest
+import android.content.ContentValues
+import android.content.pm.PackageManager
+import android.os.Build
+import android.os.Environment
+import android.provider.MediaStore
 
 class MainActivity : FlutterActivity() {
     private val imageCompressionScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -51,10 +57,74 @@ class MainActivity : FlutterActivity() {
                             }
                         }
                     }
+                } else if (call.method == "saveToDownloads") {
+                    val path = call.argument<String>("path")
+                    val name = call.argument<String>("name")
+                    val mime = call.argument<String>("mime") ?: "application/pdf"
+                    val folder = call.argument<String>("folder") ?: "E4H"
+                    if (path.isNullOrBlank() || name.isNullOrBlank()) {
+                        result.error("ARG", "path and name are required", null)
+                        return@setMethodCallHandler
+                    }
+                    imageCompressionScope.launch {
+                        try {
+                            val saved = saveToDownloads(File(path), name, mime, folder)
+                            mainHandler.post { result.success(saved) }
+                        } catch (e: SecurityException) {
+                            mainHandler.post { result.error("PERMISSION", e.message, null) }
+                        } catch (e: Exception) {
+                            mainHandler.post { result.error("SAVE_FAILED", e.message ?: "Could not save the file", null) }
+                        }
+                    }
                 } else {
                     result.notImplemented()
                 }
             }
+    }
+
+    /// Copies [source] into the public Downloads/[folder] folder and returns
+    /// where it went. Android 10+ uses MediaStore (no permission needed);
+    /// older versions write the file directly and need storage permission.
+    private fun saveToDownloads(source: File, name: String, mime: String, folder: String): String {
+        if (!source.exists()) throw IllegalArgumentException("File not found")
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            val resolver = applicationContext.contentResolver
+            val relative = Environment.DIRECTORY_DOWNLOADS + "/" + folder
+            // Same name saved again: replace it instead of adding "name (1)".
+            resolver.delete(
+                MediaStore.Downloads.EXTERNAL_CONTENT_URI,
+                MediaStore.MediaColumns.DISPLAY_NAME + "=? AND " + MediaStore.MediaColumns.RELATIVE_PATH + "=?",
+                arrayOf(name, "$relative/")
+            )
+            val values = ContentValues().apply {
+                put(MediaStore.MediaColumns.DISPLAY_NAME, name)
+                put(MediaStore.MediaColumns.MIME_TYPE, mime)
+                put(MediaStore.MediaColumns.RELATIVE_PATH, relative)
+                put(MediaStore.MediaColumns.IS_PENDING, 1)
+            }
+            val uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
+                ?: throw IllegalStateException("Could not create the download")
+            try {
+                resolver.openOutputStream(uri)?.use { out -> source.inputStream().use { it.copyTo(out) } }
+                    ?: throw IllegalStateException("Could not write the download")
+                values.clear()
+                values.put(MediaStore.MediaColumns.IS_PENDING, 0)
+                resolver.update(uri, values, null, null)
+            } catch (e: Exception) {
+                resolver.delete(uri, null, null)
+                throw e
+            }
+            return "$relative/$name"
+        }
+        if (checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED) {
+            throw SecurityException("Storage permission needed")
+        }
+        @Suppress("DEPRECATION")
+        val dir = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), folder)
+        if (!dir.exists() && !dir.mkdirs()) throw IllegalStateException("Could not create the folder")
+        val target = File(dir, name)
+        source.copyTo(target, overwrite = true)
+        return target.absolutePath
     }
 
     override fun onDestroy() {

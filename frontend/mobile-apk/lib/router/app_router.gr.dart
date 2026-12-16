@@ -21,6 +21,16 @@ abstract class _$AppRouter extends RootStackRouter {
         child: const AddNewAssetPage(),
       );
     },
+    FieldAmcCodeRoute.name: (routeData) {
+      final args = routeData.argsAs<FieldAmcCodeRouteArgs>();
+      return AutoRoutePage<dynamic>(
+        routeData: routeData,
+        child: AmcCodePage(
+          key: args.key,
+          visit: args.visit,
+        ),
+      );
+    },
     AmcDraftRoute.name: (routeData) {
       return AutoRoutePage<dynamic>(
         routeData: routeData,
@@ -65,6 +75,16 @@ abstract class _$AppRouter extends RootStackRouter {
         child: const AmcOtpPage(),
       );
     },
+    FieldAmcPhotosRoute.name: (routeData) {
+      final args = routeData.argsAs<FieldAmcPhotosRouteArgs>();
+      return AutoRoutePage<dynamic>(
+        routeData: routeData,
+        child: AmcPhotosPage(
+          key: args.key,
+          visit: args.visit,
+        ),
+      );
+    },
     AmcRejctionReasonsRoute.name: (routeData) {
       return AutoRoutePage<dynamic>(
         routeData: routeData,
@@ -77,6 +97,16 @@ abstract class _$AppRouter extends RootStackRouter {
         child: const AmcReportHomePage(),
       );
     },
+    FieldAmcReportRoute.name: (routeData) {
+      final args = routeData.argsAs<FieldAmcReportRouteArgs>();
+      return AutoRoutePage<dynamic>(
+        routeData: routeData,
+        child: AmcReportHubPage(
+          key: args.key,
+          visit: args.visit,
+        ),
+      );
+    },
     AmcSelectFacilityRoute.name: (routeData) {
       final args = routeData.argsAs<AmcSelectFacilityRouteArgs>(
           orElse: () => const AmcSelectFacilityRouteArgs());
@@ -85,6 +115,26 @@ abstract class _$AppRouter extends RootStackRouter {
         child: AmcSelectFacilityPage(
           key: args.key,
           bookmarksOnly: args.bookmarksOnly,
+        ),
+      );
+    },
+    FieldAmcSendRoute.name: (routeData) {
+      final args = routeData.argsAs<FieldAmcSendRouteArgs>();
+      return AutoRoutePage<dynamic>(
+        routeData: routeData,
+        child: AmcSendPage(
+          key: args.key,
+          visit: args.visit,
+        ),
+      );
+    },
+    FieldAmcSummaryRoute.name: (routeData) {
+      final args = routeData.argsAs<FieldAmcSummaryRouteArgs>();
+      return AutoRoutePage<dynamic>(
+        routeData: routeData,
+        child: AmcSummaryPage(
+          key: args.key,
+          visit: args.visit,
         ),
       );
     },
@@ -128,6 +178,17 @@ abstract class _$AppRouter extends RootStackRouter {
           key: args.key,
           assessmentMode: args.assessmentMode,
           bookmarksOnly: args.bookmarksOnly,
+        ),
+      );
+    },
+    FieldAssessmentSentRoute.name: (routeData) {
+      final args = routeData.argsAs<FieldAssessmentSentRouteArgs>(
+          orElse: () => const FieldAssessmentSentRouteArgs());
+      return AutoRoutePage<dynamic>(
+        routeData: routeData,
+        child: AssessmentSentPage(
+          key: args.key,
+          facilityName: args.facilityName,
         ),
       );
     },
@@ -216,7 +277,14 @@ abstract class _$AppRouter extends RootStackRouter {
           activityFacilityId: args.activityFacilityId,
           userType: args.userType,
           store: args.store,
+          after: args.after,
         ),
+      );
+    },
+    FieldDownloadReportsRoute.name: (routeData) {
+      return AutoRoutePage<dynamic>(
+        routeData: routeData,
+        child: const DownloadReportsPage(),
       );
     },
     DraftRoute.name: (routeData) {
@@ -244,6 +312,32 @@ abstract class _$AppRouter extends RootStackRouter {
       return AutoRoutePage<dynamic>(
         routeData: routeData,
         child: const EnterOtpPage(),
+      );
+    },
+    FieldAmcRoute.name: (routeData) {
+      final queryParams = routeData.queryParams;
+      final args = routeData.argsAs<FieldAmcRouteArgs>(
+          orElse: () =>
+              FieldAmcRouteArgs(initialTab: queryParams.optString('tab')));
+      return AutoRoutePage<dynamic>(
+        routeData: routeData,
+        child: FieldAmcPage(
+          key: args.key,
+          initialTab: args.initialTab,
+        ),
+      );
+    },
+    FieldAssessmentRoute.name: (routeData) {
+      final queryParams = routeData.queryParams;
+      final args = routeData.argsAs<FieldAssessmentRouteArgs>(
+          orElse: () => FieldAssessmentRouteArgs(
+              initialTab: queryParams.optString('tab')));
+      return AutoRoutePage<dynamic>(
+        routeData: routeData,
+        child: FieldAssessmentPage(
+          key: args.key,
+          initialTab: args.initialTab,
+        ),
       );
     },
     FieldBookmarkedRoute.name: (routeData) {
@@ -321,6 +415,8 @@ abstract class _$AppRouter extends RootStackRouter {
           activityFacilityId: args.activityFacilityId,
           userType: args.userType,
           next: args.next,
+          backend: args.backend,
+          navTab: args.navTab,
         ),
       );
     },
@@ -431,6 +527,7 @@ abstract class _$AppRouter extends RootStackRouter {
           userType: args.userType,
           systemType: args.systemType,
           rectification: args.rectification,
+          rejection: args.rejection,
           store: args.store,
         ),
       );
@@ -439,6 +536,17 @@ abstract class _$AppRouter extends RootStackRouter {
       return AutoRoutePage<dynamic>(
         routeData: routeData,
         child: const ReportHubPage(),
+      );
+    },
+    FieldReviewRoute.name: (routeData) {
+      final args = routeData.argsAs<FieldReviewRouteArgs>(
+          orElse: () => const FieldReviewRouteArgs());
+      return AutoRoutePage<dynamic>(
+        routeData: routeData,
+        child: ReviewPage(
+          key: args.key,
+          canEdit: args.canEdit,
+        ),
       );
     },
     RoleSelectionRoute.name: (routeData) {
@@ -487,6 +595,7 @@ abstract class _$AppRouter extends RootStackRouter {
           systemType: args.systemType,
           rectification: args.rectification,
           units: args.units,
+          fixNotes: args.fixNotes,
           store: args.store,
         ),
       );
@@ -539,6 +648,7 @@ abstract class _$AppRouter extends RootStackRouter {
         child: UnitStepPage(
           key: args.key,
           code: args.code,
+          fixNotes: args.fixNotes,
         ),
       );
     },
@@ -584,6 +694,44 @@ class AddNewAssetRoute extends PageRouteInfo<void> {
   static const String name = 'AddNewAssetRoute';
 
   static const PageInfo<void> page = PageInfo<void>(name);
+}
+
+/// generated route for
+/// [AmcCodePage]
+class FieldAmcCodeRoute extends PageRouteInfo<FieldAmcCodeRouteArgs> {
+  FieldAmcCodeRoute({
+    Key? key,
+    required ScheduledVisit visit,
+    List<PageRouteInfo>? children,
+  }) : super(
+          FieldAmcCodeRoute.name,
+          args: FieldAmcCodeRouteArgs(
+            key: key,
+            visit: visit,
+          ),
+          initialChildren: children,
+        );
+
+  static const String name = 'FieldAmcCodeRoute';
+
+  static const PageInfo<FieldAmcCodeRouteArgs> page =
+      PageInfo<FieldAmcCodeRouteArgs>(name);
+}
+
+class FieldAmcCodeRouteArgs {
+  const FieldAmcCodeRouteArgs({
+    this.key,
+    required this.visit,
+  });
+
+  final Key? key;
+
+  final ScheduledVisit visit;
+
+  @override
+  String toString() {
+    return 'FieldAmcCodeRouteArgs{key: $key, visit: $visit}';
+  }
 }
 
 /// generated route for
@@ -716,6 +864,44 @@ class AmcOtpRoute extends PageRouteInfo<void> {
 }
 
 /// generated route for
+/// [AmcPhotosPage]
+class FieldAmcPhotosRoute extends PageRouteInfo<FieldAmcPhotosRouteArgs> {
+  FieldAmcPhotosRoute({
+    Key? key,
+    required ScheduledVisit visit,
+    List<PageRouteInfo>? children,
+  }) : super(
+          FieldAmcPhotosRoute.name,
+          args: FieldAmcPhotosRouteArgs(
+            key: key,
+            visit: visit,
+          ),
+          initialChildren: children,
+        );
+
+  static const String name = 'FieldAmcPhotosRoute';
+
+  static const PageInfo<FieldAmcPhotosRouteArgs> page =
+      PageInfo<FieldAmcPhotosRouteArgs>(name);
+}
+
+class FieldAmcPhotosRouteArgs {
+  const FieldAmcPhotosRouteArgs({
+    this.key,
+    required this.visit,
+  });
+
+  final Key? key;
+
+  final ScheduledVisit visit;
+
+  @override
+  String toString() {
+    return 'FieldAmcPhotosRouteArgs{key: $key, visit: $visit}';
+  }
+}
+
+/// generated route for
 /// [AmcRejctionReasonsPage]
 class AmcRejctionReasonsRoute extends PageRouteInfo<void> {
   const AmcRejctionReasonsRoute({List<PageRouteInfo>? children})
@@ -741,6 +927,44 @@ class AmcReportHomeRoute extends PageRouteInfo<void> {
   static const String name = 'AmcReportHomeRoute';
 
   static const PageInfo<void> page = PageInfo<void>(name);
+}
+
+/// generated route for
+/// [AmcReportHubPage]
+class FieldAmcReportRoute extends PageRouteInfo<FieldAmcReportRouteArgs> {
+  FieldAmcReportRoute({
+    Key? key,
+    required ScheduledVisit visit,
+    List<PageRouteInfo>? children,
+  }) : super(
+          FieldAmcReportRoute.name,
+          args: FieldAmcReportRouteArgs(
+            key: key,
+            visit: visit,
+          ),
+          initialChildren: children,
+        );
+
+  static const String name = 'FieldAmcReportRoute';
+
+  static const PageInfo<FieldAmcReportRouteArgs> page =
+      PageInfo<FieldAmcReportRouteArgs>(name);
+}
+
+class FieldAmcReportRouteArgs {
+  const FieldAmcReportRouteArgs({
+    this.key,
+    required this.visit,
+  });
+
+  final Key? key;
+
+  final ScheduledVisit visit;
+
+  @override
+  String toString() {
+    return 'FieldAmcReportRouteArgs{key: $key, visit: $visit}';
+  }
 }
 
 /// generated route for
@@ -778,6 +1002,82 @@ class AmcSelectFacilityRouteArgs {
   @override
   String toString() {
     return 'AmcSelectFacilityRouteArgs{key: $key, bookmarksOnly: $bookmarksOnly}';
+  }
+}
+
+/// generated route for
+/// [AmcSendPage]
+class FieldAmcSendRoute extends PageRouteInfo<FieldAmcSendRouteArgs> {
+  FieldAmcSendRoute({
+    Key? key,
+    required ScheduledVisit visit,
+    List<PageRouteInfo>? children,
+  }) : super(
+          FieldAmcSendRoute.name,
+          args: FieldAmcSendRouteArgs(
+            key: key,
+            visit: visit,
+          ),
+          initialChildren: children,
+        );
+
+  static const String name = 'FieldAmcSendRoute';
+
+  static const PageInfo<FieldAmcSendRouteArgs> page =
+      PageInfo<FieldAmcSendRouteArgs>(name);
+}
+
+class FieldAmcSendRouteArgs {
+  const FieldAmcSendRouteArgs({
+    this.key,
+    required this.visit,
+  });
+
+  final Key? key;
+
+  final ScheduledVisit visit;
+
+  @override
+  String toString() {
+    return 'FieldAmcSendRouteArgs{key: $key, visit: $visit}';
+  }
+}
+
+/// generated route for
+/// [AmcSummaryPage]
+class FieldAmcSummaryRoute extends PageRouteInfo<FieldAmcSummaryRouteArgs> {
+  FieldAmcSummaryRoute({
+    Key? key,
+    required ScheduledVisit visit,
+    List<PageRouteInfo>? children,
+  }) : super(
+          FieldAmcSummaryRoute.name,
+          args: FieldAmcSummaryRouteArgs(
+            key: key,
+            visit: visit,
+          ),
+          initialChildren: children,
+        );
+
+  static const String name = 'FieldAmcSummaryRoute';
+
+  static const PageInfo<FieldAmcSummaryRouteArgs> page =
+      PageInfo<FieldAmcSummaryRouteArgs>(name);
+}
+
+class FieldAmcSummaryRouteArgs {
+  const FieldAmcSummaryRouteArgs({
+    this.key,
+    required this.visit,
+  });
+
+  final Key? key;
+
+  final ScheduledVisit visit;
+
+  @override
+  String toString() {
+    return 'FieldAmcSummaryRouteArgs{key: $key, visit: $visit}';
   }
 }
 
@@ -938,6 +1238,45 @@ class AssessmentSelectFacilityRouteArgs {
   @override
   String toString() {
     return 'AssessmentSelectFacilityRouteArgs{key: $key, assessmentMode: $assessmentMode, bookmarksOnly: $bookmarksOnly}';
+  }
+}
+
+/// generated route for
+/// [AssessmentSentPage]
+class FieldAssessmentSentRoute
+    extends PageRouteInfo<FieldAssessmentSentRouteArgs> {
+  FieldAssessmentSentRoute({
+    Key? key,
+    String facilityName = '',
+    List<PageRouteInfo>? children,
+  }) : super(
+          FieldAssessmentSentRoute.name,
+          args: FieldAssessmentSentRouteArgs(
+            key: key,
+            facilityName: facilityName,
+          ),
+          initialChildren: children,
+        );
+
+  static const String name = 'FieldAssessmentSentRoute';
+
+  static const PageInfo<FieldAssessmentSentRouteArgs> page =
+      PageInfo<FieldAssessmentSentRouteArgs>(name);
+}
+
+class FieldAssessmentSentRouteArgs {
+  const FieldAssessmentSentRouteArgs({
+    this.key,
+    this.facilityName = '',
+  });
+
+  final Key? key;
+
+  final String facilityName;
+
+  @override
+  String toString() {
+    return 'FieldAssessmentSentRouteArgs{key: $key, facilityName: $facilityName}';
   }
 }
 
@@ -1190,6 +1529,7 @@ class FieldDocumentStepRoute extends PageRouteInfo<FieldDocumentStepRouteArgs> {
     required String activityFacilityId,
     required String userType,
     DocumentStore? store,
+    PageRouteInfo<dynamic>? after,
     List<PageRouteInfo>? children,
   }) : super(
           FieldDocumentStepRoute.name,
@@ -1199,6 +1539,7 @@ class FieldDocumentStepRoute extends PageRouteInfo<FieldDocumentStepRouteArgs> {
             activityFacilityId: activityFacilityId,
             userType: userType,
             store: store,
+            after: after,
           ),
           initialChildren: children,
         );
@@ -1216,6 +1557,7 @@ class FieldDocumentStepRouteArgs {
     required this.activityFacilityId,
     required this.userType,
     this.store,
+    this.after,
   });
 
   final Key? key;
@@ -1228,10 +1570,26 @@ class FieldDocumentStepRouteArgs {
 
   final DocumentStore? store;
 
+  final PageRouteInfo<dynamic>? after;
+
   @override
   String toString() {
-    return 'FieldDocumentStepRouteArgs{key: $key, kind: $kind, activityFacilityId: $activityFacilityId, userType: $userType, store: $store}';
+    return 'FieldDocumentStepRouteArgs{key: $key, kind: $kind, activityFacilityId: $activityFacilityId, userType: $userType, store: $store, after: $after}';
   }
+}
+
+/// generated route for
+/// [DownloadReportsPage]
+class FieldDownloadReportsRoute extends PageRouteInfo<void> {
+  const FieldDownloadReportsRoute({List<PageRouteInfo>? children})
+      : super(
+          FieldDownloadReportsRoute.name,
+          initialChildren: children,
+        );
+
+  static const String name = 'FieldDownloadReportsRoute';
+
+  static const PageInfo<void> page = PageInfo<void>(name);
 }
 
 /// generated route for
@@ -1324,6 +1682,84 @@ class EnterOtpRoute extends PageRouteInfo<void> {
   static const String name = 'EnterOtpRoute';
 
   static const PageInfo<void> page = PageInfo<void>(name);
+}
+
+/// generated route for
+/// [FieldAmcPage]
+class FieldAmcRoute extends PageRouteInfo<FieldAmcRouteArgs> {
+  FieldAmcRoute({
+    Key? key,
+    String? initialTab,
+    List<PageRouteInfo>? children,
+  }) : super(
+          FieldAmcRoute.name,
+          args: FieldAmcRouteArgs(
+            key: key,
+            initialTab: initialTab,
+          ),
+          rawQueryParams: {'tab': initialTab},
+          initialChildren: children,
+        );
+
+  static const String name = 'FieldAmcRoute';
+
+  static const PageInfo<FieldAmcRouteArgs> page =
+      PageInfo<FieldAmcRouteArgs>(name);
+}
+
+class FieldAmcRouteArgs {
+  const FieldAmcRouteArgs({
+    this.key,
+    this.initialTab,
+  });
+
+  final Key? key;
+
+  final String? initialTab;
+
+  @override
+  String toString() {
+    return 'FieldAmcRouteArgs{key: $key, initialTab: $initialTab}';
+  }
+}
+
+/// generated route for
+/// [FieldAssessmentPage]
+class FieldAssessmentRoute extends PageRouteInfo<FieldAssessmentRouteArgs> {
+  FieldAssessmentRoute({
+    Key? key,
+    String? initialTab,
+    List<PageRouteInfo>? children,
+  }) : super(
+          FieldAssessmentRoute.name,
+          args: FieldAssessmentRouteArgs(
+            key: key,
+            initialTab: initialTab,
+          ),
+          rawQueryParams: {'tab': initialTab},
+          initialChildren: children,
+        );
+
+  static const String name = 'FieldAssessmentRoute';
+
+  static const PageInfo<FieldAssessmentRouteArgs> page =
+      PageInfo<FieldAssessmentRouteArgs>(name);
+}
+
+class FieldAssessmentRouteArgs {
+  const FieldAssessmentRouteArgs({
+    this.key,
+    this.initialTab,
+  });
+
+  final Key? key;
+
+  final String? initialTab;
+
+  @override
+  String toString() {
+    return 'FieldAssessmentRouteArgs{key: $key, initialTab: $initialTab}';
+  }
 }
 
 /// generated route for
@@ -1511,6 +1947,8 @@ class FieldFormStepRoute extends PageRouteInfo<FieldFormStepRouteArgs> {
     required String activityFacilityId,
     required String userType,
     List<FormStepRef> next = const [],
+    FormBackend? backend,
+    AppNavTab? navTab = AppNavTab.installations,
     List<PageRouteInfo>? children,
   }) : super(
           FieldFormStepRoute.name,
@@ -1520,6 +1958,8 @@ class FieldFormStepRoute extends PageRouteInfo<FieldFormStepRouteArgs> {
             activityFacilityId: activityFacilityId,
             userType: userType,
             next: next,
+            backend: backend,
+            navTab: navTab,
           ),
           initialChildren: children,
         );
@@ -1537,6 +1977,8 @@ class FieldFormStepRouteArgs {
     required this.activityFacilityId,
     required this.userType,
     this.next = const [],
+    this.backend,
+    this.navTab = AppNavTab.installations,
   });
 
   final Key? key;
@@ -1549,9 +1991,13 @@ class FieldFormStepRouteArgs {
 
   final List<FormStepRef> next;
 
+  final FormBackend? backend;
+
+  final AppNavTab? navTab;
+
   @override
   String toString() {
-    return 'FieldFormStepRouteArgs{key: $key, form: $form, activityFacilityId: $activityFacilityId, userType: $userType, next: $next}';
+    return 'FieldFormStepRouteArgs{key: $key, form: $form, activityFacilityId: $activityFacilityId, userType: $userType, next: $next, backend: $backend, navTab: $navTab}';
   }
 }
 
@@ -1876,6 +2322,7 @@ class FieldPhotoStepRoute extends PageRouteInfo<FieldPhotoStepRouteArgs> {
     required String userType,
     required String systemType,
     bool rectification = false,
+    ReportRejection? rejection,
     PhotoStore? store,
     List<PageRouteInfo>? children,
   }) : super(
@@ -1886,6 +2333,7 @@ class FieldPhotoStepRoute extends PageRouteInfo<FieldPhotoStepRouteArgs> {
             userType: userType,
             systemType: systemType,
             rectification: rectification,
+            rejection: rejection,
             store: store,
           ),
           initialChildren: children,
@@ -1904,6 +2352,7 @@ class FieldPhotoStepRouteArgs {
     required this.userType,
     required this.systemType,
     this.rectification = false,
+    this.rejection,
     this.store,
   });
 
@@ -1917,11 +2366,13 @@ class FieldPhotoStepRouteArgs {
 
   final bool rectification;
 
+  final ReportRejection? rejection;
+
   final PhotoStore? store;
 
   @override
   String toString() {
-    return 'FieldPhotoStepRouteArgs{key: $key, activityFacilityId: $activityFacilityId, userType: $userType, systemType: $systemType, rectification: $rectification, store: $store}';
+    return 'FieldPhotoStepRouteArgs{key: $key, activityFacilityId: $activityFacilityId, userType: $userType, systemType: $systemType, rectification: $rectification, rejection: $rejection, store: $store}';
   }
 }
 
@@ -1937,6 +2388,44 @@ class FieldReportHubRoute extends PageRouteInfo<void> {
   static const String name = 'FieldReportHubRoute';
 
   static const PageInfo<void> page = PageInfo<void>(name);
+}
+
+/// generated route for
+/// [ReviewPage]
+class FieldReviewRoute extends PageRouteInfo<FieldReviewRouteArgs> {
+  FieldReviewRoute({
+    Key? key,
+    bool canEdit = true,
+    List<PageRouteInfo>? children,
+  }) : super(
+          FieldReviewRoute.name,
+          args: FieldReviewRouteArgs(
+            key: key,
+            canEdit: canEdit,
+          ),
+          initialChildren: children,
+        );
+
+  static const String name = 'FieldReviewRoute';
+
+  static const PageInfo<FieldReviewRouteArgs> page =
+      PageInfo<FieldReviewRouteArgs>(name);
+}
+
+class FieldReviewRouteArgs {
+  const FieldReviewRouteArgs({
+    this.key,
+    this.canEdit = true,
+  });
+
+  final Key? key;
+
+  final bool canEdit;
+
+  @override
+  String toString() {
+    return 'FieldReviewRouteArgs{key: $key, canEdit: $canEdit}';
+  }
 }
 
 /// generated route for
@@ -2064,6 +2553,7 @@ class FieldSendStepRoute extends PageRouteInfo<FieldSendStepRouteArgs> {
     required String systemType,
     bool rectification = false,
     List<SendUnitStep> units = const [],
+    List<ReviewerNote>? fixNotes,
     SendStore? store,
     List<PageRouteInfo>? children,
   }) : super(
@@ -2075,6 +2565,7 @@ class FieldSendStepRoute extends PageRouteInfo<FieldSendStepRouteArgs> {
             systemType: systemType,
             rectification: rectification,
             units: units,
+            fixNotes: fixNotes,
             store: store,
           ),
           initialChildren: children,
@@ -2094,6 +2585,7 @@ class FieldSendStepRouteArgs {
     required this.systemType,
     this.rectification = false,
     this.units = const [],
+    this.fixNotes,
     this.store,
   });
 
@@ -2109,11 +2601,13 @@ class FieldSendStepRouteArgs {
 
   final List<SendUnitStep> units;
 
+  final List<ReviewerNote>? fixNotes;
+
   final SendStore? store;
 
   @override
   String toString() {
-    return 'FieldSendStepRouteArgs{key: $key, activityFacilityId: $activityFacilityId, userType: $userType, systemType: $systemType, rectification: $rectification, units: $units, store: $store}';
+    return 'FieldSendStepRouteArgs{key: $key, activityFacilityId: $activityFacilityId, userType: $userType, systemType: $systemType, rectification: $rectification, units: $units, fixNotes: $fixNotes, store: $store}';
   }
 }
 
@@ -2231,12 +2725,14 @@ class FieldUnitStepRoute extends PageRouteInfo<FieldUnitStepRouteArgs> {
   FieldUnitStepRoute({
     Key? key,
     required String code,
+    List<ReviewerNote>? fixNotes,
     List<PageRouteInfo>? children,
   }) : super(
           FieldUnitStepRoute.name,
           args: FieldUnitStepRouteArgs(
             key: key,
             code: code,
+            fixNotes: fixNotes,
           ),
           initialChildren: children,
         );
@@ -2251,15 +2747,18 @@ class FieldUnitStepRouteArgs {
   const FieldUnitStepRouteArgs({
     this.key,
     required this.code,
+    this.fixNotes,
   });
 
   final Key? key;
 
   final String code;
 
+  final List<ReviewerNote>? fixNotes;
+
   @override
   String toString() {
-    return 'FieldUnitStepRouteArgs{key: $key, code: $code}';
+    return 'FieldUnitStepRouteArgs{key: $key, code: $code, fixNotes: $fixNotes}';
   }
 }
 

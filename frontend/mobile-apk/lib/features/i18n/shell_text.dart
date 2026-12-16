@@ -42,6 +42,10 @@ abstract final class ShellText {
 
 /// Home texts (P4).
 abstract final class HomeText {
+  static const resumeTitle = UiText('NEW_UI_HOME_RESUME_TITLE', 'Continue where you left');
+  static const resumeBody = UiText('NEW_UI_HOME_RESUME_BODY', 'You were filling a report for {name}');
+  static const resumeStep = UiText('NEW_UI_HOME_RESUME_STEP', 'Step {n} of {total}');
+
   static const welcomeBack = UiText('NEW_UI_HOME_WELCOME_BACK', 'Welcome back');
   static const dueInstallations = UiText('NEW_UI_HOME_DUE_INSTALLATIONS', 'Due Installations');
   static const dueAmcs = UiText('NEW_UI_HOME_DUE_AMCS', 'Due AMCs');

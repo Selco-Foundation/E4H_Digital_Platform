@@ -13,7 +13,7 @@ void goHomeAfterLogin(BuildContext context, UserRequest? user) {
   final modules = UserModules.fromRoles(user?.roles ?? const []);
   if (modules.assessmentOnly) {
     context.read<UserTypeBloc>().add(UserTypeEvent.typeSelected(USER_TYPES.ASSESSOR.name.toLowerCase()));
-    context.router.replace(const AuthenticatedRouteWrapper(children: [AssessmentHomeRoute()]));
+    context.router.replace(AuthenticatedRouteWrapper(children: [FieldAssessmentRoute()]));
     return;
   }
   final type = modules.installation ?? USER_TYPES.AMC;

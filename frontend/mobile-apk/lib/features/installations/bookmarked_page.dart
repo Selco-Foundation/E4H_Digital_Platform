@@ -21,6 +21,7 @@ import 'installation_card_view.dart';
 import 'installation_item.dart';
 import 'installations_data.dart';
 import 'installations_page.dart';
+import 'report_download_action.dart';
 
 /// Bookmarked installations, read from the phone (work with no network).
 @RoutePage(name: 'FieldBookmarkedRoute')
@@ -32,6 +33,8 @@ class FieldBookmarkedPage extends StatefulWidget {
 }
 
 class _FieldBookmarkedPageState extends State<FieldBookmarkedPage> with AutoRouteAwareStateMixin<FieldBookmarkedPage> {
+  String? _downloading;
+
   late final USER_TYPES _type = UserModules.of(context).installation ?? USER_TYPES.FIELD_STAFF;
   late final InstallationBookmarks _bookmarks = installationBookmarksFor(context, _type);
   final _search = TextEditingController();
@@ -119,8 +122,18 @@ class _FieldBookmarkedPageState extends State<FieldBookmarkedPage> with AutoRout
         _opened = true;
         openInstallation(context, f.wf, status, _type);
       },
-      onDownload: () => showComingSoon(context),
+      downloading: _downloading == f.id,
+      onDownload: _downloading == null ? () => _download(f) : null,
     );
+  }
+
+  Future<void> _download(InstallationFacts f) async {
+    setState(() => _downloading = f.id);
+    try {
+      await downloadOneReport(context, f.wf);
+    } finally {
+      if (mounted) setState(() => _downloading = null);
+    }
   }
 
   @override

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:digit_ui_components/services/location_bloc.dart';
@@ -25,6 +26,9 @@ import 'document_store.dart';
 import 'file_viewer_page.dart';
 import 'report_photo.dart';
 import 'send_store.dart';
+import '../home/resume_store.dart';
+import 'rejection.dart';
+import 'reviewer_notes.dart';
 
 /// A unit step as the hub shows it, for the "Still open" list.
 class SendUnitStep {
@@ -48,6 +52,7 @@ class SendStepPage extends StatefulWidget {
     required this.systemType,
     this.rectification = false,
     this.units = const [],
+    this.fixNotes,
     this.store,
   });
 
@@ -56,6 +61,11 @@ class SendStepPage extends StatefulWidget {
   final String systemType;
   final bool rectification;
   final List<SendUnitStep> units;
+
+  /// Rejected report (I6): reviewer notes outside units and photos (forms,
+  /// documents, completion report). The screen then only saves: the invoice
+  /// is optional and Save returns to the hub with `true`; the hub resubmits.
+  final List<ReviewerNote>? fixNotes;
   final SendStore? store;
 
   @override
@@ -79,7 +89,7 @@ class _SendStepPageState extends State<SendStepPage> {
   /// 'invoice' or 'others' while a file is being prepared.
   String? _picking;
 
-  bool get _invoiceRequired => !widget.rectification;
+  bool get _invoiceRequired => !widget.rectification && widget.fixNotes == null;
 
   bool get _invoiceDone => _invoice != null && _number.text.trim().isNotEmpty;
 
@@ -313,6 +323,7 @@ class _SendStepPageState extends State<SendStepPage> {
           userType: widget.userType,
         ),
       );
+      unawaited(ResumeStore().clear(widget.userType, wf.activityFacility.id));
       // I5: sending, then sent / not sent.
       _leaving = true;
       await context.router.replace(
@@ -324,6 +335,25 @@ class _SendStepPageState extends State<SendStepPage> {
       );
     } catch (e) {
       AppLogger.instance.info('send failed: $e');
+      if (mounted) showFieldToast(context, title: context.ui(ReportText.docFailed), tone: FieldTone.error);
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  /// Fix mode: save the files and go back to the hub, which resubmits.
+  Future<void> _saveFix() async {
+    if (_saving) return;
+    setState(() => _saving = true);
+    try {
+      final loc = await _saveLocal();
+      if (loc == null || !mounted) return;
+      setState(() => _leaving = true);
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) context.router.maybePop(true);
+      });
+    } catch (e) {
+      AppLogger.instance.info('send step fix save failed: $e');
       if (mounted) showFieldToast(context, title: context.ui(ReportText.docFailed), tone: FieldTone.error);
     } finally {
       if (mounted) setState(() => _saving = false);
@@ -388,6 +418,15 @@ class _SendStepPageState extends State<SendStepPage> {
                     FieldNotice(context.ui(ReportText.rectification), tone: FieldTone.warning),
                     const SizedBox(height: FieldSpace.s4),
                   ],
+                  if (widget.fixNotes case final notes? when notes.isNotEmpty) ...[
+                    FieldSectionCard(
+                      icon: FieldIcons.alert,
+                      title: context.ui(ReportText.reviewerNotes),
+                      description: context.ui(ReportText.fixNotesHint),
+                      child: ReviewerNotes(notes),
+                    ),
+                    const SizedBox(height: FieldSpace.s4),
+                  ],
                   FieldSectionCard(
                     icon: FieldIcons.file,
                     title: context.ui(ReportText.invoice),
@@ -440,13 +479,22 @@ class _SendStepPageState extends State<SendStepPage> {
                     ),
                   ),
                   const SizedBox(height: FieldSpace.s6),
-                  FieldButton(
-                    label: context.ui(busy ? ReportText.sending : ReportText.send),
-                    size: FieldButtonSize.md,
-                    fullWidth: true,
-                    processing: busy,
-                    onPressed: canSend ? _send : null,
-                  ),
+                  if (widget.fixNotes != null)
+                    FieldButton(
+                      label: context.ui(ReportText.save),
+                      size: FieldButtonSize.md,
+                      fullWidth: true,
+                      processing: busy,
+                      onPressed: !_loading && !busy && _picking == null ? _saveFix : null,
+                    )
+                  else
+                    FieldButton(
+                      label: context.ui(busy ? ReportText.sending : ReportText.send),
+                      size: FieldButtonSize.md,
+                      fullWidth: true,
+                      processing: busy,
+                      onPressed: canSend ? _send : null,
+                    ),
                 ],
               ],
             ),

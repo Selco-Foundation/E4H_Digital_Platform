@@ -272,6 +272,26 @@ class _PhotoBox extends StatelessWidget {
   }
 }
 
+/// View-only list of files (thumbnail or file icon, name); tap opens one.
+class FieldFileList extends StatelessWidget {
+  const FieldFileList({super.key, required this.files, this.onOpen});
+
+  final List<FieldPhotoItem> files;
+  final ValueChanged<int>? onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+      for (var i = 0; i < files.length; i++)
+        _PhotoBox(
+          photo: files[i],
+          removeLabel: '',
+          onOpen: onOpen == null ? null : () => onOpen!(i),
+        ),
+    ]);
+  }
+}
+
 /// Where a new photo comes from.
 enum FieldPhotoSource { camera, gallery, file }
 
@@ -382,6 +402,7 @@ class FieldPhotoTiles extends StatelessWidget {
     required this.photoLabel,
     this.busyTile,
     this.flagged = false,
+    this.readOnly = false,
   });
 
   /// A null photo (file not on the phone) shows a camera placeholder.
@@ -404,6 +425,9 @@ class FieldPhotoTiles extends StatelessWidget {
   /// Red outline on the photos (reviewer flagged this group).
   final bool flagged;
 
+  /// View only: no add tiles, no remove / replace buttons; tap still opens.
+  final bool readOnly;
+
   static const _gap = 18.0;
   static const _height = 118.0;
 
@@ -415,8 +439,9 @@ class FieldPhotoTiles extends StatelessWidget {
       return Wrap(spacing: _gap, runSpacing: _gap, children: [
         for (var i = 0; i < photos.length; i++)
           SizedBox(width: w, height: _height, child: _photo(i, busy)),
-        for (var k = 0; k < slots; k++)
-          SizedBox(width: w, height: _height, child: _add(photos.length + k, busy)),
+        if (!readOnly)
+          for (var k = 0; k < slots; k++)
+            SizedBox(width: w, height: _height, child: _add(photos.length + k, busy)),
       ]);
     });
   }
@@ -459,6 +484,7 @@ class FieldPhotoTiles extends StatelessWidget {
               ),
             ),
           ),
+        if (!readOnly)
         Positioned(
           top: 6,
           right: 4,

@@ -91,7 +91,7 @@ class _SendProgressPageState extends State<SendProgressPage> {
       bloc.add(const AssetSubmissionEvent.dismiss());
     }
     SyncPopupGuard.suppressNextHomePopup();
-    openInstallationsList(context, tab: tab.name);
+    openInstallationsList(context, tab: tab.name, fresh: true);
   }
 
   void _retry() => context.read<AssetSubmissionBloc>().add(

@@ -23,7 +23,11 @@ import '../shell/app_languages.dart';
 import '../shell/bottom_nav.dart';
 import '../shell/side_menu.dart';
 import '../shell/user_modules.dart';
+import '../../model/activity_facility_workflow/activity_facility_workflow.dart';
+import '../i18n/report_text.dart';
+import '../installations/installation_actions.dart';
 import 'home_counts.dart';
+import 'resume_store.dart';
 import 'home_summary.dart';
 
 enum _HomeTab { installation, amc }
@@ -39,16 +43,24 @@ class FieldHomePage extends StatefulWidget {
   State<FieldHomePage> createState() => _FieldHomePageState();
 }
 
-class _FieldHomePageState extends State<FieldHomePage> with AutoRouteAwareStateMixin<FieldHomePage> {
+class _FieldHomePageState extends State<FieldHomePage>
+    with AutoRouteAwareStateMixin<FieldHomePage> {
   late final UserModules _modules = UserModules.of(context);
-  late _HomeTab _tab = _modules.installation != null ? _HomeTab.installation : _HomeTab.amc;
+  late _HomeTab _tab =
+      _modules.installation != null ? _HomeTab.installation : _HomeTab.amc;
   InstallationCounts? _counts;
   AmcSummary? _amc;
+
+  /// "Continue where you left": the report left halfway, if it can still be
+  /// continued.
+  ResumeEntry? _resume;
+  ActivityFacilityWorkflow? _resumeWf;
   bool _routeActive = false;
   bool _popupShown = false;
   Route<void>? _syncRoute;
 
-  USER_TYPES get _installType => _modules.installation ?? USER_TYPES.FIELD_STAFF;
+  USER_TYPES get _installType =>
+      _modules.installation ?? USER_TYPES.FIELD_STAFF;
 
   @override
   void initState() {
@@ -83,14 +95,18 @@ class _FieldHomePageState extends State<FieldHomePage> with AutoRouteAwareStateM
   void _selectUserType() {
     if (!mounted) return;
     final type = _tab == _HomeTab.amc ? USER_TYPES.AMC : _installType;
-    context.read<UserTypeBloc>().add(UserTypeEvent.typeSelected(type.name.toLowerCase()));
+    context.read<UserTypeBloc>().add(
+      UserTypeEvent.typeSelected(type.name.toLowerCase()),
+    );
   }
 
   Future<void> _refresh() async {
     if (!mounted) return;
     if (_modules.amc) unawaited(_refreshAmc());
     if (_modules.installation == null) return;
-    context.read<CacheSyncRecordBloc>().add(CacheSyncRecordEvent.fetch(_installType.name));
+    context.read<CacheSyncRecordBloc>().add(
+      CacheSyncRecordEvent.fetch(_installType.name),
+    );
     final marks = installationBookmarksFor(context, _installType);
     final counts = await fetchInstallationCounts(
       context.read<ActivityFacilityBloc>().isar,
@@ -99,6 +115,46 @@ class _FieldHomePageState extends State<FieldHomePage> with AutoRouteAwareStateM
     );
     marks.dispose();
     if (mounted) setState(() => _counts = counts);
+    await _loadResume();
+  }
+
+  Future<void> _loadResume() async {
+    if (!mounted) return;
+    final isar = context.read<ActivityFacilityBloc>().isar;
+    final type = _installType.name;
+    final store = ResumeStore();
+    final e = await store.load(type);
+    ActivityFacilityWorkflow? wf;
+    if (e != null) {
+      wf = await resumableWorkflow(isar, e, type, statusesFor(InstallationTab.assigned, _installType));
+      // Sent, approved or gone from the phone: nothing to continue.
+      if (wf == null) await store.clear(type, e.activityFacilityId);
+    }
+    if (!mounted) return;
+    setState(() {
+      _resume = wf == null ? null : e;
+      _resumeWf = wf;
+    });
+  }
+
+  Future<void> _continue() async {
+    final wf = _resumeWf;
+    if (wf == null) return;
+    await openInstallation(context, wf, InstallationStatus.inProgress, _installType);
+  }
+
+  Widget? _resumeCard() {
+    final e = _resume;
+    if (e == null || _resumeWf == null || _modules.installation == null) return null;
+    return FieldResumeCard(
+      title: context.ui(HomeText.resumeTitle),
+      subtitle: context.uiArgs(HomeText.resumeBody, {'name': e.name}),
+      step: e.done,
+      total: e.total,
+      stepCaption: context.uiArgs(HomeText.resumeStep, {'n': (e.done + 1).clamp(1, e.total), 'total': e.total}),
+      continueLabel: context.ui(ReportText.continueText),
+      onContinue: _continue,
+    );
   }
 
   /// AMC numbers from asset-amc/v1/visit/_summary; offline they show a dash.
@@ -106,8 +162,9 @@ class _FieldHomePageState extends State<FieldHomePage> with AutoRouteAwareStateM
     try {
       final amc = await fetchAmcSummary();
       if (mounted) setState(() => _amc = amc);
-    } catch (_) {
+    } catch (e) {
       // Keep the last numbers (or the dash) when the call fails.
+      debugPrint('[Home] AMC summary failed: $e');
     }
   }
 
@@ -122,16 +179,20 @@ class _FieldHomePageState extends State<FieldHomePage> with AutoRouteAwareStateM
     context.router.push(const FieldBookmarkedRoute());
   }
 
-  void _openAmc() {
+  void _openAmc([String? tab]) {
     _tab = _HomeTab.amc;
-    openAmcModule(context);
+    openAmcModule(context, tab: tab);
   }
 
   // ---- unsent reports (kept from the old Home until P10) ----
 
   void _maybeAskToSend(CacheSyncRecordState state) {
     if (!_routeActive || _popupShown || !mounted) return;
-    final pending = state.maybeWhen(loaded: (_, n) => n, notFound: (n) => n, orElse: () => 0);
+    final pending = state.maybeWhen(
+      loaded: (_, n) => n,
+      notFound: (n) => n,
+      orElse: () => 0,
+    );
     if (pending <= 0 || SyncPopupGuard.consumeSuppression()) return;
     _popupShown = true;
     unawaited(_askToSend(pending));
@@ -151,13 +212,18 @@ class _FieldHomePageState extends State<FieldHomePage> with AutoRouteAwareStateM
                 label: context.ui(HomeText.later),
                 onPressed: () => Navigator.of(dialogContext).pop(false),
               ),
-              FieldButton(label: context.ui(HomeText.sendNow), onPressed: () => Navigator.of(dialogContext).pop(true)),
+              FieldButton(
+                label: context.ui(HomeText.sendNow),
+                onPressed: () => Navigator.of(dialogContext).pop(true),
+              ),
             ],
           ),
     );
     _popupShown = false;
     if (send == true && mounted) {
-      context.read<AssetSubmissionBloc>().add(AssetSubmissionEvent.submitAllDrafts(userType: _installType.name));
+      context.read<AssetSubmissionBloc>().add(
+        AssetSubmissionEvent.submitAllDrafts(userType: _installType.name),
+      );
     }
   }
 
@@ -172,7 +238,10 @@ class _FieldHomePageState extends State<FieldHomePage> with AutoRouteAwareStateM
     state.whenOrNull(
       bulkProgress: (_) {
         if (_syncRoute != null) return;
-        _syncRoute = MaterialPageRoute(fullscreenDialog: true, builder: (_) => const BulkSendingPage());
+        _syncRoute = MaterialPageRoute(
+          fullscreenDialog: true,
+          builder: (_) => const BulkSendingPage(),
+        );
         Navigator.of(context).push(_syncRoute!);
       },
       bulkFailure: (error) {
@@ -191,7 +260,11 @@ class _FieldHomePageState extends State<FieldHomePage> with AutoRouteAwareStateM
       success: () {
         closeProgress();
         if (!_routeActive) return;
-        showFieldToast(context, title: context.ui(HomeText.allSent), tone: FieldTone.success);
+        showFieldToast(
+          context,
+          title: context.ui(HomeText.allSent),
+          tone: FieldTone.success,
+        );
         unawaited(_refresh());
       },
     );
@@ -202,8 +275,19 @@ class _FieldHomePageState extends State<FieldHomePage> with AutoRouteAwareStateM
   List<Widget> _installationRows() {
     final c = _counts;
     final sup = _installType == USER_TYPES.SUPERVISOR;
-    FieldStatusCard row(UiText label, String icon, int? n, FieldStatusTone tone, VoidCallback onTap) =>
-        FieldStatusCard(label: context.ui(label), icon: icon, count: n, tone: tone, onTap: onTap);
+    FieldStatusCard row(
+      UiText label,
+      String icon,
+      int? n,
+      FieldStatusTone tone,
+      VoidCallback onTap,
+    ) => FieldStatusCard(
+      label: context.ui(label),
+      icon: icon,
+      count: n,
+      tone: tone,
+      onTap: onTap,
+    );
     VoidCallback open(InstallationTab t) => () => _openInstallations(t);
     return [
       row(
@@ -235,7 +319,13 @@ class _FieldHomePageState extends State<FieldHomePage> with AutoRouteAwareStateM
         FieldStatusTone.warning,
         open(InstallationTab.pending),
       ),
-      row(HomeText.rejected, FieldIcons.stRejected, c?.rejected, FieldStatusTone.error, open(InstallationTab.rejected)),
+      row(
+        HomeText.rejected,
+        FieldIcons.stRejected,
+        c?.rejected,
+        FieldStatusTone.error,
+        open(InstallationTab.rejected),
+      ),
       row(
         HomeText.projects,
         FieldIcons.stProjects,
@@ -243,21 +333,74 @@ class _FieldHomePageState extends State<FieldHomePage> with AutoRouteAwareStateM
         FieldStatusTone.primary,
         () => showComingSoon(context),
       ),
-      row(HomeText.bookmarked, FieldIcons.stBookmarked, c?.bookmarked, FieldStatusTone.success, _openBookmarked),
+      row(
+        HomeText.bookmarked,
+        FieldIcons.stBookmarked,
+        c?.bookmarked,
+        FieldStatusTone.success,
+        _openBookmarked,
+      ),
     ];
   }
 
   List<Widget> _amcRows() {
     final a = _amc;
-    FieldStatusCard row(UiText label, String icon, int? n, FieldStatusTone tone) =>
-        FieldStatusCard(label: context.ui(label), icon: icon, count: n, tone: tone, onTap: _openAmc);
+    FieldStatusCard row(
+      UiText label,
+      String icon,
+      int? n,
+      FieldStatusTone tone,
+      String tab,
+    ) => FieldStatusCard(
+      label: context.ui(label),
+      icon: icon,
+      count: n,
+      tone: tone,
+      onTap: () => _openAmc(tab),
+    );
     return [
-      row(HomeText.amcAssigned, FieldIcons.stAssigned, a?.assigned, FieldStatusTone.primary),
-      row(HomeText.delayed, FieldIcons.stPending, a?.delayed, FieldStatusTone.error),
-      row(HomeText.amcPendingApproval, FieldIcons.stPending, a?.pendingApproval, FieldStatusTone.warning),
-      row(HomeText.pendingCode, FieldIcons.stCode, a?.pendingCode, FieldStatusTone.primary),
-      row(HomeText.rejected, FieldIcons.stRejected, a?.rejected, FieldStatusTone.error),
-      row(HomeText.approved, FieldIcons.stApproved, a?.approved, FieldStatusTone.success),
+      row(
+        HomeText.amcAssigned,
+        FieldIcons.stAssigned,
+        a?.assigned,
+        FieldStatusTone.primary,
+        'assigned',
+      ),
+      row(
+        HomeText.delayed,
+        FieldIcons.stPending,
+        a?.delayed,
+        FieldStatusTone.error,
+        'assigned',
+      ),
+      row(
+        HomeText.amcPendingApproval,
+        FieldIcons.stPending,
+        a?.pendingApproval,
+        FieldStatusTone.warning,
+        'pending',
+      ),
+      row(
+        HomeText.pendingCode,
+        FieldIcons.stCode,
+        a?.pendingCode,
+        FieldStatusTone.primary,
+        'pendingCode',
+      ),
+      row(
+        HomeText.rejected,
+        FieldIcons.stRejected,
+        a?.rejected,
+        FieldStatusTone.error,
+        'rejected',
+      ),
+      row(
+        HomeText.approved,
+        FieldIcons.stApproved,
+        a?.approved,
+        FieldStatusTone.success,
+        'approved',
+      ),
     ];
   }
 
@@ -285,11 +428,16 @@ class _FieldHomePageState extends State<FieldHomePage> with AutoRouteAwareStateM
 
     return MultiBlocListener(
       listeners: [
-        BlocListener<AssetSubmissionBloc, AssetSubmissionState>(listener: _onSubmission),
-        BlocListener<CacheSyncRecordBloc, CacheSyncRecordState>(listener: (_, s) => _maybeAskToSend(s)),
+        BlocListener<AssetSubmissionBloc, AssetSubmissionState>(
+          listener: _onSubmission,
+        ),
+        BlocListener<CacheSyncRecordBloc, CacheSyncRecordState>(
+          listener: (_, s) => _maybeAskToSend(s),
+        ),
       ],
       child: FieldMdmsGate(
-        module: m.installation != null ? MdmsModule.installation : MdmsModule.amc,
+        module:
+            m.installation != null ? MdmsModule.installation : MdmsModule.amc,
         child: FieldHomeScreen(
           header: FieldAppHeader(
             elevated: false,
@@ -302,7 +450,7 @@ class _FieldHomePageState extends State<FieldHomePage> with AutoRouteAwareStateM
           ),
           title: context.ui(HomeText.welcomeBack),
           dueCards: dueCards,
-          // "Continue where you left" needs the report steps (P6).
+          resume: _resumeCard(),
           tabs:
               m.both
                   ? FieldTabs<_HomeTab>(
@@ -314,14 +462,21 @@ class _FieldHomePageState extends State<FieldHomePage> with AutoRouteAwareStateM
                           _selectUserType();
                         }),
                     items: [
-                      FieldTabItem(value: _HomeTab.installation, label: context.ui(HomeText.tabInstallation)),
-                      FieldTabItem(value: _HomeTab.amc, label: context.ui(HomeText.tabAmc)),
+                      FieldTabItem(
+                        value: _HomeTab.installation,
+                        label: context.ui(HomeText.tabInstallation),
+                      ),
+                      FieldTabItem(
+                        value: _HomeTab.amc,
+                        label: context.ui(HomeText.tabAmc),
+                      ),
                     ],
                   )
                   : null,
           attentionTitle: context.ui(HomeText.needsAttention),
           viewAllLabel: context.ui(HomeText.viewAll),
-          onViewAll: _tab == _HomeTab.amc ? _openAmc : () => _openInstallations(),
+          onViewAll:
+              _tab == _HomeTab.amc ? _openAmc : () => _openInstallations(),
           statusCards: _tab == _HomeTab.amc ? _amcRows() : _installationRows(),
           onRefresh: _refresh,
           bottomNav: appBottomNav(context, AppNavTab.home),

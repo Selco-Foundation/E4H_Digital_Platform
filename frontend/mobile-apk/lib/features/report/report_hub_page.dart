@@ -27,6 +27,7 @@ import '../../repositories/installation_completion_certificate_repo.dart';
 import '../../repositories/installation_images_repo.dart';
 import '../../repositories/warranty_card_repo.dart';
 import '../../router/app_router.dart';
+import '../../utils/extensions.dart';
 import '../../utils/utils.dart';
 import '../../widgets/summary/summary.dart';
 import '../i18n/installations_text.dart';
@@ -37,7 +38,9 @@ import '../installations/installation_item.dart';
 import '../shell/app_languages.dart';
 import '../shell/bottom_nav.dart';
 import '../shell/side_menu.dart';
+import '../home/resume_store.dart';
 import 'document_store.dart';
+import 'rejection.dart';
 import 'send_step_page.dart';
 import 'send_store.dart';
 import 'form_step_page.dart';
@@ -89,6 +92,12 @@ class _ReportHubPageState extends State<ReportHubPage> {
   bool _handover = false;
   bool _certificate = false;
 
+  /// Rejected report the user can fix (I6); null otherwise.
+  ReportRejection? _rej;
+  Set<FixStep> _fixed = const {};
+  bool _resubmitting = false;
+  final _tracker = FixTracker();
+
   final _subs = <StreamSubscription<dynamic>>[];
   Timer? _debounce;
 
@@ -104,6 +113,7 @@ class _ReportHubPageState extends State<ReportHubPage> {
     );
     _wf = context.read<SelectedActivityFacilityBloc>().state.whenOrNull(selected: (wf) => wf);
     if (_wf == null) return;
+    if (canFixRejection(_wf!.status, _userType)) _rej = readRejection(_wf!);
     _startOldSetup();
     // Server data lands on the phone a moment later (assets, BOM): reload then.
     _subs
@@ -205,6 +215,8 @@ class _ReportHubPageState extends State<ReportHubPage> {
     final handover = await AssetHandoverDocumentRepository(isar).hasCachedFiles(activityFacilityId: _id);
     final certificate = await InstallationCompletionCertificateRepository(isar).hasCachedFiles(activityFacilityId: _id);
     final invoice = await SendStore(isar).loadInvoice(_id);
+    final rej = _rej;
+    final fixed = rej == null ? const <FixStep>{} : await _tracker.fixed(_id, rej.tag);
 
     if (!mounted || gen != _gen) return;
     setState(() {
@@ -216,17 +228,156 @@ class _ReportHubPageState extends State<ReportHubPage> {
       _warranty = warranty;
       _handover = handover;
       _certificate = certificate;
+      _fixed = fixed;
       _loading = false;
     });
+    // Home's "Continue where you left" (not for rejected reports).
+    if (_rej == null) {
+      final steps = _steps();
+      unawaited(
+        ResumeStore().update(
+          _userType,
+          ResumeEntry(
+            activityFacilityId: _id,
+            name: InstallationFacts(_wf!).name,
+            done: steps.where((s) => s.state == FieldReportStepState.done).length,
+            total: steps.length,
+          ),
+        ),
+      );
+    }
   }
 
-  Future<void> _open(PageRouteInfo route) async {
-    await context.router.push(route);
+  /// Opens a step; on a rejected report a step page that returns `true` was
+  /// saved again, which counts as fixed for [fix].
+  Future<void> _open(PageRouteInfo route, {FixStep? fix}) async {
+    final saved = await context.router.push<Object?>(route);
+    final rej = _rej;
+    if (rej != null && fix != null && saved == true) await _tracker.markFixed(_id, rej.tag, fix);
     if (mounted) _load();
   }
 
   /// The new unit page (I1b) replaces the old detail → units → media pages.
-  Future<void> _openUnit(_UnitStep u) => _open(FieldUnitStepRoute(key: ValueKey(u.code), code: u.code));
+  /// Rejected: it shows the type's notes and Save comes back here.
+  Future<void> _openUnit(_UnitStep u) {
+    final fix = ReportRejection.unitStep(u.code);
+    return _open(
+      FieldUnitStepRoute(
+        key: ValueKey(u.code),
+        code: u.code,
+        fixNotes: _rej == null || fix == null ? null : _rej!.of(fix),
+      ),
+      fix: fix,
+    );
+  }
+
+  /// Rejected report: flagged steps are Needs fix until saved again; the
+  /// rest were accepted, so they count as done.
+  FieldReportStepState _fixState(FixStep step) {
+    final rej = _rej!;
+    if (!rej.flagged.contains(step)) return FieldReportStepState.done;
+    return _fixed.contains(step) ? FieldReportStepState.done : FieldReportStepState.needsFix;
+  }
+
+  int get _fixesLeft => _rej == null ? 0 : _rej!.flagged.where((s) => !_fixed.contains(s)).length;
+
+  /// Old rejected page's resubmit: same checks, the server's completion files
+  /// kept, then the I5 sending screens.
+  Future<void> _resubmit() async {
+    final wf = _wf;
+    if (wf == null || _resubmitting || _fixesLeft > 0) return;
+    setState(() => _resubmitting = true);
+    try {
+      final store = SendStore(_isar);
+      final check = await store.check(
+        activityFacilityId: _id,
+        userType: _userType,
+        rectification: isRectificationSite(wf),
+        systemCode: _system,
+      );
+      if (!mounted) return;
+      if (!check.ok) {
+        final open = <String>[
+          if (check.blocks.contains(SendBlock.units))
+            for (final u in _units) if (u.count == 0) context.ui(_unitTitle(u.code)),
+          if (check.blocks.contains(SendBlock.photos)) context.ui(ReportText.photos),
+          if (check.blocks.contains(SendBlock.warrantyCard)) context.ui(ReportText.warrantyCard),
+          if (check.blocks.contains(SendBlock.handover)) context.ui(ReportText.handover),
+          if (check.blocks.contains(SendBlock.certificate)) context.ui(ReportText.certificate),
+          ...check.bomMessages.map(context.translate),
+        ];
+        await _showLocked(open);
+        return;
+      }
+      // The old page wrote the completion files (server + added) back before
+      // submitting; files saved on the Send step are kept as they are.
+      final others = await store.loadOtherFiles(_id, wf);
+      if (!mounted) return;
+      final st = context.read<LocationBloc>().state;
+      await store.saveOtherFiles(
+        activityFacilityId: _id,
+        files: others,
+        latitude: st.latitude?.toString() ?? '',
+        longitude: st.longitude?.toString() ?? '',
+      );
+      if (!mounted) return;
+      context.read<ActivityFacilityBloc>().add(ActivityFacilityEvent.addUnSubmitted(wf, _userType));
+      final facilityId = wf.activityFacility.facility?.facilityId ?? '';
+      context.read<AssetSubmissionBloc>().add(
+        AssetSubmissionEvent.submitAll(activityFacilityId: _id, facilityId: facilityId, userType: _userType),
+      );
+      await _tracker.clear(_id);
+      if (!mounted) return;
+      await context.router.replace(
+        FieldSendProgressRoute(activityFacilityId: _id, facilityId: facilityId, userType: _userType),
+      );
+    } catch (_) {
+      if (mounted) showFieldToast(context, title: context.ui(ReportText.docFailed), tone: FieldTone.error);
+    } finally {
+      if (mounted) setState(() => _resubmitting = false);
+    }
+  }
+
+  Widget? _rejectionBanner() {
+    final rej = _rej;
+    if (rej == null) return null;
+    if (!_loading && _fixesLeft == 0) {
+      return FieldStatusNote(
+        title: context.ui(ReportText.allFixed),
+        body: context.ui(ReportText.allFixedBody),
+        tone: FieldTone.success,
+      );
+    }
+    return FieldStatusNote(
+      title: rej.date == null
+          ? context.ui(HomeText.rejected)
+          : context.uiArgs(ReportText.rejectedOn, {'date': fieldDateText(rej.date!.toLocal())}),
+      body: rej.reason,
+      hint: context.ui(ReportText.rejectedHint),
+    );
+  }
+
+  Widget? _resubmitFooter() {
+    if (_rej == null || _loading) return null;
+    final left = _fixesLeft;
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      FieldButton(
+        label: context.ui(ReportText.resubmit),
+        size: FieldButtonSize.md,
+        fullWidth: true,
+        processing: _resubmitting,
+        onPressed: left == 0 && !_resubmitting ? _resubmit : null,
+      ),
+      if (left > 0) ...[
+        const SizedBox(height: FieldSpace.s2),
+        Text(
+          left == 1 ? context.ui(ReportText.fixMoreOne) : context.uiArgs(ReportText.fixMore, {'n': left}),
+          textAlign: TextAlign.center,
+          style: FieldText.caption.copyWith(color: FieldColors.textSecondary),
+        ),
+      ],
+    ]);
+  }
 
   UiText _unitTitle(String code) => switch (code) {
     'BATTERY' => ReportText.batteries,
@@ -235,8 +386,23 @@ class _ReportHubPageState extends State<ReportHubPage> {
   };
 
   /// I3 document page; Save and next walks warranty → handover → certificate.
+  PageRouteInfo _photoRoute() => FieldPhotoStepRoute(
+    activityFacilityId: _id,
+    userType: _userType,
+    systemType: _system,
+    rectification: isRectificationSite(_wf),
+    rejection: _rej,
+  );
+
   Future<void> _openDocument(ReportDocument kind) => _open(
-    FieldDocumentStepRoute(key: ValueKey(kind), kind: kind, activityFacilityId: _id, userType: _userType),
+    FieldDocumentStepRoute(
+      key: ValueKey(kind),
+      kind: kind,
+      activityFacilityId: _id,
+      userType: _userType,
+      // Save and next runs on to Installation Images, as the hub lists it.
+      after: _rej == null ? _photoRoute() : null,
+    ),
   );
 
   FieldReportStep _step(
@@ -284,6 +450,7 @@ class _ReportHubPageState extends State<ReportHubPage> {
 
   List<FieldReportStep> _steps() {
     final steps = _stepsUnlocked();
+    if (_rej != null) return steps;
     final open = _openBeforeSend(steps);
     if (open.isEmpty) return steps;
     final send = steps.last;
@@ -309,7 +476,9 @@ class _ReportHubPageState extends State<ReportHubPage> {
             'INVERTER' => ReportText.inverterCount,
             _ => ReportText.panelCount,
           }, {'n': u.count}),
-          u.count > 0
+          _rej != null && ReportRejection.unitStep(u.code) != null
+              ? _fixState(ReportRejection.unitStep(u.code)!)
+              : u.count > 0
               ? FieldReportStepState.done
               : u.progress > 0
               ? FieldReportStepState.inProgress
@@ -320,7 +489,7 @@ class _ReportHubPageState extends State<ReportHubPage> {
         _step(
           ReportText.checkList,
           context.ui(f.system ? ReportText.fillReadings : ReportText.checkList),
-          _filled(f.filled),
+          _rej != null ? FieldReportStepState.done : _filled(f.filled),
           titleText: f.label,
           () => _open(
             FieldFormStepRoute(
@@ -332,44 +501,43 @@ class _ReportHubPageState extends State<ReportHubPage> {
             ),
           ),
         ),
+      // Old summary order: Completion Certificate, Handover, Warranty Card,
+      // Installation Images.
       if (_forms.isNotEmpty) ...[
         _step(
-          ReportText.photos,
-          context.ui(ReportText.photosSub),
-          _filled(_photos),
-          () => _open(
-            FieldPhotoStepRoute(
-              activityFacilityId: _id,
-              userType: _userType,
-              systemType: _system,
-              rectification: isRectificationSite(_wf),
-            ),
-          ),
-        ),
-        _step(
-          ReportText.warrantyCard,
+          ReportText.certificate,
           context.ui(ReportText.uploadDoc),
-          _filled(_warranty),
-          () => _openDocument(ReportDocument.warrantyCard),
+          _rej != null ? FieldReportStepState.done : _filled(_certificate),
+          () => _openDocument(ReportDocument.certificate),
         ),
         _step(
           ReportText.handover,
           context.ui(ReportText.uploadDoc),
-          _filled(_handover),
+          _rej != null ? FieldReportStepState.done : _filled(_handover),
           () => _openDocument(ReportDocument.handover),
         ),
         _step(
-          ReportText.certificate,
+          ReportText.warrantyCard,
           context.ui(ReportText.uploadDoc),
-          _filled(_certificate),
-          () => _openDocument(ReportDocument.certificate),
+          _rej != null ? FieldReportStepState.done : _filled(_warranty),
+          () => _openDocument(ReportDocument.warrantyCard),
+        ),
+        _step(
+          ReportText.photos,
+          context.ui(ReportText.photosSub),
+          _rej != null ? _fixState(FixStep.photos) : _filled(_photos),
+          () => _open(_photoRoute(), fix: FixStep.photos),
         ),
       ],
       // I4: invoice, then the old summary's checks and submit.
       _step(
         ReportText.invoiceSend,
         context.ui(ReportText.sendSub),
-        _invoice ? FieldReportStepState.done : FieldReportStepState.notStarted,
+        _rej != null
+            ? _fixState(FixStep.other)
+            : _invoice
+            ? FieldReportStepState.done
+            : FieldReportStepState.notStarted,
         () => _open(
           FieldSendStepRoute(
             activityFacilityId: _id,
@@ -377,7 +545,9 @@ class _ReportHubPageState extends State<ReportHubPage> {
             systemType: _system,
             rectification: isRectificationSite(_wf),
             units: [for (final u in _units) SendUnitStep(context.ui(_unitTitle(u.code)), done: u.count > 0)],
+            fixNotes: _rej?.of(FixStep.other),
           ),
+          fix: FixStep.other,
         ),
       ),
     ];
@@ -409,11 +579,14 @@ class _ReportHubPageState extends State<ReportHubPage> {
       name: facts.name,
       subtitle: facts.place.isEmpty ? '' : context.uiArgs(ReportText.systemPlace, {'place': facts.place}),
       notice: context.ui(ReportText.saved),
-      banner: rectification ? FieldNotice(context.ui(ReportText.rectification), tone: FieldTone.warning) : null,
+      banner:
+          _rejectionBanner() ??
+          (rectification ? FieldNotice(context.ui(ReportText.rectification), tone: FieldTone.warning) : null),
       progressCaption: context.uiArgs(ReportText.stepsDone, {'n': done, 'm': steps.length}),
       steps: steps,
       onLockedTap: () => _showLocked(_openBeforeSend(_stepsUnlocked())),
       loading: _loading,
+      footer: _resubmitFooter(),
       onRefresh: _load,
       bottomNav: appBottomNav(context, AppNavTab.installations),
     );

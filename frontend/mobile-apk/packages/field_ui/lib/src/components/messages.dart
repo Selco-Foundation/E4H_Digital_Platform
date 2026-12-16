@@ -135,3 +135,78 @@ class FieldNotice extends StatelessWidget {
     );
   }
 }
+
+/// Design "rejnote" / "fixnote" on the report hub: bold [title], [body] and an
+/// optional grey [hint] ("Fix the steps marked Needs fix, then resubmit.").
+/// [FieldTone.error] = rejected, [FieldTone.success] = all fixes done.
+class FieldStatusNote extends StatelessWidget {
+  const FieldStatusNote({super.key, required this.title, required this.body, this.hint, this.tone = FieldTone.error});
+
+  final String title;
+  final String body;
+  final String? hint;
+  final FieldTone tone;
+
+  @override
+  Widget build(BuildContext context) {
+    final (bg, border, fg, icon) = switch (tone) {
+      FieldTone.success => (FieldColors.successSoft, FieldColors.successSoftBorder, FieldColors.success, FieldIcons.circleCheck),
+      FieldTone.warning => (FieldColors.alertSurface, FieldColors.alertBorder, FieldColors.warning, FieldIcons.alert),
+      FieldTone.info => (FieldColors.surfaceAccent, FieldColors.primary200, FieldColors.primary600, FieldIcons.circleCheck),
+      FieldTone.error => (FieldColors.errorSoft, FieldColors.errorSoftBorder, FieldColors.error, FieldIcons.alert),
+    };
+    return Semantics(
+      liveRegion: true,
+      child: Container(
+        padding: const EdgeInsets.all(FieldSpace.s3),
+        decoration: BoxDecoration(
+          color: bg,
+          border: Border.all(color: border),
+          borderRadius: BorderRadius.circular(FieldRadius.md),
+        ),
+        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Padding(padding: const EdgeInsets.only(top: 1), child: FieldIcon(icon, size: 18, color: fg)),
+          const SizedBox(width: FieldSpace.s3),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(title, style: FieldText.captionSemibold),
+              if (body.isNotEmpty) ...[
+                const SizedBox(height: 2),
+                Text(body, style: FieldText.caption),
+              ],
+              if (hint != null) ...[
+                const SizedBox(height: FieldSpace.s1),
+                Text(hint!, style: FieldText.caption.copyWith(color: FieldColors.neutral600)),
+              ],
+            ]),
+          ),
+        ]),
+      ),
+    );
+  }
+}
+
+/// Design "err-msg rev": red "Reviewer: <note>" under a flagged field or card.
+class FieldReviewerNote extends StatelessWidget {
+  const FieldReviewerNote(this.text, {super.key, this.label = 'Reviewer:'});
+
+  final String text;
+
+  /// Bold lead-in, already translated.
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    final style = FieldText.caption.copyWith(color: FieldColors.error);
+    return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      const Padding(padding: EdgeInsets.only(top: 2), child: FieldIcon(FieldIcons.alert, size: 13, color: FieldColors.error)),
+      const SizedBox(width: FieldSpace.s1),
+      Expanded(
+        child: Text.rich(TextSpan(style: style, children: [
+          TextSpan(text: '$label ', style: style.copyWith(fontWeight: FontWeight.w600)),
+          TextSpan(text: text),
+        ])),
+      ),
+    ]);
+  }
+}

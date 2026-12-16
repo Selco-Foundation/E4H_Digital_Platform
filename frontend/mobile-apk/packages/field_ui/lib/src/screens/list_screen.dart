@@ -182,13 +182,32 @@ class FieldListPane extends StatefulWidget {
 }
 
 class _FieldListPaneState extends State<FieldListPane> {
+  final _scroll = ScrollController();
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
   bool _onScroll(ScrollNotification n) {
     if (widget.hasMore && !widget.loadingMore && n.metrics.extentAfter < 300) widget.onLoadMore?.call();
     return false;
   }
 
+  /// Scrolling asks for the next page, but a short list (e.g. one card left
+  /// after a filter) cannot scroll: ask after each build until the screen is
+  /// filled or nothing is left.
+  void _fillIfShort() {
+    if (!mounted || widget.loading || widget.loadingMore || !widget.hasMore) return;
+    if (widget.items.isEmpty || !_scroll.hasClients || _scroll.position.extentAfter < 300) {
+      widget.onLoadMore?.call();
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
+    WidgetsBinding.instance.addPostFrameCallback((_) => _fillIfShort());
     final head = <Widget>[
       if (widget.countText != null || widget.trailing != null)
         Padding(
@@ -211,12 +230,20 @@ class _FieldListPaneState extends State<FieldListPane> {
         const Padding(padding: EdgeInsets.all(FieldSpace.s10), child: Center(child: FieldSpinner(size: 32))),
       ]);
     } else if (widget.items.isEmpty) {
-      list = ListView(physics: const AlwaysScrollableScrollPhysics(), padding: _pad, children: [...head, widget.empty]);
+      // Still more to look through: show the spinner, not "nothing here".
+      list = ListView(physics: const AlwaysScrollableScrollPhysics(), padding: _pad, children: [
+        ...head,
+        if (widget.hasMore || widget.loadingMore)
+          const Padding(padding: EdgeInsets.all(FieldSpace.s10), child: Center(child: FieldSpinner(size: 32)))
+        else
+          widget.empty,
+      ]);
     } else {
       final extra = widget.hasMore || widget.loadingMore ? 1 : 0;
       list = NotificationListener<ScrollNotification>(
         onNotification: _onScroll,
         child: ListView.builder(
+          controller: _scroll,
           physics: const AlwaysScrollableScrollPhysics(),
           padding: _pad,
           itemCount: head.length + widget.items.length + extra,

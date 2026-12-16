@@ -26,6 +26,8 @@ import '../shell/bottom_nav.dart';
 import '../shell/side_menu.dart';
 import 'report_photo.dart';
 import 'scan_serial_page.dart';
+import 'rejection.dart';
+import 'reviewer_notes.dart';
 import 'unit_store.dart';
 
 String _fileName(String path) => path.split(Platform.pathSeparator).last;
@@ -38,10 +40,14 @@ const unitStepOrder = ['BATTERY', 'INVERTER', 'PANEL'];
 /// asset and media upload pages and saves to the same phone tables.
 @RoutePage(name: 'FieldUnitStepRoute')
 class UnitStepPage extends StatefulWidget {
-  const UnitStepPage({super.key, required this.code});
+  const UnitStepPage({super.key, required this.code, this.fixNotes});
 
   /// BATTERY, INVERTER or PANEL.
   final String code;
+
+  /// Rejected report (I6): the reviewer's notes for this type. Save then
+  /// returns to the hub with `true` instead of opening the next type.
+  final List<ReviewerNote>? fixNotes;
 
   @override
   State<UnitStepPage> createState() => _UnitStepPageState();
@@ -370,7 +376,9 @@ class _UnitStepPageState extends State<UnitStepPage> {
       // Same specification snapshot the old detail page saved.
       saveCacheSpecification(context, activityFacilityId: wf.activityFacility.id, project: wf, selectedAssetType: _type);
       final next = unitStepOrder.indexOf(widget.code) + 1;
-      if (next < unitStepOrder.length) {
+      if (widget.fixNotes != null) {
+        await context.router.maybePop(true);
+      } else if (next < unitStepOrder.length) {
         await context.router.replace(
           FieldUnitStepRoute(key: ValueKey(unitStepOrder[next]), code: unitStepOrder[next]),
         );
@@ -638,11 +646,15 @@ class _UnitStepPageState extends State<UnitStepPage> {
           else ...[
             FieldProgressBar(value: total == 0 ? 0 : filled / total, caption: context.ui(ReportText.completed)),
             const SizedBox(height: FieldSpace.s4),
+            if (widget.fixNotes case final notes? when notes.isNotEmpty) ...[
+              ReviewerNotes(notes),
+              const SizedBox(height: FieldSpace.s4),
+            ],
             _details(),
             for (var i = 0; i < _count; i++) ...[const SizedBox(height: FieldSpace.s3), _unitCard(i)],
             const SizedBox(height: FieldSpace.s6),
             FieldButton(
-              label: context.ui(ReportText.saveNext),
+              label: context.ui(widget.fixNotes != null ? ReportText.save : ReportText.saveNext),
               size: FieldButtonSize.md,
               fullWidth: true,
               processing: _saving,

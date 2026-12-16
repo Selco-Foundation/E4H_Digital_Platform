@@ -61,7 +61,7 @@ Future<void> openSideMenu(BuildContext context) {
               onTap: () {
                 close();
                 context.read<UserTypeBloc>().add(UserTypeEvent.typeSelected(USER_TYPES.ASSESSOR.name.toLowerCase()));
-                context.router.push(const AssessmentHomeRoute());
+                context.router.navigate(FieldAssessmentRoute());
               },
             ),
         ],

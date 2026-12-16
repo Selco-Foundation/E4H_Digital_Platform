@@ -33,7 +33,11 @@ class DocumentStepPage extends StatefulWidget {
     required this.activityFacilityId,
     required this.userType,
     this.store,
+    this.after,
   });
+
+  /// Opened after the last document of the chain (Installation Images).
+  final PageRouteInfo? after;
 
   final ReportDocument kind;
   final String activityFacilityId;
@@ -55,16 +59,45 @@ class _DocumentStepPageState extends State<DocumentStepPage> {
   bool _saving = false;
   bool _picking = false;
 
+  /// Old summary order: Completion Certificate, Handover, Warranty Card.
   ReportDocument? get _next => switch (widget.kind) {
-    ReportDocument.warrantyCard => ReportDocument.handover,
-    ReportDocument.handover => ReportDocument.certificate,
-    ReportDocument.certificate => null,
+    ReportDocument.certificate => ReportDocument.handover,
+    ReportDocument.handover => ReportDocument.warrantyCard,
+    ReportDocument.warrantyCard => null,
   };
 
+  /// The old document pages' title, prompt and instruction lines.
   UiText get _title => switch (widget.kind) {
-    ReportDocument.warrantyCard => ReportText.warrantyCard,
-    ReportDocument.handover => ReportText.handover,
-    ReportDocument.certificate => ReportText.certificate,
+    ReportDocument.warrantyCard => ReportText.warrantyTitle,
+    ReportDocument.handover => ReportText.handoverTitle,
+    ReportDocument.certificate => ReportText.certificateTitle,
+  };
+
+  UiText get _prompt => switch (widget.kind) {
+    ReportDocument.warrantyCard => ReportText.warrantyPrompt,
+    ReportDocument.handover => ReportText.handoverPrompt,
+    ReportDocument.certificate => ReportText.certificatePrompt,
+  };
+
+  List<UiText> get _lines => switch (widget.kind) {
+    ReportDocument.warrantyCard => const [
+      ReportText.warrantyInstructions,
+      ReportText.docHint,
+      ReportText.docMaxSize,
+      ReportText.docMaxFiles,
+    ],
+    ReportDocument.handover => const [
+      ReportText.iccHandoverInstructions,
+      ReportText.handoverFormats,
+      ReportText.handoverMaxSize,
+      ReportText.handoverMaxFiles,
+    ],
+    ReportDocument.certificate => const [
+      ReportText.iccHandoverInstructions,
+      ReportText.certificateFormats,
+      ReportText.certificateMaxSize,
+      ReportText.certificateMaxFiles,
+    ],
   };
 
   @override
@@ -207,7 +240,10 @@ class _DocumentStepPageState extends State<DocumentStepPage> {
       );
       if (!mounted) return;
       final next = _next;
-      if (next == null) {
+      final after = widget.after;
+      if (next == null && after != null) {
+        await context.router.replace(after);
+      } else if (next == null) {
         await context.router.maybePop();
       } else {
         await context.router.replace(
@@ -216,6 +252,7 @@ class _DocumentStepPageState extends State<DocumentStepPage> {
             kind: next,
             activityFacilityId: widget.activityFacilityId,
             userType: widget.userType,
+            after: after,
           ),
         );
       }
@@ -253,12 +290,8 @@ class _DocumentStepPageState extends State<DocumentStepPage> {
           else ...[
             FieldSectionCard(
               icon: FieldIcons.fileText,
-              title: title,
-              description: [
-                context.ui(ReportText.docHint),
-                context.ui(ReportText.docMaxSize),
-                context.ui(ReportText.docMaxFiles),
-              ].join('\n'),
+              title: context.ui(_prompt),
+              description: [for (final l in _lines) context.ui(l)].join('\n'),
               child: FieldPhotoField(
                 label: context.ui(ReportText.docFiles),
                 photos: [
@@ -280,7 +313,7 @@ class _DocumentStepPageState extends State<DocumentStepPage> {
             ),
             const SizedBox(height: FieldSpace.s6),
             FieldButton(
-              label: context.ui(_next == null ? ReportText.save : ReportText.saveNext),
+              label: context.ui(_next == null && widget.after == null ? ReportText.save : ReportText.saveNext),
               size: FieldButtonSize.md,
               fullWidth: true,
               processing: _saving,
