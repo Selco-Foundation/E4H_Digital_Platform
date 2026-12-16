@@ -14,6 +14,7 @@ import '../router/app_router.dart';
 import '../widgets/bookmarks/report_bookmarks.dart';
 import '../widgets/facility_list_controls.dart';
 import '../utils/facility_list_filter.dart';
+import '../utils/debouncer.dart';
 import '../utils/extensions.dart';
 import '../utils/i18_key_constants.dart' as i18;
 import '../utils/utils.dart';
@@ -32,6 +33,7 @@ class AmcDraftPage extends StatefulWidget {
 class _AmcDraftPageState extends State<AmcDraftPage>
     with ReportBookmarksState<AmcDraftPage, ScheduledVisit> {
   String _searchQuery = '';
+  final _searchDebouncer = Debouncer();
   String? _filter;
   int _visibleCount = 10;
   int _bookmarkCriteriaGeneration = 0;
@@ -129,7 +131,14 @@ class _AmcDraftPageState extends State<AmcDraftPage>
     }
   }
 
+  @override
+  void dispose() {
+    _searchDebouncer.cancel();
+    super.dispose();
+  }
+
   void _fetchVisits(int tabIndex) {
+    _searchDebouncer.cancel();
     _visibleCount = 10;
     if (_filter == 'BOOKMARKED') {
       _reloadBookmarks();
@@ -255,7 +264,13 @@ class _AmcDraftPageState extends State<AmcDraftPage>
                           bookmarkLabelKey: i18.amcBookmarks.filter,
                           onSearch: (query) {
                             setState(() => _searchQuery = query);
-                            _fetchVisits(_selectedTabIndex);
+                            if (_filter == 'BOOKMARKED' || query.trim().isEmpty) {
+                              _fetchVisits(_selectedTabIndex);
+                            } else {
+                              _searchDebouncer.run(() {
+                                if (mounted) _fetchVisits(_selectedTabIndex);
+                              });
+                            }
                           },
                           onFilter: (filter) {
                             setState(() => _filter = filter);

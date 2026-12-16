@@ -17,6 +17,7 @@ import '../blocs/selected_activity_facility/selected_activity_facility.dart';
 import '../blocs/user_type/user_type.dart';
 import '../model/activity_facility_workflow/activity_facility_workflow.dart';
 import '../router/app_router.dart';
+import '../utils/debouncer.dart';
 import '../utils/extensions.dart';
 import '../utils/i18_key_constants.dart' as i18;
 import '../utils/utils.dart';
@@ -40,9 +41,16 @@ class _InboxPageState extends State<InboxPage>
 
   int _selectedTabIndex = 0;
   String _searchQuery = '';
+  final _searchDebouncer = Debouncer();
   bool _listRequested = false;
   String? _sortDirection;
   bool get _bookmarksOnly => _sortDirection == 'BOOKMARKED';
+
+  @override
+  void dispose() {
+    _searchDebouncer.cancel();
+    super.dispose();
+  }
 
   @override
   void initState() {
@@ -77,6 +85,7 @@ class _InboxPageState extends State<InboxPage>
       loadBookmarks(only: _bookmarksOnly, query: _searchQuery);
 
   void _fetchProjects(UserTypeState userState, int tabIndex) {
+    _searchDebouncer.cancel();
     context
         .read<ReportTypeBloc>()
         .add(const ReportTypeEvent.typeSelected("inbox"));
@@ -94,10 +103,12 @@ class _InboxPageState extends State<InboxPage>
       _reloadBookmarks();
       return;
     }
-    if (_searchQuery.isNotEmpty) {
+    // The server matches the text as typed, so a trailing space finds nothing.
+    final query = _searchQuery.trim();
+    if (query.isNotEmpty) {
       context.read<ActivityFacilityBloc>().add(
             ActivityFacilityEvent.fetchActivityFacilityBySearch(
-              query: _searchQuery,
+              query: query,
               workflowStatuses: workflowStatuses,
             ),
           );
@@ -151,7 +162,7 @@ class _InboxPageState extends State<InboxPage>
           ActivityFacilityEvent.loadMoreActivityFacility(
             workflowStatuses:
                 _workflowStatusesForTab(userState, _selectedTabIndex),
-            query: _searchQuery.isNotEmpty ? _searchQuery : null,
+            query: _searchQuery.trim().isNotEmpty ? _searchQuery.trim() : null,
             sortDirection: _sortDirection,
           ),
         );
@@ -266,8 +277,17 @@ class _InboxPageState extends State<InboxPage>
                                           _sortDirection = null;
                                         }
                                       });
-                                      _fetchProjects(
-                                          userState, _selectedTabIndex);
+                                      if (_bookmarksOnly || text.isEmpty) {
+                                        _fetchProjects(
+                                            userState, _selectedTabIndex);
+                                      } else {
+                                        _searchDebouncer.run(() {
+                                          if (mounted) {
+                                            _fetchProjects(
+                                                userState, _selectedTabIndex);
+                                          }
+                                        });
+                                      }
                                     },
                                     iconColor: const Light().primary2,
                                     enableBorder: OutlineInputBorder(

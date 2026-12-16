@@ -6,6 +6,7 @@ import '../model/scheduled_visit/scheduled_visit.dart';
 import '../utils/app_logger.dart';
 import '../utils/envConfig.dart';
 import '../utils/utils.dart';
+import 'cache_fallback.dart';
 
 abstract class ReportBookmarkRepository<T> {
   static final _lock = Lock();
@@ -51,11 +52,10 @@ abstract class ReportBookmarkRepository<T> {
           (a['bookmarkedAt'] as int).compareTo(b['bookmarkedAt'] as int);
       return sortOrder == 'ASC' ? order : -order;
     });
-    final search = query.trim().toLowerCase();
     return entries
         .where((e) => e['record'] is Map)
         .map((e) => decode(Map<String, dynamic>.from(e['record'] as Map)))
-        .where((item) => facilityName(item).toLowerCase().contains(search))
+        .where((item) => matchesFacilityName(facilityName(item), query))
         .toList();
   }
 

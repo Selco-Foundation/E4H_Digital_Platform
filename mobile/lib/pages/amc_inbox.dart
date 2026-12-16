@@ -24,6 +24,7 @@ import '../blocs/selected_scheduled_visit/selected_scheduled_visit.dart';
 import '../blocs/user_type/user_type.dart';
 import '../model/scheduled_visit/scheduled_visit.dart';
 import '../router/app_router.dart';
+import '../utils/debouncer.dart';
 import '../utils/extensions.dart';
 import '../utils/i18_key_constants.dart' as i18;
 import '../utils/utils.dart';
@@ -46,6 +47,7 @@ class _AmcInboxPageState extends State<AmcInboxPage>
     with ReportBookmarksState<AmcInboxPage, ScheduledVisit> {
   int _selectedTabIndex = 0;
   String _searchQuery = '';
+  final _searchDebouncer = Debouncer();
   String? _sortDirection;
   bool get _bookmarksOnly => _sortDirection == 'BOOKMARKED';
 
@@ -62,6 +64,12 @@ class _AmcInboxPageState extends State<AmcInboxPage>
 
   Future<void> _reloadBookmarks() =>
       loadBookmarks(only: _bookmarksOnly, query: _searchQuery);
+
+  @override
+  void dispose() {
+    _searchDebouncer.cancel();
+    super.dispose();
+  }
 
   @override
   void initState() {
@@ -84,6 +92,7 @@ class _AmcInboxPageState extends State<AmcInboxPage>
   }
 
   void _fetchProjects(int tabIndex) {
+    _searchDebouncer.cancel();
     context
         .read<ReportTypeBloc>()
         .add(const ReportTypeEvent.typeSelected("inbox"));
@@ -226,11 +235,17 @@ class _AmcInboxPageState extends State<AmcInboxPage>
                                           _sortDirection = null;
                                         }
                                       });
-                                      if (_bookmarksOnly ||
-                                          text.isEmpty ||
-                                          text.length >=
-                                              minFacilitySearchQueryLength) {
+                                      if (_bookmarksOnly || text.isEmpty) {
                                         _fetchProjects(_selectedTabIndex);
+                                      } else if (text.length >=
+                                          minFacilitySearchQueryLength) {
+                                        _searchDebouncer.run(() {
+                                          if (mounted) {
+                                            _fetchProjects(_selectedTabIndex);
+                                          }
+                                        });
+                                      } else {
+                                        _searchDebouncer.cancel();
                                       }
                                     },
                                     iconColor: const Light().primary2,

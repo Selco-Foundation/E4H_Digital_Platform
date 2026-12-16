@@ -41,6 +41,7 @@ import '../../lib/utils/facility_list_filter.dart';
 import '../../lib/repositories/report_bookmark_repo.dart';
 import '../../lib/router/app_router.dart';
 import '../../lib/utils/envConfig.dart';
+import '../../lib/utils/debouncer.dart';
 import '../../lib/utils/i18_key_constants.dart' as i18;
 import '../../lib/widgets/button/footer_button.dart';
 import '../../lib/widgets/cards/assessment_draft_card.dart';
@@ -386,6 +387,7 @@ void main() {
     await settle(tester);
     expect(find.text('Other 10'), findsOneWidget);
     await tester.enterText(find.byType(TextField), ' kAnUr ');
+    await tester.pump(searchDebounceDuration);
     await settle(tester);
     expect(find.text('Kanur 7'), findsOneWidget);
     expect(find.text('Other 0'), findsNothing);
@@ -454,6 +456,7 @@ void main() {
     await tester.pumpWidget(app(const AmcDraftPage(), amc: amc!));
     await settle(tester);
     await tester.enterText(find.byType(TextField), 'k');
+    await tester.pump(searchDebounceDuration);
     await settle(tester);
     await tester.tap(find.byTooltip(i18.amcBookmarks.add));
     await settle(tester);
@@ -524,6 +527,7 @@ void main() {
     await settle(tester);
     expect(find.byType(AssessmentDraftCard), findsOneWidget);
     await tester.enterText(find.byType(TextField), 'kanur');
+    await tester.pump(searchDebounceDuration);
     await settle(tester);
     await tester.tap(find.byTooltip(i18.assessmentBookmarks.add));
     await settle(tester);
@@ -564,6 +568,7 @@ void main() {
         .pumpWidget(app(AssessmentDraftPage(repository: drafts, forms: forms)));
     await settle(tester);
     await tester.enterText(find.byType(TextField), 'missing');
+    await tester.pump(searchDebounceDuration);
     await settle(tester);
     expect(find.byType(AssessmentDraftCard), findsNothing);
     final footer = tester.widget<FooterButton>(find.byType(FooterButton));

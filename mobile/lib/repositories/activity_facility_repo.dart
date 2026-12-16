@@ -34,6 +34,15 @@ class PaginatedActivityFacilities {
   });
 }
 
+/// One page of `activities/_search`, with the server's `totalCount` for the
+/// whole search (null when the reply has none).
+class ActivityFacilitySearchPage {
+  final List<ActivityFacilityWorkflow> items;
+  final int? totalCount;
+
+  const ActivityFacilitySearchPage({required this.items, this.totalCount});
+}
+
 class ActivityFacilityRemoteRepository {
   final Dio dio;
   final SecureStore bookmarkStorage;
@@ -44,6 +53,22 @@ class ActivityFacilityRemoteRepository {
         bookmarkStorage = bookmarkStorage ?? SecureStore();
 
   FutureOr<List<ActivityFacilityWorkflow>> searchByWorkflow(
+          {required ActivityFacilitySearchModel body,
+          required List<String> workflowStatuses,
+          int limit = 10,
+          offset = 0,
+          sortDirection = DEFAULT_SORT_DIRECTION}) async =>
+      (await searchByWorkflowPage(
+              body: body,
+              workflowStatuses: workflowStatuses,
+              limit: limit,
+              offset: offset,
+              sortDirection: sortDirection))
+          .items;
+
+  /// The search and its total count in one request: every `_search` reply
+  /// already carries `totalCount`, so no separate count call is needed.
+  Future<ActivityFacilitySearchPage> searchByWorkflowPage(
       {required ActivityFacilitySearchModel body,
       required List<String> workflowStatuses,
       int limit = 10,
@@ -79,7 +104,11 @@ class ActivityFacilityRemoteRepository {
         activityFacilityList
             .add(ActivityFacilityWorkflow.fromJson(activityFacility));
       }
-      return activityFacilityList;
+      final total = response.data['totalCount'];
+      return ActivityFacilitySearchPage(
+        items: activityFacilityList,
+        totalCount: total is num ? total.toInt() : int.tryParse('$total'),
+      );
     } catch (err) {
       AppLogger.instance.error(
         title: "Activity Search",
@@ -276,13 +305,14 @@ class ActivityFacilityRepository {
   }) async {
     final userTypes = _resolveUserTypes(workflowStatuses);
     try {
-      final remoteList = await _remote.searchByWorkflow(
+      final page = await _remote.searchByWorkflowPage(
         body: body,
         workflowStatuses: workflowStatuses,
         limit: limit,
         offset: offset,
         sortDirection: sortDirection,
       );
+      final remoteList = page.items;
 
       await _upsertCache(remoteList);
 
@@ -290,20 +320,12 @@ class ActivityFacilityRepository {
       final filteredRemoteList = _applyExclusion(remoteList, excludedIds);
       final pageSize = limit;
 
+      // The total comes with the search reply; a second count request used to
+      // double the wait on every first page.
+      final remoteCount = page.totalCount;
       int totalCount;
-      if (offset == 0) {
-        try {
-          final remoteCount = await _remote.searchByWorkflowCount(
-            body: body,
-            workflowStatuses: workflowStatuses,
-          );
-          totalCount = (remoteCount - excludedIds.length).clamp(0, remoteCount);
-        } catch (error) {
-          if (isAuthenticationFailure(error)) rethrow;
-          totalCount = offset +
-              filteredRemoteList.length +
-              (remoteList.length == pageSize ? 1 : 0);
-        }
+      if (offset == 0 && remoteCount != null) {
+        totalCount = (remoteCount - excludedIds.length).clamp(0, remoteCount);
       } else {
         totalCount = offset +
             filteredRemoteList.length +

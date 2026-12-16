@@ -23,6 +23,7 @@ import '../model/mdms/mdms.dart';
 import '../model/solution_design_type/solution_design_type.dart';
 import '../repositories/asset_submission_eligibility_repo.dart';
 import '../router/app_router.dart';
+import '../utils/debouncer.dart';
 import '../utils/extensions.dart';
 import '../utils/i18_key_constants.dart' as i18;
 import '../utils/utils.dart';
@@ -51,9 +52,16 @@ class _SelectHealthFacilityPageState extends State<SelectHealthFacilityPage>
   String? _sortDirection;
   bool get _bookmarksOnly => _sortDirection == 'BOOKMARKED';
   String _searchQuery = '';
+  final _searchDebouncer = Debouncer();
   bool _listRequested = false;
 
   final Map<String, Map<String, int>> _progress = {};
+
+  @override
+  void dispose() {
+    _searchDebouncer.cancel();
+    super.dispose();
+  }
 
   @override
   void initState() {
@@ -93,6 +101,7 @@ class _SelectHealthFacilityPageState extends State<SelectHealthFacilityPage>
   }
 
   void _fetchProject() {
+    _searchDebouncer.cancel();
     if (_bookmarksOnly) {
       _reloadBookmarks();
       return;
@@ -100,10 +109,12 @@ class _SelectHealthFacilityPageState extends State<SelectHealthFacilityPage>
     if (!_listRequested) setState(() => _listRequested = true);
     final statuses = _workflowStatuses();
 
-    if (_searchQuery.isNotEmpty) {
+    // The server matches the text as typed, so a trailing space finds nothing.
+    final query = _searchQuery.trim();
+    if (query.isNotEmpty) {
       context.read<ActivityFacilityBloc>().add(
             ActivityFacilityEvent.fetchActivityFacilityBySearch(
-              query: _searchQuery,
+              query: query,
               workflowStatuses: statuses,
             ),
           );
@@ -134,7 +145,7 @@ class _SelectHealthFacilityPageState extends State<SelectHealthFacilityPage>
     context.read<ActivityFacilityBloc>().add(
           ActivityFacilityEvent.loadMoreActivityFacility(
             workflowStatuses: _workflowStatuses(),
-            query: _searchQuery.isNotEmpty ? _searchQuery : null,
+            query: _searchQuery.trim().isNotEmpty ? _searchQuery.trim() : null,
             sortDirection: _sortDirection,
           ),
         );
@@ -351,7 +362,13 @@ class _SelectHealthFacilityPageState extends State<SelectHealthFacilityPage>
                         _searchQuery = text;
                         if (!_bookmarksOnly) _sortDirection = null;
                       });
-                      _fetchProject();
+                      if (_bookmarksOnly || text.isEmpty) {
+                        _fetchProject();
+                      } else {
+                        _searchDebouncer.run(() {
+                          if (mounted) _fetchProject();
+                        });
+                      }
                     },
                   ),
                 ),

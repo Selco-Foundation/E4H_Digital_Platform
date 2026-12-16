@@ -16,6 +16,7 @@ import '../model/activity_facility_workflow/activity_facility_workflow.dart';
 import '../widgets/bookmarks/report_bookmarks.dart';
 import '../widgets/facility_list_controls.dart';
 import '../utils/facility_list_filter.dart';
+import '../utils/debouncer.dart';
 import '../utils/extensions.dart';
 import '../utils/i18_key_constants.dart' as i18;
 import '../utils/utils.dart';
@@ -36,7 +37,7 @@ class _DraftPageState extends State<DraftPage>
     with ReportBookmarksState<DraftPage, ActivityFacilityWorkflow> {
   String _searchQuery = '';
   String? _filter;
-  Timer? _searchDebounce;
+  final _searchDebouncer = Debouncer();
   bool _fetchingMore = false;
 
   List<ActivityFacilityWorkflow> _matchingDrafts(
@@ -72,7 +73,7 @@ class _DraftPageState extends State<DraftPage>
   }
 
   void _fetchDrafts({bool loadMore = false}) {
-    _searchDebounce?.cancel();
+    _searchDebouncer.cancel();
     context.read<ActivityFacilityBloc>().add(
           ActivityFacilityEvent.loadUnSubmitted(
             _draftStatusesForUserType(),
@@ -98,7 +99,7 @@ class _DraftPageState extends State<DraftPage>
 
   void _changeCriteria(
       {String? query, String? filter, bool changeFilter = false}) {
-    _searchDebounce?.cancel();
+    _searchDebouncer.cancel();
     setState(() {
       if (query != null) _searchQuery = query;
       if (changeFilter) _filter = filter;
@@ -106,8 +107,8 @@ class _DraftPageState extends State<DraftPage>
       _isLoadingMore = false;
       _fetchingMore = false;
     });
-    if (query != null) {
-      _searchDebounce = Timer(const Duration(milliseconds: 350), () {
+    if (query != null && query.trim().isNotEmpty) {
+      _searchDebouncer.run(() {
         if (mounted) _fetchDrafts();
       });
     } else {
@@ -117,7 +118,7 @@ class _DraftPageState extends State<DraftPage>
 
   @override
   void dispose() {
-    _searchDebounce?.cancel();
+    _searchDebouncer.cancel();
     super.dispose();
   }
 
@@ -239,7 +240,7 @@ class _DraftPageState extends State<DraftPage>
   }
 
   void _loadMoreDrafts() {
-    if (_isLoadingMore || (_searchDebounce?.isActive ?? false)) return;
+    if (_isLoadingMore || _searchDebouncer.isPending) return;
     final bloc = context.read<ActivityFacilityBloc>();
     bloc.state.maybeWhen(
       unSubmittedLoaded: (drafts, hasMore, isLoadingMore, loadFailed) {
