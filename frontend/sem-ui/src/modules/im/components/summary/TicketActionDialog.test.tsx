@@ -473,4 +473,23 @@ describe("TicketActionDialog", () => {
     expect(screen.getByRole("combobox", { name: /Reason/ })).toHaveTextContent("Not fixed");
     expect(screen.getByRole("button", { name: "Submit" })).toBeEnabled();
   });
+
+  it("asks the Tech PoC for a declining reason of at least 10 characters, with a Decline button", async () => {
+    const user = userEvent.setup();
+    const onSubmit = vi.fn();
+    const techPoc = { ...context, currentState: "RMS_DEVICE_PENDING_TECH_POC" };
+    render(<TicketActionDialog action="DECLINE" incident={incident} context={techPoc} isSubmitting={false} onClose={vi.fn()} onSubmit={onSubmit} />);
+
+    expect(screen.getByRole("heading", { name: "Decline" })).toBeInTheDocument();
+    expect(screen.getByText("At least 10 characters")).toBeInTheDocument();
+    expect(screen.getByText("Supporting document")).toBeInTheDocument();
+
+    await user.type(screen.getByLabelText(/Reason for declining/), "Too short");
+    expect(screen.getByRole("status")).toHaveTextContent("Enter 10 to 500 characters");
+    expect(screen.getByRole("button", { name: "Decline" })).toBeDisabled();
+
+    await user.type(screen.getByLabelText(/Reason for declining/), " to send");
+    await user.click(screen.getByRole("button", { name: "Decline" }));
+    expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ comments: "Too short to send", assigneeUuid: undefined }));
+  });
 });

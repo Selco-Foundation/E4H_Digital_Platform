@@ -92,7 +92,7 @@ describe("getActionForm", () => {
   it("sets each action's files", () => {
     expect(getActionForm("OUT_OF_WARRANTY").documents).toMatchObject({ required: true, accept: ".pdf" });
     expect(getActionForm("SPARE_PART_NEEDED").documents).toMatchObject({ min: 1, max: 5, accept: ".jpg,.jpeg,.png" });
-    expect(getActionForm("RESOLVE", "RMS_DEVICE_PENDING_TECH_POC").documents.required).toBe(false);
+    expect(getActionForm("RESOLVE", "RMS_DEVICE_PENDING_TECH_POC").documents).toMatchObject({ required: true, min: 1 });
     expect(getActionForm("REOPEN").documents.required).toBe(false);
     expect(getActionForm("STATUS_UPDATE").documents.max).toBe(5);
   });
@@ -214,16 +214,11 @@ describe("validateAction", () => {
     expect(validateAction(outOfScope, values({ assigneeUuid: "v1", comments: "x".repeat(50) }), "OUT_OF_SCOPE")).toBeUndefined();
   });
 
-  it("needs a comment and a file to resolve, except a tech POC's RMS resolution which needs 100 characters", () => {
+  it("needs a comment and a file to resolve", () => {
     const resolve = getActionForm("RESOLVE");
     expect(validateAction(resolve, values())?.key).toBe("CS_MANDATORY_COMMENTS");
     expect(validateAction(resolve, values({ comments: "Fixed" }))?.key).toBe("CS_MANDATORY_FILE_UPLOAD");
     expect(validateAction(resolve, values({ comments: "Fixed", documentCount: 1 }))).toBeUndefined();
-
-    const techPoc = getActionForm("RESOLVE", "RMS_DEVICE_PENDING_TECH_POC");
-    expect(validateAction(techPoc, values({ comments: "Fixed" }), "RMS_DEVICE_PENDING_TECH_POC")?.key).toBe(
-      "RMS_TECH_POC_RESOLUTION_COMMENT_MANDATORY",
-    );
   });
 
   it("needs Resolved By and a file for the CRM's Resolve, with an optional comment of up to 500 characters", () => {
@@ -669,5 +664,74 @@ describe("comments with a length range", () => {
     expect(validateAction({ ...ranged, commentLengthError: undefined }, values({ comments: "short" }))?.key).toBe(
       "CS_MANDATORY_COMMENTS",
     );
+  });
+});
+
+describe("the Tech PoC's actions on an RMS Device ticket", () => {
+  const state = "RMS_DEVICE_PENDING_TECH_POC";
+
+  it("gives Resolve a 10-500 character comment and at least one photo, PDF or video", () => {
+    const form = getActionForm("RESOLVE", state);
+    expect(form).toMatchObject({ commentMin: 10, commentMax: 500, submitLabel: { fallback: "Submit" } });
+    expect(form.documents).toMatchObject({ required: true, min: 1, max: 5, videoMax: 2, accept: ".pdf,.jpg,.jpeg,.png" });
+    expect(getActionForm("RESOLVE").commentMin).toBeUndefined();
+  });
+
+  it("needs 10 to 500 trimmed characters and a file to resolve", () => {
+    const form = getActionForm("RESOLVE", state);
+    const check = (comments: string, documentCount = 1, videoCount = 0) =>
+      validateAction(form, values({ comments, documentCount, videoCount }), state)?.key;
+
+    expect(check("")).toBe("CS_MANDATORY_COMMENTS");
+    expect(check("  123456789  ")).toBe("IM_TEXT_LENGTH_10_500");
+    expect(check("1234567890")).toBeUndefined();
+    expect(check("x".repeat(501))).toBe("IM_TEXT_LENGTH_10_500");
+    expect(check("1234567890", 0)).toBe("CS_MANDATORY_FILE_UPLOAD");
+    expect(check("1234567890", 0, 1)).toBeUndefined();
+  });
+
+  it("builds Decline: a 10-500 character reason, an optional supporting document and a Decline button", () => {
+    const form = getActionForm("DECLINE", state);
+    expect(form).toMatchObject({
+      title: { fallback: "Decline" },
+      commentMin: 10,
+      commentMax: 500,
+      commentLabel: { key: "IM_DECLINE_REASON" },
+      submitLabel: { key: "CS_ACTION_DECLINE", fallback: "Decline" },
+      pickAssignee: false,
+    });
+    expect(form.reason).toBeUndefined();
+    expect(form.documents).toMatchObject({ required: false, min: 0, max: 5, videoMax: 2, label: { key: "IM_SUPPORTING_DOCUMENT" } });
+    expect(commentRule(form, undefined, state)).toEqual({ show: true, required: true });
+  });
+
+  it("needs a 10 to 500 character reason to decline, and no file", () => {
+    const form = getActionForm("DECLINE", state);
+    const check = (comments: string) => validateAction(form, values({ comments }), state)?.key;
+    expect(check("")).toBe("CS_MANDATORY_COMMENTS");
+    expect(check("Too short")).toBe("IM_TEXT_LENGTH_10_500");
+    expect(check("Not a device fault")).toBeUndefined();
+    expect(check("x".repeat(501))).toBe("IM_TEXT_LENGTH_10_500");
+  });
+
+  it("declines with the reason as the trimmed comment and no assignee", () => {
+    const incident = makeIncident({ incidentType: "RMS Device", applicationStatus: state });
+    const request = buildActionRequest(incident, {}, "DECLINE", { comments: "  Not a device fault  ", documents: [] });
+    expect(request.workflow).toMatchObject({ action: "DECLINE", comments: "Not a device fault", assignes: null });
+  });
+
+  it("offers Resolve, Decline and Assign to the Tech PoC, and a plain Reopen to the CRM once declined", () => {
+    const next = [
+      { action: "RESOLVE", roles: ["COMPLAINT_FACILITATOR_2"] },
+      { action: "DECLINE", roles: ["COMPLAINT_FACILITATOR_2"] },
+      { action: "ASSIGN", roles: ["COMPLAINT_FACILITATOR_2"] },
+    ];
+    const pending = makeIncident({ incidentType: "RMS Device", applicationStatus: state });
+    expect(listTicketActions(next, pending, ["COMPLAINT_FACILITATOR_2"])).toEqual(["RESOLVE", "DECLINE", "ASSIGN"]);
+
+    const declined = makeIncident({ incidentType: "RMS Device", applicationStatus: "RMS_DEVICE_REJECTED" });
+    expect(listTicketActions([{ action: "REOPEN", roles: ["COMPLAINT_ASSESSOR"] }], declined, ["COMPLAINT_ASSESSOR"])).toEqual([
+      "REOPEN",
+    ]);
   });
 });

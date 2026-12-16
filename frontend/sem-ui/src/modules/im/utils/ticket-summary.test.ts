@@ -353,3 +353,15 @@ describe("buildTicketTimeline", () => {
     expect(entry.documents).toEqual([{ url: "https://files/v/clip.mp4", name: "clip.mp4", kind: "video" }]);
   });
 });
+
+describe("buildTicketTimeline for the Tech PoC", () => {
+  it("shows a decline's comment once, as the decline reason", () => {
+    const [entry] = buildTicketTimeline(
+      [step({ performedAction: "DECLINE", status: "RMS_DEVICE_REJECTED", wfComment: ["Not a device fault"] })],
+      makeIncident({ incidentType: "RMS Device", applicationStatus: "RMS_DEVICE_REJECTED" }),
+    );
+    expect(entry.titleKey).toBe("CS_COMMON_RMS_DEVICE_REJECTED");
+    expect(entry.fields).toEqual([{ labelKey: "WF_DECLINE_REASON_TECH_POC", label: "Decline reason", value: "Not a device fault" }]);
+    expect(entry.comments).toEqual([]);
+  });
+});

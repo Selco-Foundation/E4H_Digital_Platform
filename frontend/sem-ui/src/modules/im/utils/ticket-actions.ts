@@ -256,6 +256,15 @@ export function getActionForm(action: TicketAction, currentState?: string): Acti
       min: 1,
       ...STANDARD_ATTACHMENTS,
     };
+  } else if (isTechPocResolution) {
+    // The Tech PoC's Resolve: at least one photo, PDF or video, as the server checks.
+    documents = {
+      label: UPLOAD_FILES,
+      hint: { key: "IM_FILE_LIMIT", fallback: "Only .jpg, .jpeg, .png and .pdf files. 5 MB max file size." },
+      required: true,
+      min: 1,
+      ...STANDARD_ATTACHMENTS,
+    };
   } else if (isVendorResolve) {
     documents = {
       label: { key: "IM_PROOF_WITH_SIGNATURE", fallback: "Proof showing the facility representative's signature" },
@@ -268,8 +277,8 @@ export function getActionForm(action: TicketAction, currentState?: string): Acti
     documents = {
       label: UPLOAD_FILES,
       hint: { key: "RESOLVE_RESOLUTION_REPORT", fallback: "Upload the resolution report" },
-      required: !isTechPocResolution,
-      min: isTechPocResolution ? 0 : 1,
+      required: true,
+      min: 1,
       max: 5,
       videoMax: 2,
       ...REPORTS,
@@ -284,7 +293,8 @@ export function getActionForm(action: TicketAction, currentState?: string): Acti
           : // Its own key: the shared CS_FILE_LIMIT text says only .jpg and .pdf, but PNG is taken too.
             { key: "IM_FILE_LIMIT", fallback: "Only .jpg, .jpeg, .png and .pdf files. 5 MB max file size." };
     documents = {
-      label: UPLOAD_FILES,
+      // The Tech PoC's Decline takes an optional supporting document.
+      label: action === "DECLINE" ? { key: "IM_SUPPORTING_DOCUMENT", fallback: "Supporting document" } : UPLOAD_FILES,
       hint,
       required: needsOne,
       min: needsOne ? 1 : 0,
@@ -305,17 +315,21 @@ export function getActionForm(action: TicketAction, currentState?: string): Acti
     vendorResolve: isVendorResolve,
     costsOnly: action === "OOW_SPARE_PART" || action === "SUBMIT_UPDATED_QUOTATION",
     assignOutOfScopeHint: action === "ASSIGN" && currentState === OPEN_STATES.outOfScope,
-    commentMax: isCrmAssignment || action === "OOW_SPARE_PART" ? 500 : undefined,
+    commentMax: isCrmAssignment || action === "OOW_SPARE_PART" || isTechPocResolution || action === "DECLINE" ? 500 : undefined,
+    // The Tech PoC's Resolve and Decline need 10 to 500 characters; Decline's comment is its reason.
+    ...(isTechPocResolution || action === "DECLINE" ? { commentMin: 10, commentLengthError: TEXT_LENGTH_10_500 } : {}),
+    ...(action === "DECLINE" ? { commentLabel: { key: "IM_DECLINE_REASON", fallback: "Reason for declining" } } : {}),
     documents,
-    submitLabel: isCrmAssignment
-      ? actionMenuLabel("RESOLVE")
-      : isVendorResolve
-        ? { key: "IM_SUBMIT_RESOLVE", fallback: "Resolve" }
-        : action === "SPARE_PART_NEEDED"
-          ? { key: "IM_SUBMIT_SPARE_PART_CHANGE", fallback: "Spare Part Change" }
-          : action === "OUT_OF_WARRANTY" || action === "OOW_SPARE_PART"
-            ? { key: "IM_SUBMIT_OUT_OF_WARRANTY", fallback: "Out of Warranty" }
-            : { key: "IM_SUBMIT", fallback: "Submit" },
+    submitLabel:
+      isCrmAssignment || action === "DECLINE"
+        ? actionMenuLabel(action)
+        : isVendorResolve
+          ? { key: "IM_SUBMIT_RESOLVE", fallback: "Resolve" }
+          : action === "SPARE_PART_NEEDED"
+            ? { key: "IM_SUBMIT_SPARE_PART_CHANGE", fallback: "Spare Part Change" }
+            : action === "OUT_OF_WARRANTY" || action === "OOW_SPARE_PART"
+              ? { key: "IM_SUBMIT_OUT_OF_WARRANTY", fallback: "Out of Warranty" }
+              : { key: "IM_SUBMIT", fallback: "Submit" },
   };
 }
 
@@ -344,7 +358,9 @@ export function commentRule(form: ActionForm, reason?: ReasonOption, currentStat
     (action === "ON_HOLD" && reason?.code === "ON_HOLD_REASON_OTHER") ||
     // validateAction asks these for a minimum length, so they can't be left empty either.
     (action === "ASSIGN" && currentState === OPEN_STATES.outOfScope) ||
-    (action === "RESOLVE" && currentState === OPEN_STATES.rmsTechPoc);
+    (action === "RESOLVE" && currentState === OPEN_STATES.rmsTechPoc) ||
+    // The decline reason is the comment.
+    action === "DECLINE";
   return { show, required };
 }
 
@@ -388,7 +404,6 @@ export function validateAction(form: ActionForm, values: ActionValues, currentSt
   const { action } = form;
   const comments = values.comments.trim();
   const { required: commentsRequired } = commentRule(form, values.reason, currentState);
-  const isTechPocResolution = action === "RESOLVE" && currentState === OPEN_STATES.rmsTechPoc;
   const isRejectOutOfScope = action === "REJECT" && currentState === OPEN_STATES.outOfScope;
   const isAssignOutOfScope = action === "ASSIGN" && currentState === OPEN_STATES.outOfScope;
   const isCrmResolution = action === "RESOLVE" && currentState === OPEN_STATES.crmAssignment;
@@ -417,7 +432,6 @@ export function validateAction(form: ActionForm, values: ActionValues, currentSt
     [form.outOfWarranty && outOfLength(oow.fixRequired, 10, 500), TEXT_LENGTH_10_500],
     [asksCosts && parseCost(oow.componentCost) === undefined, COST_INVALID],
     [asksCosts && parseCost(oow.transportCost) === undefined, COST_INVALID],
-    [isTechPocResolution && comments.length < 100, { key: "RMS_TECH_POC_RESOLUTION_COMMENT_MANDATORY", fallback: "Comments must be at least 100 characters" }],
     [isRejectOutOfScope && Boolean(comments) && comments.length < 50, { key: "REJECT_OOS_TICKET_COMMENT_MANDATORY", fallback: "Comments must be at least 50 characters" }],
     [isAssignOutOfScope && comments.length < 50, { key: "ASSIGN_OOS_TICKET_COMMENT_MANDATORY", fallback: "Comments must be at least 50 characters" }],
     [asksCosts && count === 0, { key: "IM_QUOTATION_REQUIRED", fallback: "Upload the quotation" }],

@@ -16,6 +16,11 @@ function toDays(remainingMs: number | undefined): string {
   return remainingMs === undefined ? "-" : `${Math.ceil(remainingMs / SLA_MS_PER_DAY)}`;
 }
 
+/** An employee's own SLA: days left, or Overdue once it has run out (not a negative day count). */
+function employeeSla(remainingMs: number | undefined): string {
+  return remainingMs !== undefined && remainingMs < 0 ? SLA_OVERDUE_MARKER : toDays(remainingMs);
+}
+
 /** Same rules as micro-ui's useInboxData: each user sees only the SLA that is theirs to meet. */
 function resolveSla(
   { businessObject, ProcessInstance }: InboxItem,
@@ -34,12 +39,12 @@ function resolveSla(
 
   const assigneeUuid = ProcessInstance?.assignes?.[0]?.uuid;
   if (assigneeUuid) {
-    return assigneeUuid === currentUserUuid ? toDays(businessObject?.slaRemaining) : "-";
+    return assigneeUuid === currentUserUuid ? employeeSla(businessObject?.slaRemaining) : "-";
   }
 
   const owningRole = UNASSIGNED_STATUS_ROLE[incident.applicationStatus];
   return owningRole && currentUserRoles.includes(owningRole)
-    ? toDays(businessObject?.slaRemaining)
+    ? employeeSla(businessObject?.slaRemaining)
     : "-";
 }
 

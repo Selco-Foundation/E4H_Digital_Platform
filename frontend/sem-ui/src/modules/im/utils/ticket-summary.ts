@@ -197,7 +197,8 @@ function assessedIssueSteps<T extends { action?: string; at?: number }>(
  * - a RATE replaces the CLOSE it followed;
  * - the create step's comments and files move to a "Ticket Filed" step added at the bottom;
  * - each reopen, reject, send back, out of scope, on hold, out of warranty and spare part step
- *   shows the reason or answers saved on the ticket for that time it was taken.
+ *   shows the reason or answers saved on the ticket for that time it was taken;
+ * - a Tech PoC decline shows its comment as the decline reason.
  * Answers im-services stamps (action, time) are matched to their step by time; micro-ui's older,
  * unstamped out of warranty and spare part answers are paired in order, with their old labels.
  */
@@ -241,6 +242,7 @@ export function buildTicketTimeline(
     const action = checkpoint.performedAction ?? "";
     const status = checkpoint.status ?? "";
     const fields: SummaryField[] = [];
+    let comments = checkpoint.wfComment ?? [];
 
     switch (action) {
       case "REOPEN":
@@ -307,6 +309,15 @@ export function buildTicketTimeline(
         if (answers) fields.push(...costFields(answers));
         break;
       }
+      case "DECLINE": {
+        // The Tech PoC's decline reason is the step's comment: shown once, as the reason.
+        const reason = comments.join(" ").trim();
+        if (reason) {
+          fields.push({ labelKey: "WF_DECLINE_REASON_TECH_POC", label: "Decline reason", value: reason });
+          comments = [];
+        }
+        break;
+      }
       case "SPARE_PART_NEEDED": {
         const answers = spcByStep.get(index);
         if (answers) {
@@ -347,7 +358,7 @@ export function buildTicketTimeline(
       updatedBy: checkpoint.assigner?.name,
       contact: checkpoint.assigner?.mobileNumber,
       fields,
-      comments: checkpoint.wfComment ?? [],
+      comments,
       documents: toDocuments(checkpoint),
     };
   });
