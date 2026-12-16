@@ -136,13 +136,13 @@ class WorkflowServiceOutOfScopeAssignTest {
     }
 
     @Test
-    void techPocSendBackAfterARevisionRoundUsesTheRevisingVendor() {
+    void techPocSendBackAfterAResubmissionUsesTheVendorWhoHeldTheSentBackTicket() {
         givenWorkflowHistory(
                 processInstance(ASSIGN, PENDINGATVENDOR, U1, null, 1_000L),
                 processInstance(OUT_OF_WARRANTY_ACTION, OUT_OF_WARRANTY_PENDING_TECH_POC, null, U1, 2_000L),
-                processInstance(REVISE_ACTION, PENDING_REVISION, U2, null, 3_000L),
-                processInstance(SUBMIT_ACTION, OUT_OF_WARRANTY_PENDING_TECH_POC_ROUND_2, null, U2, 4_000L));
-        IncidentRequest request = request(OOW_SEND_BACK, OUT_OF_WARRANTY_PENDING_TECH_POC_ROUND_2, null);
+                processInstance(OOW_SEND_BACK, PENDING_RESOLUTION_SENT_BACK, U2, null, 3_000L),
+                processInstance(OUT_OF_WARRANTY_ACTION, OUT_OF_WARRANTY_PENDING_TECH_POC, null, U2, 4_000L));
+        IncidentRequest request = request(OOW_SEND_BACK, OUT_OF_WARRANTY_PENDING_TECH_POC, null);
 
         workflowService.resolveVendorAssignee(request);
 
