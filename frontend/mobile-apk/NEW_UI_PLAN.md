@@ -70,7 +70,7 @@ re-checking fixes. P0–P5 (about 8,300 lines) took about 7 hours to build.
 - [x] **L3 Help, Privacy, Terms** (build 1 h · test 0.25 d)
   - `FieldHelpRoute`, `FieldLegalRoute(kind)` registered in both the signed-out and signed-in route groups. Guest: logo + language only; signed in: menu + bottom bar (no tab selected).
   - New field_ui `FieldHelpCard`, `FieldContactButton`, `FieldAccordion`.
-  - Waiting on answers: the real CRM toll-free number (`kHelpTollFreeNumber` in `help_page.dart`; the design's number is a sample, so the card says "will be added soon"); walkthrough video files (card says "coming soon"). Privacy / Terms show the server policy pages (same URLs as the old app) inside the new frame, not the design's sample text.
+  - Waiting on answers: the real CRM toll-free number (`kHelpTollFreeNumber` in `help_page.dart`; the design's number is a sample, so the card says "will be added soon"); walkthrough video files (card says "coming soon"). Privacy / Terms (2026-12-16): drawn in the design's card from the same data the web portal shows: MDMS `commonUiConfig.PrivacyPolicy` (record `E4H`) and `commonUiConfig.TermsOfUse` (record `E4H_TOU`) hold the structure as keys, the texts are in `rainmaker-common` (en_IN only for now, so other languages fall back to English). Kept on the phone for offline (`lib/features/shell/policy_document.dart`, field_ui `FieldPolicyDocument`). No backend change.
 - **Checkpoint**: every role goes splash → login → home; forgot password end to end; logout; language switch.
 
 ### Installation – field staff

@@ -29,6 +29,7 @@ Foundation: `FieldColors`, `FieldText`, `FieldSpace`, `FieldRadius`, `FieldSize`
 | `FieldAlert` | consequence warning text |
 | `FieldNotice` / `FieldNotice.hint` | info box (or tone) / plain hint line |
 | `FieldHelpCard` / `FieldContactButton` / `FieldAccordion` | Help Section card (round icon, title, grey line, children) / tinted "label + blue value" button / FAQ rows `items: [(question, answer)]`, one open at a time |
+| `FieldPolicyDocument` | Privacy Policy / Terms of Use card: `sections: [FieldPolicySection(heading, lines)]`, numbered "1. Heading", lines are `FieldPolicyLine(text, kind: paragraph / bullet / step, bold, children)` with sub-points indented; optional grey `updated` line |
 | `FieldModal` / `showFieldModal(ctx, builder:)` | `title`, `icon` success/warning/error, `meta`, `body`, `actions`, `compact` (default true) |
 | `FieldLoadingModal` | blocking "please wait" box: spinner + `text` (show with `showFieldModal(dismissible: false)` or a dialog route) |
 | `FieldBottomSheet` / `showFieldBottomSheet(ctx, builder:)` | `title`, `headerActionLabel`+`onHeaderAction`, `child`, `actions` (equal width) |

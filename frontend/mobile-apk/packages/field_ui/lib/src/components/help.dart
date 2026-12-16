@@ -159,3 +159,96 @@ class _FieldAccordionState extends State<FieldAccordion> {
     );
   }
 }
+
+/// Kind of one line in a policy section.
+enum FieldPolicyLineKind { paragraph, bullet, step }
+
+/// One line of a policy section: a paragraph, a bullet or a numbered step,
+/// with optional bullets under it ([children]).
+class FieldPolicyLine {
+  const FieldPolicyLine(this.text, {this.kind = FieldPolicyLineKind.paragraph, this.bold = false, this.children = const []});
+
+  final String text;
+  final FieldPolicyLineKind kind;
+  final bool bold;
+  final List<FieldPolicyLine> children;
+}
+
+/// One numbered section of a policy page.
+class FieldPolicySection {
+  const FieldPolicySection(this.heading, this.lines);
+
+  final String heading;
+  final List<FieldPolicyLine> lines;
+}
+
+/// Privacy Policy / Terms of Use card from the design: optional grey
+/// [updated] line, then "1. Heading" (14/600) with 12/18 grey text under it.
+class FieldPolicyDocument extends StatelessWidget {
+  const FieldPolicyDocument({super.key, required this.sections, this.updated});
+
+  final List<FieldPolicySection> sections;
+  final String? updated;
+
+  @override
+  Widget build(BuildContext context) {
+    final children = <Widget>[
+      if (updated != null && updated!.isNotEmpty)
+        Padding(
+          padding: const EdgeInsets.only(bottom: FieldSpace.s1),
+          child: Text(updated!, style: FieldText.caption.copyWith(color: FieldColors.textTertiary)),
+        ),
+    ];
+    for (var i = 0; i < sections.length; i++) {
+      final s = sections[i];
+      children.add(
+        Padding(
+          padding: EdgeInsets.only(top: i == 0 && children.isEmpty ? 0 : FieldSpace.s4),
+          child: Semantics(
+            header: true,
+            child: Text('${i + 1}. ${s.heading}', style: FieldText.body11.copyWith(color: FieldColors.textPrimary)),
+          ),
+        ),
+      );
+      var step = 0;
+      for (final line in s.lines) {
+        step = line.kind == FieldPolicyLineKind.step ? step + 1 : 0;
+        children.add(_line(line, step: step, indent: 0));
+      }
+    }
+    return FieldHelpCard(
+      padding: const EdgeInsets.fromLTRB(FieldSpace.s4, FieldSpace.s4, FieldSpace.s4, FieldSpace.s5),
+      children: children,
+    );
+  }
+
+  Widget _line(FieldPolicyLine line, {required int step, required double indent}) {
+    final style = (line.bold ? FieldText.captionSemibold : FieldText.caption).copyWith(color: FieldColors.textSecondary);
+    final marker = switch (line.kind) {
+      FieldPolicyLineKind.paragraph => null,
+      FieldPolicyLineKind.bullet => '•',
+      FieldPolicyLineKind.step => '$step.',
+    };
+    final text = Text(line.text, style: style);
+    final row =
+        marker == null
+            ? text
+            : Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                SizedBox(width: FieldSpace.s4, child: ExcludeSemantics(child: Text(marker, style: style))),
+                Expanded(child: text),
+              ],
+            );
+    return Padding(
+      padding: EdgeInsets.only(top: FieldSpace.s1, left: indent),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          row,
+          for (final c in line.children) _line(c, step: 0, indent: FieldSpace.s4),
+        ],
+      ),
+    );
+  }
+}
