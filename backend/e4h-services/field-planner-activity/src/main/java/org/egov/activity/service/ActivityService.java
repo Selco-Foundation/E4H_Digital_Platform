@@ -26,6 +26,7 @@ import org.springframework.stereotype.Service;
 
 import java.sql.Array;
 import org.apache.commons.lang3.StringUtils;
+import org.springframework.util.CollectionUtils;
 
 import java.util.*;
 import java.util.stream.Collectors;
@@ -402,6 +403,32 @@ public class ActivityService {
         }
 
         return activityAssignments;
+    }
+
+    /**
+     * Turns the Filter sheet's projectIds into a fieldPlanId filter (their installation plans, from
+     * field-planner), intersected with any fieldPlanId already in the request. When nothing is left
+     * the criteria is marked noProjectMatch so the search returns nothing. Called once per /_search,
+     * before both the page and the count queries.
+     */
+    public void applyProjectFilter(ActivityFacilitySearchRequest request, String urlTenantId) {
+        ActivityFacilitySearchCriteria criteria = request != null ? request.getCriteria() : null;
+        if (criteria == null || CollectionUtils.isEmpty(criteria.getProjectIds())) {
+            return;
+        }
+        String tenantId = StringUtils.isNotBlank(criteria.getTenantId()) ? criteria.getTenantId() : urlTenantId;
+        List<String> projectIds = criteria.getProjectIds().stream().filter(StringUtils::isNotBlank).distinct().toList();
+        List<String> fieldPlanIds = projectIds.isEmpty() ? List.of()
+                : new ArrayList<>(activityValidator.getFieldPlanIdsByProjectIds(request.getRequestInfo(), projectIds, tenantId));
+        if (!CollectionUtils.isEmpty(criteria.getFieldPlanId())) {
+            fieldPlanIds.retainAll(criteria.getFieldPlanId());
+        }
+        log.debug("Project filter {} resolved to {} installation plans", projectIds, fieldPlanIds.size());
+        if (fieldPlanIds.isEmpty()) {
+            criteria.setNoProjectMatch(true);
+        } else {
+            criteria.setFieldPlanId(fieldPlanIds);
+        }
     }
 
     public List<ActivityFacility> searchActivityFacility(ActivityFacilitySearchRequest request, Integer limit, Integer offset, String tenantId, Boolean includeDeleted, Long lastChangedSince) {

@@ -43,6 +43,16 @@ public class ActivityQueryBuilder {
     private static final String STATUS_SUMMARY_QUERY = "SELECT fa.status AS status, fa.field_plan_id AS field_plan_id, COUNT(*) AS occurrences " +
             "FROM facility_activities fa LEFT JOIN public.facility AS fac ON fa.facility_id = fac.id LEFT JOIN public.activities AS ac ON fa.activity_id = ac.id";
 
+    /**
+     * The system type set on the activity facility when the installation plan is scheduled. Cast to
+     * jsonb so the expression works whether the column is json, jsonb or text.
+     */
+    static final String SYSTEM_TYPE_COLUMN = "(fa.additional_details::jsonb ->> 'systemType')";
+
+    private static final String FILTER_OPTIONS_QUERY = "SELECT fa.field_plan_id AS field_plan_id, fac.boundary_code AS boundary_code, " +
+            SYSTEM_TYPE_COLUMN + " AS system_type " +
+            "FROM facility_activities fa LEFT JOIN public.facility AS fac ON fa.facility_id = fac.id LEFT JOIN public.activities AS ac ON fa.activity_id = ac.id";
+
     private static final String PAGINATION_WRAPPER_TEMPLATE = "SELECT * FROM " +
             "(SELECT *, DENSE_RANK() OVER (ORDER BY fa_lastModifiedTime %s , fa_facilityactivityid) offset_ FROM " +
             "({})" +
@@ -114,6 +124,16 @@ public class ActivityQueryBuilder {
         return queryBuilder.toString();
     }
 
+    /**
+     * Distinct (installation plan, facility boundary, system type) over exactly the rows /_search
+     * would return to the caller: same filters, same assignment scope. Backs /_filter-options.
+     */
+    public String getActivityFacilityFilterOptionsQuery(ActivityFacilitySearchRequest request, URLParams urlParams, List<Object> preparedStmtList) {
+        StringBuilder queryBuilder = buildFilteredQuery(FILTER_OPTIONS_QUERY, request, urlParams, preparedStmtList, true);
+        queryBuilder.append(" GROUP BY fa.field_plan_id, fac.boundary_code, ").append(SYSTEM_TYPE_COLUMN);
+        return queryBuilder.toString();
+    }
+
     private StringBuilder buildFilteredQuery(String query, ActivityFacilitySearchRequest request, URLParams urlParams, List<Object> preparedStmtList, boolean scopeToAssignedUser) {
         ActivityFacilitySearchCriteria criteria = request.getCriteria();
         StringBuilder queryBuilder = new StringBuilder(query);
@@ -159,6 +179,19 @@ public class ActivityQueryBuilder {
             addClauseIfRequired(preparedStmtList, queryBuilder);
             queryBuilder.append(" fa.field_plan_id IN (").append(createQuery(activityFacility.getFieldPlanId())).append(")");
             preparedStmtList.addAll(activityFacility.getFieldPlanId());
+        }
+
+        // projectIds matched no installation plan: return nothing instead of dropping the filter.
+        if (activityFacility.isNoProjectMatch()) {
+            addClauseIfRequired(preparedStmtList, queryBuilder);
+            queryBuilder.append(" 1 = 0 ");
+        }
+
+        if (!CollectionUtils.isEmpty(activityFacility.getSystemTypes())) {
+            addClauseIfRequired(preparedStmtList, queryBuilder);
+            queryBuilder.append(" ").append(SYSTEM_TYPE_COLUMN).append(" IN (")
+                    .append(createQuery(activityFacility.getSystemTypes())).append(")");
+            preparedStmtList.addAll(activityFacility.getSystemTypes());
         }
 
         if (!CollectionUtils.isEmpty(activityFacility.getActivityId())) {

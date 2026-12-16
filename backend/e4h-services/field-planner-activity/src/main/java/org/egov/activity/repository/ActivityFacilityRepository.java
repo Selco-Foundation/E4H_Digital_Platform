@@ -16,6 +16,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Repository;
 
+import org.egov.activity.web.models.filter.FilterOptionRow;
 import org.egov.activity.web.models.summary.StatusPlanCount;
 import java.util.ArrayList;
 import java.util.List;
@@ -138,6 +139,16 @@ public class ActivityFacilityRepository extends GenericRepository<ActivityFacili
         String query = queryBuilder.getActivityFacilityStatusSummaryQuery(request, urlParams, preparedStmtList);
         return jdbcTemplate.query(query, (rs, rowNum) -> new StatusPlanCount(
                 rs.getString("status"), rs.getString("field_plan_id"), rs.getLong("occurrences")), preparedStmtList.toArray());
+    }
+
+    /** See ActivityQueryBuilder#getActivityFacilityFilterOptionsQuery. */
+    public List<FilterOptionRow> getActivityFacilityFilterOptions(ActivityFacilitySearchRequest request) {
+        List<Object> preparedStmtList = new ArrayList<>();
+        URLParams urlParams = URLParams.builder().includeDeleted(false).build();
+        String query = queryBuilder.getActivityFacilityFilterOptionsQuery(request, urlParams, preparedStmtList);
+        return jdbcTemplate.query(query, (rs, rowNum) -> new FilterOptionRow(
+                rs.getString("field_plan_id"), rs.getString("boundary_code"), rs.getString("system_type")),
+                preparedStmtList.toArray());
     }
 
     public Integer getActivitiesFacilityCount(ActivityFacilitySearchRequest request, String tenantId, Long lastChangedSince, Boolean includeDeleted) {

@@ -10,10 +10,12 @@ import org.egov.activity.config.ActivityConfiguration;
 import org.egov.activity.service.ActivityFacilityOtpService;
 import org.egov.activity.service.ActivityFacilityUsersService;
 import org.egov.activity.service.ActivityService;
+import org.egov.activity.service.ActivityFilterOptionsService;
 import org.egov.activity.service.ActivitySummaryService;
 import org.egov.activity.service.FacilityWorkflowService;
 import org.egov.activity.web.models.*;
 import org.egov.activity.web.models.otp.ActivityFacilityOtpRequest;
+import org.egov.activity.web.models.filter.FilterOptionsResponse;
 import org.egov.activity.web.models.summary.ActivitySummaryResponse;
 import org.egov.activity.web.models.otp.OtpGenerateResponse;
 import org.egov.activity.web.models.otp.OtpValidateResponse;
@@ -47,11 +49,13 @@ public class ActivityApiController {
     private final KafkaTemplate<String, Object> kafkaTemplate;
     private final ActivityFacilityOtpService otpService;
     private final ActivitySummaryService summaryService;
+    private final ActivityFilterOptionsService filterOptionsService;
 
     @Autowired
     public ActivityApiController(HttpServletRequest httpServletRequest,
                                  ActivityService activityService, ActivityFacilityUsersService facilityUsersService, FacilityWorkflowService facilityWorkflowService, KafkaTemplate<String, Object> kafkaTemplate,
-                                 ActivityFacilityOtpService otpService, ActivitySummaryService summaryService) {
+                                 ActivityFacilityOtpService otpService, ActivitySummaryService summaryService,
+                                 ActivityFilterOptionsService filterOptionsService) {
         this.httpServletRequest = httpServletRequest;
         this.activityService = activityService;
         this.facilityUsersService = facilityUsersService;
@@ -59,6 +63,7 @@ public class ActivityApiController {
         this.kafkaTemplate = kafkaTemplate;
         this.otpService = otpService;
         this.summaryService = summaryService;
+        this.filterOptionsService = filterOptionsService;
     }
 
     /**
@@ -153,6 +158,21 @@ public class ActivityApiController {
         return ResponseEntity.ok(response);
     }
 
+    /**
+     * Values of the mobile Filter sheet - projects, system types, districts and blocks - found in
+     * the caller's assigned installations, scoped exactly like /_search. District and block names
+     * are localized in ?locale= (default en_IN). Body: {"RequestInfo": ..., "ActivityFacility": {"tenantId": "in"}}.
+     */
+    @PostMapping("/_filter-options")
+    public ResponseEntity<FilterOptionsResponse> filterOptions(@RequestBody ActivityFacilitySearchRequest request,
+                                                               @RequestParam(value = "tenantId", required = false) String tenantId,
+                                                               @RequestParam(value = "locale", required = false) String locale) {
+        log.info("Received request for the activity facility filter options");
+        FilterOptionsResponse response = filterOptionsService.getFilterOptions(request, tenantId, locale);
+        response.setResponseInfo(ResponseInfoFactory.createResponseInfo(request.getRequestInfo(), true));
+        return ResponseEntity.ok(response);
+    }
+
     @RequestMapping(value = "/_search", method = RequestMethod.POST)
     public ResponseEntity<FacilityStatusResponse> searchActivityFacility(
             @ApiParam(value = "Details for the Activity Facility.", required = true) @Valid @RequestBody ActivityFacilitySearchRequest request,
@@ -160,6 +180,8 @@ public class ActivityApiController {
     ) {
         log.trace("searchActivityFacility endpoint invoked with limit: {}, offset: {}, tenantId: {}", urlParams.getLimit(), urlParams.getOffset(), urlParams.getTenantId());
         log.info("Received request to search activity facilities");
+        // Once, so the page and totalCount below share the same resolved plans.
+        activityService.applyProjectFilter(request, urlParams.getTenantId());
         List<ActivityFacility> activityFacilityList = activityService.searchActivityFacility(
                 request,
                 urlParams.getLimit(),

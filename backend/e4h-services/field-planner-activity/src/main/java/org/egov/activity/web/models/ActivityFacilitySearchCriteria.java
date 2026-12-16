@@ -1,5 +1,6 @@
 package org.egov.activity.web.models;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import jakarta.validation.Valid;
 import lombok.AllArgsConstructor;
@@ -78,6 +79,24 @@ public class ActivityFacilitySearchCriteria {
 
     @JsonProperty("completedTo")
     private Long completedTo = null;
+
+    /**
+     * Projects of the Filter sheet. Resolved to their installation plans (field-planner) by the
+     * /_search controller and applied as a fieldPlanId filter; never read by the query builder.
+     */
+    @JsonProperty("projectIds")
+    private @Valid List<String> projectIds = null;
+
+    /** System types (activity facility additionalDetails.systemType) of the Filter sheet. */
+    @JsonProperty("systemTypes")
+    private @Valid List<String> systemTypes = null;
+
+    /**
+     * Set when projectIds resolved to no installation plan within the fieldPlanId filter: the
+     * search must then return nothing rather than drop the filter. Server-side only.
+     */
+    @JsonIgnore
+    private boolean noProjectMatch;
 
     /**
      * Sort direction for created_time: ASC (oldest first) or DESC (newest first).

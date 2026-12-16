@@ -521,8 +521,16 @@ public class ActivityValidator {
      * per maxLimit ids). A plan carries its project as projectId, or as the joined project.
      */
     public Set<String> getProjectIdsByFieldPlanIds(RequestInfo requestInfo, Collection<String> fieldPlanIds, String tenantId) {
+        return new HashSet<>(getProjectNamesByFieldPlanIds(requestInfo, fieldPlanIds, tenantId).keySet());
+    }
+
+    /**
+     * Projects of these installation plans as id -> name, from field-planner searches by plan id
+     * (one per maxLimit ids). The name is null when the plan carries only the projectId.
+     */
+    public Map<String, String> getProjectNamesByFieldPlanIds(RequestInfo requestInfo, Collection<String> fieldPlanIds, String tenantId) {
         List<String> ids = fieldPlanIds.stream().filter(Objects::nonNull).distinct().toList();
-        Set<String> projectIds = new HashSet<>();
+        Map<String, String> namesByProjectId = new HashMap<>();
         int batchSize = Math.max(1, config.getMaxLimit());
         for (int from = 0; from < ids.size(); from += batchSize) {
             List<String> batch = ids.subList(from, Math.min(ids.size(), from + batchSize));
@@ -540,12 +548,16 @@ public class ActivityValidator {
             for (FieldPlan fieldPlan : fieldPlanResponse.getFieldPlans()) {
                 String projectId = fieldPlan.getProjectId() != null ? fieldPlan.getProjectId()
                         : (fieldPlan.getProject() != null ? fieldPlan.getProject().getId() : null);
-                if (projectId != null) {
-                    projectIds.add(projectId);
+                if (projectId == null) {
+                    continue;
+                }
+                String name = fieldPlan.getProject() != null ? fieldPlan.getProject().getName() : null;
+                if (name != null || !namesByProjectId.containsKey(projectId)) {
+                    namesByProjectId.put(projectId, name);
                 }
             }
         }
-        return projectIds;
+        return namesByProjectId;
     }
 
     public void isActivityAsignmentWithinFieldPlan(FieldPlan fieldPlan, ActivityAssignment activityAssignment, Map<String, String> errorMap) {
@@ -696,6 +708,8 @@ public class ActivityValidator {
                 && StringUtils.isBlank(activityFacility.getAssignedToMe())
                 && StringUtils.isBlank(activityFacility.getAssignedUserId())
                 && (activityFacility.getBoundaryCodes()==null || activityFacility.getBoundaryCodes().isEmpty())
+                && (activityFacility.getProjectIds()==null || activityFacility.getProjectIds().isEmpty())
+                && (activityFacility.getSystemTypes()==null || activityFacility.getSystemTypes().isEmpty())
                 && (activityFacility.getFacilityId()==null || activityFacility.getFacilityId().isEmpty())
                 && (activityFacility.getActivityCodes()==null || activityFacility.getActivityCodes().isEmpty())
                 && StringUtils.isBlank(activityFacility.getFacilityName()))

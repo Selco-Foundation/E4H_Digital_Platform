@@ -176,7 +176,7 @@ public class ActivitySummaryService {
      * The search's own checks, minus "one search field is required": a summary of everything the
      * caller can see needs none. Drops the request's statuses filter.
      */
-    private static ActivityFacilitySearchRequest validateAndNormalise(ActivityFacilitySearchRequest request, String urlTenantId) {
+    static ActivityFacilitySearchRequest validateAndNormalise(ActivityFacilitySearchRequest request, String urlTenantId) {
         RequestInfo requestInfo = request.getRequestInfo();
         if (requestInfo == null || requestInfo.getUserInfo() == null) {
             throw new CustomException("USERINFO", "UserInfo is mandatory");
