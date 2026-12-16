@@ -26,6 +26,7 @@ import {
   commentRule,
   getActionForm,
   previousOutOfWarrantyAnswers,
+  previousQuotationCosts,
   resolveAssignee,
   validateAction,
   type LocalizedText,
@@ -56,6 +57,8 @@ export interface ActionContext {
   assigneeRoles: string[];
   /** The vendor's last Spare-Part Change, shown on Out of Warranty after it. */
   sparePartSubmission?: SparePartSubmission;
+  /** People the assignee list leaves out, such as the vendor the ticket is moving away from. */
+  excludeAssigneeUuids?: string[];
 }
 
 interface TicketActionDialogProps {
@@ -83,7 +86,7 @@ export function TicketActionDialog({ action, incident, context, isSubmitting, on
   const say = (text: LocalizedText) => translateOr(t, text.key, text.fallback);
 
   const form = getActionForm(action, context.currentState);
-  const options = useTicketActionOptions(form, incident, context.assigneeRoles);
+  const options = useTicketActionOptions(form, incident, context.assigneeRoles, context.excludeAssigneeUuids);
   const uploads = useTicketUploads({
     document: {
       ...ACTION_UPLOAD_LIMITS.document,
@@ -97,8 +100,11 @@ export function TicketActionDialog({ action, incident, context, isSubmitting, on
   const [reasonCode, setReasonCode] = useState("");
   const [assigneeUuid, setAssigneeUuid] = useState("");
   const [comments, setComments] = useState("");
-  const [oow, setOow] = useState<OutOfWarrantyAnswers>(
-    () => (action === "SUBMIT" ? previousOutOfWarrantyAnswers(incident) : undefined) ?? EMPTY_OOW,
+  // Submit starts from the last answers; an updated quotation starts from the costs quoted last time.
+  const [oow, setOow] = useState<OutOfWarrantyAnswers>(() =>
+    action === "SUBMIT_UPDATED_QUOTATION"
+      ? { ...EMPTY_OOW, ...previousQuotationCosts(incident) }
+      : ((action === "SUBMIT" ? previousOutOfWarrantyAnswers(incident) : undefined) ?? EMPTY_OOW),
   );
   const [spc, setSpc] = useState<SparePartAnswers>({ issueObserved: "", sparePartToReplace: "" });
   const [resolve, setResolve] = useState<ResolveAnswers>({ issueObserved: "", resolutionProvided: "" });
@@ -326,7 +332,7 @@ export function TicketActionDialog({ action, incident, context, isSubmitting, on
 
           {comment.show ? (
             <Field
-              label={translateOr(t, "CS_COMMON_EMPLOYEE_COMMENTS", "Comments")}
+              label={form.commentLabel ? say(form.commentLabel) : translateOr(t, "CS_COMMON_EMPLOYEE_COMMENTS", "Comments")}
               required={comment.required}
               htmlFor={`${ids}-comments`}
               hint={
@@ -340,6 +346,7 @@ export function TicketActionDialog({ action, incident, context, isSubmitting, on
                   id={`${ids}-comments`}
                   value={comments}
                   maxLength={form.commentMax}
+                  minLength={form.commentMin}
                   onChange={setComments}
                   placeholder={translateOr(t, "IM_DESCRIBE_ISSUE_PLACEHOLDER", "Describe the issue in detail...")}
                   className="h-[119px]"

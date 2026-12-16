@@ -13,11 +13,15 @@ import { TicketTimeline } from "../../components/summary/TicketTimeline";
 import { IM_ROUTES } from "../../constants/routes";
 import { useComplaintDetails } from "../../hooks/use-complaint-details";
 import { useTicketAction } from "../../hooks/use-ticket-action";
+import { fillPlaceholders } from "../../utils/mobile-change-review";
 import {
   actionMenuLabel,
+  actionUsage,
   isAlreadyActioned,
   lastSparePartSubmission,
   listTicketActions,
+  outOfScopeVendorUuid,
+  sendBacksUsed,
   type TicketAction,
 } from "../../utils/ticket-actions";
 import { buildTicketTimeline, toTicketDetailFields } from "../../utils/ticket-summary";
@@ -114,7 +118,30 @@ export function ComplaintDetailsPage() {
     assigneeRoles:
       workflowDetails.actionState?.nextActions?.find((next) => next.action === openAction)?.assigneeRoles ?? [],
     sparePartSubmission: lastSparePartSubmission(complaintDetails.incident, workflowDetails.timeline),
+    // Assign to another vendor must not offer the vendor who marked the ticket out of scope.
+    excludeAssigneeUuids:
+      openAction === "ASSIGN_NEW_VENDOR"
+        ? [outOfScopeVendorUuid(workflowDetails.processInstances)].filter((uuid): uuid is string => Boolean(uuid))
+        : undefined,
   };
+
+  // At a review that can send the ticket back, the card says how many send-backs are used.
+  const sendBacks = sendBacksUsed(
+    actionContext.currentState,
+    workflowDetails.nextActions,
+    workflowDetails.processInstances,
+  );
+  const detailFields = toTicketDetailFields(complaintDetails.incident);
+  if (sendBacks) {
+    detailFields.push({
+      labelKey: "IM_SEND_BACKS_USED_LABEL",
+      label: "Send-backs used",
+      value: fillPlaceholders(translateOr(t, "IM_SEND_BACKS_COUNT", "{{used}} of {{max}}"), {
+        used: sendBacks.used,
+        max: sendBacks.limit,
+      }),
+    });
+  }
 
   // The complainant's only action on a resolved ticket is Reopen, so it stays a plain button; other roles pick from Take action.
   const reopenOnly = actions.length === 1 && (actions[0] === "REOPEN" || actions[0] === "REOPEN_RMS");
@@ -127,7 +154,14 @@ export function ComplaintDetailsPage() {
       </Button>
     );
   } else if (actions.length) {
-    actionButton = <TakeActionMenu actions={actions} onSelect={setOpenAction} />;
+    actionButton = (
+      <TakeActionMenu
+        actions={actions}
+        onSelect={setOpenAction}
+        currentState={actionContext.currentState}
+        usage={actionUsage(workflowDetails.nextActions)}
+      />
+    );
   }
 
   return (
@@ -135,7 +169,7 @@ export function ComplaintDetailsPage() {
       {header}
 
       <StepCard icon={FileText} title={translateOr(t, "CS_HEADER_TICKET_DETAILS", "Ticket Details")}>
-        <TicketDetailsGrid fields={toTicketDetailFields(complaintDetails.incident)} />
+        <TicketDetailsGrid fields={detailFields} />
       </StepCard>
 
       <StepCard icon={Info} title={translateOr(t, "IM_ATTACHMENTS", "Attachments")}>

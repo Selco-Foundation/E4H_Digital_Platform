@@ -74,6 +74,11 @@ export interface ActionForm {
   assignOutOfScopeHint: boolean;
   /** Set when the comment box has its own limit and shows a counter. */
   commentMax?: number;
+  /** Set when the comment must also be at least this long; `commentLengthError` then says the range. */
+  commentMin?: number;
+  commentLengthError?: LocalizedText;
+  /** The comment box's label when it isn't "Comments", such as a reason. */
+  commentLabel?: LocalizedText;
   documents: DocumentRule;
   submitLabel: LocalizedText;
 }
@@ -139,9 +144,87 @@ const ACTION_NAMES: Record<TicketAction, string> = {
   DECLINE : "Decline"
 };
 
-/** The drop-up's label for an action, as micro-ui's Menu names it. */
-export function actionMenuLabel(action: TicketAction): LocalizedText {
+/** Where the State SPOC's Assign hands an approved out of warranty ticket to the vendor to fix. */
+const ASSIGN_FOR_RESOLUTION_STATES = ["PENDING_ASSIGNMENT_OUT_OF_WARRANTY", "OUT_OF_WARRANTY_ON_HOLD"];
+const SPOC_QUOTATION_REVIEW = "PENDING_SPOC_QUOTATION_REVIEW";
+
+/**
+ * The drop-up's label for an action, as micro-ui's Menu names it. Assign says what it does where
+ * that differs: back to the same vendor from out of scope, or to the vendor to fix an approved out
+ * of warranty ticket.
+ */
+export function actionMenuLabel(action: TicketAction, currentState?: string): LocalizedText {
+  if (action === "ASSIGN" && currentState === OPEN_STATES.outOfScope) {
+    return { key: "IM_ACTION_ASSIGN_BACK_TO_VENDOR", fallback: "Issue fixed - assign back to vendor" };
+  }
+  if (
+    action === "ASSIGN" &&
+    currentState &&
+    (ASSIGN_FOR_RESOLUTION_STATES.includes(currentState) || currentState.startsWith(SPOC_QUOTATION_REVIEW))
+  ) {
+    return { key: "IM_ACTION_ASSIGN_FOR_RESOLUTION", fallback: "Assign to Vendor for Resolution" };
+  }
   return { key: `CS_ACTION_${action}`, fallback: ACTION_NAMES[action] };
+}
+
+/** The send-backs, each allowed a few times per vendor (im-services reports used / limit). */
+export const LIMITED_SEND_BACKS = ["OOS_SEND_BACK", "OOW_SEND_BACK"] as const;
+
+/** The allowance per vendor when the server doesn't say (MDMS ActionLimits' default). */
+const DEFAULT_SEND_BACK_LIMIT = 3;
+
+export interface Usage {
+  used: number;
+  limit: number;
+}
+
+export type ActionUsageMap = Partial<Record<TicketAction, Usage>>;
+
+/** The used / limit the server sent for each limited action it offers. */
+export function actionUsage(nextActions: Array<{ action: string; used?: number; limit?: number }>): ActionUsageMap {
+  const usage: ActionUsageMap = {};
+  for (const next of nextActions) {
+    if (next.limit !== undefined && (TICKET_ACTIONS as readonly string[]).includes(next.action)) {
+      usage[next.action as TicketAction] = { used: next.used ?? 0, limit: next.limit };
+    }
+  }
+  return usage;
+}
+
+/** Which send-back the reviewer at this state has, if any. */
+function sendBackFor(currentState: string | undefined): (typeof LIMITED_SEND_BACKS)[number] | undefined {
+  if (currentState === OPEN_STATES.outOfScope) return "OOS_SEND_BACK";
+  if (currentState?.startsWith("OUT_OF_WARRANTY_PENDING_TECH_POC")) return "OOW_SEND_BACK";
+  return undefined;
+}
+
+/**
+ * Send-backs used against the current vendor at this review, for the details card. The server
+ * stops offering a send-back once it's used up, so without its count this falls back to counting
+ * them in the history since the ticket last went to a new vendor.
+ */
+export function sendBacksUsed(
+  currentState: string | undefined,
+  nextActions: Array<{ action: string; used?: number; limit?: number }>,
+  history: Array<{ action?: string }>,
+): Usage | undefined {
+  const sendBack = sendBackFor(currentState);
+  if (!sendBack) {
+    return undefined;
+  }
+  const offered = actionUsage(nextActions)[sendBack];
+  if (offered) {
+    return offered;
+  }
+  // History is newest first; the allowance starts again with each new vendor.
+  const newVendorAt = history.findIndex((step) => step.action === "ASSIGN_NEW_VENDOR");
+  const sinceNewVendor = newVendorAt === -1 ? history : history.slice(0, newVendorAt);
+  return { used: sinceNewVendor.filter((step) => step.action === sendBack).length, limit: DEFAULT_SEND_BACK_LIMIT };
+}
+
+/** The vendor who last marked the ticket out of scope: Assign to another vendor must pick someone else. */
+export function outOfScopeVendorUuid(history: Array<{ action?: string; assigner?: { uuid?: string } }>): string | undefined {
+  return history.find((step) => step.action === "MARK_OUT_OF_SCOPE")?.assigner?.uuid;
 }
 
 const OPEN_STATES = {
@@ -251,6 +334,15 @@ export function getActionForm(action: TicketAction, currentState?: string): Acti
       min: 1,
       ...STANDARD_ATTACHMENTS,
     };
+  } else if (isTechPocResolution) {
+    // The Tech PoC's Resolve: at least one photo, PDF or video, as the server checks.
+    documents = {
+      label: UPLOAD_FILES,
+      hint: { key: "IM_FILE_LIMIT", fallback: "Only .jpg, .jpeg, .png and .pdf files. 5 MB max file size." },
+      required: true,
+      min: 1,
+      ...STANDARD_ATTACHMENTS,
+    };
   } else if (isVendorResolve) {
     documents = {
       label: { key: "IM_PROOF_WITH_SIGNATURE", fallback: "Proof showing the facility representative's signature" },
@@ -263,8 +355,8 @@ export function getActionForm(action: TicketAction, currentState?: string): Acti
     documents = {
       label: UPLOAD_FILES,
       hint: { key: "RESOLVE_RESOLUTION_REPORT", fallback: "Upload the resolution report" },
-      required: !isTechPocResolution,
-      min: isTechPocResolution ? 0 : 1,
+      required: true,
+      min: 1,
       max: 5,
       videoMax: 2,
       ...REPORTS,
@@ -279,7 +371,8 @@ export function getActionForm(action: TicketAction, currentState?: string): Acti
           : // Its own key: the shared CS_FILE_LIMIT text says only .jpg and .pdf, but PNG is taken too.
             { key: "IM_FILE_LIMIT", fallback: "Only .jpg, .jpeg, .png and .pdf files. 5 MB max file size." };
     documents = {
-      label: UPLOAD_FILES,
+      // The Tech PoC's Decline takes an optional supporting document.
+      label: action === "DECLINE" ? { key: "IM_SUPPORTING_DOCUMENT", fallback: "Supporting document" } : UPLOAD_FILES,
       hint,
       required: needsOne,
       min: needsOne ? 1 : 0,
@@ -289,28 +382,39 @@ export function getActionForm(action: TicketAction, currentState?: string): Acti
     };
   }
 
+  const isSendBack = (LIMITED_SEND_BACKS as readonly string[]).includes(action);
+  // From out of scope, Assign goes back to the same vendor: the server sets them, so no picker.
+  const isAssignBack = action === "ASSIGN" && currentState === OPEN_STATES.outOfScope;
+
   return {
     action,
     // The dialog is titled as the menu item that opened it.
-    title: actionMenuLabel(action),
+    title: actionMenuLabel(action, currentState),
     reason: reasons[action],
-    pickAssignee: (action === "ASSIGN" || action === "REASSIGN") && !isRmsAssignment,
+    pickAssignee:
+      ((action === "ASSIGN" || action === "REASSIGN") && !isRmsAssignment && !isAssignBack) ||
+      action === "ASSIGN_NEW_VENDOR",
     outOfWarranty: action === "OUT_OF_WARRANTY" || action === "SUBMIT",
     sparePart: action === "SPARE_PART_NEEDED",
     vendorResolve: isVendorResolve,
     costsOnly: action === "OOW_SPARE_PART" || action === "SUBMIT_UPDATED_QUOTATION",
     assignOutOfScopeHint: action === "ASSIGN" && currentState === OPEN_STATES.outOfScope,
-    commentMax: isCrmAssignment || action === "OOW_SPARE_PART" ? 500 : undefined,
+    commentMax: isCrmAssignment || action === "OOW_SPARE_PART" || isTechPocResolution || action === "DECLINE" || isSendBack ? 500 : undefined,
+    // The Tech PoC's Resolve, Decline and the send-backs need 10 to 500 characters; Decline's comment is its reason,
+    // a send-back's says why the ticket goes back to the vendor.
+    ...(isTechPocResolution || action === "DECLINE" || isSendBack ? { commentMin: 10, commentLengthError: TEXT_LENGTH_10_500 } : {}),
+    ...(action === "DECLINE" ? { commentLabel: { key: "IM_DECLINE_REASON", fallback: "Reason for declining" } } : {}),
     documents,
-    submitLabel: isCrmAssignment
-      ? actionMenuLabel("RESOLVE")
-      : isVendorResolve
-        ? { key: "IM_SUBMIT_RESOLVE", fallback: "Resolve" }
-        : action === "SPARE_PART_NEEDED"
-          ? { key: "IM_SUBMIT_SPARE_PART_CHANGE", fallback: "Spare Part Change" }
-          : action === "OUT_OF_WARRANTY" || action === "OOW_SPARE_PART"
-            ? { key: "IM_SUBMIT_OUT_OF_WARRANTY", fallback: "Out of Warranty" }
-            : { key: "IM_SUBMIT", fallback: "Submit" },
+    submitLabel:
+      isCrmAssignment || action === "DECLINE"
+        ? actionMenuLabel(action)
+        : isVendorResolve
+          ? { key: "IM_SUBMIT_RESOLVE", fallback: "Resolve" }
+          : action === "SPARE_PART_NEEDED"
+            ? { key: "IM_SUBMIT_SPARE_PART_CHANGE", fallback: "Spare Part Change" }
+            : action === "OUT_OF_WARRANTY" || action === "OOW_SPARE_PART"
+              ? { key: "IM_SUBMIT_OUT_OF_WARRANTY", fallback: "Out of Warranty" }
+              : { key: "IM_SUBMIT", fallback: "Submit" },
   };
 }
 
@@ -339,7 +443,10 @@ export function commentRule(form: ActionForm, reason?: ReasonOption, currentStat
     (action === "ON_HOLD" && reason?.code === "ON_HOLD_REASON_OTHER") ||
     // validateAction asks these for a minimum length, so they can't be left empty either.
     (action === "ASSIGN" && currentState === OPEN_STATES.outOfScope) ||
-    (action === "RESOLVE" && currentState === OPEN_STATES.rmsTechPoc);
+    (action === "RESOLVE" && currentState === OPEN_STATES.rmsTechPoc) ||
+    // The decline reason is the comment.
+    action === "DECLINE" ||
+    (LIMITED_SEND_BACKS as readonly string[]).includes(action);
   return { show, required };
 }
 
@@ -383,7 +490,6 @@ export function validateAction(form: ActionForm, values: ActionValues, currentSt
   const { action } = form;
   const comments = values.comments.trim();
   const { required: commentsRequired } = commentRule(form, values.reason, currentState);
-  const isTechPocResolution = action === "RESOLVE" && currentState === OPEN_STATES.rmsTechPoc;
   const isRejectOutOfScope = action === "REJECT" && currentState === OPEN_STATES.outOfScope;
   const isAssignOutOfScope = action === "ASSIGN" && currentState === OPEN_STATES.outOfScope;
   const isCrmResolution = action === "RESOLVE" && currentState === OPEN_STATES.crmAssignment;
@@ -396,6 +502,11 @@ export function validateAction(form: ActionForm, values: ActionValues, currentSt
     [commentsRequired && !comments, { key: "CS_MANDATORY_COMMENTS", fallback: "Please enter comments" }],
     [action === "ON_HOLD" && values.comments.length > 500, { key: "CS_ON_HOLD_COMMENT_LENGTH_LIMIT_EXCEED", fallback: "Comments can't be longer than 500 characters" }],
     [(isCrmResolution || action === "OOW_SPARE_PART") && values.comments.length > 500, { key: "IM_COMMENT_MAX_500", fallback: "Comments can't be longer than 500 characters" }],
+    // A comment with its own length range, counted trimmed as the server counts it.
+    [
+      form.commentMin !== undefined && (comments.length < form.commentMin || comments.length > (form.commentMax ?? Infinity)),
+      form.commentLengthError ?? { key: "CS_MANDATORY_COMMENTS", fallback: "Please enter comments" },
+    ],
     [values.comments.length > 1000, { key: "CS_COMMENT_LENGTH_LIMIT_EXCEED", fallback: "Comments can't be longer than 1000 characters" }],
     [form.pickAssignee && !values.assigneeUuid, { key: "CS_ASSIGNEE_MANDATORY", fallback: "Please select an employee" }],
     [form.vendorResolve && outOfLength(resolve.issueObserved, 10, 500), TEXT_LENGTH_10_500],
@@ -407,7 +518,6 @@ export function validateAction(form: ActionForm, values: ActionValues, currentSt
     [form.outOfWarranty && outOfLength(oow.fixRequired, 10, 500), TEXT_LENGTH_10_500],
     [asksCosts && parseCost(oow.componentCost) === undefined, COST_INVALID],
     [asksCosts && parseCost(oow.transportCost) === undefined, COST_INVALID],
-    [isTechPocResolution && comments.length < 100, { key: "RMS_TECH_POC_RESOLUTION_COMMENT_MANDATORY", fallback: "Comments must be at least 100 characters" }],
     [isRejectOutOfScope && Boolean(comments) && comments.length < 50, { key: "REJECT_OOS_TICKET_COMMENT_MANDATORY", fallback: "Comments must be at least 50 characters" }],
     [isAssignOutOfScope && comments.length < 50, { key: "ASSIGN_OOS_TICKET_COMMENT_MANDATORY", fallback: "Comments must be at least 50 characters" }],
     [asksCosts && count === 0, { key: "IM_QUOTATION_REQUIRED", fallback: "Upload the quotation" }],
@@ -448,6 +558,21 @@ export function actionErrorMessage(error: unknown): LocalizedText {
     key: first?.code || "CS_COMMON_SOMETHING_WENT_WRONG",
     fallback: first?.message || "Something went wrong. Please try again.",
   };
+}
+
+/**
+ * The costs to start an updated quotation from: the latest updated quotation, else the latest out
+ * of warranty answer that has costs. Empty when there is neither.
+ */
+export function previousQuotationCosts(incident: Incident): Pick<OutOfWarrantyAnswers, "componentCost" | "transportCost"> {
+  const detail = incident.additionalDetail;
+  const withCosts = (list: unknown[] | undefined) =>
+    ((list ?? []) as Array<{ componentCost?: unknown; transportCost?: unknown }>).filter(
+      (entry) => entry && (entry.componentCost != null || entry.transportCost != null),
+    );
+  const last = withCosts(detail?.quotationRevisions).at(-1) ?? withCosts(detail?.oowResponses).at(-1);
+  const text = (value: unknown) => (value == null ? "" : String(value));
+  return { componentCost: text(last?.componentCost), transportCost: text(last?.transportCost) };
 }
 
 /** Answers saved last time, so Submit (a revised quotation) starts from the previous one. */
@@ -510,7 +635,7 @@ export function resolveAssignee(action: TicketAction, context: AssigneeContext):
   if (action === "SPARE_PART_NEEDED" || action === "STATUS_UPDATE" || action === "ON_HOLD") {
     return context.currentOwnerUuid;
   }
-  if (action === "REVISE") {
+  if (action === "REVISE" || action === "REQUEST_UPDATED_QUOTATION") {
     return context.outOfWarrantyVendorUuid;
   }
   if (action === "REJECT") {

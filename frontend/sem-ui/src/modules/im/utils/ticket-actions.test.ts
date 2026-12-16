@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import type { Incident } from "../types/incident-details";
 import {
   type ActionValues,
+  actionMenuLabel,
+  actionUsage,
   actionErrorMessage,
   buildActionRequest,
   commentRule,
@@ -11,7 +13,10 @@ import {
   parseCost,
   costTotal,
   lastSparePartSubmission,
+  outOfScopeVendorUuid,
   previousOutOfWarrantyAnswers,
+  previousQuotationCosts,
+  sendBacksUsed,
   resolveAssignee,
   validateAction,
 } from "./ticket-actions";
@@ -92,7 +97,7 @@ describe("getActionForm", () => {
   it("sets each action's files", () => {
     expect(getActionForm("OUT_OF_WARRANTY").documents).toMatchObject({ required: true, accept: ".pdf" });
     expect(getActionForm("SPARE_PART_NEEDED").documents).toMatchObject({ min: 1, max: 5, accept: ".jpg,.jpeg,.png" });
-    expect(getActionForm("RESOLVE", "RMS_DEVICE_PENDING_TECH_POC").documents.required).toBe(false);
+    expect(getActionForm("RESOLVE", "RMS_DEVICE_PENDING_TECH_POC").documents).toMatchObject({ required: true, min: 1 });
     expect(getActionForm("REOPEN").documents.required).toBe(false);
     expect(getActionForm("STATUS_UPDATE").documents.max).toBe(5);
   });
@@ -214,16 +219,11 @@ describe("validateAction", () => {
     expect(validateAction(outOfScope, values({ assigneeUuid: "v1", comments: "x".repeat(50) }), "OUT_OF_SCOPE")).toBeUndefined();
   });
 
-  it("needs a comment and a file to resolve, except a tech POC's RMS resolution which needs 100 characters", () => {
+  it("needs a comment and a file to resolve", () => {
     const resolve = getActionForm("RESOLVE");
     expect(validateAction(resolve, values())?.key).toBe("CS_MANDATORY_COMMENTS");
     expect(validateAction(resolve, values({ comments: "Fixed" }))?.key).toBe("CS_MANDATORY_FILE_UPLOAD");
     expect(validateAction(resolve, values({ comments: "Fixed", documentCount: 1 }))).toBeUndefined();
-
-    const techPoc = getActionForm("RESOLVE", "RMS_DEVICE_PENDING_TECH_POC");
-    expect(validateAction(techPoc, values({ comments: "Fixed" }), "RMS_DEVICE_PENDING_TECH_POC")?.key).toBe(
-      "RMS_TECH_POC_RESOLUTION_COMMENT_MANDATORY",
-    );
   });
 
   it("needs Resolved By and a file for the CRM's Resolve, with an optional comment of up to 500 characters", () => {
@@ -650,5 +650,187 @@ describe("actionErrorMessage", () => {
       response: { status: 400, data: { Errors: [{ code: "ACTION_OUTSIDE_JURISDICTION", message: "Outside your area" }] } },
     };
     expect(actionErrorMessage(error)).toEqual({ key: "ACTION_OUTSIDE_JURISDICTION", fallback: "Outside your area" });
+  });
+});
+
+describe("comments with a length range", () => {
+  const ranged = {
+    ...getActionForm("REVISE"),
+    commentMin: 10,
+    commentMax: 500,
+    commentLengthError: { key: "LENGTH_KEY", fallback: "Enter 10 to 500 characters" },
+  };
+
+  it("checks the trimmed comment against the form's range", () => {
+    const check = (comments: string) => validateAction(ranged, values({ comments }))?.key;
+    expect(check("  123456789  ")).toBe("LENGTH_KEY");
+    expect(check("x".repeat(501))).toBe("LENGTH_KEY");
+    expect(check("x".repeat(500))).toBeUndefined();
+    expect(validateAction({ ...ranged, commentLengthError: undefined }, values({ comments: "short" }))?.key).toBe(
+      "CS_MANDATORY_COMMENTS",
+    );
+  });
+});
+
+describe("the Tech PoC's actions on an RMS Device ticket", () => {
+  const state = "RMS_DEVICE_PENDING_TECH_POC";
+
+  it("gives Resolve a 10-500 character comment and at least one photo, PDF or video", () => {
+    const form = getActionForm("RESOLVE", state);
+    expect(form).toMatchObject({ commentMin: 10, commentMax: 500, submitLabel: { fallback: "Submit" } });
+    expect(form.documents).toMatchObject({ required: true, min: 1, max: 5, videoMax: 2, accept: ".pdf,.jpg,.jpeg,.png" });
+    expect(getActionForm("RESOLVE").commentMin).toBeUndefined();
+  });
+
+  it("needs 10 to 500 trimmed characters and a file to resolve", () => {
+    const form = getActionForm("RESOLVE", state);
+    const check = (comments: string, documentCount = 1, videoCount = 0) =>
+      validateAction(form, values({ comments, documentCount, videoCount }), state)?.key;
+
+    expect(check("")).toBe("CS_MANDATORY_COMMENTS");
+    expect(check("  123456789  ")).toBe("IM_TEXT_LENGTH_10_500");
+    expect(check("1234567890")).toBeUndefined();
+    expect(check("x".repeat(501))).toBe("IM_TEXT_LENGTH_10_500");
+    expect(check("1234567890", 0)).toBe("CS_MANDATORY_FILE_UPLOAD");
+    expect(check("1234567890", 0, 1)).toBeUndefined();
+  });
+
+  it("builds Decline: a 10-500 character reason, an optional supporting document and a Decline button", () => {
+    const form = getActionForm("DECLINE", state);
+    expect(form).toMatchObject({
+      title: { fallback: "Decline" },
+      commentMin: 10,
+      commentMax: 500,
+      commentLabel: { key: "IM_DECLINE_REASON" },
+      submitLabel: { key: "CS_ACTION_DECLINE", fallback: "Decline" },
+      pickAssignee: false,
+    });
+    expect(form.reason).toBeUndefined();
+    expect(form.documents).toMatchObject({ required: false, min: 0, max: 5, videoMax: 2, label: { key: "IM_SUPPORTING_DOCUMENT" } });
+    expect(commentRule(form, undefined, state)).toEqual({ show: true, required: true });
+  });
+
+  it("needs a 10 to 500 character reason to decline, and no file", () => {
+    const form = getActionForm("DECLINE", state);
+    const check = (comments: string) => validateAction(form, values({ comments }), state)?.key;
+    expect(check("")).toBe("CS_MANDATORY_COMMENTS");
+    expect(check("Too short")).toBe("IM_TEXT_LENGTH_10_500");
+    expect(check("Not a device fault")).toBeUndefined();
+    expect(check("x".repeat(501))).toBe("IM_TEXT_LENGTH_10_500");
+  });
+
+  it("declines with the reason as the trimmed comment and no assignee", () => {
+    const incident = makeIncident({ incidentType: "RMS Device", applicationStatus: state });
+    const request = buildActionRequest(incident, {}, "DECLINE", { comments: "  Not a device fault  ", documents: [] });
+    expect(request.workflow).toMatchObject({ action: "DECLINE", comments: "Not a device fault", assignes: null });
+  });
+
+  it("offers Resolve, Decline and Assign to the Tech PoC, and a plain Reopen to the CRM once declined", () => {
+    const next = [
+      { action: "RESOLVE", roles: ["COMPLAINT_FACILITATOR_2"] },
+      { action: "DECLINE", roles: ["COMPLAINT_FACILITATOR_2"] },
+      { action: "ASSIGN", roles: ["COMPLAINT_FACILITATOR_2"] },
+    ];
+    const pending = makeIncident({ incidentType: "RMS Device", applicationStatus: state });
+    expect(listTicketActions(next, pending, ["COMPLAINT_FACILITATOR_2"])).toEqual(["RESOLVE", "DECLINE", "ASSIGN"]);
+
+    const declined = makeIncident({ incidentType: "RMS Device", applicationStatus: "RMS_DEVICE_REJECTED" });
+    expect(listTicketActions([{ action: "REOPEN", roles: ["COMPLAINT_ASSESSOR"] }], declined, ["COMPLAINT_ASSESSOR"])).toEqual([
+      "REOPEN",
+    ]);
+  });
+});
+
+describe("reviewer actions", () => {
+  const longEnough = "Vendor has not checked the wiring";
+
+  it("names Assign by what it does at the state it's taken from", () => {
+    expect(actionMenuLabel("ASSIGN", "OUT_OF_SCOPE").fallback).toBe("Issue fixed - assign back to vendor");
+    expect(actionMenuLabel("ASSIGN", "PENDING_ASSIGNMENT_OUT_OF_WARRANTY").fallback).toBe("Assign to Vendor for Resolution");
+    expect(actionMenuLabel("ASSIGN", "OUT_OF_WARRANTY_ON_HOLD").fallback).toBe("Assign to Vendor for Resolution");
+    expect(actionMenuLabel("ASSIGN", "PENDING_SPOC_QUOTATION_REVIEW_ROUND_2").fallback).toBe("Assign to Vendor for Resolution");
+    expect(actionMenuLabel("ASSIGN", "PENDINGFORASSIGNMENT")).toEqual({ key: "CS_ACTION_ASSIGN", fallback: "Assign" });
+    expect(getActionForm("ASSIGN", "OUT_OF_SCOPE").title.key).toBe("IM_ACTION_ASSIGN_BACK_TO_VENDOR");
+  });
+
+  it("assigns back to the same vendor from out of scope without a picker, and to a picked one for a new vendor", () => {
+    expect(getActionForm("ASSIGN", "OUT_OF_SCOPE").pickAssignee).toBe(false);
+    expect(getActionForm("ASSIGN_NEW_VENDOR", "OUT_OF_SCOPE").pickAssignee).toBe(true);
+    expect(buildActionRequest(makeIncident(), {}, "ASSIGN", { comments: "", documents: [] }).workflow.assignes).toBeNull();
+  });
+
+  it("needs a 10 to 500 character comment to send back", () => {
+    for (const action of ["OOS_SEND_BACK", "OOW_SEND_BACK"] as const) {
+      const form = getActionForm(action);
+      expect(form).toMatchObject({ pickAssignee: false, commentMin: 10, commentMax: 500 });
+      expect(commentRule(form)).toEqual({ show: true, required: true });
+      expect(validateAction(form, values({ comments: "Too short" }))?.key).toBe("IM_TEXT_LENGTH_10_500");
+      expect(validateAction(form, values({ comments: "x".repeat(501) }))?.key).toBe("IM_TEXT_LENGTH_10_500");
+      expect(validateAction(form, values({ comments: longEnough }))).toBeUndefined();
+    }
+  });
+
+  it("sends the updated quotation request to the vendor who quoted", () => {
+    expect(resolveAssignee("REQUEST_UPDATED_QUOTATION", { outOfWarrantyVendorUuid: "vendor", picked: "x" })).toBe("vendor");
+    expect(getActionForm("REQUEST_UPDATED_QUOTATION").pickAssignee).toBe(false);
+  });
+
+  it("starts an updated quotation from the latest one, else the out of warranty answer's costs", () => {
+    const revised = makeIncident({
+      additionalDetail: {
+        oowResponses: [{ componentCost: 900, transportCost: 100 }],
+        quotationRevisions: [
+          { action: "SUBMIT_UPDATED_QUOTATION", componentCost: 1000, transportCost: 200 },
+          { action: "SUBMIT_UPDATED_QUOTATION", componentCost: 1100, transportCost: 250 },
+        ],
+      },
+    });
+    expect(previousQuotationCosts(revised)).toEqual({ componentCost: "1100", transportCost: "250" });
+    expect(
+      previousQuotationCosts(makeIncident({ additionalDetail: { oowResponses: [{ componentCost: 900, transportCost: 100 }, { oowIssue: "x" }] } })),
+    ).toEqual({ componentCost: "900", transportCost: "100" });
+    expect(previousQuotationCosts(makeIncident())).toEqual({ componentCost: "", transportCost: "" });
+  });
+
+  it("reads each limited action's used and limit from the offered actions", () => {
+    expect(
+      actionUsage([
+        { action: "OOS_SEND_BACK", used: 1, limit: 3 },
+        { action: "ASSIGN" },
+        { action: "UNKNOWN", used: 1, limit: 2 },
+      ]),
+    ).toEqual({ OOS_SEND_BACK: { used: 1, limit: 3 } });
+  });
+
+  it("counts the send-backs used at a review, from the server or else the history since the last new vendor", () => {
+    expect(sendBacksUsed("OUT_OF_SCOPE", [{ action: "OOS_SEND_BACK", used: 2, limit: 3 }], [])).toEqual({ used: 2, limit: 3 });
+
+    const history = [
+      { action: "MARK_OUT_OF_SCOPE" },
+      { action: "OOS_SEND_BACK" },
+      { action: "MARK_OUT_OF_SCOPE" },
+      { action: "OOS_SEND_BACK" },
+      { action: "ASSIGN_NEW_VENDOR" },
+      { action: "OOS_SEND_BACK" },
+    ];
+    expect(sendBacksUsed("OUT_OF_SCOPE", [{ action: "ASSIGN" }], history)).toEqual({ used: 2, limit: 3 });
+    expect(sendBacksUsed("OUT_OF_WARRANTY_PENDING_TECH_POC_ROUND_2", [], [{ action: "OOW_SEND_BACK" }])).toEqual({
+      used: 1,
+      limit: 3,
+    });
+    expect(sendBacksUsed("OUT_OF_SCOPE", [], [{ action: "ASSIGN_NEW_VENDOR" }, { action: "OOS_SEND_BACK" }])).toEqual({
+      used: 0,
+      limit: 3,
+    });
+    expect(sendBacksUsed("PENDINGRESOLUTION", [], history)).toBeUndefined();
+  });
+
+  it("finds the vendor who last marked the ticket out of scope", () => {
+    const history = [
+      { action: "MARK_OUT_OF_SCOPE", assigner: { uuid: "vendor-2" } },
+      { action: "MARK_OUT_OF_SCOPE", assigner: { uuid: "vendor-1" } },
+    ];
+    expect(outOfScopeVendorUuid(history)).toBe("vendor-2");
+    expect(outOfScopeVendorUuid([])).toBeUndefined();
   });
 });

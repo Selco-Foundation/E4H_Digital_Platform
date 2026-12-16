@@ -109,6 +109,22 @@ describe("buildWorkflowDetailsData", () => {
     expect(result.nextActions).toEqual([{ action: "APPROVE", roles: "ROLE_A" }]);
   });
 
+  it("keeps a limited action's used and limit, reading a missing used as 0", () => {
+    const instance = baseInstance({
+      nextActions: [
+        { action: "OOS_SEND_BACK", roles: "STATE_SPOC", used: 1, limit: 3 },
+        { action: "OOW_SEND_BACK", roles: "TECH_POC", limit: 3 },
+      ],
+    });
+
+    const result = buildWorkflowDetailsData(instance, { BusinessServices: [{ states: [] }] }, [instance], "Incident");
+
+    expect(result.nextActions).toEqual([
+      { action: "OOS_SEND_BACK", roles: "STATE_SPOC", used: 1, limit: 3 },
+      { action: "OOW_SEND_BACK", roles: "TECH_POC", used: 0, limit: 3 },
+    ]);
+  });
+
   it("returns actionState undefined when the current state's uuid has no match in businessService states", () => {
     const instance = baseInstance({ state: { uuid: "uuid-missing" } });
     const result = buildWorkflowDetailsData(

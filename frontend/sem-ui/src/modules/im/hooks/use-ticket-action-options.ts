@@ -16,8 +16,16 @@ export interface AssigneeOption {
   name: string;
 }
 
-/** The reason list and the employees an action's form offers. */
-export function useTicketActionOptions(form: ActionForm | undefined, incident: Incident, assigneeRoles: string[]) {
+/**
+ * The reason list and the employees an action's form offers. `excludeUuids` leaves people out of
+ * the list, such as the vendor a ticket is being moved away from.
+ */
+export function useTicketActionOptions(
+  form: ActionForm | undefined,
+  incident: Incident,
+  assigneeRoles: string[],
+  excludeUuids: string[] = [],
+) {
   const { t } = useTranslate();
   const accessToken = useAuthStore((state) => state.accessToken);
   const user = useAuthStore((state) => state.user);
@@ -62,6 +70,7 @@ export function useTicketActionOptions(form: ActionForm | undefined, incident: I
   const assignees: AssigneeOption[] = (assigneeQuery.data?.Employees ?? [])
     .map((employee) => employee.user)
     .filter((person): person is { uuid: string; userName?: string; name?: string } => Boolean(person?.uuid))
+    .filter((person) => !excludeUuids.includes(person.uuid))
     .map((person) => ({ uuid: person.uuid, name: person.userName || person.name || person.uuid }));
 
   return {

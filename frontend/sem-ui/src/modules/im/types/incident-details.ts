@@ -89,6 +89,12 @@ export interface IncidentAdditionalDetail {
   resolveResponses?: ResolveResponse[];
 }
 
+/** How much of a limited action (a send-back) is used, as im-services' process search reports it. */
+export interface ActionUsage {
+  used?: number;
+  limit?: number;
+}
+
 export interface Incident {
   tenantId: string;
   incidentId: string;
@@ -185,7 +191,7 @@ export interface WorkflowProcessInstance {
     uuid?: string;
     isTerminateState?: boolean;
   };
-  nextActions?: Array<{ action?: string; roles?: string }>;
+  nextActions?: Array<{ action?: string; roles?: string } & ActionUsage>;
 }
 
 export interface WorkflowActionState {
@@ -218,7 +224,7 @@ export interface WorkflowTimelineCheckpoint {
 
 export interface WorkflowDetailsData {
   timeline: WorkflowTimelineCheckpoint[];
-  nextActions: Array<{ action: string; roles?: string }>;
+  nextActions: Array<{ action: string; roles?: string } & ActionUsage>;
   actionState?: WorkflowActionState;
   processInstances: WorkflowProcessInstance[];
   applicationBusinessService?: string;
