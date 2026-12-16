@@ -5,11 +5,36 @@ All `NEW_UI_` texts added by the new UI, to upload to localisation in one go at 
 from `lib/features/i18n/*.dart`: do not edit by hand, run the script after adding texts.
 Old keys the new UI reuses are not listed; they already exist.
 
-Total: 218 keys.
+Total: 322 keys.
 
 | Key | English | Used in |
 |---|---|---|
+| `NEW_UI_AMC_CLEAR_SEARCH` | Clear search | amc_text.dart, assessment_text.dart |
+| `NEW_UI_AMC_CODE_SENT_TO` | We sent a 4-digit code to {name}, phone ending {phone}. | amc_text.dart |
+| `NEW_UI_AMC_CONTINUE` | Continue AMC Report | amc_text.dart |
+| `NEW_UI_AMC_COUNT` | {n} visits | amc_text.dart |
+| `NEW_UI_AMC_COUNT_ONE` | 1 visit | amc_text.dart |
+| `NEW_UI_AMC_ENTER_CODE` | Enter end user code | amc_text.dart |
+| `NEW_UI_AMC_FAILED_SEND` | The last send of this report failed. It is retried when you send again. | amc_text.dart |
+| `NEW_UI_AMC_FORM_FIRST` | Fill the AMC report first | amc_text.dart |
+| `NEW_UI_AMC_FORM_SUB` | Checks, readings and faults found | amc_text.dart |
+| `NEW_UI_AMC_NOT_SENT_BODY` | Your AMC report is saved on this phone. Nothing is lost. Try again now, or send it later from the visit. | amc_text.dart |
+| `NEW_UI_AMC_NO_PHOTOS` | No images added | amc_text.dart |
+| `NEW_UI_AMC_PHOTOS_SUB` | Photos at the site, with a selfie | amc_text.dart |
+| `NEW_UI_AMC_PHOTO_COUNT` | {n} photos | amc_text.dart |
+| `NEW_UI_AMC_REJ_BODY` | The reviewer sent this AMC report back. Fix the report, then resubmit. | amc_text.dart |
+| `NEW_UI_AMC_SEND_AGAIN` | Send again | amc_text.dart |
+| `NEW_UI_AMC_SEND_SUB` | Send the report, then enter the end user code | amc_text.dart |
+| `NEW_UI_AMC_START` | Start AMC Report | amc_text.dart |
+| `NEW_UI_AMC_SUMMARY_TITLE` | AMC report summary | amc_text.dart |
+| `NEW_UI_AMC_TICK_REASONS` | Tick each reason once you have fixed it. | amc_text.dart |
+| `NEW_UI_AMC_TITLE` | AMC | amc_text.dart |
 | `NEW_UI_APPLY` | Apply | installations_text.dart |
+| `NEW_UI_ASSESS_BACK` | Back to assessments | assessment_text.dart |
+| `NEW_UI_ASSESS_COUNT` | {n} facilities | assessment_text.dart |
+| `NEW_UI_ASSESS_COUNT_ONE` | 1 facility | assessment_text.dart |
+| `NEW_UI_ASSESS_KIND` | Assessment | assessment_text.dart |
+| `NEW_UI_ASSESS_NO_ROLE` | You have no assessment work assigned. | assessment_text.dart |
 | `NEW_UI_BM_HINT` | Bookmarked work opens and submits with no network. Remove the bookmark when you are done. | installations_text.dart |
 | `NEW_UI_CANCEL` | Cancel | installations_text.dart, report_text.dart, shell_text.dart |
 | `NEW_UI_CHANGE_LANGUAGE` | Change language | shell_text.dart |
@@ -17,6 +42,46 @@ Total: 218 keys.
 | `NEW_UI_COMING_SOON` | Coming soon | shell_text.dart |
 | `NEW_UI_COMING_SOON_BODY` | This part of the new app is not built yet. | shell_text.dart |
 | `NEW_UI_CONTINUE` | Continue | report_text.dart |
+| `NEW_UI_DL_APPROVED_IN` | Approved in | download_text.dart |
+| `NEW_UI_DL_BAD_RANGE` | The From date must be on or before the To date. | download_text.dart |
+| `NEW_UI_DL_BUTTON` | Download Reports | download_text.dart |
+| `NEW_UI_DL_BUTTON_N` | Download {n} reports | download_text.dart |
+| `NEW_UI_DL_BUTTON_ONE` | Download 1 report | download_text.dart |
+| `NEW_UI_DL_COUNTING` | Checking how many reports match… | download_text.dart |
+| `NEW_UI_DL_COUNT_FAILED` | Couldn't check how many reports match. Check your network. | download_text.dart |
+| `NEW_UI_DL_COUNT_REFUSED` | The server couldn't count the reports right now. Try again later. | download_text.dart |
+| `NEW_UI_DL_DATE_PLACEHOLDER` | dd-mm-yyyy | download_text.dart |
+| `NEW_UI_DL_DONE_N` | {n} reports have been downloaded | download_text.dart |
+| `NEW_UI_DL_DONE_ONE` | 1 report has been downloaded | download_text.dart |
+| `NEW_UI_DL_DONE_TITLE` | Download Completed | download_text.dart |
+| `NEW_UI_DL_DOWNLOADING` | Downloading | download_text.dart |
+| `NEW_UI_DL_FAILED` | Couldn't download the report | download_text.dart |
+| `NEW_UI_DL_FAILED_BODY` | No reports were downloaded. Check your network and try again. | download_text.dart |
+| `NEW_UI_DL_FAILED_HINT` | Check your network and try again. | download_text.dart |
+| `NEW_UI_DL_FAILED_TITLE` | Download failed | download_text.dart |
+| `NEW_UI_DL_FROM` | From | download_text.dart |
+| `NEW_UI_DL_MISSING` | {n} approved reports have no PDF yet, so they were left out. | download_text.dart |
+| `NEW_UI_DL_NONE` | No approved reports match these options. | download_text.dart |
+| `NEW_UI_DL_NOT_READY` | The report PDF is not ready yet | download_text.dart |
+| `NEW_UI_DL_NOT_READY_BODY` | It is made after the QC approves the report. Try again later. | download_text.dart |
+| `NEW_UI_DL_NO_OPTIONS` | No approved reports yet. | download_text.dart |
+| `NEW_UI_DL_OK` | OK | download_text.dart |
+| `NEW_UI_DL_OPTIONS_FAILED` | Couldn't load your projects and districts. Pull down to try again. | download_text.dart |
+| `NEW_UI_DL_PARTIAL_BODY` | {n} of {total} reports were downloaded. Try again for the rest. | download_text.dart |
+| `NEW_UI_DL_PARTIAL_TITLE` | Some reports not downloaded | download_text.dart |
+| `NEW_UI_DL_PICK_EACH` | Pick at least one option in each section | download_text.dart |
+| `NEW_UI_DL_PICK_FROM` | Approved from | download_text.dart |
+| `NEW_UI_DL_PICK_TO` | Approved to | download_text.dart |
+| `NEW_UI_DL_PROGRESS` | Downloading {n} of {total} | download_text.dart |
+| `NEW_UI_DL_SAVED` | Report downloaded | download_text.dart |
+| `NEW_UI_DL_SAVED_IN` | Saved in Downloads › {folder} | download_text.dart |
+| `NEW_UI_DL_SELECT_DATE` | Select Date | download_text.dart |
+| `NEW_UI_DL_SELECT_DISTRICT` | Select District | download_text.dart |
+| `NEW_UI_DL_SELECT_PROJECT` | Select Project | download_text.dart |
+| `NEW_UI_DL_TITLE` | Download Reports | download_text.dart |
+| `NEW_UI_DL_TO` | To | download_text.dart |
+| `NEW_UI_DL_TOO_MANY` | Too many reports | download_text.dart |
+| `NEW_UI_DL_TOO_MANY_BODY` | More than {max} reports match. Pick fewer projects or districts, or a shorter date range. | download_text.dart |
 | `NEW_UI_DOC_ADD_FILE` | Add photo or PDF | report_text.dart |
 | `NEW_UI_DOC_FAILED` | Couldn't use this file. Please try again. | report_text.dart |
 | `NEW_UI_DOC_FILES` | Photos or PDFs | report_text.dart |
@@ -74,6 +139,9 @@ Total: 218 keys.
 | `NEW_UI_HOME_DUE_INSTALLATIONS` | Due Installations | shell_text.dart |
 | `NEW_UI_HOME_LATER` | Later | shell_text.dart |
 | `NEW_UI_HOME_NEEDS_ATTENTION` | Needs your attention | shell_text.dart |
+| `NEW_UI_HOME_RESUME_BODY` | You were filling a report for {name} | shell_text.dart |
+| `NEW_UI_HOME_RESUME_STEP` | Step {n} of {total} | shell_text.dart |
+| `NEW_UI_HOME_RESUME_TITLE` | Continue where you left | shell_text.dart |
 | `NEW_UI_HOME_SEND_FAILED` | Reports not sent | shell_text.dart |
 | `NEW_UI_HOME_SEND_NOW` | Send now | shell_text.dart |
 | `NEW_UI_HOME_TAB_AMC` | AMC | shell_text.dart |
@@ -93,7 +161,7 @@ Total: 218 keys.
 | `NEW_UI_INST_FILTER` | Filter | installations_text.dart |
 | `NEW_UI_INST_FIX` | Fix and resubmit | installations_text.dart |
 | `NEW_UI_INST_LOAD_FAILED` | Could not load installations | installations_text.dart |
-| `NEW_UI_INST_NOT_SENT` | Report not sent | installations_text.dart |
+| `NEW_UI_INST_NOT_SENT` | Report not sent | amc_text.dart, installations_text.dart |
 | `NEW_UI_INST_NOT_SENT_BODY` | It is saved on this phone. Try again when you have network. | installations_text.dart |
 | `NEW_UI_INST_NO_MATCH` | No installations match | installations_text.dart |
 | `NEW_UI_INST_OFFLINE` | No network. Showing what is saved on this phone. | installations_text.dart |
@@ -101,7 +169,7 @@ Total: 218 keys.
 | `NEW_UI_INST_PROJECT` | Project: | installations_text.dart |
 | `NEW_UI_INST_REVIEW` | Review report | installations_text.dart |
 | `NEW_UI_INST_SEARCH` | Search end users | installations_text.dart |
-| `NEW_UI_INST_SENDING` | Sending | installations_text.dart |
+| `NEW_UI_INST_SENDING` | Sending | amc_text.dart, installations_text.dart |
 | `NEW_UI_INST_SENT` | Report sent | installations_text.dart |
 | `NEW_UI_INST_SOLAR_SYSTEM` | Solar System: | installations_text.dart |
 | `NEW_UI_INST_START` | Start Installation | installations_text.dart |
@@ -125,6 +193,10 @@ Total: 218 keys.
 | `NEW_UI_MENU_HELP` | Help Section | shell_text.dart |
 | `NEW_UI_NAV_AMC` | AMC | shell_text.dart |
 | `NEW_UI_NAV_INSTALLATIONS` | Installations | shell_text.dart |
+| `NEW_UI_NOT_SENT_BODY` | Your report is saved on this phone. Nothing is lost. Choose Submit later to send it from Home when you're back online. | report_text.dart |
+| `NEW_UI_NOT_SENT_LATER` | Submit later | report_text.dart |
+| `NEW_UI_NOT_SENT_RETRY` | Try again | download_text.dart, report_text.dart |
+| `NEW_UI_NOT_SENT_TITLE` | Report not sent | report_text.dart |
 | `NEW_UI_OPEN_FILE` | Open {name} | report_text.dart |
 | `NEW_UI_PHOTOS_COUNT` | {done} of {total} photos | report_text.dart |
 | `NEW_UI_PHOTOS_NEEDS` | Needs {n} | report_text.dart |
@@ -137,23 +209,35 @@ Total: 218 keys.
 | `NEW_UI_PICK_DATE` | Select date | report_text.dart |
 | `NEW_UI_PICK_SELECT` | Select | report_text.dart |
 | `NEW_UI_PICK_TIME` | Select time | report_text.dart |
+| `NEW_UI_REJ_ALL_FIXED` | All fixes done | report_text.dart |
+| `NEW_UI_REJ_ALL_FIXED_BODY` | Tap Re-Submit for Approval to send your fixes to the reviewer. | report_text.dart |
+| `NEW_UI_REJ_FIX_MORE` | Fix {n} more steps to resubmit | report_text.dart |
+| `NEW_UI_REJ_FIX_MORE_ONE` | Fix 1 more step to resubmit | report_text.dart |
+| `NEW_UI_REJ_HINT` | Fix the steps marked Needs fix, then resubmit. | report_text.dart |
+| `NEW_UI_REJ_NOTES_HINT` | Fix what the reviewer asked for below, then tap Save. | report_text.dart |
+| `NEW_UI_REJ_ON` | Rejected on {date} | report_text.dart |
+| `NEW_UI_REJ_REVIEWER` | Reviewer: | report_text.dart |
 | `NEW_UI_REPORT_BATTERY_COUNT` | {n} batteries | report_text.dart |
 | `NEW_UI_REPORT_CHECK_LIST` | Check the list | report_text.dart |
 | `NEW_UI_REPORT_FILL_READINGS` | Readings, settings and tests | report_text.dart |
 | `NEW_UI_REPORT_INVERTER_COUNT` | {n} units | report_text.dart |
 | `NEW_UI_REPORT_PANEL_COUNT` | {n} panels | report_text.dart |
-| `NEW_UI_REPORT_PHOTOS` | Photos | report_text.dart |
 | `NEW_UI_REPORT_PHOTOS_SUB` | Photos of the installation | report_text.dart |
 | `NEW_UI_REPORT_SAVED` | Saved on this phone as you type. Do the steps in any order. | report_text.dart |
 | `NEW_UI_REPORT_SEND` | Send for approval | report_text.dart |
 | `NEW_UI_REPORT_SEND_SUB` | Check the report and send it | report_text.dart |
 | `NEW_UI_REPORT_STEPS_DONE` | {n} of {m} steps done | report_text.dart |
-| `NEW_UI_REPORT_STEP_DONE` | Done | report_text.dart |
+| `NEW_UI_REPORT_STEP_DONE` | Done | download_text.dart, report_text.dart |
 | `NEW_UI_REPORT_STEP_LOCKED` | Locked | report_text.dart |
 | `NEW_UI_REPORT_STEP_NEEDS_FIX` | Needs fix | report_text.dart |
 | `NEW_UI_REPORT_STEP_NOT_STARTED` | Not started | report_text.dart |
 | `NEW_UI_REPORT_SYSTEM_PLACE` | Solar system · {place} | report_text.dart |
 | `NEW_UI_REPORT_UPLOAD_DOC` | Photo or PDF | report_text.dart |
+| `NEW_UI_REVIEW_DOCUMENTS` | Documents | report_text.dart |
+| `NEW_UI_REVIEW_FORMS` | Forms | report_text.dart |
+| `NEW_UI_REVIEW_HINT` | Check what the field staff sent. Tap Add More Details to complete the report and send it for approval. | report_text.dart |
+| `NEW_UI_REVIEW_NONE` | Nothing added yet | report_text.dart |
+| `NEW_UI_REVIEW_UNITS` | Units | report_text.dart |
 | `NEW_UI_SCAN_AGAIN` | Scan again | report_text.dart |
 | `NEW_UI_SCAN_CLOSE` | Close scanner | report_text.dart |
 | `NEW_UI_SCAN_FOUND` | Barcode found | report_text.dart |
@@ -163,6 +247,18 @@ Total: 218 keys.
 | `NEW_UI_SCAN_SEARCHING` | Looking for a barcode… | report_text.dart |
 | `NEW_UI_SCAN_TITLE` | Scan the serial number | report_text.dart |
 | `NEW_UI_SCAN_USE` | Use number | report_text.dart |
+| `NEW_UI_SENDING_BODY` | Keep the app open. Your report is already saved on this phone. | report_text.dart |
+| `NEW_UI_SENDING_LATER` | Save and send later | report_text.dart |
+| `NEW_UI_SENDING_MANY` | Sending {total} reports | report_text.dart |
+| `NEW_UI_SENDING_NOW` | Sending | report_text.dart |
+| `NEW_UI_SENDING_N_OF_TOTAL` | {n} of {total} sent | report_text.dart |
+| `NEW_UI_SENDING_PART_DETAILS` | Report details | report_text.dart |
+| `NEW_UI_SENDING_PART_FINAL` | Final check | report_text.dart |
+| `NEW_UI_SENDING_PART_FORMS` | Forms and units | report_text.dart |
+| `NEW_UI_SENDING_PART_PHOTOS` | Photos and documents | report_text.dart |
+| `NEW_UI_SENDING_SENT` | Sent | report_text.dart |
+| `NEW_UI_SENDING_TITLE` | Sending report | report_text.dart |
+| `NEW_UI_SENDING_WAITING` | Waiting | report_text.dart |
 | `NEW_UI_SEND_ATTENTION` | Attention | report_text.dart |
 | `NEW_UI_SEND_FINISH_FIRST` | Finish the other steps first | report_text.dart |
 | `NEW_UI_SEND_INVOICE` | Invoice | report_text.dart |
@@ -176,13 +272,21 @@ Total: 218 keys.
 | `NEW_UI_SEND_SENDING` | Sending… | report_text.dart |
 | `NEW_UI_SEND_STILL_OPEN` | Still open: {steps}. | report_text.dart |
 | `NEW_UI_SEND_TITLE` | Invoice and Send | report_text.dart |
+| `NEW_UI_SENT_ALL_PARTS` | All parts uploaded | report_text.dart |
+| `NEW_UI_SENT_BACK` | Back to reports | report_text.dart |
+| `NEW_UI_SENT_BODY` | It's now under Pending approval until the reviewer decides. | report_text.dart |
+| `NEW_UI_SENT_NEXT` | Next installation | report_text.dart |
+| `NEW_UI_SENT_PENDING` | Pending approval | report_text.dart |
+| `NEW_UI_SENT_PENDING_SUB` | The reviewer will decide | report_text.dart |
+| `NEW_UI_SENT_SUBMITTED` | Submitted for review | report_text.dart |
+| `NEW_UI_SENT_TITLE` | Report sent | report_text.dart |
 | `NEW_UI_SORT_NAME` | End user name: A to Z | installations_text.dart |
 | `NEW_UI_SORT_PLACE` | Place: district, block, village | installations_text.dart |
 | `NEW_UI_SPLASH_POWERED_BY` | Powered by | shell_text.dart |
 | `NEW_UI_STATUS_BOOKMARKED` | Bookmarked | shell_text.dart |
 | `NEW_UI_STATUS_DELAYED` | Delayed | shell_text.dart |
-| `NEW_UI_STATUS_IN_PROGRESS` | In progress | installations_text.dart, report_text.dart |
-| `NEW_UI_STATUS_NEW` | New | installations_text.dart |
+| `NEW_UI_STATUS_IN_PROGRESS` | In progress | amc_text.dart, installations_text.dart, report_text.dart |
+| `NEW_UI_STATUS_NEW` | New | amc_text.dart, assessment_text.dart, installations_text.dart |
 | `NEW_UI_STATUS_PENDING_CODE` | Pending code | shell_text.dart |
 | `NEW_UI_STATUS_PROJECTS` | Projects | shell_text.dart |
 | `NEW_UI_STATUS_WAITING_SYNC` | Waiting to sync | installations_text.dart |

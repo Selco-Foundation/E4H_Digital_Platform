@@ -84,7 +84,8 @@ re-checking fixes. P0–P5 (about 8,300 lines) took about 7 hours to build.
   - One page per type (`FieldUnitStepRoute(code)`, `lib/features/report/unit_step_page.dart`): details card with count stepper (MDMS AssetCount min/max), Warranty (required for everyone), Battery type, warranty start date, Make and Capacity filled for you (editable on rectification sites), required group photos of all units and optional videos of all units (old media upload); one card per unit with serial (type or scan) and unit photo with location; progress; "Save and next" goes Batteries → Inverter → Panels → hub.
   - Saves to the old tables with the old rules in one transaction (`unit_store.dart`): CacheAssetCount (count, progress 6), CacheAssetDetail, CacheAddNewAsset (replace all, keeps assetId/documentId), CacheMediaUpload images and videos; then `saveCacheSpecification`. Photo sheet: Take photo / Upload from phone, same camera page and compression as the old uploader.
   - Scan button opens the design scan screen (`scan_serial_page.dart` + field_ui `FieldScanScreen`): camera + ML Kit like the old scanner, stops at the first code, "Scan again" / "Use number"; "Type the number" opens a manual entry sheet (also when the camera can't start).
-  - Not done: the supervisor's old Specification page (skipped); Resume card on Home.
+  - Not done: the supervisor's old Specification page (skipped).
+  - Resume card on Home done (2026-12-15): the hub remembers the last report with steps left (`resume_store.dart`, per user type); Home shows "Continue where you left" while it is still assigned and not waiting to sync; Continue opens its hub; cleared on send or when all steps are done. Not for rejected reports.
   - Replaces: asset type detail, add new asset, media upload, asset summary (from the hub).
 - [x] **I2 MDMS form renderer** (build 3 h · test 1 d)
   - `FieldFormStepRoute` (`lib/features/report/form_step_page.dart`): one screen per form; every MDMS `section` is a collapsible card (first group takes the page label); text, number, phone, dropdown, date, time; help text; read-only "UOM" fields show as the unit after the value; hidden fields keep and save their value; a saved dropdown value missing from today's options still shows. Required = `validations: required` only (as the old engine; the plain `required: true` flag stays ignored). "Save and next" goes through the installation's forms, the last one "Save" returns to the hub.
@@ -101,41 +102,58 @@ re-checking fixes. P0–P5 (about 8,300 lines) took about 7 hours to build.
   - Done (2026-12-15): `send_step_page.dart` / `send_store.dart`. Invoice file (photo or PDF) + number, required except on rectification sites, kept in the new `CacheInvoice` table (cleared with the report after a successful submit). Optional "Other documents" card = the old summary's upload (CacheCompletionReport, sent as INSTALLATION_REPORT). Send runs the old summary's checks ("Attention: Finish the other steps first — Still open: …") and the same submit. Progress and result still use the old overlay and success page (I5).
   - Invoice sending is behind `kSendInvoiceToBackend` (off, DUMMY-BACKEND) until the backend confirms `MANUFACTURER_INVOICE` + `workflow.additionalDetails.invoiceNumber`.
   - Replaces: submit for approval (the hub no longer opens the old summary).
-- [ ] **I5 Sending + results** (build 1.5 h · test 0.5 d)
+- [x] **I5 Sending + results** (build 1.5 h · test 0.5 d)
   - Sending progress, sent, not sent (reason + retry), submit later, waiting for network. Unsent prompt on Home uses it.
   - Replaces: sync loading, data save success, submitted save success.
-- [ ] **I6 Rejected + fixes** (not in the design) (build 1.5 h · test 0.5 d)
+  - Done (2026-12-15): `send_progress_page.dart` (`FieldSendProgressRoute`, `BulkSendingPage`) + field_ui `outcome.dart`. Sending = ring + 4-part timeline mapped from the old submit stages, "Save and send later" leaves while the job keeps running. Sent = timeline + installation card, "Back to reports" (Pending tab) / "Next installation" (New Report tab). Not sent = localized reason, "Try again" (old retry) / "Submit later". No automatic resend exists in the old app, so "later" means the Home unsent prompt, which now opens `BulkSendingPage`.
+- [x] **I6 Rejected + fixes** (not in the design) (build 1.5 h · test 0.5 d)
   - Rejection banner, reviewer notes, Needs fix steps, resubmit. Field-level flags are a dummy until the backend API.
-- [ ] **I7 Download** (build 1 h · test 0.25 d)
+  - Done (2026-12-15): `rejection.dart` (reads the latest commented transaction: BATTERY / INVERTER / PANEL → unit step, `INSTALLATION_IMAGE_<code>` → Photos group, anything else → last step; `FixTracker` keeps fixed steps per rejection in shared preferences), `reviewer_notes.dart`, field_ui `FieldStatusNote` / `FieldReviewerNote`. Rejected cards open the hub in fix mode: red "Rejected on <date>" banner (workflow comment, else the reasons), flagged steps Needs fix, the rest Done; step pages show "Reviewer: …" and Save returns to the hub; "All fixes done" note; Re-Submit for Approval unlocks when every flagged step is saved again ("Fix N more steps to resubmit"), runs the old checks, writes back the server completion files and opens the I5 sending screens.
+  - Section-level only: comments have no field, so no field flags or field locking (backend C2 dropped). Field staff reports rejected by QC stay view-only on the old page (old rule: the supervisor fixes them). The old "tick every rejection reason" checkboxes are replaced by saving each flagged step.
+- [x] **I7 Download** (build 1 h · test 0.25 d)
   - Download one installation for offline work (as designed).
   - Bulk "Download Reports" API is ready (`frontend-integration-curls.md` §2): `installation-report/_count` for "Download N reports" and `installation-report/_download` for the list (`reports[] {activityFacilityId, facilityName, filestoreId, projectId, projectName, approvedAt}`, `missingReportCount`, `truncated` over 500), criteria `approvedFrom/approvedTo` (epoch ms, on the APPROVED_BY_QC_SPOC date), `projectIds`, `districtCodes`; each PDF from filestore one by one.
+  - Done (2026-12-15): `download_reports_page.dart` (`FieldDownloadReportsRoute`, from the Approved tab's Download), `report_download.dart`, `report_download_action.dart`. Select Date (Last 7 / 30 days / 3 months + From–To; the widest wins), Select Project, Select District (at least one in each, as designed); the button counts with `_count` ("Download 12 reports"); `_download` then each PDF from filestore one by one ("Downloading 3 of 12"), saved to Downloads/E4H through a new `saveToDownloads` method on the `org.e4h.asset/image_tools` channel (MediaStore on Android 10+, storage permission on 9 and older); "Download Completed" (or partial / failed with Try again for the failed ones); over 500 → "Too many reports"; `missingReportCount` shown. Approved card Download saves that report's INSTALLATION_REPORT_BOM PDF and opens it; no PDF yet → "not ready" message.
+  - Gap: no filter-options API, so the project and district choices come from the user's approved reports (first 500).
 
 ### Installation – supervisor (not in the design)
 
-- [ ] **I8 Review** (build 3 h · test 1 d)
+- [x] **I8 Review** (build 3 h · test 1 d)
   - For review tab in the installations list; read-only report view with Edit / Approve / Send back; field flagging (pick a field, note in a sheet, summary + overall reason); Specification step (unit-page pattern, MDMS renderer); documents required on submit; pending approvals 10 at a time.
   - Replaces: inbox, inbox asset summary, specification, send back.
+  - Done (2026-12-15), old behaviour as decided: For Review opens a read-only summary (`lib/features/report/review_page.dart`, `FieldReviewRoute`): units (make, warranty, type, each unit's serial, capacity and photo, group photos), every MDMS form as label/value rows, photo groups, warranty / handover / certificate, invoice, other documents. "Add More Details" (old key) opens the report hub as supervisor; its Send submits to QC as before. Approved and pending (not own) records open the same summary without the button, as the old page hid it.
+  - Not on mobile (old app had none): Approve, Send back, field flags. The old Specification page only showed the system name, so it is skipped. Videos are not listed in the summary.
+  - field_ui: `FieldPhotoTiles(readOnly:)`, `FieldFileList`.
 
 ### AMC (not in the design beyond the home counts)
 
-- [ ] **A1 AMC home + visits list** (build 1.5 h · test 0.5 d)
+- [x] **A1 AMC home + visits list** (build 1.5 h · test 0.5 d)
   - Real AMC counts on Home; AMC tab of the bottom nav; scheduled visits list with tabs and search; select facility.
   - Replaces: AMC home, AMC inbox, AMC select facility.
-- [ ] **A2 AMC visit report** (build 3 h · test 0.75 d)
+  - Done (2026-12-15): new AMC list (`lib/features/amc/amc_page.dart`, `FieldAmcRoute`) with the old lists as tabs: New AMC Report (SCHEDULED), Pending OTP Approval, Pending Approval, Rejected, Approved. Server search and newest/oldest sort, bookmarks (old AMC store), offline notice, paging. Cards: AMC number, date (AMC / rejected / approved date), state; New → Start AMC Report; In progress (form saved on the phone) → Continue + Submit for Approval (disabled while a failed send waits, old rule); Pending OTP → Enter end user code; others → View.
+  - The bottom nav AMC tab and every Home AMC row open it (each row on its tab; Delayed and Due on New AMC Report). Reports open the new AMC screens (A2 / A3).
+  - No filters: the old AMC lists had none (only sort and a bookmarked filter).
+- [x] **A2 AMC visit report** (build 3 h · test 0.75 d)
   - Report home, visit OTP (send, resend, verify), visit form on the I2 renderer, media upload (I3 pattern), drafts.
   - Replaces: AMC report home, AMC OTP, AMC dynamic form, AMC media upload, AMC draft.
-- [ ] **A3 AMC send + rework** (build 1 h · test 0.25 d)
+  - Done (2026-12-15): New / In progress visits open an AMC report hub (`amc_report_hub_page.dart`): AMC Report (the MDMS AMC form on the I2 form screen, through `AmcFormBackend`, same save as the old AMC form), Images (`amc_photos_page.dart`, any number, old selfie hint, old AMC media table), Send for approval (locked until the form is saved; old media page Submit through the background sender, then the code screen). Pending OTP Approval and the card's Submit for Approval open the new code screen (`amc_code_page.dart`: 4 boxes, resend, Submit → Pending Approval tab).
+  - Form renderer now applies MDMS `visibilityCondition` (field and page, `page.field` names, the old engine's evaluator): hidden fields are not required, and go back to their default when they have one. Installation forms get the same rule.
+  - One screen for the whole AMC form (cards per page / section) instead of one page at a time. View-only and Rejected moved to new screens in A3.
+- [x] **A3 AMC send + rework** (build 1 h · test 0.25 d)
   - Send and results (I5 pattern), rejection reasons and rework, failed visits retried.
-  - Replaces: AMC rejection reasons.
+  - Replaces: AMC rejection reasons, the old view-only AMC form and media pages.
+  - Done: `amc_send_page.dart` (Sending with a spinner, since the AMC sender reports no stages; Not sent with Try again / Submit later; sent → end user code). Rejected visits open the AMC hub with the reviewer's reasons as tick boxes (old rule: all ticked before Re-Submit for Approval). Before a resend with no photos on the phone, the server report's photos are saved again (old media page did this). Card "Send again" for a failed send. Pending Approval / Approved open `amc_summary_page.dart` (form answers by page, images).
 
 ### Assessment (not in the design)
 
-- [ ] **S1 Assessment home + facilities** (build 1.5 h · test 0.5 d)
+- [x] **S1 Assessment home + facilities** (build 1.5 h · test 0.5 d)
   - Work home with remote (ENUMERATOR) and on-site (FIELD_POC) counts, select facility, bookmarks. Assessment-only users land here after login.
   - Replaces: assessment home, assessment work home, assessment select facility.
-- [ ] **S2 Assessment form + send** (build 2 h · test 0.5 d)
+  - Done: `lib/features/assessment/assessment_page.dart` (`FieldAssessmentRoute`): New Remote / New On-site tabs shown by role, each on the old queue bloc (paging, offline cache, drafted facilities left out), with counts on the tabs, search, newest/oldest, bookmarks per phase, status chip, "Couldn't reach" (No answer / Wrong number → Update status) on remote cards, and a Drafts link with the draft count. Assessment-only users land here (no bottom bar); the side menu opens it for others. No bookmarked-only view (as in AMC).
+- [x] **S2 Assessment form + send** (build 2 h · test 0.5 d)
   - Form on the I2 renderer, drafts, send queue, success.
   - Replaces: assessment dynamic form, assessment draft, assessment submission success.
+  - Done: the assessment form runs on the I2 form screen through `assessment_form_store.dart` (same schema, defaults and submit request as the old page, built with the old mapper). The form screen gained multi-select (codes kept as "A.B"), "Other" boxes (`ASSESSMENT_OTHER_FOR:`), read-only facility fields, the old field rules (min/max length, min/max, pattern, with the form's messages), a read-only mode and backend errors shown above the form. A send worth retrying is saved as a draft and the form turns read-only (old "frozen draft"). Drafts is a tab of the Assessment list with Sync (sends every pending draft; conflict / no permission marks it Blocked). Success: `assessment_sent_page.dart`. Still old: draft bookmarks (the old Drafts page had them). One screen for the whole form instead of one page at a time; a backend field error is shown as a message, not by jumping to its page.
 
 ### Switch-over
 
@@ -194,3 +212,13 @@ Update this line at the end of each session.
 - 2026-12-14: Installations tabs now copy the old app exactly: New Report = ASSIGNED_TO_FIELD_SUPERVISOR + ASSIGNED_TO_FIELD_STAFF for every role (was one status per role, so supervisors saw 0); field staff Approved again holds SUBMITTED_BY_SUPERVISOR and PENDING_APPROVAL_FLAGGED_FOR_QC; unsent reports on the phone are listed under Pending Approval (old Draft page), not New Report. Pinned by test/features/installation_tabs_test.dart.
 - 2026-12-15: I3 done (Photos step, Documents step, file viewer). Next: I4 Invoice + Send.
 - 2026-12-15: I4 done (Invoice and Send without completion code; invoice sending switched off until backend confirms). Next: I5 Sending + results.
+- 2026-12-15: I5 done (Sending, Sent, Not sent, bulk sending from Home).
+- 2026-12-15: I6 done (rejected reports open the hub in fix mode). Next: I7 Download.
+- 2026-12-15: I7 done (Download Reports + single report download). Next: I8 Review (supervisor).
+- 2026-12-15: Home "Continue where you left" card.
+- 2026-12-15: I8 Review: read-only summary + Add More Details.
+- 2026-12-15: A1 AMC list (tabs, search, sort, bookmarks).
+- 2026-12-15: A2 AMC visit report (hub, form with visibility conditions, images, code).
+- 2026-12-16: A3 AMC send + rework (sending screens, rejected rework, Send again, read-only summary). AMC module done.
+- 2026-12-16: S1 Assessment list (remote / on-site tabs, couldn't reach, bookmarks, drafts link).
+- 2026-12-16: S2 Assessment form, drafts tab with Sync, submitted screen. Assessment module done.
