@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import type { Incident } from "../types/incident-details";
 import {
   type ActionValues,
+  actionMenuLabel,
+  actionUsage,
   actionErrorMessage,
   buildActionRequest,
   commentRule,
@@ -11,7 +13,10 @@ import {
   parseCost,
   costTotal,
   lastSparePartSubmission,
+  outOfScopeVendorUuid,
   previousOutOfWarrantyAnswers,
+  previousQuotationCosts,
+  sendBacksUsed,
   resolveAssignee,
   validateAction,
 } from "./ticket-actions";
@@ -733,5 +738,99 @@ describe("the Tech PoC's actions on an RMS Device ticket", () => {
     expect(listTicketActions([{ action: "REOPEN", roles: ["COMPLAINT_ASSESSOR"] }], declined, ["COMPLAINT_ASSESSOR"])).toEqual([
       "REOPEN",
     ]);
+  });
+});
+
+describe("reviewer actions", () => {
+  const longEnough = "Vendor has not checked the wiring";
+
+  it("names Assign by what it does at the state it's taken from", () => {
+    expect(actionMenuLabel("ASSIGN", "OUT_OF_SCOPE").fallback).toBe("Issue fixed - assign back to vendor");
+    expect(actionMenuLabel("ASSIGN", "PENDING_ASSIGNMENT_OUT_OF_WARRANTY").fallback).toBe("Assign to Vendor for Resolution");
+    expect(actionMenuLabel("ASSIGN", "OUT_OF_WARRANTY_ON_HOLD").fallback).toBe("Assign to Vendor for Resolution");
+    expect(actionMenuLabel("ASSIGN", "PENDING_SPOC_QUOTATION_REVIEW_ROUND_2").fallback).toBe("Assign to Vendor for Resolution");
+    expect(actionMenuLabel("ASSIGN", "PENDINGFORASSIGNMENT")).toEqual({ key: "CS_ACTION_ASSIGN", fallback: "Assign" });
+    expect(getActionForm("ASSIGN", "OUT_OF_SCOPE").title.key).toBe("IM_ACTION_ASSIGN_BACK_TO_VENDOR");
+  });
+
+  it("assigns back to the same vendor from out of scope without a picker, and to a picked one for a new vendor", () => {
+    expect(getActionForm("ASSIGN", "OUT_OF_SCOPE").pickAssignee).toBe(false);
+    expect(getActionForm("ASSIGN_NEW_VENDOR", "OUT_OF_SCOPE").pickAssignee).toBe(true);
+    expect(buildActionRequest(makeIncident(), {}, "ASSIGN", { comments: "", documents: [] }).workflow.assignes).toBeNull();
+  });
+
+  it("needs a 10 to 500 character comment to send back", () => {
+    for (const action of ["OOS_SEND_BACK", "OOW_SEND_BACK"] as const) {
+      const form = getActionForm(action);
+      expect(form).toMatchObject({ pickAssignee: false, commentMin: 10, commentMax: 500 });
+      expect(commentRule(form)).toEqual({ show: true, required: true });
+      expect(validateAction(form, values({ comments: "Too short" }))?.key).toBe("IM_TEXT_LENGTH_10_500");
+      expect(validateAction(form, values({ comments: "x".repeat(501) }))?.key).toBe("IM_TEXT_LENGTH_10_500");
+      expect(validateAction(form, values({ comments: longEnough }))).toBeUndefined();
+    }
+  });
+
+  it("sends the updated quotation request to the vendor who quoted", () => {
+    expect(resolveAssignee("REQUEST_UPDATED_QUOTATION", { outOfWarrantyVendorUuid: "vendor", picked: "x" })).toBe("vendor");
+    expect(getActionForm("REQUEST_UPDATED_QUOTATION").pickAssignee).toBe(false);
+  });
+
+  it("starts an updated quotation from the latest one, else the out of warranty answer's costs", () => {
+    const revised = makeIncident({
+      additionalDetail: {
+        oowResponses: [{ componentCost: 900, transportCost: 100 }],
+        quotationRevisions: [
+          { action: "SUBMIT_UPDATED_QUOTATION", componentCost: 1000, transportCost: 200 },
+          { action: "SUBMIT_UPDATED_QUOTATION", componentCost: 1100, transportCost: 250 },
+        ],
+      },
+    });
+    expect(previousQuotationCosts(revised)).toEqual({ componentCost: "1100", transportCost: "250" });
+    expect(
+      previousQuotationCosts(makeIncident({ additionalDetail: { oowResponses: [{ componentCost: 900, transportCost: 100 }, { oowIssue: "x" }] } })),
+    ).toEqual({ componentCost: "900", transportCost: "100" });
+    expect(previousQuotationCosts(makeIncident())).toEqual({ componentCost: "", transportCost: "" });
+  });
+
+  it("reads each limited action's used and limit from the offered actions", () => {
+    expect(
+      actionUsage([
+        { action: "OOS_SEND_BACK", used: 1, limit: 3 },
+        { action: "ASSIGN" },
+        { action: "UNKNOWN", used: 1, limit: 2 },
+      ]),
+    ).toEqual({ OOS_SEND_BACK: { used: 1, limit: 3 } });
+  });
+
+  it("counts the send-backs used at a review, from the server or else the history since the last new vendor", () => {
+    expect(sendBacksUsed("OUT_OF_SCOPE", [{ action: "OOS_SEND_BACK", used: 2, limit: 3 }], [])).toEqual({ used: 2, limit: 3 });
+
+    const history = [
+      { action: "MARK_OUT_OF_SCOPE" },
+      { action: "OOS_SEND_BACK" },
+      { action: "MARK_OUT_OF_SCOPE" },
+      { action: "OOS_SEND_BACK" },
+      { action: "ASSIGN_NEW_VENDOR" },
+      { action: "OOS_SEND_BACK" },
+    ];
+    expect(sendBacksUsed("OUT_OF_SCOPE", [{ action: "ASSIGN" }], history)).toEqual({ used: 2, limit: 3 });
+    expect(sendBacksUsed("OUT_OF_WARRANTY_PENDING_TECH_POC_ROUND_2", [], [{ action: "OOW_SEND_BACK" }])).toEqual({
+      used: 1,
+      limit: 3,
+    });
+    expect(sendBacksUsed("OUT_OF_SCOPE", [], [{ action: "ASSIGN_NEW_VENDOR" }, { action: "OOS_SEND_BACK" }])).toEqual({
+      used: 0,
+      limit: 3,
+    });
+    expect(sendBacksUsed("PENDINGRESOLUTION", [], history)).toBeUndefined();
+  });
+
+  it("finds the vendor who last marked the ticket out of scope", () => {
+    const history = [
+      { action: "MARK_OUT_OF_SCOPE", assigner: { uuid: "vendor-2" } },
+      { action: "MARK_OUT_OF_SCOPE", assigner: { uuid: "vendor-1" } },
+    ];
+    expect(outOfScopeVendorUuid(history)).toBe("vendor-2");
+    expect(outOfScopeVendorUuid([])).toBeUndefined();
   });
 });

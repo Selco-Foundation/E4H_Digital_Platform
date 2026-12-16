@@ -492,4 +492,45 @@ describe("TicketActionDialog", () => {
     await user.click(screen.getByRole("button", { name: "Decline" }));
     expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ comments: "Too short to send", assigneeUuid: undefined }));
   });
+
+  it("keeps a send-back's Submit off until the comment is 10 characters, then sends it", async () => {
+    const user = userEvent.setup();
+    const onSubmit = vi.fn();
+    const spoc = { ...context, currentState: "OUT_OF_SCOPE" };
+    render(<TicketActionDialog action="OOS_SEND_BACK" incident={incident} context={spoc} isSubmitting={false} onClose={vi.fn()} onSubmit={onSubmit} />);
+
+    expect(screen.getByRole("heading", { name: "Not out of scope - send back to vendor" })).toBeInTheDocument();
+    await user.type(screen.getByLabelText(/Comments/), "Too short");
+    expect(screen.getByRole("status")).toHaveTextContent("Enter 10 to 500 characters");
+    expect(screen.getByRole("button", { name: "Submit" })).toBeDisabled();
+
+    await user.type(screen.getByLabelText(/Comments/), " to send");
+    await user.click(screen.getByRole("button", { name: "Submit" }));
+    expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ comments: "Too short to send" }));
+  });
+
+  it("starts an updated quotation from the last costs, totals them, and waits for the quotation file", () => {
+    const quoted = {
+      ...incident,
+      additionalDetail: { quotationRevisions: [{ action: "SUBMIT_UPDATED_QUOTATION", componentCost: 1200, transportCost: 300 }] },
+    };
+    const vendor = { ...context, currentState: "PENDING_UPDATED_QUOTATION" };
+    render(<TicketActionDialog action="SUBMIT_UPDATED_QUOTATION" incident={quoted} context={vendor} isSubmitting={false} onClose={vi.fn()} onSubmit={vi.fn()} />);
+
+    expect(screen.getByLabelText(/Component cost/)).toHaveValue(1200);
+    expect(screen.getByLabelText(/Transport cost/)).toHaveValue(300);
+    expect(screen.getByLabelText(/Total cost/)).toHaveValue("1500");
+    expect(screen.queryByLabelText(/Comments/)).not.toBeInTheDocument();
+    expect(screen.getByRole("status")).toHaveTextContent("Upload the quotation");
+    expect(screen.getByRole("button", { name: "Submit" })).toBeDisabled();
+  });
+
+  it("leaves the vendor being moved away from out of the assignee list", () => {
+    const spoc = { ...context, currentState: "OUT_OF_SCOPE", excludeAssigneeUuids: ["old-vendor"] };
+    render(<TicketActionDialog action="ASSIGN_NEW_VENDOR" incident={incident} context={spoc} isSubmitting={false} onClose={vi.fn()} onSubmit={vi.fn()} />);
+
+    expect(useTicketActionOptions).toHaveBeenCalledWith(expect.objectContaining({ pickAssignee: true }), incident, ["VENDOR"], [
+      "old-vendor",
+    ]);
+  });
 });

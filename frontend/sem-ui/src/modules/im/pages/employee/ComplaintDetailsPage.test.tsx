@@ -232,6 +232,30 @@ describe("ComplaintDetailsPage", () => {
     expect(screen.getByRole("heading", { name: "Close Ticket" })).toBeInTheDocument();
   });
 
+  it("shows a reviewer the send-backs used, on the card and beside the send-back action", async () => {
+    Element.prototype.hasPointerCapture ??= () => false;
+    Element.prototype.scrollIntoView ??= () => {};
+    const user = userEvent.setup();
+    useAuthStore.setState({ user: { uuid: "spoc", roles: [{ code: "COMPLAINT_FACILITATOR_1" }] } });
+    mockDetails({
+      workflowDetails: makeWorkflowDetails({
+        nextActions: [
+          { action: "ASSIGN", roles: "COMPLAINT_FACILITATOR_1" },
+          { action: "OOS_SEND_BACK", roles: "COMPLAINT_FACILITATOR_1", used: 1, limit: 3 },
+        ],
+        processInstances: [{ action: "MARK_OUT_OF_SCOPE", state: { state: "OUT_OF_SCOPE" }, assigner: { uuid: "vendor" } }],
+      }),
+    });
+    render(<ComplaintDetailsPage />);
+
+    expect(screen.getByText("Send-backs used").nextElementSibling).toHaveTextContent("1 of 3");
+    await user.click(screen.getByRole("button", { name: "Take action" }));
+    expect(screen.getAllByRole("menuitem").map((item) => item.textContent)).toEqual([
+      "Issue fixed - assign back to vendor",
+      "Not out of scope - send back to vendor (1 of 3 used)",
+    ]);
+  });
+
   it("offers no action button when the workflow has nothing for this user", () => {
     useAuthStore.setState({ user: { uuid: "u2", roles: [{ code: "VENDOR" }] } });
     render(<ComplaintDetailsPage />);

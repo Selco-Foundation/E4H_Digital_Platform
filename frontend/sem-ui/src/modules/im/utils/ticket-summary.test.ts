@@ -365,3 +365,48 @@ describe("buildTicketTimeline for the Tech PoC", () => {
     expect(entry.comments).toEqual([]);
   });
 });
+
+describe("buildTicketTimeline for reviewer actions", () => {
+  it("shows a send-back's comment once, as its reason", () => {
+    const [outOfScope, outOfWarranty] = buildTicketTimeline(
+      [
+        step({ performedAction: "OOS_SEND_BACK", status: "PENDING_RESOLUTION_SENT_BACK", wfComment: ["Not out of scope"] }),
+        step({ performedAction: "OOW_SEND_BACK", status: "PENDING_RESOLUTION_SENT_BACK", wfComment: ["Still in warranty"] }),
+      ],
+      makeIncident(),
+    );
+
+    expect(outOfScope.fields).toEqual([{ labelKey: "WF_SENDBACK_REASON", label: "Send back reason", value: "Not out of scope" }]);
+    expect(outOfScope.comments).toEqual([]);
+    expect(outOfWarranty.fields[0].value).toBe("Still in warranty");
+  });
+
+  it("shows each updated quotation's costs on its own step, marking the newest as current", () => {
+    const first = new Date(2026, 11, 1).getTime();
+    const second = new Date(2026, 11, 5).getTime();
+    const timeline = buildTicketTimeline(
+      [
+        step({ performedAction: "SUBMIT_UPDATED_QUOTATION", status: "PENDING_SPOC_QUOTATION_REVIEW_ROUND_2", auditDetails: { lastModifiedEpoch: second + 50 } }),
+        step({ performedAction: "REQUEST_UPDATED_QUOTATION", status: "PENDING_UPDATED_QUOTATION_ROUND_2", auditDetails: { lastModifiedEpoch: first + 9_000 } }),
+        step({ performedAction: "SUBMIT_UPDATED_QUOTATION", status: "PENDING_SPOC_QUOTATION_REVIEW", auditDetails: { lastModifiedEpoch: first + 50 } }),
+      ],
+      makeIncident({
+        additionalDetail: {
+          quotationRevisions: [
+            { action: "SUBMIT_UPDATED_QUOTATION", at: first, componentCost: 1000, transportCost: 200 },
+            { action: "SUBMIT_UPDATED_QUOTATION", at: second, componentCost: 1100, transportCost: 250 },
+          ],
+        },
+      }),
+    );
+
+    expect(timeline[0].fields).toEqual([
+      { labelKey: "IM_COMPONENT_COST", label: "Component cost (₹)", value: "1,100" },
+      { labelKey: "IM_TRANSPORT_COST", label: "Transport cost (₹)", value: "250" },
+      { labelKey: "IM_TOTAL_COST", label: "Total cost (₹)", value: "1,350" },
+      { labelKey: "IM_QUOTATION", label: "Quotation", value: "Current", valueKey: "IM_QUOTATION_CURRENT" },
+    ]);
+    expect(timeline[1].fields).toEqual([]);
+    expect(timeline[2].fields.map((field) => field.value)).toEqual(["1,000", "200", "1,200"]);
+  });
+});

@@ -198,7 +198,8 @@ function assessedIssueSteps<T extends { action?: string; at?: number }>(
  * - the create step's comments and files move to a "Ticket Filed" step added at the bottom;
  * - each reopen, reject, send back, out of scope, on hold, out of warranty and spare part step
  *   shows the reason or answers saved on the ticket for that time it was taken;
- * - a Tech PoC decline shows its comment as the decline reason.
+ * - a Tech PoC decline shows its comment as the decline reason;
+ * - each updated quotation shows its costs, the newest marked as the current one.
  * Answers im-services stamps (action, time) are matched to their step by time; micro-ui's older,
  * unstamped out of warranty and spare part answers are paired in order, with their old labels.
  */
@@ -237,6 +238,9 @@ export function buildTicketTimeline(
   const resolutionByStep = assessedIssueSteps(list, extra?.resolveResponses);
   const oowByStep = assessedIssueSteps(list, extra?.oowResponses);
   const spcByStep = assessedIssueSteps(list, extra?.spcResponses);
+  // Each updated quotation's costs; the last one stored is the one being reviewed.
+  const quotationByStep = assessedIssueSteps(list, extra?.quotationRevisions);
+  const latestQuotation = extra?.quotationRevisions?.at(-1);
 
   return list.map((checkpoint, index) => {
     const action = checkpoint.performedAction ?? "";
@@ -315,6 +319,26 @@ export function buildTicketTimeline(
         if (reason) {
           fields.push({ labelKey: "WF_DECLINE_REASON_TECH_POC", label: "Decline reason", value: reason });
           comments = [];
+        }
+        break;
+      }
+      case "OOS_SEND_BACK":
+      case "OOW_SEND_BACK": {
+        // The reviewer's comment is why the ticket went back to the vendor: shown once, as the reason.
+        const reason = comments.join(" ").trim();
+        if (reason) {
+          fields.push({ labelKey: "WF_SENDBACK_REASON", label: "Send back reason", value: reason });
+          comments = [];
+        }
+        break;
+      }
+      case "SUBMIT_UPDATED_QUOTATION": {
+        const quotation = quotationByStep.get(index);
+        if (quotation) {
+          fields.push(...costFields(quotation));
+          if (quotation === latestQuotation) {
+            fields.push({ labelKey: "IM_QUOTATION", label: "Quotation", value: "Current", valueKey: "IM_QUOTATION_CURRENT" });
+          }
         }
         break;
       }

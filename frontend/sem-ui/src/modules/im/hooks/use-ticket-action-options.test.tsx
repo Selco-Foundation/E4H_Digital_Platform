@@ -136,4 +136,17 @@ describe("useTicketActionOptions", () => {
     renderHook(() => useTicketActionOptions(getActionForm("RESOLVE"), incident, ["VENDOR"]), { wrapper });
     expect(searchTicketAssignees).not.toHaveBeenCalled();
   });
+
+  it("leaves the excluded people out of the employees offered", async () => {
+    vi.mocked(searchTicketAssignees).mockResolvedValue({
+      Employees: [{ user: { uuid: "old", userName: "oldVendor" } }, { user: { uuid: "new", userName: "newVendor" } }],
+    });
+
+    const { result } = renderHook(
+      () => useTicketActionOptions(getActionForm("ASSIGN_NEW_VENDOR", "OUT_OF_SCOPE"), incident, ["VENDOR"], ["old"]),
+      { wrapper },
+    );
+
+    await waitFor(() => expect(result.current.assignees).toEqual([{ uuid: "new", name: "newVendor" }]));
+  });
 });
