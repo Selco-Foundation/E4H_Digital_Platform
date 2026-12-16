@@ -493,7 +493,11 @@ class _InstallationImagesPageState extends State<InstallationImagesPage> {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            ...requirements.map((requirement) {
+            // Numbered by position, not by the MDMS order: image groups switched
+            // off for this facility are left out, and their fixed MDMS numbers
+            // would leave gaps. The MDMS order is still what gets saved.
+            ...requirements.indexed.map((entry) {
+              final (index, requirement) = entry;
               final feedbackMessage = _feedbackMessageFor(requirement);
               final isError = _isErrorMessage(requirement, feedbackMessage);
               final rejectionComments =
@@ -504,7 +508,7 @@ class _InstallationImagesPageState extends State<InstallationImagesPage> {
                   children: [
                     const SizedBox(width: double.infinity),
                     Text(
-                      '${requirement.orderLabel(_systemType ?? '') ?? requirement.code}. '
+                      '${index + 1}. '
                       '${requirement.description}',
                       style: textTheme.bodyL.copyWith(
                         color: theme.colorTheme.primary.primary2,
