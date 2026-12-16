@@ -74,6 +74,11 @@ export interface ActionForm {
   assignOutOfScopeHint: boolean;
   /** Set when the comment box has its own limit and shows a counter. */
   commentMax?: number;
+  /** Set when the comment must also be at least this long; `commentLengthError` then says the range. */
+  commentMin?: number;
+  commentLengthError?: LocalizedText;
+  /** The comment box's label when it isn't "Comments", such as a reason. */
+  commentLabel?: LocalizedText;
   documents: DocumentRule;
   submitLabel: LocalizedText;
 }
@@ -396,6 +401,11 @@ export function validateAction(form: ActionForm, values: ActionValues, currentSt
     [commentsRequired && !comments, { key: "CS_MANDATORY_COMMENTS", fallback: "Please enter comments" }],
     [action === "ON_HOLD" && values.comments.length > 500, { key: "CS_ON_HOLD_COMMENT_LENGTH_LIMIT_EXCEED", fallback: "Comments can't be longer than 500 characters" }],
     [(isCrmResolution || action === "OOW_SPARE_PART") && values.comments.length > 500, { key: "IM_COMMENT_MAX_500", fallback: "Comments can't be longer than 500 characters" }],
+    // A comment with its own length range, counted trimmed as the server counts it.
+    [
+      form.commentMin !== undefined && (comments.length < form.commentMin || comments.length > (form.commentMax ?? Infinity)),
+      form.commentLengthError ?? { key: "CS_MANDATORY_COMMENTS", fallback: "Please enter comments" },
+    ],
     [values.comments.length > 1000, { key: "CS_COMMENT_LENGTH_LIMIT_EXCEED", fallback: "Comments can't be longer than 1000 characters" }],
     [form.pickAssignee && !values.assigneeUuid, { key: "CS_ASSIGNEE_MANDATORY", fallback: "Please select an employee" }],
     [form.vendorResolve && outOfLength(resolve.issueObserved, 10, 500), TEXT_LENGTH_10_500],

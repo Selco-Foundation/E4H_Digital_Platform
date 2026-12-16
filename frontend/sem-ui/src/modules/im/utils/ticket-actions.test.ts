@@ -652,3 +652,22 @@ describe("actionErrorMessage", () => {
     expect(actionErrorMessage(error)).toEqual({ key: "ACTION_OUTSIDE_JURISDICTION", fallback: "Outside your area" });
   });
 });
+
+describe("comments with a length range", () => {
+  const ranged = {
+    ...getActionForm("REVISE"),
+    commentMin: 10,
+    commentMax: 500,
+    commentLengthError: { key: "LENGTH_KEY", fallback: "Enter 10 to 500 characters" },
+  };
+
+  it("checks the trimmed comment against the form's range", () => {
+    const check = (comments: string) => validateAction(ranged, values({ comments }))?.key;
+    expect(check("  123456789  ")).toBe("LENGTH_KEY");
+    expect(check("x".repeat(501))).toBe("LENGTH_KEY");
+    expect(check("x".repeat(500))).toBeUndefined();
+    expect(validateAction({ ...ranged, commentLengthError: undefined }, values({ comments: "short" }))?.key).toBe(
+      "CS_MANDATORY_COMMENTS",
+    );
+  });
+});

@@ -326,7 +326,7 @@ export function TicketActionDialog({ action, incident, context, isSubmitting, on
 
           {comment.show ? (
             <Field
-              label={translateOr(t, "CS_COMMON_EMPLOYEE_COMMENTS", "Comments")}
+              label={form.commentLabel ? say(form.commentLabel) : translateOr(t, "CS_COMMON_EMPLOYEE_COMMENTS", "Comments")}
               required={comment.required}
               htmlFor={`${ids}-comments`}
               hint={
@@ -340,6 +340,7 @@ export function TicketActionDialog({ action, incident, context, isSubmitting, on
                   id={`${ids}-comments`}
                   value={comments}
                   maxLength={form.commentMax}
+                  minLength={form.commentMin}
                   onChange={setComments}
                   placeholder={translateOr(t, "IM_DESCRIBE_ISSUE_PLACEHOLDER", "Describe the issue in detail...")}
                   className="h-[119px]"
