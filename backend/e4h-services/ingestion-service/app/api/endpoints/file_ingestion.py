@@ -57,6 +57,7 @@ from app.utils.boundary_service_client import BoundaryServiceClient
 from app.utils.facility_service_client import FacilityServiceClient
 from app.utils.fieldplan_activity_service_client import FieldPlanActivityServiceClient
 from app.utils.fieldplan_service_client import FieldPlanServiceClient
+from app.utils.fieldplan_facility_removal import remove_facility_from_fieldplan
 from app.utils.assessment_service_client import AssessmentServiceClient
 from app.utils.assessment_questionnaire import (
     QUESTIONNAIRE_HEADERS,
@@ -89,7 +90,6 @@ router = APIRouter()
 logger = AppLogger().get_logger()
 
 from dotenv import load_dotenv
-from collections import defaultdict
 
 
 ALLOWED_EXCEL_EXTENSIONS = {"xlsx", "xls"}
@@ -3303,17 +3303,6 @@ async def create_fielplan_facilities(
                         except Exception as e:
                             logger.warning(f"Could not bulk fetch facility categories for category check: {e}")
 
-                fieldplan_assignment_response = fieldplan_activity_client.search_fieldplan_activity_assignment(request_info, fieldplan_id)
-                fieldplan_assignment_data = fieldplan_assignment_response.get("ActivitiesAssignments", [])
-                role_to_ids = defaultdict(list)
-
-                for item in fieldplan_assignment_data:
-                    role = item.get("role")
-                    if role:
-                        code = role.get("code")
-                        if code:
-                            role_to_ids[code].append(item.get("assignedTo"))
-
                 pending_bulk_fieldplan_links = []
                 pending_assessment_handoffs = []
                 pending_bulk_fieldplan_updates = []
@@ -3403,26 +3392,22 @@ async def create_fielplan_facilities(
                                                 )
                                             )
                                 else:
-                                    # linked but Excel says No → unlink
+                                    # linked but Excel says No → unlink (refused once installation has started)
                                     try:
                                         fieldPlan_facility_data = next(
                                             (pf for pf in fieldplan_facilities if pf.get("facilityId") == facility_id),
                                             None)
-                                        fieldplan_client.unlink_fieldplan_facility(
+                                        removed, removal_status = remove_facility_from_fieldplan(
                                             request_info=request_info,
+                                            fieldplan_client=fieldplan_client,
+                                            fieldplan_activity_client=fieldplan_activity_client,
                                             fieldplan_id=fieldplan_id,
                                             facility_id=facility_id,
-                                            fieldplan_facility_data=fieldPlan_facility_data
+                                            fieldplan_facility_data=fieldPlan_facility_data,
                                         )
-
-                                        facilities_activity_response = fieldplan_activity_client.search_facility_activity(
-                                            request_info, fieldplan_id, facility_id)
-                                        facilities_activity = facilities_activity_response.get("FacilityActivities",[])
-                                        facility_activity_ids = list({fa.get("activityFacility").get("id") for fa in facilities_activity if fa.get("activityFacility").get("id")})
-                                        fieldplan_activity_client.delete_facility_activity(request_info=request_info, facility_activity_id=facility_activity_ids)
-
-                                        df.at[index, 'Installation Plan Linking Status'] = "Unlinked"
-                                        fieldplan_linked_facility_ids.remove(facility_id)
+                                        df.at[index, 'Installation Plan Linking Status'] = removal_status
+                                        if removed:
+                                            fieldplan_linked_facility_ids.remove(facility_id)
                                     except Exception as e:
                                         df.at[index, 'Installation Plan Linking Status'] = f"Exception during unlink: {str(e)}"
                             else:
@@ -3488,25 +3473,14 @@ async def create_fielplan_facilities(
                             )
 
                             if fieldplan_resp.status_code in (200, 201, 202):
+                                # On a SCHEDULED plan the new facilities' ActivityFacilities are not
+                                # created here: field-planner creates them when the installation plan
+                                # is submitted again as SCHEDULED, once the ICC pre-filling templates
+                                # their BOM is copied from have been uploaded.
                                 for row_idx, entry in chunk:
                                     facility_id = entry["facilityId"]
                                     df.at[row_idx, 'Installation Plan Linking Status'] = "Linked"
                                     fieldplan_linked_facility_ids.add(facility_id)
-
-                                    if fieldplan_data:
-                                        fieldplan = fieldplan_data[0]
-                                        if fieldplan.get("status") == 'SCHEDULED':
-                                            try:
-                                                facility_activity_resp = fieldplan_activity_client.create_facility_activity(
-                                                    request_info=request_info,
-                                                    fieldPlan=fieldplan,
-                                                    roleToIds=role_to_ids,
-                                                    facility_id=facility_id
-                                                )
-                                                logger.info(f"Facility activity created successfully for facility {facility_id}")
-                                                logger.debug(f"Facility activity response: {facility_activity_resp}")
-                                            except Exception as activity_exc:
-                                                logger.error(f"Error creating facility activity for {facility_id}: {activity_exc}", exc_info=True)
                             else:
                                 for row_idx, _ in chunk:
                                     df.at[row_idx, 'Installation Plan Linking Status'] = f"Failed: {fieldplan_resp.status_code} {fieldplan_resp.text}"
@@ -3550,22 +3524,7 @@ async def create_fielplan_facilities(
                             )
                             df.at[row_idx, 'Installation Plan Linking Status'] = "Linked + Assessment Handoff"
                             fieldplan_linked_facility_ids.add(facility_id)
-
-                            if fieldplan_data:
-                                fieldplan = fieldplan_data[0]
-                                if fieldplan.get("status") == 'SCHEDULED':
-                                    try:
-                                        fieldplan_activity_client.create_facility_activity(
-                                            request_info=request_info,
-                                            fieldPlan=fieldplan,
-                                            roleToIds=role_to_ids,
-                                            facility_id=facility_id,
-                                        )
-                                    except Exception as activity_exc:
-                                        logger.error(
-                                            f"Error creating facility activity for {facility_id}: {activity_exc}",
-                                            exc_info=True,
-                                        )
+                            # ActivityFacilities for a SCHEDULED plan: see the bulk link above.
                         except Exception as handoff_exc:
                             logger.error(
                                 f"Assessment handoff failed for planFacilityId={plan_facility_id}: {handoff_exc}",
