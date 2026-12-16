@@ -17,6 +17,7 @@ const SUB_TYPES: Record<string, Array<{ value: string; label: string }>> = {
   ],
   Inverter: [{ value: "NoDisplay", label: "No display" }],
   "RMS Device": [{ value: "NoData", label: "No data" }],
+  Uninstall: [{ value: "UninstallSolarSystem", label: "Solar System" }],
 };
 
 const EDITABLE: AssessedIssueRule = { show: true, subTypeEditable: true };
@@ -48,6 +49,7 @@ beforeEach(() => {
       { value: "Battery", label: "Battery" },
       { value: "Inverter", label: "Inverter" },
       { value: "RMS Device", label: "RMS Device" },
+      { value: "Uninstall", label: "Uninstall" },
     ],
     subTypes: type ? (SUB_TYPES[type] ?? []) : [],
     isLoading: false,
@@ -97,6 +99,20 @@ describe("AssessedIssueField", () => {
     await user.click(screen.getByRole("option", { name: "No data" }));
 
     expect(onChange).toHaveBeenLastCalledWith({ type: "RMS Device", subType: "NoData" });
+  });
+
+  it("fills and locks the one sub-type of Uninstall, as Raise Ticket does", async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    render(<Harness rule={EDITABLE} initial={{ type: "Battery", subType: "Burnt" }} onChange={onChange} />);
+
+    await user.click(screen.getByRole("combobox", { name: "Issue Type" }));
+    await user.click(screen.getByRole("option", { name: "Uninstall" }));
+
+    expect(onChange).toHaveBeenLastCalledWith({ type: "Uninstall", subType: "UninstallSolarSystem" });
+    const subType = screen.getByRole("combobox", { name: "Issue Sub-Type" });
+    expect(subType).toBeDisabled();
+    expect(subType).toHaveTextContent("Solar System");
   });
 
   it("clears back to blank, and offers Clear only when something is picked", async () => {

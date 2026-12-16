@@ -4,6 +4,7 @@ import { useId } from "react";
 import { useAssessedIssueOptions } from "../../hooks/use-assessed-issue-options";
 import type { AssessedIssue } from "../../types/incident-details";
 import type { AssessedIssueRule } from "../../utils/assessed-issue";
+import { installationPreset } from "../../utils/raise-ticket";
 import { SELECT_TRIGGER } from "../common/control-styles";
 import { Field } from "../raise/StepCard";
 
@@ -17,8 +18,12 @@ interface AssessedIssueFieldProps {
 
 const BLANK: AssessedIssue = { type: "", subType: "" };
 
+/** Below the field, never over it, and scrolling past 288px, as Raise Ticket's dropdowns do. */
+const DROPDOWN = { position: "popper", sideOffset: 4, className: "max-h-72" } as const;
+
 /**
- * The optional assessed issue: Issue Type, then Issue Sub-Type. Changing the type clears the sub-type.
+ * The optional assessed issue: Issue Type, then Issue Sub-Type. Changing the type clears the sub-type,
+ * except Uninstall and Reinstall, which fill their one sub-type and lock it, as Raise Ticket does.
  * When the rule locks the type (RMS Device), only the sub-type can be picked, and the value takes the
  * locked type once it is.
  */
@@ -32,6 +37,11 @@ export function AssessedIssueField({ rule, prompt, value, onChange }: AssessedIs
     : translateOr(t, "IM_SELECT", "Select");
   const lockedLabel = rule.typeLocked
     ? (options.types.find((option) => option.value === rule.typeLocked)?.label ?? rule.typeLocked)
+    : undefined;
+  const preset = installationPreset(type);
+  const presetLabel = preset
+    ? (options.subTypes.find((option) => option.value === preset.observation)?.label ??
+      translateOr(t, `SERVICEDEFS.${preset.observation.toUpperCase()}`, preset.observation))
     : undefined;
 
   return (
@@ -62,11 +72,16 @@ export function AssessedIssueField({ rule, prompt, value, onChange }: AssessedIs
               <SelectContent />
             </Select>
           ) : (
-            <Select value={value.type} onValueChange={(picked) => onChange({ type: picked, subType: "" })}>
+            <Select
+              value={value.type}
+              onValueChange={(picked) =>
+                onChange({ type: picked, subType: installationPreset(picked)?.observation ?? "" })
+              }
+            >
               <SelectTrigger id={`${ids}-type`} className={SELECT_TRIGGER}>
                 <SelectValue placeholder={placeholder} />
               </SelectTrigger>
-              <SelectContent>
+              <SelectContent {...DROPDOWN}>
                 {options.types.map((option) => (
                   <SelectItem key={option.value} value={option.value} className="text-body-9">
                     {option.label}
@@ -78,22 +93,31 @@ export function AssessedIssueField({ rule, prompt, value, onChange }: AssessedIs
         </Field>
 
         <Field label={translateOr(t, "IM_ASSESSED_ISSUE_SUB_TYPE", "Issue Sub-Type")} htmlFor={`${ids}-sub-type`}>
-          <Select
-            value={value.subType}
-            disabled={!type}
-            onValueChange={(picked) => onChange({ type: rule.typeLocked ?? value.type, subType: picked })}
-          >
-            <SelectTrigger id={`${ids}-sub-type`} className={SELECT_TRIGGER}>
-              <SelectValue placeholder={placeholder} />
-            </SelectTrigger>
-            <SelectContent>
-              {options.subTypes.map((option) => (
-                <SelectItem key={option.value} value={option.value} className="text-body-9">
-                  {option.label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+          {preset ? (
+            <Select value={preset.observation} disabled>
+              <SelectTrigger id={`${ids}-sub-type`} className={SELECT_TRIGGER}>
+                <SelectValue>{presetLabel}</SelectValue>
+              </SelectTrigger>
+              <SelectContent />
+            </Select>
+          ) : (
+            <Select
+              value={value.subType}
+              disabled={!type}
+              onValueChange={(picked) => onChange({ type: rule.typeLocked ?? value.type, subType: picked })}
+            >
+              <SelectTrigger id={`${ids}-sub-type`} className={SELECT_TRIGGER}>
+                <SelectValue placeholder={placeholder} />
+              </SelectTrigger>
+              <SelectContent {...DROPDOWN}>
+                {options.subTypes.map((option) => (
+                  <SelectItem key={option.value} value={option.value} className="text-body-9">
+                    {option.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          )}
         </Field>
       </div>
     </div>
