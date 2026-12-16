@@ -73,6 +73,7 @@ class ErrorKeys {
   static const assessmentRequest = 'COMMON_ERROR_ASSESSMENT_REQUEST';
   static const imageLimit = 'COMMON_ERROR_IMAGE_LIMIT';
   static const visitFormIncomplete = 'COMMON_ERROR_VISIT_FORM_INCOMPLETE';
+  static const facilityRemoved = 'COMMON_ERROR_FACILITY_REMOVED';
 }
 
 /// Converts client failures to keys without exposing exception or plugin text.
@@ -109,6 +110,9 @@ String errorMessageKey(Object? error, {String fallback = ErrorKeys.generic}) {
 String apiErrorKey(Object? code) => switch (code) {
       'SESSION_EXPIRED' => 'SESSION_EXPIRED',
       'WORKFLOW_TRANSITION_FAILED' => ErrorKeys.workflowUpdate,
+      // The activity facility was deleted, e.g. unlinked from the installation
+      // plan, after this device loaded it.
+      'FACILITY_NOT_FOUND' => ErrorKeys.facilityRemoved,
       'ASSESSMENT_UNABLE_TO_CONTACT_FAILED' => ErrorKeys.facilityContactUpdate,
       'ASSESSMENT_SUBMISSION_FAILED' => ErrorKeys.assessmentSubmission,
       'ASSESSMENT_INVALID_FORM_DATA' => ErrorKeys.invalidValue,

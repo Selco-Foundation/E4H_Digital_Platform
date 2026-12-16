@@ -118,6 +118,42 @@ class ActivityFacilityRemoteRepository {
     }
   }
 
+  /// Whether the server still lists this activity facility for the current
+  /// user. False once it was removed from the installation plan (the
+  /// ingestion soft-deletes it) or is no longer assigned to this user: the
+  /// search skips deleted rows and is scoped to the caller's assignments, the
+  /// same search that builds their facility lists. Network errors propagate,
+  /// so an offline device is never told a facility was removed.
+  Future<bool> isStillAssigned(String activityFacilityId) async {
+    try {
+      final response = await dio.post(
+        'activity/v1/activities/_search',
+        queryParameters: {
+          'tenantId': envConfig.variables.tenantId,
+          'limit': 1,
+          'offset': 0,
+          'includeDeleted': false,
+          'includeDescendants': false,
+          'includeAncestors': false,
+        },
+        data: {
+          'ActivityFacility': {
+            'ids': [activityFacilityId],
+            'tenantId': envConfig.variables.tenantId,
+          },
+        },
+      );
+      final facilities = response.data['facility'];
+      return facilities is List && facilities.isNotEmpty;
+    } catch (err) {
+      AppLogger.instance.error(
+        title: 'Activity facility check',
+        message: err.toString(),
+      );
+      rethrow;
+    }
+  }
+
   FutureOr<int> searchByWorkflowCount({
     required ActivityFacilitySearchModel body,
     required List<String> workflowStatuses,
