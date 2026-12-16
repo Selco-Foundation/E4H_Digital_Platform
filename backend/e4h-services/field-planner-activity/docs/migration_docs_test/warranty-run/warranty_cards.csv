@@ -1,0 +1,4 @@
+activityFacilityId,processInstanceId,imageFile,documentUid,fileStoreId,rowId,status,error
+59aecaad-6e63-4d96-8951-048903875aee,f5cd96c6-0f51-43d8-9a98-1655901519a5,cards1.jpeg,WARRANTY-CARD-image-1,65e4cc88-7fee-4656-8629-06a363e9ef5a,da118835-0e8b-470a-bd2e-8fad054bcbe8,UPLOADED,
+59aecaad-6e63-4d96-8951-048903875aee,f5cd96c6-0f51-43d8-9a98-1655901519a5,cards2.jpeg,WARRANTY-CARD-image-2,24674f88-2bee-4cec-8d5a-6585a785cb23,10648f39-46a4-415c-99cb-b98f5853ef10,UPLOADED,
+59aecaad-6e63-4d96-8951-048903875aee,f5cd96c6-0f51-43d8-9a98-1655901519a5,cards3.jpeg,WARRANTY-CARD-image-3,7896711d-b0bf-4976-b2ba-cda5453035a4,8dd6ff17-bf1d-4a25-9584-ceb079c35f86,UPLOADED,
