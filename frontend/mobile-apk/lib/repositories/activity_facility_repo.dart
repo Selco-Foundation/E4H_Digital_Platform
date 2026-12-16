@@ -131,18 +131,20 @@ class ActivityFacilityRemoteRepository {
     required String activityFacilityId,
     required String action,
     List<Document>? documents,
-    Map<String, dynamic>? additionalDetails,
+    String? invoiceNumber,
   }) async {
     const url = 'activity/v1/activities/workflow/update';
 
     final body = <String, dynamic>{
       'activityFacilityId': activityFacilityId,
+      // Manufacturer invoice number: top level of the request (backend saves
+      // it on the activity facility's additionalDetails). Report submit only.
+      if (invoiceNumber != null && invoiceNumber.isNotEmpty) 'invoiceNumber': invoiceNumber,
       'workflow': {
         'action': action,
         if (documents != null) ...{
           'documents': documents.map((d) => d.toJsonForWorkflow()).toList()
         },
-        if (additionalDetails != null) 'additionalDetails': additionalDetails,
       }
     };
 

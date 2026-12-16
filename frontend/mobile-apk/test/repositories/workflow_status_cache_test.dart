@@ -21,19 +21,23 @@ const submitted = 'SUBMITTED_BY_FIELD_STAFF';
 class ReplyAdapter implements HttpClientAdapter {
   ReplyAdapter(this.body);
   final Object body;
+  Object? lastRequest;
 
   @override
   Future<ResponseBody> fetch(
     RequestOptions options,
     Stream<Uint8List>? requestStream,
     Future<void>? cancelFuture,
-  ) async => ResponseBody.fromString(
-    jsonEncode(body),
-    200,
-    headers: {
-      Headers.contentTypeHeader: [Headers.jsonContentType],
-    },
-  );
+  ) async {
+    lastRequest = options.data;
+    return ResponseBody.fromString(
+      jsonEncode(body),
+      200,
+      headers: {
+        Headers.contentTypeHeader: [Headers.jsonContentType],
+      },
+    );
+  }
 
   @override
   void close({bool force = false}) {}
@@ -103,6 +107,38 @@ void main() {
           action: 'SUBMIT_REPORT_A',
         ),
         submitted,
+      );
+      dio.close();
+    },
+  );
+
+  test(
+    'the invoice number goes at the top level of the submit request',
+    () async {
+      final adapter = ReplyAdapter({'facility': []});
+      final dio = Dio(BaseOptions(baseUrl: 'https://example.test'))
+        ..httpClientAdapter = adapter;
+      final repository = ActivityFacilityRemoteRepository(dio: dio);
+      await repository.updateActivityFacilityWorkflow(
+        activityFacilityId: 'x',
+        action: 'SUBMIT_REPORT_A',
+        invoiceNumber: 'INV-30981',
+      );
+      final body = adapter.lastRequest as Map<String, dynamic>;
+      expect(body['invoiceNumber'], 'INV-30981');
+      expect(
+        (body['workflow'] as Map).containsKey('additionalDetails'),
+        isFalse,
+      );
+
+      // Approve / reject calls carry no invoice number.
+      await repository.updateActivityFacilityWorkflow(
+        activityFacilityId: 'x',
+        action: 'APPROVE',
+      );
+      expect(
+        (adapter.lastRequest as Map).containsKey('invoiceNumber'),
+        isFalse,
       );
       dio.close();
     },

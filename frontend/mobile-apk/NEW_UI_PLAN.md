@@ -100,7 +100,7 @@ re-checking fixes. P0–P5 (about 8,300 lines) took about 7 hours to build.
   - Invoice upload + number; check everything required is filled before Send.
   - Completion code (OTP) dropped by decision (2026-12-15: not in the old app); the OTP APIs in `frontend-integration-curls.md` §1 are not used.
   - Done (2026-12-15): `send_step_page.dart` / `send_store.dart`. Invoice file (photo or PDF) + number, required except on rectification sites, kept in the new `CacheInvoice` table (cleared with the report after a successful submit). Optional "Other documents" card = the old summary's upload (CacheCompletionReport, sent as INSTALLATION_REPORT). Send runs the old summary's checks ("Attention: Finish the other steps first — Still open: …") and the same submit. Progress and result still use the old overlay and success page (I5).
-  - Invoice sending is behind `kSendInvoiceToBackend` (off, DUMMY-BACKEND) until the backend confirms `MANUFACTURER_INVOICE` + `workflow.additionalDetails.invoiceNumber`.
+  - Invoice sending is on (2026-12-16, backend confirmed): the file goes as a `MANUFACTURER_INVOICE` workflow document like the other documents, the number as the top-level `invoiceNumber` of `workflow/update`. `kSendInvoiceToBackend` can turn it off.
   - Replaces: submit for approval (the hub no longer opens the old summary).
 - [x] **I5 Sending + results** (build 1.5 h · test 0.5 d)
   - Sending progress, sent, not sent (reason + retry), submit later, waiting for network. Unsent prompt on Home uses it.

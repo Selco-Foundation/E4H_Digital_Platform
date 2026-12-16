@@ -1788,7 +1788,7 @@ Future<void> _performSubmissionForActivityFacility({
           ...completionDocuments,
           ...invoice.documents,
         ],
-        additionalDetails: invoice.additionalDetails,
+        invoiceNumber: invoice.number,
       );
       await applyWorkflowStatusToCache(isar,
           activityFacilityId: activityFacilityId, status: newStatus);
@@ -2193,15 +2193,16 @@ class PlainError implements Exception {
 }
 
 /// New UI invoice for the final submit (only while [kSendInvoiceToBackend]):
-/// the file as a MANUFACTURER_INVOICE document and the number in
-/// `workflow.additionalDetails`. A filestore id is not uploaded again.
-Future<({List<Document> documents, Map<String, dynamic>? additionalDetails})> _invoicePayload(
+/// the file as a MANUFACTURER_INVOICE workflow document (like the warranty
+/// card) and the number for the request's top-level `invoiceNumber`.
+/// A filestore id is not uploaded again.
+Future<({List<Document> documents, String? number})> _invoicePayload(
   Isar isar,
   String activityFacilityId,
 ) async {
-  if (!kSendInvoiceToBackend) return (documents: const <Document>[], additionalDetails: null);
+  if (!kSendInvoiceToBackend) return (documents: const <Document>[], number: null);
   final row = await isar.cacheInvoices.where().activityFacilityIdEqualTo(activityFacilityId).findFirst();
-  if (row == null) return (documents: const <Document>[], additionalDetails: null);
+  if (row == null) return (documents: const <Document>[], number: null);
   final documents = <Document>[];
   final path = row.filePath ?? '';
   if (path.isNotEmpty) {
@@ -2218,6 +2219,6 @@ Future<({List<Document> documents, Map<String, dynamic>? additionalDetails})> _i
   final number = row.number?.trim() ?? '';
   return (
     documents: documents,
-    additionalDetails: number.isEmpty ? null : <String, dynamic>{'invoiceNumber': number},
+    number: number.isEmpty ? null : number,
   );
 }
