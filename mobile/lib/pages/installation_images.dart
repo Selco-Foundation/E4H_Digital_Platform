@@ -384,6 +384,16 @@ class _InstallationImagesPageState extends State<InstallationImagesPage> {
         );
   }
 
+  /// The image groups shown for this facility: those not switched off by its
+  /// `images_*_applicable` BOM value.
+  List<InstallationImageItem> _visibleRequirements(
+    List<InstallationImageItem> items,
+  ) =>
+      items
+          .where((item) =>
+              isBomSectionApplicable(_bomValues, item.applicabilityKey))
+          .toList();
+
   bool _isSubmitDisabled(List<InstallationImageItem> requirements) {
     if (_isViewOnly) return false;
     if (_isSaving) return true;
@@ -463,10 +473,7 @@ class _InstallationImagesPageState extends State<InstallationImagesPage> {
         ],
       ),
       loaded: (items) {
-        final requirements = items
-            .where((item) =>
-                isBomSectionApplicable(_bomValues, item.applicabilityKey))
-            .toList();
+        final requirements = _visibleRequirements(items);
 
         if (requirements.isEmpty) {
           return DigitCard(
@@ -602,8 +609,10 @@ class _InstallationImagesPageState extends State<InstallationImagesPage> {
       builder: (context, cacheState) {
         return BlocBuilder<InstallationImagesBloc, InstallationImagesState>(
           builder: (context, state) {
+            // The same filtered list the body shows: a hidden group can't be
+            // filled, so it must not keep Submit disabled.
             final loadedRequirements = state.maybeWhen(
-              loaded: (items) => items,
+              loaded: _visibleRequirements,
               orElse: () => const <InstallationImageItem>[],
             );
 
