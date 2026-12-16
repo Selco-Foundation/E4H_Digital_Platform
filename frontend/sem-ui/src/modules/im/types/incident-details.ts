@@ -20,6 +20,50 @@ export interface AssessedIssueRecord extends Partial<AssessedIssue> {
   previous?: Partial<AssessedIssue>;
 }
 
+/** The action, user uuid and time (epoch ms) im-services stamps on each entry it stores. Entries micro-ui saved have none. */
+export interface ActionStamp {
+  action?: string;
+  by?: string;
+  at?: number;
+}
+
+/** A Resolve's answers: the CRM's Resolved By code, or the vendor's issue observed and resolution provided. */
+export interface ResolveResponse extends ActionStamp {
+  resolvedBy?: string;
+  issueObserved?: string;
+  resolutionProvided?: string;
+}
+
+/** A Spare-Part Change; old entries carry micro-ui's spc* fields instead. */
+export interface SparePartResponse extends ActionStamp {
+  issueObserved?: string;
+  sparePartToReplace?: string;
+  spcRootAnalysis?: string;
+  spcSparePartToBeReplaced?: string;
+}
+
+/**
+ * An Out of Warranty, an Out of Warranty after a spare part (costs only) or a Submit. Costs are whole rupees;
+ * the total is not stored. Old entries carry micro-ui's oow* fields instead.
+ */
+export interface OutOfWarrantyResponse extends ActionStamp {
+  issueObserved?: string;
+  fixRequired?: string;
+  componentCost?: number;
+  transportCost?: number;
+  oowIssue?: string;
+  oowRootCause?: string;
+  oowRecommendedSolution?: string;
+  oowTimeToResolve?: string;
+  oowTotalCostOfSolution?: number | string;
+}
+
+/** A revised quotation (SUBMIT_UPDATED_QUOTATION): its costs in whole rupees. */
+export interface QuotationRevision extends ActionStamp {
+  componentCost?: number;
+  transportCost?: number;
+}
+
 export interface IncidentAdditionalDetail {
   outOfScopeReason?: unknown[];
   declineReason?: unknown[];
@@ -28,8 +72,12 @@ export interface IncidentAdditionalDetail {
   reopenreason?: unknown[];
   rejectReason?: unknown[];
   sendBackReason?: unknown[];
-  oowResponses?: unknown[];
-  spcResponses?: unknown[];
+  /** OUT_OF_WARRANTY, OOW_SPARE_PART and SUBMIT, oldest first. */
+  oowResponses?: OutOfWarrantyResponse[];
+  /** SPARE_PART_NEEDED, oldest first. */
+  spcResponses?: SparePartResponse[];
+  /** SUBMIT_UPDATED_QUOTATION, oldest first, owned by im-services. */
+  quotationRevisions?: QuotationRevision[];
   onHoldReason?: unknown[];
   /** The current assessed issue, owned by im-services. */
   assessedIssue?: AssessedIssueRecord;
@@ -38,7 +86,7 @@ export interface IncidentAdditionalDetail {
   /** The latest Resolved By code (MDMS Incident.ResolvedBy), owned by im-services. */
   resolvedBy?: string;
   /** One entry per Resolve that sent its own fields, oldest first, owned by im-services. */
-  resolveResponses?: Array<{ action?: string; by?: string; at?: number; resolvedBy?: string }>;
+  resolveResponses?: ResolveResponse[];
 }
 
 export interface Incident {

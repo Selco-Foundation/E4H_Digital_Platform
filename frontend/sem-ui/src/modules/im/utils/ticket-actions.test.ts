@@ -8,6 +8,9 @@ import {
   getActionForm,
   isAlreadyActioned,
   listTicketActions,
+  parseCost,
+  costTotal,
+  lastSparePartSubmission,
   previousOutOfWarrantyAnswers,
   resolveAssignee,
   validateAction,
@@ -29,8 +32,9 @@ function values(overrides: Partial<ActionValues> = {}): ActionValues {
     comments: "",
     documentCount: 0,
     videoCount: 0,
-    oow: { oowIssue: "", oowRootCause: "", oowRecommendedSolution: "", oowTimeToResolve: "", oowTotalCostOfSolution: "" },
-    spc: { spcRootAnalysis: "", spcSparePartToBeReplaced: "" },
+    oow: { issueObserved: "", fixRequired: "", componentCost: "", transportCost: "" },
+    spc: { issueObserved: "", sparePartToReplace: "" },
+    resolve: { issueObserved: "", resolutionProvided: "" },
     ...overrides,
   };
 }
@@ -87,7 +91,7 @@ describe("getActionForm", () => {
 
   it("sets each action's files", () => {
     expect(getActionForm("OUT_OF_WARRANTY").documents).toMatchObject({ required: true, accept: ".pdf" });
-    expect(getActionForm("SPARE_PART_NEEDED").documents).toMatchObject({ min: 2, max: 5, accept: ".jpg,.jpeg,.png" });
+    expect(getActionForm("SPARE_PART_NEEDED").documents).toMatchObject({ min: 1, max: 5, accept: ".jpg,.jpeg,.png" });
     expect(getActionForm("RESOLVE", "RMS_DEVICE_PENDING_TECH_POC").documents.required).toBe(false);
     expect(getActionForm("REOPEN").documents.required).toBe(false);
     expect(getActionForm("STATUS_UPDATE").documents.max).toBe(5);
@@ -98,7 +102,7 @@ describe("getActionForm", () => {
     expect(getActionForm("DECLINE").documents).toMatchObject({ max: 5, videoMax: 2 });
     expect(getActionForm("RESOLVE").documents).toMatchObject({ max: 5, videoMax: 2 });
     expect(getActionForm("OUT_OF_WARRANTY").documents).toMatchObject({ max: 5, videoMax: 0 });
-    expect(getActionForm("SPARE_PART_NEEDED").documents).toMatchObject({ max: 5, videoMax: 0 });
+    expect(getActionForm("SPARE_PART_NEEDED").documents).toMatchObject({ max: 5, videoMax: 2 });
     expect(getActionForm("REJECT", "OUT_OF_SCOPE").documents).toMatchObject({ max: 3, videoMax: 1 });
   });
 
@@ -113,6 +117,35 @@ describe("getActionForm", () => {
     expect(vendor.reason).toBeUndefined();
     expect(vendor.commentMax).toBeUndefined();
     expect(vendor.submitLabel.fallback).toBe("Submit");
+  });
+
+  it("gives the vendor's Resolve its own form at every vendor state: signed proof (photos, PDF, videos) and a Resolve button", () => {
+    const states = [
+      "PENDINGRESOLUTION",
+      "PENDING_RESOLUTION_SENT_BACK",
+      "PENDING_RESOLUTION_OUT_OF_SCOPE",
+      "PENDING_RESOLUTION_SPARE_PART_NEEDED",
+      "PENDING_RESOLUTION_OUT_OF_WARRANTY",
+      "RMS_DEVICE_PENDINGRESOLUTION",
+    ];
+    for (const state of states) {
+      const form = getActionForm("RESOLVE", state);
+      expect(form.vendorResolve).toBe(true);
+      expect(form.reason).toBeUndefined();
+      expect(form.documents).toMatchObject({
+        label: { key: "IM_PROOF_WITH_SIGNATURE" },
+        required: true,
+        min: 1,
+        max: 5,
+        videoMax: 2,
+        accept: ".pdf,.jpg,.jpeg,.png",
+      });
+      expect(form.submitLabel).toEqual({ key: "IM_SUBMIT_RESOLVE", fallback: "Resolve" });
+    }
+
+    expect(getActionForm("RESOLVE", "PENDINGFORASSIGNMENT").vendorResolve).toBe(false);
+    expect(getActionForm("RESOLVE", "RMS_DEVICE_PENDING_TECH_POC").vendorResolve).toBe(false);
+    expect(getActionForm("SPARE_PART_NEEDED", "PENDINGRESOLUTION").vendorResolve).toBe(false);
   });
 });
 
@@ -145,6 +178,13 @@ describe("commentRule", () => {
   it("hides the comment for out of warranty and spare part, which have their own answers", () => {
     expect(commentRule(getActionForm("OUT_OF_WARRANTY")).show).toBe(false);
     expect(commentRule(getActionForm("SPARE_PART_NEEDED")).show).toBe(false);
+  });
+
+  it("has no comment for the vendor's Resolve, whose two answers take its place", () => {
+    expect(commentRule(getActionForm("RESOLVE", "PENDINGRESOLUTION"), undefined, "PENDINGRESOLUTION")).toEqual({
+      show: false,
+      required: false,
+    });
   });
 });
 
@@ -201,6 +241,43 @@ describe("validateAction", () => {
     );
   });
 
+  describe("the vendor's Resolve", () => {
+    const state = "PENDINGRESOLUTION";
+    const form = getActionForm("RESOLVE", state);
+    const valid = { issueObserved: "Panel cable burnt", resolutionProvided: "Replaced the cable" };
+    const check = (resolve: Partial<typeof valid>, overrides: Partial<ActionValues> = {}) =>
+      validateAction(form, values({ resolve: { ...valid, ...resolve }, documentCount: 1, ...overrides }), state)?.key;
+
+    it("goes through with both answers and a proof file, and no comment", () => {
+      expect(check({})).toBeUndefined();
+      expect(check({}, { documentCount: 0, videoCount: 1 })).toBeUndefined();
+    });
+
+    it("needs both answers at 10 to 500 characters", () => {
+      expect(check({ issueObserved: "" })).toBe("IM_TEXT_LENGTH_10_500");
+      expect(check({ resolutionProvided: "" })).toBe("IM_TEXT_LENGTH_10_500");
+      expect(check({ issueObserved: "x".repeat(9) })).toBe("IM_TEXT_LENGTH_10_500");
+      expect(check({ issueObserved: "x".repeat(10) })).toBeUndefined();
+      expect(check({ resolutionProvided: "x".repeat(500) })).toBeUndefined();
+      expect(check({ resolutionProvided: "x".repeat(501) })).toBe("IM_TEXT_LENGTH_10_500");
+    });
+
+    it("doesn't count spaces toward the minimum", () => {
+      expect(check({ issueObserved: " ".repeat(20) })).toBe("IM_TEXT_LENGTH_10_500");
+      expect(check({ resolutionProvided: `   ${"x".repeat(9)}   ` })).toBe("IM_TEXT_LENGTH_10_500");
+      expect(check({ resolutionProvided: `   ${"x".repeat(500)}   ` })).toBeUndefined();
+    });
+
+    it("needs a proof file", () => {
+      expect(check({}, { documentCount: 0 })).toBe("CS_MANDATORY_FILE_UPLOAD");
+    });
+
+    it("asks for the assessed issue's sub-type once a type is picked", () => {
+      expect(check({}, { assessedIssue: { type: "Battery", subType: "" } })).toBeDefined();
+      expect(check({}, { assessedIssue: { type: "Battery", subType: "Burnt" } })).toBeUndefined();
+    });
+  });
+
   it("lets Assign through with only a vendor picked, and an RMS Device assign with nothing filled in", () => {
     for (const state of ["PENDINGFORASSIGNMENT", "PENDINGFORASSIGNMENT_THEFT"]) {
       expect(validateAction(getActionForm("ASSIGN", state), values({ assigneeUuid: "v1" }), state)).toBeUndefined();
@@ -216,27 +293,113 @@ describe("validateAction", () => {
     expect(validateAction(form, values({ reason: reason("OTHER", true), comments: "Raised by mistake" }))).toBeUndefined();
   });
 
-  it("checks every out of warranty answer and the quotation", () => {
+  describe("Out of Warranty", () => {
     const form = getActionForm("OUT_OF_WARRANTY");
-    const answers = {
-      oowIssue: "Burnt",
-      oowRootCause: "Surge",
-      oowRecommendedSolution: "Replace",
-      oowTimeToResolve: "2 days",
-      oowTotalCostOfSolution: "20000000",
-    };
-    expect(validateAction(form, values({ oow: answers }))?.key).toBe("CS_SOLUTION_COST_MANDATORY");
-    expect(validateAction(form, values({ oow: { ...answers, oowTotalCostOfSolution: "5000" } }))?.key).toBe(
-      "CS_MANDATORY_FILE_UPLOAD",
-    );
-    expect(validateAction(form, values({ oow: { ...answers, oowTotalCostOfSolution: "5000" }, documentCount: 1 }))).toBeUndefined();
+    const valid = { issueObserved: "Battery cells swollen", fixRequired: "Replace the battery bank", componentCost: "12000", transportCost: "800" };
+    const check = (oow: Partial<typeof valid>, overrides: Partial<ActionValues> = {}) =>
+      validateAction(form, values({ oow: { ...valid, ...oow }, documentCount: 1, ...overrides }))?.key;
+
+    it("goes through with both answers, both costs and a quotation, with an Out of Warranty button", () => {
+      expect(check({})).toBeUndefined();
+      expect(form.submitLabel).toEqual({ key: "IM_SUBMIT_OUT_OF_WARRANTY", fallback: "Out of Warranty" });
+      expect(getActionForm("SUBMIT").submitLabel.fallback).toBe("Submit");
+    });
+
+    it("needs the issue observed and the fix required at 10 to 500 characters, not counting spaces", () => {
+      expect(check({ issueObserved: " ".repeat(20) })).toBe("IM_TEXT_LENGTH_10_500");
+      expect(check({ fixRequired: "x".repeat(9) })).toBe("IM_TEXT_LENGTH_10_500");
+      expect(check({ fixRequired: "x".repeat(501) })).toBe("IM_TEXT_LENGTH_10_500");
+    });
+
+    it("refuses a cost of 0, -1, 1.5, abc or blank, and takes any whole rupee amount with no maximum", () => {
+      for (const bad of ["0", "-1", "1.5", "abc", "", "  "]) {
+        expect(check({ componentCost: bad })).toBe("IM_COST_INVALID");
+        expect(check({ transportCost: bad })).toBe("IM_COST_INVALID");
+      }
+      expect(check({ componentCost: "1", transportCost: "1" })).toBeUndefined();
+      expect(check({ componentCost: "50000000" })).toBeUndefined();
+    });
+
+    it("asks for the quotation, as a PDF", () => {
+      expect(check({}, { documentCount: 0 })).toBe("IM_QUOTATION_REQUIRED");
+      expect(form.documents).toMatchObject({ required: true, min: 1, max: 5, videoMax: 0, accept: ".pdf" });
+    });
   });
 
-  it("needs two to five photos for a spare part", () => {
+  describe("Out of Warranty after a spare part, and a revised quotation", () => {
+    const costs = { issueObserved: "", fixRequired: "", componentCost: "12000", transportCost: "800" };
+
+    for (const action of ["OOW_SPARE_PART", "SUBMIT_UPDATED_QUOTATION"] as const) {
+      it(`${action} asks for the two costs and a PDF quotation only`, () => {
+        const form = getActionForm(action);
+        const check = (oow: Partial<typeof costs>, overrides: Partial<ActionValues> = {}) =>
+          validateAction(form, values({ oow: { ...costs, ...oow }, documentCount: 1, ...overrides }))?.key;
+
+        expect(form.costsOnly).toBe(true);
+        expect(form.outOfWarranty).toBe(false);
+        expect(form.documents).toMatchObject({ label: { key: "CS_ACTION_QUOTATION_DOCUMENT" }, required: true, min: 1, max: 5, videoMax: 0, accept: ".pdf" });
+        expect(check({})).toBeUndefined();
+        for (const bad of ["0", "-5", "1.5", "abc", ""]) {
+          expect(check({ componentCost: bad })).toBe("IM_COST_INVALID");
+          expect(check({ transportCost: bad })).toBe("IM_COST_INVALID");
+        }
+        expect(check({}, { documentCount: 0 })).toBe("IM_QUOTATION_REQUIRED");
+      });
+    }
+
+    it("gives Out of Warranty after a spare part an optional comment of up to 500 characters and an Out of Warranty button", () => {
+      const form = getActionForm("OOW_SPARE_PART");
+      expect(form.commentMax).toBe(500);
+      expect(commentRule(form)).toEqual({ show: true, required: false });
+      expect(form.submitLabel).toEqual({ key: "IM_SUBMIT_OUT_OF_WARRANTY", fallback: "Out of Warranty" });
+      expect(validateAction(form, values({ oow: costs, documentCount: 1, comments: "x".repeat(500) }))).toBeUndefined();
+      expect(validateAction(form, values({ oow: costs, documentCount: 1, comments: "x".repeat(501) }))?.key).toBe("IM_COMMENT_MAX_500");
+    });
+
+    it("has no comment on a revised quotation", () => {
+      const form = getActionForm("SUBMIT_UPDATED_QUOTATION");
+      expect(commentRule(form).show).toBe(false);
+      expect(form.commentMax).toBeUndefined();
+      expect(form.submitLabel.fallback).toBe("Submit");
+    });
+  });
+
+  describe("Spare-Part Change", () => {
     const form = getActionForm("SPARE_PART_NEEDED");
-    const spc = { spcRootAnalysis: "Burnt fuse", spcSparePartToBeReplaced: "Fuse" };
-    expect(validateAction(form, values({ spc, documentCount: 1 }))?.key).toBe("SPARE_PART_NEEDED_MIN_FILE_ERROR");
-    expect(validateAction(form, values({ spc, documentCount: 2 }))).toBeUndefined();
+    const valid = { issueObserved: "Charge controller burnt", sparePartToReplace: "Charge controller" };
+    const check = (spc: Partial<typeof valid>, overrides: Partial<ActionValues> = {}) =>
+      validateAction(form, values({ spc: { ...valid, ...spc }, documentCount: 1, ...overrides }))?.key;
+
+    it("goes through with both answers and one photo or one video", () => {
+      expect(check({})).toBeUndefined();
+      expect(check({}, { documentCount: 0, videoCount: 1 })).toBeUndefined();
+      expect(check({}, { documentCount: 0 })).toBe("CS_MANDATORY_FILE_UPLOAD");
+    });
+
+    it("needs the issue observed at 10 to 500 characters, not counting spaces", () => {
+      expect(check({ issueObserved: "x".repeat(9) })).toBe("IM_TEXT_LENGTH_10_500");
+      expect(check({ issueObserved: " ".repeat(20) })).toBe("IM_TEXT_LENGTH_10_500");
+      expect(check({ issueObserved: "x".repeat(500) })).toBeUndefined();
+      expect(check({ issueObserved: "x".repeat(501) })).toBe("IM_TEXT_LENGTH_10_500");
+    });
+
+    it("needs the spare part at 5 to 100 characters, not counting spaces", () => {
+      expect(check({ sparePartToReplace: "Fuse" })).toBe("IM_SPARE_PART_LENGTH");
+      expect(check({ sparePartToReplace: "  Fuse  " })).toBe("IM_SPARE_PART_LENGTH");
+      expect(check({ sparePartToReplace: "Fuses" })).toBeUndefined();
+      expect(check({ sparePartToReplace: "x".repeat(100) })).toBeUndefined();
+      expect(check({ sparePartToReplace: "x".repeat(101) })).toBe("IM_SPARE_PART_LENGTH");
+    });
+
+    it("takes photos and videos but refuses a PDF", () => {
+      const { documents, submitLabel } = form;
+      expect(documents).toMatchObject({ label: { key: "IM_FAULTY_PART_MEDIA" }, required: true, min: 1, videoMax: 2 });
+      expect(documents.pattern.test("image/jpeg")).toBe(true);
+      expect(documents.pattern.test("image/png")).toBe(true);
+      expect(documents.pattern.test("application/pdf")).toBe(false);
+      expect(documents.accept).not.toContain("pdf");
+      expect(submitLabel).toEqual({ key: "IM_SUBMIT_SPARE_PART_CHANGE", fallback: "Spare Part Change" });
+    });
   });
 
   it("checks documents and videos against their own limits, not their total", () => {
@@ -275,10 +438,80 @@ describe("resolveAssignee", () => {
 });
 
 describe("previousOutOfWarrantyAnswers", () => {
-  it("starts a revised quotation from the last answers", () => {
-    const incident = makeIncident({ additionalDetail: { oowResponses: [{ oowIssue: "Old" }, { oowIssue: "New", oowTotalCostOfSolution: 500 }] } });
-    expect(previousOutOfWarrantyAnswers(incident)).toMatchObject({ oowIssue: "New", oowTotalCostOfSolution: "500" });
+  it("starts a revised quotation from the last answers, with the costs as text", () => {
+    const last = { action: "OUT_OF_WARRANTY", by: "v1", at: 2, issueObserved: "New", fixRequired: "Replace", componentCost: 1200, transportCost: 300 };
+    const incident = makeIncident({ additionalDetail: { oowResponses: [{ issueObserved: "Old" }, last] } });
+    expect(previousOutOfWarrantyAnswers(incident)).toEqual({
+      issueObserved: "New",
+      fixRequired: "Replace",
+      componentCost: "1200",
+      transportCost: "300",
+    });
     expect(previousOutOfWarrantyAnswers(makeIncident())).toBeUndefined();
+  });
+
+  it("leaves the form blank after an answer in the old shape", () => {
+    const incident = makeIncident({ additionalDetail: { oowResponses: [{ oowIssue: "Burnt", oowTotalCostOfSolution: 500 }] } });
+    expect(previousOutOfWarrantyAnswers(incident)).toEqual({ issueObserved: "", fixRequired: "", componentCost: "", transportCost: "" });
+  });
+});
+
+describe("lastSparePartSubmission", () => {
+  const step = (performedAction: string, fullImage: string[] = [], videos: Array<{ original?: string }> = []) => ({
+    performedAction,
+    thumbnailsToShow: { fullImage, videos },
+  });
+
+  it("takes the answers from the latest spcResponses entry and the files from the latest spare part step", () => {
+    const incident = makeIncident({
+      additionalDetail: {
+        spcResponses: [
+          { issueObserved: "Old issue", sparePartToReplace: "Old part" },
+          { action: "SPARE_PART_NEEDED", by: "v1", at: 5, issueObserved: "Charge controller burnt", sparePartToReplace: "Charge controller" },
+        ],
+      },
+    });
+    const timeline = [
+      step("SENDBACK"),
+      step("SPARE_PART_NEEDED", ["new.jpg"], [{ original: "new.mp4" }]),
+      step("SPARE_PART_NEEDED", ["old.jpg"]),
+    ];
+
+    expect(lastSparePartSubmission(incident, timeline)).toEqual({
+      issueObserved: "Charge controller burnt",
+      sparePartToReplace: "Charge controller",
+      images: ["new.jpg"],
+      videos: [{ original: "new.mp4" }],
+    });
+  });
+
+  it("is empty without a spare part step, and shows only the files for an answer in the old shape", () => {
+    expect(lastSparePartSubmission(makeIncident(), [step("ASSIGN")])).toBeUndefined();
+
+    const old = makeIncident({ additionalDetail: { spcResponses: [{ spcRootAnalysis: "Burnt", spcSparePartToBeReplaced: "Fuse" }] } });
+    expect(lastSparePartSubmission(old, [step("SPARE_PART_NEEDED", ["a.jpg"])])).toEqual({
+      issueObserved: "",
+      sparePartToReplace: "",
+      images: ["a.jpg"],
+      videos: [],
+    });
+  });
+});
+
+describe("parseCost and costTotal", () => {
+  it("reads whole rupee amounts of at least 1 only", () => {
+    expect(parseCost("1200")).toBe(1200);
+    expect(parseCost(" 75 ")).toBe(75);
+    for (const bad of ["0", "-5", "1.5", "abc", "1e3", ""]) {
+      expect(parseCost(bad)).toBeUndefined();
+    }
+  });
+
+  it("adds the two costs, and gives nothing until both are valid", () => {
+    expect(costTotal("1200", "300")).toBe(1500);
+    expect(costTotal("1200", "")).toBeUndefined();
+    expect(costTotal("88.5", "300")).toBeUndefined();
+    expect(costTotal("1.5", "abc")).toBeUndefined();
   });
 });
 
@@ -301,6 +534,22 @@ describe("buildActionRequest", () => {
       for (const assessedIssue of [undefined, { type: "", subType: "" }, { type: "Battery", subType: "Burnt" }]) {
         expect(buildActionRequest(incident, {}, "RESOLVE", { ...base, assessedIssue }).workflow.additionalDetail).toBeUndefined();
       }
+    });
+
+    it("sends the vendor's Resolve answers trimmed beside it, and saves nothing on the ticket", () => {
+      const incident = makeIncident({ additionalDetail: { assessedIssue: current } });
+      const request = buildActionRequest(incident, {}, "RESOLVE", {
+        ...base,
+        resolve: { issueObserved: "  Panel cable burnt  ", resolutionProvided: " Replaced the cable " },
+        assessedIssue: { type: "Battery", subType: "NotCharging" },
+      });
+
+      expect(request.workflow.additionalDetail).toEqual({
+        assessedIssue: { type: "Battery", subType: "NotCharging" },
+        issueObserved: "Panel cable burnt",
+        resolutionProvided: "Replaced the cable",
+      });
+      expect(request.incident.additionalDetail).toEqual({ assessedIssue: current });
     });
 
     it("never resends the loaded workflow's answers", () => {
@@ -341,8 +590,40 @@ describe("buildActionRequest", () => {
     expect(
       buildActionRequest(makeIncident(), {}, "ASSIGN", { ...base, assigneeUuid: "v1" }).workflow,
     ).toMatchObject({ action: "ASSIGN", assignes: ["v1"] });
-    const spc = { spcRootAnalysis: "Burnt", spcSparePartToBeReplaced: "Fuse" };
-    expect(buildActionRequest(makeIncident(), {}, "SPARE_PART_NEEDED", { ...base, spc }).incident.additionalDetail?.spcResponses).toEqual([spc]);
+  });
+
+  it("sends the Out of Warranty answers trimmed and the costs as numbers, without the total, and saves nothing on the ticket", () => {
+    const oow = { issueObserved: " Battery cells swollen ", fixRequired: "Replace the battery bank  ", componentCost: " 12000", transportCost: "800" };
+    for (const action of ["OUT_OF_WARRANTY", "SUBMIT"] as const) {
+      const request = buildActionRequest(makeIncident(), {}, action, { comments: "", documents: [], oow });
+      expect(request.workflow.additionalDetail).toEqual({
+        issueObserved: "Battery cells swollen",
+        fixRequired: "Replace the battery bank",
+        componentCost: 12000,
+        transportCost: 800,
+      });
+      expect(request.workflow.oowResponses).toBeUndefined();
+      expect(request.incident.additionalDetail?.oowResponses).toBeUndefined();
+    }
+  });
+
+  it("sends only the costs, as numbers, for Out of Warranty after a spare part and a revised quotation", () => {
+    const oow = { issueObserved: "", fixRequired: "", componentCost: "12000", transportCost: " 800 " };
+    for (const action of ["OOW_SPARE_PART", "SUBMIT_UPDATED_QUOTATION"] as const) {
+      const request = buildActionRequest(makeIncident(), {}, action, { comments: " Needs approval ", documents: [], oow });
+      expect(request.workflow.additionalDetail).toEqual({ componentCost: 12000, transportCost: 800 });
+      expect(request.workflow.comments).toBe("Needs approval");
+      expect(request.incident.additionalDetail?.oowResponses).toBeUndefined();
+    }
+  });
+
+  it("sends the Spare-Part Change answers trimmed in workflow.additionalDetail, and saves nothing on the ticket", () => {
+    const spc = { issueObserved: "  Charge controller burnt ", sparePartToReplace: " Charge controller  " };
+    const request = buildActionRequest(makeIncident(), {}, "SPARE_PART_NEEDED", { comments: "", documents: [], spc });
+
+    expect(request.workflow.additionalDetail).toEqual({ issueObserved: "Charge controller burnt", sparePartToReplace: "Charge controller" });
+    expect(request.workflow.spcResponses).toBeUndefined();
+    expect(request.incident.additionalDetail?.spcResponses).toBeUndefined();
   });
 });
 

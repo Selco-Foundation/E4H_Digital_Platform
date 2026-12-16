@@ -1,4 +1,4 @@
-import type { AssessedIssue, Incident, IncidentWorkflow } from "../types/incident-details";
+import type { AssessedIssue, Incident, IncidentWorkflow, WorkflowTimelineCheckpoint } from "../types/incident-details";
 import type { VerificationDocument } from "../types/create-incident";
 import { assessedIssueProblem, currentAssessedIssue } from "./assessed-issue";
 
@@ -49,7 +49,8 @@ export interface LocalizedText {
 
 export interface DocumentRule {
   label: LocalizedText;
-  hint: LocalizedText;
+  /** Shown under the box; none where the label already says it all. */
+  hint?: LocalizedText;
   required: boolean;
   min: number;
   max: number;
@@ -65,6 +66,10 @@ export interface ActionForm {
   pickAssignee: boolean;
   outOfWarranty: boolean;
   sparePart: boolean;
+  /** The vendor's Resolve: issue observed and resolution provided. */
+  vendorResolve: boolean;
+  /** Out of Warranty after a spare part, and a revised quotation: the two costs only. */
+  costsOnly: boolean;
   /** "Assign" on an out of scope ticket explains its 50-character comment. */
   assignOutOfScopeHint: boolean;
   /** Set when the comment box has its own limit and shows a counter. */
@@ -83,21 +88,27 @@ export interface ActionValues {
   videoCount: number;
   oow: OutOfWarrantyAnswers;
   spc: SparePartAnswers;
+  resolve: ResolveAnswers;
   /** Optional: blank keeps the ticket's current assessed issue. */
   assessedIssue?: AssessedIssue;
 }
 
+export interface ResolveAnswers {
+  issueObserved: string;
+  resolutionProvided: string;
+}
+
+/** Out of Warranty and Submit; the costs are kept as typed and sent as numbers. */
 export interface OutOfWarrantyAnswers {
-  oowIssue: string;
-  oowRootCause: string;
-  oowRecommendedSolution: string;
-  oowTimeToResolve: string;
-  oowTotalCostOfSolution: string;
+  issueObserved: string;
+  fixRequired: string;
+  componentCost: string;
+  transportCost: string;
 }
 
 export interface SparePartAnswers {
-  spcRootAnalysis: string;
-  spcSparePartToBeReplaced: string;
+  issueObserved: string;
+  sparePartToReplace: string;
 }
 
 /** English names for when the CS_ACTION_* keys aren't loaded, worded as the reference screens. */
@@ -118,7 +129,7 @@ const ACTION_NAMES: Record<TicketAction, string> = {
   SUBMIT: "Submit Quotation",
   ON_HOLD: "On Hold",
   RESUME: "Resume",
-  SPARE_PART_NEEDED: "Spare Part Needed",
+  SPARE_PART_NEEDED: "Spare-Part Change",
   OOS_SEND_BACK : "Not out of scope - send back to vendor",
   OOW_SEND_BACK : "Not out of warranty - send back to vendor",
   ASSIGN_NEW_VENDOR : "Assign to another vendor",
@@ -139,6 +150,19 @@ const OPEN_STATES = {
   outOfScope: "OUT_OF_SCOPE",
   crmAssignment: "PENDINGFORASSIGNMENT",
 };
+
+/** The states a vendor resolves from, where RESOLVE opens the vendor's Resolve form. */
+const VENDOR_RESOLUTION_STATES = [
+  "PENDINGRESOLUTION",
+  "PENDING_RESOLUTION_SENT_BACK",
+  "PENDING_RESOLUTION_OUT_OF_SCOPE",
+  "PENDING_RESOLUTION_SPARE_PART_NEEDED",
+  "PENDING_RESOLUTION_OUT_OF_WARRANTY",
+  "RMS_DEVICE_PENDINGRESOLUTION",
+];
+
+const isVendorResolution = (action: TicketAction, currentState?: string) =>
+  action === "RESOLVE" && VENDOR_RESOLUTION_STATES.includes(currentState ?? "");
 
 const PDF = { accept: ".pdf", pattern: /pdf$/i };
 const PHOTOS = { accept: ".jpg,.jpeg,.png", pattern: /(jpe?g|png)$/i };
@@ -182,6 +206,7 @@ export function getActionForm(action: TicketAction, currentState?: string): Acti
   const isTechPocResolution = action === "RESOLVE" && currentState === OPEN_STATES.rmsTechPoc;
   const isRejectOutOfScope = action === "REJECT" && currentState === OPEN_STATES.outOfScope;
   const isCrmAssignment = action === "RESOLVE" && currentState === OPEN_STATES.crmAssignment;
+  const isVendorResolve = isVendorResolution(action, currentState);
 
   const reasons: Partial<Record<TicketAction, { list: ReasonList; label: LocalizedText }>> = {
     REOPEN: { list: "reopen", label: { key: "CS_REOPEN_COMPLAINT", fallback: "Reason" } },
@@ -198,7 +223,7 @@ export function getActionForm(action: TicketAction, currentState?: string): Acti
   };
 
   let documents: DocumentRule;
-  if (action === "OUT_OF_WARRANTY" || action === "SUBMIT") {
+  if (action === "OUT_OF_WARRANTY" || action === "SUBMIT" || action === "OOW_SPARE_PART" || action === "SUBMIT_UPDATED_QUOTATION") {
     documents = {
       label: { key: "CS_ACTION_QUOTATION_DOCUMENT", fallback: "Quotation Document" },
       hint: { key: "CS_OOW_FILE_DESC", fallback: "Upload the quotation as a PDF, up to 5 MB" },
@@ -209,18 +234,26 @@ export function getActionForm(action: TicketAction, currentState?: string): Acti
       ...PDF,
     };
   } else if (action === "SPARE_PART_NEEDED") {
+    // Photos or videos of the faulty part, no PDF; one file of either kind is enough.
     documents = {
-      label: { key: "INCIDENT_UPLOAD_IMAGE", fallback: "Upload Images" },
-      hint: { key: "CS_SPARE_PART_NEEDED_FILE_LIMIT", fallback: "Upload 2 to 5 photos (JPG or PNG), up to 5 MB each" },
+      label: { key: "IM_FAULTY_PART_MEDIA", fallback: "Photos or videos of the faulty part" },
       required: true,
-      min: 2,
+      min: 1,
       max: 5,
-      videoMax: 0,
+      videoMax: 2,
       ...PHOTOS,
     };
   } else if (isCrmAssignment) {
     documents = {
       label: { key: "IM_PROOF_OF_RESOLUTION", fallback: "Proof of resolution" },
+      hint: { key: "IM_FILE_LIMIT", fallback: "Only .jpg, .jpeg, .png and .pdf files. 5 MB max file size." },
+      required: true,
+      min: 1,
+      ...STANDARD_ATTACHMENTS,
+    };
+  } else if (isVendorResolve) {
+    documents = {
+      label: { key: "IM_PROOF_WITH_SIGNATURE", fallback: "Proof showing the facility representative's signature" },
       hint: { key: "IM_FILE_LIMIT", fallback: "Only .jpg, .jpeg, .png and .pdf files. 5 MB max file size." },
       required: true,
       min: 1,
@@ -264,10 +297,20 @@ export function getActionForm(action: TicketAction, currentState?: string): Acti
     pickAssignee: (action === "ASSIGN" || action === "REASSIGN") && !isRmsAssignment,
     outOfWarranty: action === "OUT_OF_WARRANTY" || action === "SUBMIT",
     sparePart: action === "SPARE_PART_NEEDED",
+    vendorResolve: isVendorResolve,
+    costsOnly: action === "OOW_SPARE_PART" || action === "SUBMIT_UPDATED_QUOTATION",
     assignOutOfScopeHint: action === "ASSIGN" && currentState === OPEN_STATES.outOfScope,
-    commentMax: isCrmAssignment ? 500 : undefined,
+    commentMax: isCrmAssignment || action === "OOW_SPARE_PART" ? 500 : undefined,
     documents,
-    submitLabel: isCrmAssignment ? actionMenuLabel("RESOLVE") : { key: "IM_SUBMIT", fallback: "Submit" },
+    submitLabel: isCrmAssignment
+      ? actionMenuLabel("RESOLVE")
+      : isVendorResolve
+        ? { key: "IM_SUBMIT_RESOLVE", fallback: "Resolve" }
+        : action === "SPARE_PART_NEEDED"
+          ? { key: "IM_SUBMIT_SPARE_PART_CHANGE", fallback: "Spare Part Change" }
+          : action === "OUT_OF_WARRANTY" || action === "OOW_SPARE_PART"
+            ? { key: "IM_SUBMIT_OUT_OF_WARRANTY", fallback: "Out of Warranty" }
+            : { key: "IM_SUBMIT", fallback: "Submit" },
   };
 }
 
@@ -278,8 +321,12 @@ export function getActionForm(action: TicketAction, currentState?: string): Acti
 export function commentRule(form: ActionForm, reason?: ReasonOption, currentState?: string) {
   const { action } = form;
   const reasonWantsComment = Boolean(reason?.wantsComment);
+  // The vendor's Resolve has no comment box: its two answers take its place.
+  if (form.vendorResolve) {
+    return { show: false, required: false };
+  }
   const show =
-    !["SENDBACK", "OUT_OF_WARRANTY", "SPARE_PART_NEEDED", "SUBMIT"].includes(action) ||
+    !["SENDBACK", "OUT_OF_WARRANTY", "SPARE_PART_NEEDED", "SUBMIT", "SUBMIT_UPDATED_QUOTATION"].includes(action) ||
     ((action === "SENDBACK" || action === "MARK_OUT_OF_SCOPE") && reasonWantsComment);
   const required =
     (["SENDBACK", "REJECT", "MARK_OUT_OF_SCOPE"].includes(action) && reasonWantsComment) ||
@@ -306,7 +353,30 @@ const reasonMissing: Partial<Record<TicketAction, LocalizedText>> = {
   RESOLVE: { key: "IM_RESOLVED_BY_MANDATORY", fallback: "Select who resolved the issue" },
 };
 
-const tooLong = (value: string, max: number) => !value.trim() || value.length > max;
+/** Outside min..max once trimmed, so spaces alone don't count toward the minimum. */
+const outOfLength = (value: string, min: number, max: number) => {
+  const length = value.trim().length;
+  return length < min || length > max;
+};
+const TEXT_LENGTH_10_500: LocalizedText = { key: "IM_TEXT_LENGTH_10_500", fallback: "Enter 10 to 500 characters" };
+const COST_INVALID: LocalizedText = { key: "IM_COST_INVALID", fallback: "Enter a whole rupee amount greater than 0" };
+
+/** A cost as a whole number of rupees, at least 1; nothing for blank, 0, negative, decimal or non-numeric text. */
+export function parseCost(value: string): number | undefined {
+  const text = value.trim();
+  if (!/^\d+$/.test(text)) {
+    return undefined;
+  }
+  const amount = Number(text);
+  return amount >= 1 && Number.isSafeInteger(amount) ? amount : undefined;
+}
+
+/** The read-only total: the two costs added, or nothing until both are valid whole rupee amounts. */
+export function costTotal(componentCost: string, transportCost: string): number | undefined {
+  const component = parseCost(componentCost);
+  const transport = parseCost(transportCost);
+  return component === undefined || transport === undefined ? undefined : component + transport;
+}
 
 /** The first problem with the form, in micro-ui's order, or nothing when it can be sent. */
 export function validateAction(form: ActionForm, values: ActionValues, currentState?: string): LocalizedText | undefined {
@@ -317,38 +387,33 @@ export function validateAction(form: ActionForm, values: ActionValues, currentSt
   const isRejectOutOfScope = action === "REJECT" && currentState === OPEN_STATES.outOfScope;
   const isAssignOutOfScope = action === "ASSIGN" && currentState === OPEN_STATES.outOfScope;
   const isCrmResolution = action === "RESOLVE" && currentState === OPEN_STATES.crmAssignment;
-  const { oow, spc } = values;
+  const { oow, spc, resolve } = values;
   const count = values.documentCount;
+  const asksCosts = form.outOfWarranty || form.costsOnly;
 
   const checks: Array<[boolean, LocalizedText]> = [
     [Boolean(form.reason) && !values.reason, reasonMissing[action] ?? { key: "CS_MANDATORY_REASON", fallback: "Please select a reason" }],
     [commentsRequired && !comments, { key: "CS_MANDATORY_COMMENTS", fallback: "Please enter comments" }],
     [action === "ON_HOLD" && values.comments.length > 500, { key: "CS_ON_HOLD_COMMENT_LENGTH_LIMIT_EXCEED", fallback: "Comments can't be longer than 500 characters" }],
-    [isCrmResolution && values.comments.length > 500, { key: "IM_COMMENT_MAX_500", fallback: "Comments can't be longer than 500 characters" }],
+    [(isCrmResolution || action === "OOW_SPARE_PART") && values.comments.length > 500, { key: "IM_COMMENT_MAX_500", fallback: "Comments can't be longer than 500 characters" }],
     [values.comments.length > 1000, { key: "CS_COMMENT_LENGTH_LIMIT_EXCEED", fallback: "Comments can't be longer than 1000 characters" }],
     [form.pickAssignee && !values.assigneeUuid, { key: "CS_ASSIGNEE_MANDATORY", fallback: "Please select an employee" }],
+    [form.vendorResolve && outOfLength(resolve.issueObserved, 10, 500), TEXT_LENGTH_10_500],
+    [form.vendorResolve && outOfLength(resolve.resolutionProvided, 10, 500), TEXT_LENGTH_10_500],
     [Boolean(assessedIssueProblem(values.assessedIssue)), assessedIssueProblem(values.assessedIssue)!],
-    [form.sparePart && tooLong(spc.spcRootAnalysis, 1000), { key: "CS_SPC_ROOT_ANALYSIS_MANDATORY", fallback: "Enter the root cause analysis (up to 1000 characters)" }],
-    [form.sparePart && tooLong(spc.spcSparePartToBeReplaced, 200), { key: "CS_SPC_SPARE_PART_TO_BE_REPLACED_MANDATORY", fallback: "Enter the spare part to be replaced (up to 200 characters)" }],
-    [form.outOfWarranty && tooLong(oow.oowIssue, 1000), { key: "CS_OOW_ISSUE_MANDATORY", fallback: "Enter the issue observed (up to 1000 characters)" }],
-    [form.outOfWarranty && tooLong(oow.oowRootCause, 1000), { key: "CS_OOW_ROOT_CAUSE_MANDATORY", fallback: "Enter the root cause (up to 1000 characters)" }],
-    [form.outOfWarranty && tooLong(oow.oowRecommendedSolution, 1000), { key: "CS_OOW_RECOMMENDED_SOLUTION_MANDATORY", fallback: "Enter the recommended solution (up to 1000 characters)" }],
-    [form.outOfWarranty && tooLong(oow.oowTimeToResolve, 200), { key: "CS_OOW_RESOLUTION_TIME_MANDATORY", fallback: "Enter the time to resolve (up to 200 characters)" }],
-    [
-      form.outOfWarranty &&
-        (!oow.oowTotalCostOfSolution.trim() ||
-          Number.isNaN(parseFloat(oow.oowTotalCostOfSolution)) ||
-          parseFloat(oow.oowTotalCostOfSolution) > 10_000_000),
-      { key: "CS_SOLUTION_COST_MANDATORY", fallback: "Enter the total cost (up to 1,00,00,000)" },
-    ],
+    [form.sparePart && outOfLength(spc.issueObserved, 10, 500), TEXT_LENGTH_10_500],
+    [form.sparePart && outOfLength(spc.sparePartToReplace, 5, 100), { key: "IM_SPARE_PART_LENGTH", fallback: "Enter the spare part in 5 to 100 characters" }],
+    [form.outOfWarranty && outOfLength(oow.issueObserved, 10, 500), TEXT_LENGTH_10_500],
+    [form.outOfWarranty && outOfLength(oow.fixRequired, 10, 500), TEXT_LENGTH_10_500],
+    [asksCosts && parseCost(oow.componentCost) === undefined, COST_INVALID],
+    [asksCosts && parseCost(oow.transportCost) === undefined, COST_INVALID],
     [isTechPocResolution && comments.length < 100, { key: "RMS_TECH_POC_RESOLUTION_COMMENT_MANDATORY", fallback: "Comments must be at least 100 characters" }],
     [isRejectOutOfScope && Boolean(comments) && comments.length < 50, { key: "REJECT_OOS_TICKET_COMMENT_MANDATORY", fallback: "Comments must be at least 50 characters" }],
     [isAssignOutOfScope && comments.length < 50, { key: "ASSIGN_OOS_TICKET_COMMENT_MANDATORY", fallback: "Comments must be at least 50 characters" }],
+    [asksCosts && count === 0, { key: "IM_QUOTATION_REQUIRED", fallback: "Upload the quotation" }],
     // A video alone still counts as the required file, as before.
     [form.documents.required && form.documents.min === 1 && count + values.videoCount === 0, { key: "CS_MANDATORY_FILE_UPLOAD", fallback: "Please upload a document" }],
     [action === "STATUS_UPDATE" && count > form.documents.max, { key: "OOW_STATUS_UPDATE_MAX_FILE_ERROR", fallback: "You can upload up to 5 files" }],
-    [form.sparePart && count < 2, { key: "SPARE_PART_NEEDED_MIN_FILE_ERROR", fallback: "Upload at least 2 photos" }],
-    [form.sparePart && count > 5, { key: "SPARE_PART_NEEDED_MAX_FILE_ERROR", fallback: "You can upload up to 5 photos" }],
     [isRejectOutOfScope && count > form.documents.max, { key: "REJECT_OOS_TICKET_MAX_FILE_ERROR", fallback: "You can upload up to 3 files" }],
     [values.videoCount > form.documents.videoMax, { key: "IM_VIDEOS_TOO_MANY", fallback: `You can upload up to ${form.documents.videoMax} videos` }],
     [action === "REVISE" && comments.length < 50, { key: "CS_REVISE_ACTION_COMMENT_LENGTH", fallback: "Comments must be at least 50 characters" }],
@@ -387,17 +452,47 @@ export function actionErrorMessage(error: unknown): LocalizedText {
 
 /** Answers saved last time, so Submit (a revised quotation) starts from the previous one. */
 export function previousOutOfWarrantyAnswers(incident: Incident): OutOfWarrantyAnswers | undefined {
-  const last = (incident.additionalDetail?.oowResponses ?? []).at(-1) as Partial<OutOfWarrantyAnswers> | undefined;
+  // im-services keeps the costs as numbers; an entry in the old shape (oowIssue...) leaves the form blank.
+  const last = (incident.additionalDetail?.oowResponses ?? []).at(-1) as Record<string, unknown> | undefined;
   if (!last) {
     return undefined;
   }
   const text = (value: unknown) => (value == null ? "" : String(value));
   return {
-    oowIssue: text(last.oowIssue),
-    oowRootCause: text(last.oowRootCause),
-    oowRecommendedSolution: text(last.oowRecommendedSolution),
-    oowTimeToResolve: text(last.oowTimeToResolve),
-    oowTotalCostOfSolution: text(last.oowTotalCostOfSolution),
+    issueObserved: text(last.issueObserved),
+    fixRequired: text(last.fixRequired),
+    componentCost: text(last.componentCost),
+    transportCost: text(last.transportCost),
+  };
+}
+
+/** What the vendor sent with their last Spare-Part Change, shown again on Out of Warranty after it. */
+export interface SparePartSubmission {
+  issueObserved: string;
+  sparePartToReplace: string;
+  images: string[];
+  videos: NonNullable<NonNullable<WorkflowTimelineCheckpoint["thumbnailsToShow"]>["videos"]>;
+}
+
+/**
+ * The last Spare-Part Change: its answers from the ticket's latest spcResponses entry (an entry in the
+ * old shape gives none), and its photos and videos from the latest such step (the timeline is newest first).
+ */
+export function lastSparePartSubmission(
+  incident: Incident,
+  timeline: WorkflowTimelineCheckpoint[],
+): SparePartSubmission | undefined {
+  const step = timeline.find((checkpoint) => checkpoint.performedAction === "SPARE_PART_NEEDED");
+  if (!step) {
+    return undefined;
+  }
+  const last = (incident.additionalDetail?.spcResponses ?? []).at(-1) as Record<string, unknown> | undefined;
+  const text = (value: unknown) => (value == null ? "" : String(value));
+  return {
+    issueObserved: text(last?.issueObserved),
+    sparePartToReplace: text(last?.sparePartToReplace),
+    images: step.thumbnailsToShow?.fullImage ?? [],
+    videos: step.thumbnailsToShow?.videos ?? [],
   };
 }
 
@@ -431,6 +526,7 @@ interface ActionInput {
   reason?: ReasonOption;
   oow?: OutOfWarrantyAnswers;
   spc?: SparePartAnswers;
+  resolve?: ResolveAnswers;
   assessedIssue?: AssessedIssue;
 }
 
@@ -461,11 +557,6 @@ function savedReason(action: TicketAction, input: ActionInput): [keyof NonNullab
       return reason ? ["outOfScopeReason", reason.label] : undefined;
     case "ON_HOLD":
       return reason ? ["onHoldReason", { reason: reason.code }] : undefined;
-    case "OUT_OF_WARRANTY":
-    case "SUBMIT":
-      return input.oow ? ["oowResponses", input.oow] : undefined;
-    case "SPARE_PART_NEEDED":
-      return input.spc ? ["spcResponses", input.spc] : undefined;
     default:
       return undefined;
   }
@@ -496,6 +587,41 @@ export function buildActionRequest(
   // The CRM's Resolve: im-services takes the MDMS Incident.ResolvedBy code here.
   if (action === "RESOLVE" && input.reason) {
     nextWorkflow.additionalDetail = { ...(nextWorkflow.additionalDetail as object | undefined), resolvedBy: input.reason.code };
+  }
+  // The vendor's Resolve: im-services takes the issue observed and the resolution provided here.
+  if (action === "RESOLVE" && input.resolve) {
+    nextWorkflow.additionalDetail = {
+      ...(nextWorkflow.additionalDetail as object | undefined),
+      issueObserved: input.resolve.issueObserved.trim(),
+      resolutionProvided: input.resolve.resolutionProvided.trim(),
+    };
+  }
+  // Spare-Part Change: im-services takes the answers here and keeps them in spcResponses itself.
+  if (action === "SPARE_PART_NEEDED" && input.spc) {
+    nextWorkflow.additionalDetail = {
+      ...(nextWorkflow.additionalDetail as object | undefined),
+      issueObserved: input.spc.issueObserved.trim(),
+      sparePartToReplace: input.spc.sparePartToReplace.trim(),
+    };
+  }
+  // Out of Warranty and Submit: im-services takes the answers here, the costs as numbers, and keeps them in
+  // oowResponses itself. The total is not sent.
+  if ((action === "OUT_OF_WARRANTY" || action === "SUBMIT") && input.oow) {
+    nextWorkflow.additionalDetail = {
+      ...(nextWorkflow.additionalDetail as object | undefined),
+      issueObserved: input.oow.issueObserved.trim(),
+      fixRequired: input.oow.fixRequired.trim(),
+      componentCost: parseCost(input.oow.componentCost),
+      transportCost: parseCost(input.oow.transportCost),
+    };
+  }
+  // Out of Warranty after a spare part, and a revised quotation: the costs only, as numbers.
+  if ((action === "OOW_SPARE_PART" || action === "SUBMIT_UPDATED_QUOTATION") && input.oow) {
+    nextWorkflow.additionalDetail = {
+      ...(nextWorkflow.additionalDetail as object | undefined),
+      componentCost: parseCost(input.oow.componentCost),
+      transportCost: parseCost(input.oow.transportCost),
+    };
   }
 
   if (saved) {

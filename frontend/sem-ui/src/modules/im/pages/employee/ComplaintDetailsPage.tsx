@@ -13,7 +13,13 @@ import { TicketTimeline } from "../../components/summary/TicketTimeline";
 import { IM_ROUTES } from "../../constants/routes";
 import { useComplaintDetails } from "../../hooks/use-complaint-details";
 import { useTicketAction } from "../../hooks/use-ticket-action";
-import { actionMenuLabel, isAlreadyActioned, listTicketActions, type TicketAction } from "../../utils/ticket-actions";
+import {
+  actionMenuLabel,
+  isAlreadyActioned,
+  lastSparePartSubmission,
+  listTicketActions,
+  type TicketAction,
+} from "../../utils/ticket-actions";
 import { buildTicketTimeline, toTicketDetailFields } from "../../utils/ticket-summary";
 
 const APPLY_ACTIONS = ["APPLY", "APPLY_THEFT", "APPLY_RMS_DEVICE"];
@@ -107,6 +113,7 @@ export function ComplaintDetailsPage() {
     selfUuid: user?.uuid,
     assigneeRoles:
       workflowDetails.actionState?.nextActions?.find((next) => next.action === openAction)?.assigneeRoles ?? [],
+    sparePartSubmission: lastSparePartSubmission(complaintDetails.incident, workflowDetails.timeline),
   };
 
   // The complainant's only action on a resolved ticket is Reopen, so it stays a plain button; other roles pick from Take action.

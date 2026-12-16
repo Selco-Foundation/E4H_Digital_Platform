@@ -1,4 +1,4 @@
-import type { Incident, WorkflowTimelineCheckpoint } from "../types/incident-details";
+import type { ActionStamp, Incident, OutOfWarrantyResponse, WorkflowTimelineCheckpoint } from "../types/incident-details";
 import { formatEpochDdMmYyyy } from "./date-format";
 import { getAttachmentKind, getFileName } from "./file";
 
@@ -113,6 +113,37 @@ function answerFields(answers: unknown, labels: Array<[string, string, string]>)
     .map(([labelKey, label, field]) => ({ labelKey, label, value: text(record[field]) }));
 }
 
+/** An entry im-services stamped with its action and time; micro-ui's older entries have neither. */
+const isStamped = (entry: ActionStamp) => Boolean(entry.action) && entry.at !== undefined;
+
+/** A rupee amount with Indian digit grouping (12,000); anything else as it came. */
+function rupees(value: unknown): string {
+  const amount = typeof value === "number" ? value : Number(value);
+  return Number.isFinite(amount) ? amount.toLocaleString("en-IN") : text(value);
+}
+
+/** Component and transport cost, and their total (which is not stored). */
+function costFields(entry: Pick<OutOfWarrantyResponse, "componentCost" | "transportCost">): SummaryField[] {
+  const fields: SummaryField[] = [];
+  if (entry.componentCost != null) {
+    fields.push({ labelKey: "IM_COMPONENT_COST", label: "Component cost (₹)", value: rupees(entry.componentCost) });
+  }
+  if (entry.transportCost != null) {
+    fields.push({ labelKey: "IM_TRANSPORT_COST", label: "Transport cost (₹)", value: rupees(entry.transportCost) });
+  }
+  if (entry.componentCost != null && entry.transportCost != null) {
+    fields.push({
+      labelKey: "IM_TOTAL_COST",
+      label: "Total cost (₹)",
+      value: rupees(Number(entry.componentCost) + Number(entry.transportCost)),
+    });
+  }
+  return fields;
+}
+
+const ISSUE_OBSERVED: [string, string, string] = ["IM_ISSUE_OBSERVED", "Issue observed", "issueObserved"];
+const SPARE_PART_TO_REPLACE: [string, string, string] = ["IM_SPARE_PART_TO_REPLACE", "Spare part to replace", "sparePartToReplace"];
+
 function toDocuments(checkpoint: WorkflowTimelineCheckpoint): TimelineDocument[] {
   const files = (checkpoint.thumbnailsToShow?.fullImage ?? []).map((url) => ({
     url,
@@ -167,6 +198,8 @@ function assessedIssueSteps<T extends { action?: string; at?: number }>(
  * - the create step's comments and files move to a "Ticket Filed" step added at the bottom;
  * - each reopen, reject, send back, out of scope, on hold, out of warranty and spare part step
  *   shows the reason or answers saved on the ticket for that time it was taken.
+ * Answers im-services stamps (action, time) are matched to their step by time; micro-ui's older,
+ * unstamped out of warranty and spare part answers are paired in order, with their old labels.
  */
 export function buildTicketTimeline(
   checkpoints: WorkflowTimelineCheckpoint[],
@@ -197,10 +230,12 @@ export function buildTicketTimeline(
   const sendBackReasons = newestFirst(extra?.sendBackReason);
   const outOfScopeReasons = newestFirst(extra?.outOfScopeReason);
   const onHoldReasons = newestFirst(extra?.onHoldReason);
-  const oowResponses = newestFirst(extra?.oowResponses);
-  const spcResponses = newestFirst(extra?.spcResponses);
+  const oldOowResponses = newestFirst(extra?.oowResponses?.filter((entry) => !isStamped(entry)));
+  const oldSpcResponses = newestFirst(extra?.spcResponses?.filter((entry) => !isStamped(entry)));
   const assessedByStep = assessedIssueSteps(list, extra?.assessedIssueHistory);
   const resolutionByStep = assessedIssueSteps(list, extra?.resolveResponses);
+  const oowByStep = assessedIssueSteps(list, extra?.oowResponses);
+  const spcByStep = assessedIssueSteps(list, extra?.spcResponses);
 
   return list.map((checkpoint, index) => {
     const action = checkpoint.performedAction ?? "";
@@ -237,26 +272,55 @@ export function buildTicketTimeline(
         if (reason) fields.push({ labelKey: "WF_ON_HOLD_REASON", label: "On hold reason", value: reason, valueKey: reason });
         break;
       }
+      case "RESOLVE":
+        // The vendor's Resolve; the CRM's Resolved By is added below.
+        fields.push(
+          ...answerFields(resolutionByStep.get(index), [
+            ISSUE_OBSERVED,
+            ["IM_RESOLUTION_PROVIDED", "Resolution provided", "resolutionProvided"],
+          ]),
+        );
+        break;
       case "OUT_OF_WARRANTY":
-      case "SUBMIT":
-        fields.push(
-          ...answerFields(oowResponses.shift(), [
-            ["OOW_ACTION_ISSUE_OBSERVATION", "Issue observed", "oowIssue"],
-            ["OOW_ACTION_ISSUE_ROOT_CAUSE", "Root cause", "oowRootCause"],
-            ["OOW_ACTION_ISSUE_SOLUTION", "Recommended solution", "oowRecommendedSolution"],
-            ["OOW_ACTION_ISSUE_RESOLUTION_TIME", "Time to resolve", "oowTimeToResolve"],
-            ["OOW_ACTION_ISSUE_SOLUTION_COST", "Total cost of solution", "oowTotalCostOfSolution"],
-          ]),
-        );
+      case "SUBMIT": {
+        const answers = oowByStep.get(index);
+        if (answers) {
+          fields.push(...answerFields(answers, [ISSUE_OBSERVED, ["IM_FIX_REQUIRED", "Fix required", "fixRequired"]]), ...costFields(answers));
+        } else {
+          fields.push(
+            ...answerFields(oldOowResponses.shift(), [
+              ["OOW_ACTION_ISSUE_OBSERVATION", "Issue observed", "oowIssue"],
+              ["OOW_ACTION_ISSUE_ROOT_CAUSE", "Root cause", "oowRootCause"],
+              ["OOW_ACTION_ISSUE_SOLUTION", "Recommended solution", "oowRecommendedSolution"],
+              ["OOW_ACTION_ISSUE_RESOLUTION_TIME", "Time to resolve", "oowTimeToResolve"],
+              ["OOW_ACTION_ISSUE_SOLUTION_COST", "Total cost of solution", "oowTotalCostOfSolution"],
+            ]),
+          );
+        }
         break;
-      case "SPARE_PART_NEEDED":
-        fields.push(
-          ...answerFields(spcResponses.shift(), [
-            ["SPC_ACTION_ROOT_CAUSE_ANALYSIS", "Root cause analysis", "spcRootAnalysis"],
-            ["SPC_ACTION_SPARE_PART_TO_BE_REPLACED", "Spare part to be replaced", "spcSparePartToBeReplaced"],
-          ]),
-        );
+      }
+      case "OOW_SPARE_PART": {
+        // What the vendor sent with the spare part change before it, carried over, then the costs.
+        const sparePartIndex = list.findIndex((step, at) => at > index && step.performedAction === "SPARE_PART_NEEDED");
+        fields.push(...answerFields(spcByStep.get(sparePartIndex), [ISSUE_OBSERVED, SPARE_PART_TO_REPLACE]));
+        const answers = oowByStep.get(index);
+        if (answers) fields.push(...costFields(answers));
         break;
+      }
+      case "SPARE_PART_NEEDED": {
+        const answers = spcByStep.get(index);
+        if (answers) {
+          fields.push(...answerFields(answers, [ISSUE_OBSERVED, SPARE_PART_TO_REPLACE]));
+        } else {
+          fields.push(
+            ...answerFields(oldSpcResponses.shift(), [
+              ["SPC_ACTION_ROOT_CAUSE_ANALYSIS", "Root cause analysis", "spcRootAnalysis"],
+              ["SPC_ACTION_SPARE_PART_TO_BE_REPLACED", "Spare part to be replaced", "spcSparePartToBeReplaced"],
+            ]),
+          );
+        }
+        break;
+      }
     }
 
     // The CRM's Resolve: who resolved it, an MDMS Incident.ResolvedBy code.

@@ -7,7 +7,6 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-  Input,
   Select,
   SelectContent,
   SelectItem,
@@ -31,6 +30,8 @@ import {
   validateAction,
   type LocalizedText,
   type OutOfWarrantyAnswers,
+  type ResolveAnswers,
+  type SparePartSubmission,
   type SparePartAnswers,
   type TicketAction,
 } from "../../utils/ticket-actions";
@@ -39,6 +40,8 @@ import { DIALOG_FOOTER_BUTTON, SELECT_TRIGGER, TEXTAREA_CLASS } from "../common/
 import { Field } from "../raise/StepCard";
 import { UploadField } from "../raise/UploadField";
 import { AssessedIssueField } from "./AssessedIssueField";
+import { AttachmentGallery } from "./AttachmentGallery";
+import { CostFields } from "./CostFields";
 import { fillPlaceholders } from "../../utils/mobile-change-review";
 
 type ActionInput = Parameters<typeof buildActionRequest>[3];
@@ -51,6 +54,8 @@ export interface ActionContext {
   selfUuid?: string;
   /** The roles that can act next if this action is taken, i.e. who it can be assigned to. */
   assigneeRoles: string[];
+  /** The vendor's last Spare-Part Change, shown on Out of Warranty after it. */
+  sparePartSubmission?: SparePartSubmission;
 }
 
 interface TicketActionDialogProps {
@@ -62,13 +67,7 @@ interface TicketActionDialogProps {
   onSubmit: (input: ActionInput) => void;
 }
 
-const EMPTY_OOW: OutOfWarrantyAnswers = {
-  oowIssue: "",
-  oowRootCause: "",
-  oowRecommendedSolution: "",
-  oowTimeToResolve: "",
-  oowTotalCostOfSolution: "",
-};
+const EMPTY_OOW: OutOfWarrantyAnswers = { issueObserved: "", fixRequired: "", componentCost: "", transportCost: "" };
 
 /** The answers with each one's leading and trailing spaces dropped, as they are sent. */
 function trimAll<T extends object>(answers: T): T {
@@ -101,7 +100,8 @@ export function TicketActionDialog({ action, incident, context, isSubmitting, on
   const [oow, setOow] = useState<OutOfWarrantyAnswers>(
     () => (action === "SUBMIT" ? previousOutOfWarrantyAnswers(incident) : undefined) ?? EMPTY_OOW,
   );
-  const [spc, setSpc] = useState<SparePartAnswers>({ spcRootAnalysis: "", spcSparePartToBeReplaced: "" });
+  const [spc, setSpc] = useState<SparePartAnswers>({ issueObserved: "", sparePartToReplace: "" });
+  const [resolve, setResolve] = useState<ResolveAnswers>({ issueObserved: "", resolutionProvided: "" });
   // Pre-filled with the ticket's current assessed issue; sent only if it changes (buildActionRequest).
   const assessedRule = assessedIssueRule(incident, action, context.currentState);
   const [assessed, setAssessed] = useState<AssessedIssue>(
@@ -123,6 +123,7 @@ export function TicketActionDialog({ action, incident, context, isSubmitting, on
     videoCount: uploads.doneCount("video"),
     oow,
     spc,
+    resolve,
     assessedIssue,
   };
   // Checked as the form is filled in: Submit stays off, and the hint says why, until it passes.
@@ -137,28 +138,18 @@ export function TicketActionDialog({ action, incident, context, isSubmitting, on
       comments: comments.trim(),
       documents: uploads.documents,
       reason,
-      oow: form.outOfWarranty ? trimAll(oow) : undefined,
+      oow: form.outOfWarranty || form.costsOnly ? trimAll(oow) : undefined,
       spc: form.sparePart ? trimAll(spc) : undefined,
+      resolve: form.vendorResolve ? trimAll(resolve) : undefined,
       assessedIssue,
     });
   };
-
-  const longText = (
-    label: LocalizedText,
-    value: string,
-    onChange: (value: string) => void,
-    id: string,
-  ) => (
-    <Field label={say(label)} required htmlFor={id}>
-      <textarea id={id} rows={3} value={value} onChange={(event) => onChange(event.target.value)} className={TEXTAREA_CLASS} />
-    </Field>
-  );
 
   return (
     <Dialog open onOpenChange={(open) => (!open && !isSubmitting ? onClose() : undefined)}>
       <DialogContent
         showCloseButton={false}
-        className="max-w-[calc(100%-2rem)] gap-5 rounded-[24px] bg-neutral-25 p-6 sm:max-w-[499px]"
+        className="inset-0 m-auto h-fit max-w-[calc(100%-2rem)] translate-x-0 translate-y-0 gap-5 rounded-[24px] bg-neutral-25 p-6 sm:max-w-[499px]"
       >
         <DialogHeader>
           <DialogTitle className="text-h7 text-neutral-950">{say(form.title)}</DialogTitle>
@@ -168,6 +159,28 @@ export function TicketActionDialog({ action, incident, context, isSubmitting, on
         </DialogHeader>
 
         <div className="-mx-1 max-h-[65vh] space-y-4 overflow-y-auto px-1">
+          {action === "OOW_SPARE_PART" && context.sparePartSubmission ? (
+            <section
+              aria-label={translateOr(t, "IM_SPARE_PART_SUBMISSION", "Spare-part change details")}
+              className="space-y-3 rounded-lg border border-neutral-100 p-3"
+            >
+              <h3 className="text-body-10 text-neutral-950">
+                {translateOr(t, "IM_SPARE_PART_SUBMISSION", "Spare-part change details")}
+              </h3>
+              <dl className="space-y-2 text-body-12">
+                <div>
+                  <dt className="text-neutral-500">{translateOr(t, "IM_ISSUE_OBSERVED", "Issue observed")}</dt>
+                  <dd className="whitespace-pre-wrap text-neutral-950">{context.sparePartSubmission.issueObserved || "-"}</dd>
+                </div>
+                <div>
+                  <dt className="text-neutral-500">{translateOr(t, "IM_SPARE_PART_TO_REPLACE", "Spare part to replace")}</dt>
+                  <dd className="whitespace-pre-wrap text-neutral-950">{context.sparePartSubmission.sparePartToReplace || "-"}</dd>
+                </div>
+              </dl>
+              <AttachmentGallery images={context.sparePartSubmission.images} videos={context.sparePartSubmission.videos} />
+            </section>
+          ) : null}
+
           {form.reason ? (
             <Field label={say(form.reason.label)} required htmlFor={`${ids}-reason`}>
               <Select
@@ -217,37 +230,28 @@ export function TicketActionDialog({ action, incident, context, isSubmitting, on
             </Field>
           ) : null}
 
-          {assessedRule.show ? (
-            <AssessedIssueField
-              rule={assessedRule}
-              prompt={say(assessedIssuePrompt(action, context.currentState))}
-              value={assessed}
-              onChange={setAssessed}
-            />
-          ) : null}
-
-          {form.outOfWarranty ? (
+          {form.vendorResolve ? (
             <>
-              {longText({ key: "OOW_ACTION_ISSUE_OBSERVATION", fallback: "Issue observed" }, oow.oowIssue, (value) => setOow({ ...oow, oowIssue: value }), `${ids}-oow-issue`)}
-              {longText({ key: "OOW_ACTION_ISSUE_ROOT_CAUSE", fallback: "Root cause" }, oow.oowRootCause, (value) => setOow({ ...oow, oowRootCause: value }), `${ids}-oow-cause`)}
-              {longText({ key: "OOW_ACTION_ISSUE_SOLUTION", fallback: "Recommended solution" }, oow.oowRecommendedSolution, (value) => setOow({ ...oow, oowRecommendedSolution: value }), `${ids}-oow-solution`)}
-              <Field label={translateOr(t, "OOW_ACTION_ISSUE_RESOLUTION_TIME", "Time to resolve")} required htmlFor={`${ids}-oow-time`}>
-                <Input
-                  id={`${ids}-oow-time`}
-                  value={oow.oowTimeToResolve}
-                  onChange={(event) => setOow({ ...oow, oowTimeToResolve: event.target.value })}
-                  className="h-9 bg-neutral-25 text-body-9"
+              <Field label={translateOr(t, "IM_ISSUE_OBSERVED", "Issue observed")} required htmlFor={`${ids}-issue-observed`}>
+                <CountedTextarea
+                  id={`${ids}-issue-observed`}
+                  value={resolve.issueObserved}
+                  maxLength={500}
+                  minLength={10}
+                  onChange={(value) => setResolve({ ...resolve, issueObserved: value })}
+                  placeholder={translateOr(t, "IM_ISSUE_OBSERVED_PROMPT", "What issue did you observe at the site?")}
+                  className="h-[119px]"
                 />
               </Field>
-              <Field label={translateOr(t, "OOW_ACTION_ISSUE_SOLUTION_COST", "Total cost of solution")} required htmlFor={`${ids}-oow-cost`}>
-                <Input
-                  id={`${ids}-oow-cost`}
-                  type="number"
-                  inputMode="decimal"
-                  value={oow.oowTotalCostOfSolution}
-                  onChange={(event) => setOow({ ...oow, oowTotalCostOfSolution: event.target.value })}
-                  onWheel={(event) => event.currentTarget.blur()}
-                  className="h-9 bg-neutral-25 text-body-9"
+              <Field label={translateOr(t, "IM_RESOLUTION_PROVIDED", "Resolution provided")} required htmlFor={`${ids}-resolution-provided`}>
+                <CountedTextarea
+                  id={`${ids}-resolution-provided`}
+                  value={resolve.resolutionProvided}
+                  maxLength={500}
+                  minLength={10}
+                  onChange={(value) => setResolve({ ...resolve, resolutionProvided: value })}
+                  placeholder={translateOr(t, "IM_RESOLUTION_PROVIDED_PROMPT", "What did you do to fix it?")}
+                  className="h-[119px]"
                 />
               </Field>
             </>
@@ -255,9 +259,69 @@ export function TicketActionDialog({ action, incident, context, isSubmitting, on
 
           {form.sparePart ? (
             <>
-              {longText({ key: "SPC_ACTION_ROOT_CAUSE_ANALYSIS", fallback: "Root cause analysis" }, spc.spcRootAnalysis, (value) => setSpc({ ...spc, spcRootAnalysis: value }), `${ids}-spc-cause`)}
-              {longText({ key: "SPC_ACTION_SPARE_PART_TO_BE_REPLACED", fallback: "Spare part to be replaced" }, spc.spcSparePartToBeReplaced, (value) => setSpc({ ...spc, spcSparePartToBeReplaced: value }), `${ids}-spc-part`)}
+              <Field label={translateOr(t, "IM_ISSUE_OBSERVED", "Issue observed")} required htmlFor={`${ids}-spc-issue`}>
+                <CountedTextarea
+                  id={`${ids}-spc-issue`}
+                  value={spc.issueObserved}
+                  maxLength={500}
+                  minLength={10}
+                  onChange={(value) => setSpc({ ...spc, issueObserved: value })}
+                  placeholder={translateOr(t, "IM_ISSUE_OBSERVED_PROMPT", "What issue did you observe at the site?")}
+                  className="h-[119px]"
+                />
+              </Field>
+              <Field label={translateOr(t, "IM_SPARE_PART_TO_REPLACE", "Spare part to replace")} required htmlFor={`${ids}-spc-part`}>
+                <CountedTextarea
+                  id={`${ids}-spc-part`}
+                  value={spc.sparePartToReplace}
+                  maxLength={100}
+                  minLength={5}
+                  onChange={(value) => setSpc({ ...spc, sparePartToReplace: value })}
+                  className="h-[72px]"
+                />
+              </Field>
             </>
+          ) : null}
+
+          {form.outOfWarranty ? (
+            <>
+              <Field label={translateOr(t, "IM_ISSUE_OBSERVED", "Issue observed")} required htmlFor={`${ids}-oow-issue`}>
+                <CountedTextarea
+                  id={`${ids}-oow-issue`}
+                  value={oow.issueObserved}
+                  maxLength={500}
+                  minLength={10}
+                  onChange={(value) => setOow({ ...oow, issueObserved: value })}
+                  placeholder={translateOr(t, "IM_ISSUE_OBSERVED_PROMPT", "What issue did you observe at the site?")}
+                  className="h-[119px]"
+                />
+              </Field>
+              <Field label={translateOr(t, "IM_FIX_REQUIRED", "Fix required")} required htmlFor={`${ids}-oow-fix`}>
+                <CountedTextarea
+                  id={`${ids}-oow-fix`}
+                  value={oow.fixRequired}
+                  maxLength={500}
+                  minLength={10}
+                  onChange={(value) => setOow({ ...oow, fixRequired: value })}
+                  placeholder={translateOr(t, "IM_FIX_REQUIRED_PROMPT", "What fix is required for this?")}
+                  className="h-[119px]"
+                />
+              </Field>
+              <CostFields value={oow} onChange={(costs) => setOow({ ...oow, ...costs })} idPrefix={`${ids}-oow`} />
+            </>
+          ) : null}
+
+          {form.costsOnly ? (
+            <CostFields value={oow} onChange={(costs) => setOow({ ...oow, ...costs })} idPrefix={`${ids}-costs`} />
+          ) : null}
+
+          {assessedRule.show ? (
+            <AssessedIssueField
+              rule={assessedRule}
+              prompt={say(assessedIssuePrompt(action, context.currentState))}
+              value={assessed}
+              onChange={setAssessed}
+            />
           ) : null}
 
           {comment.show ? (
@@ -303,7 +367,7 @@ export function TicketActionDialog({ action, incident, context, isSubmitting, on
                 : translateOr(t, "IM_TAP_TO_UPLOAD_FILES", "Tap to upload files")
             }
             emptyIcon={imagesOnly ? Camera : Files}
-            hint={say(form.documents.hint)}
+            hint={form.documents.hint ? say(form.documents.hint) : undefined}
             uploads={uploads}
           />
 

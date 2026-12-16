@@ -225,6 +225,126 @@ describe("buildTicketTimeline", () => {
     expect(timeline[0].fields).toEqual([{ labelKey: "CS_COMPLAINT_RATING", label: "Rating", value: "4 / 5" }]);
   });
 
+  describe("vendor answers", () => {
+    const at = (day: number, seconds = 0) => new Date(2026, 10, day, 10, 0, seconds).getTime();
+    const on = (performedAction: string, day: number, seconds = 1) =>
+      step({ performedAction, status: performedAction, auditDetails: { lastModifiedEpoch: at(day, seconds) } });
+    const values = (entry: TimelineEntry) => entry.fields.map((field) => [field.label, field.value]);
+
+    it("shows the vendor's Resolve answers, and the CRM's Resolved By on its own Resolve", () => {
+      const timeline = buildTicketTimeline(
+        [on("RESOLVE", 4), on("RESOLVE", 2)],
+        makeIncident({
+          additionalDetail: {
+            resolveResponses: [
+              { action: "RESOLVE", by: "crm", at: at(2), resolvedBy: "RESOLVED_BY_SELCO_CRM" },
+              { action: "RESOLVE", by: "vendor", at: at(4), issueObserved: "Panel cable burnt", resolutionProvided: "Replaced the cable" },
+            ],
+          },
+        }),
+      );
+
+      expect(values(timeline[0])).toEqual([
+        ["Issue observed", "Panel cable burnt"],
+        ["Resolution provided", "Replaced the cable"],
+      ]);
+      expect(timeline[1].fields).toEqual([
+        { labelKey: "IM_RESOLVED_BY", label: "Resolved By", value: "RESOLVED_BY_SELCO_CRM", valueKey: "RESOLVED_BY_SELCO_CRM" },
+      ]);
+    });
+
+    it("shows a Spare-Part Change and an Out of Warranty in the new keys, with the costs and their total", () => {
+      const timeline = buildTicketTimeline(
+        [on("OUT_OF_WARRANTY", 3), on("SPARE_PART_NEEDED", 2)],
+        makeIncident({
+          additionalDetail: {
+            spcResponses: [{ action: "SPARE_PART_NEEDED", by: "v1", at: at(2), issueObserved: "Charge controller burnt", sparePartToReplace: "Charge controller" }],
+            oowResponses: [
+              { action: "OUT_OF_WARRANTY", by: "v1", at: at(3), issueObserved: "Cells swollen", fixRequired: "Replace the battery bank", componentCost: 12000, transportCost: 800 },
+            ],
+          },
+        }),
+      );
+
+      expect(values(timeline[0])).toEqual([
+        ["Issue observed", "Cells swollen"],
+        ["Fix required", "Replace the battery bank"],
+        ["Component cost (₹)", "12,000"],
+        ["Transport cost (₹)", "800"],
+        ["Total cost (₹)", "12,800"],
+      ]);
+      expect(values(timeline[1])).toEqual([
+        ["Issue observed", "Charge controller burnt"],
+        ["Spare part to replace", "Charge controller"],
+      ]);
+    });
+
+    it("shows Out of Warranty after a spare part with the spare part answers carried over, its costs and its comment", () => {
+      const timeline = buildTicketTimeline(
+        [{ ...on("OOW_SPARE_PART", 5), wfComment: ["Needs approval"] }, on("SPARE_PART_NEEDED", 4), on("SPARE_PART_NEEDED", 1)],
+        makeIncident({
+          additionalDetail: {
+            spcResponses: [
+              { action: "SPARE_PART_NEEDED", by: "v1", at: at(1), issueObserved: "Old issue here", sparePartToReplace: "Fuse" },
+              { action: "SPARE_PART_NEEDED", by: "v1", at: at(4), issueObserved: "Charge controller burnt", sparePartToReplace: "Charge controller" },
+            ],
+            oowResponses: [{ action: "OOW_SPARE_PART", by: "v1", at: at(5), componentCost: 3000, transportCost: 500 }],
+          },
+        }),
+      );
+
+      expect(values(timeline[0])).toEqual([
+        ["Issue observed", "Charge controller burnt"],
+        ["Spare part to replace", "Charge controller"],
+        ["Component cost (₹)", "3,000"],
+        ["Transport cost (₹)", "500"],
+        ["Total cost (₹)", "3,500"],
+      ]);
+      expect(timeline[0].comments).toEqual(["Needs approval"]);
+    });
+
+    it("still shows old tickets' answers in micro-ui's keys and labels, beside newer ones", () => {
+      const timeline = buildTicketTimeline(
+        [on("SUBMIT", 6), on("OUT_OF_WARRANTY", 3), on("SPARE_PART_NEEDED", 2)],
+        makeIncident({
+          additionalDetail: {
+            spcResponses: [{ spcRootAnalysis: "Burnt fuse", spcSparePartToBeReplaced: "Fuse" }],
+            oowResponses: [
+              {
+                oowIssue: "Burnt cells",
+                oowRootCause: "Surge",
+                oowRecommendedSolution: "Replace",
+                oowTimeToResolve: "2 days",
+                oowTotalCostOfSolution: 5000,
+              },
+              { action: "SUBMIT", by: "v1", at: at(6), issueObserved: "Cells swollen", fixRequired: "Replace the battery bank", componentCost: 9000, transportCost: 1000 },
+            ],
+          },
+        }),
+      );
+
+      expect(values(timeline[0])).toEqual([
+        ["Issue observed", "Cells swollen"],
+        ["Fix required", "Replace the battery bank"],
+        ["Component cost (₹)", "9,000"],
+        ["Transport cost (₹)", "1,000"],
+        ["Total cost (₹)", "10,000"],
+      ]);
+      expect(values(timeline[1])).toEqual([
+        ["Issue observed", "Burnt cells"],
+        ["Root cause", "Surge"],
+        ["Recommended solution", "Replace"],
+        ["Time to resolve", "2 days"],
+        ["Total cost of solution", "5000"],
+      ]);
+      expect(timeline[1].fields[0].labelKey).toBe("OOW_ACTION_ISSUE_OBSERVATION");
+      expect(values(timeline[2])).toEqual([
+        ["Root cause analysis", "Burnt fuse"],
+        ["Spare part to be replaced", "Fuse"],
+      ]);
+    });
+  });
+
   it("lists videos as documents", () => {
     const [entry] = buildTicketTimeline(
       [step({ performedAction: "RESOLVE", thumbnailsToShow: { videos: [{ original: "https://files/v/clip.mp4" }] } })],
