@@ -22,4 +22,11 @@ public class BomPdfDocument {
 
     @JsonProperty("fileStoreIds")
     private List<String> fileStoreIds;
+
+    /**
+     * Line printed under the image heading: "N/A" when the image was skipped through its ICC
+     * toggle, otherwise a single space - pdf-service substitutes "NA" for an empty value.
+     */
+    @JsonProperty("naText")
+    private String naText;
 }
