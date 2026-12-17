@@ -193,7 +193,7 @@ export function MobileChangeRequestDialog({
                               "MOBILE_CHANGE_PLACEHOLDER",
                               "Enter new 10-digit mobile number",
                             )}
-                            className="h-9 rounded-md border-input bg-card py-2 pr-3 pl-11 text-sm leading-[21px] text-foreground placeholder:text-neutral-400"
+                            className="h-9 border-input bg-card py-2 pr-3 pl-11 text-sm leading-[21px] text-foreground"
                             {...field}
                             onChange={(event) => {
                               const value = sanitizeNewMobileInput(event.target.value);

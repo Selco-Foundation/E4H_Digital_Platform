@@ -207,7 +207,7 @@ export function LoginPage() {
                         "CORE_LOGIN_USERNAME_PLACEHOLDER",
                         "Enter your username",
                       )}
-                      className="h-9 rounded border-input px-3 py-2 text-sm leading-[21px] text-foreground placeholder:text-neutral-400"
+                      className="h-9 rounded border-input px-3 py-2 text-sm leading-[21px] text-foreground"
                       {...field}
                     />
                   </FormControl>

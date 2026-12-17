@@ -57,7 +57,7 @@ export function PasswordFormField<TFieldValues extends FieldValues>({
                 autoComplete={autoComplete}
                 placeholder={placeholder}
                 disabled={disabled}
-                className="h-9 rounded border-input px-3 py-2 pr-10 text-sm leading-[21px] text-foreground placeholder:text-neutral-400"
+                className="h-9 rounded border-input px-3 py-2 pr-10 text-sm leading-[21px] text-foreground"
                 {...field}
               />
             </FormControl>
