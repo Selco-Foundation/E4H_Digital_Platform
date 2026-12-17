@@ -96,7 +96,9 @@ class FieldTabItem<T> {
 /// Switches between views of the same list.
 /// `header` is the two-tab switch on the blue band; it must sit right above
 /// a `bgPage` area.
-class FieldTabs<T> extends StatelessWidget {
+/// A strip wider than the screen scrolls on its own so the selected tab is
+/// in view (centred where the ends allow), also when the list is swiped.
+class FieldTabs<T> extends StatefulWidget {
   const FieldTabs({
     super.key,
     required this.items,
@@ -114,13 +116,72 @@ class FieldTabs<T> extends StatelessWidget {
   /// Primary/secondary: share the width equally instead of scrolling.
   final bool expand;
 
+  @override
+  State<FieldTabs<T>> createState() => _FieldTabsState<T>();
+}
+
+class _FieldTabsState<T> extends State<FieldTabs<T>> {
+  final _scroll = ScrollController();
+  final _rowKey = GlobalKey();
+  final _tabKeys = <T, GlobalKey>{};
+
+  List<FieldTabItem<T>> get items => widget.items;
+  T get value => widget.value;
+  ValueChanged<T> get onChanged => widget.onChanged;
+  FieldTabsVariant get variant => widget.variant;
+  bool get expand => widget.expand;
+  bool get _scrolls => !expand && variant != FieldTabsVariant.header;
+
+  @override
+  void initState() {
+    super.initState();
+    _showSelected(animate: false);
+  }
+
+  @override
+  void didUpdateWidget(covariant FieldTabs<T> oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.value != widget.value) _showSelected(animate: true);
+  }
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  /// After layout: slide the strip so the selected tab is centred, clamped to
+  /// the strip's ends. Only the strip scrolls, never a page around it.
+  void _showSelected({required bool animate}) {
+    if (!_scrolls) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_scroll.hasClients) return;
+      final tab = _tabKeys[value]?.currentContext?.findRenderObject() as RenderBox?;
+      final row = _rowKey.currentContext?.findRenderObject() as RenderBox?;
+      if (tab == null || row == null || !tab.attached || !row.attached) return;
+      final pos = _scroll.position;
+      final left = tab.localToGlobal(Offset.zero, ancestor: row).dx;
+      final target = (left + tab.size.width / 2 - pos.viewportDimension / 2).clamp(0.0, pos.maxScrollExtent);
+      if ((target - pos.pixels).abs() < 1) return;
+      if (animate) {
+        _scroll.animateTo(target, duration: const Duration(milliseconds: 250), curve: Curves.easeOutCubic);
+      } else {
+        _scroll.jumpTo(target);
+      }
+    });
+  }
+
   String _text(FieldTabItem<T> it) => it.count == null ? it.label : '${it.label} (${it.count})';
 
   @override
   Widget build(BuildContext context) {
     if (variant == FieldTabsVariant.header) return _header();
-    final tabs = [for (final it in items) _tab(it)];
+    final tabs = [
+      for (final it in items)
+        KeyedSubtree(key: _tabKeys.putIfAbsent(it.value, GlobalKey.new), child: _tab(it)),
+    ];
     final row = Row(
+      key: _rowKey,
       mainAxisSize: expand ? MainAxisSize.max : MainAxisSize.min,
       children: [
         for (var i = 0; i < tabs.length; i++) ...[
@@ -129,7 +190,9 @@ class FieldTabs<T> extends StatelessWidget {
         ],
       ],
     );
-    final content = expand ? row : SingleChildScrollView(scrollDirection: Axis.horizontal, child: row);
+    final content = expand
+        ? row
+        : SingleChildScrollView(controller: _scroll, scrollDirection: Axis.horizontal, child: row);
     return Semantics(
       container: true,
       explicitChildNodes: true,

@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../lib/widgets/app_safe_area.dart';
-import '../../lib/widgets/button/footer_button.dart';
 
 void main() {
   Future<void> pumpScreen(
@@ -16,7 +15,7 @@ void main() {
         appBar: AppBar(title: const Text('Header')),
         body: ScrollableContent(
           enableFixedDigitButton: true,
-          footer: FooterButton(text: label, onPress: onPressed),
+          footer: ElevatedButton(onPressed: onPressed, child: Text(label)),
           children: const [
             TextField(decoration: InputDecoration(labelText: 'Login input'))
           ],
@@ -41,7 +40,7 @@ void main() {
         configureView(tester, bottom);
         var taps = 0;
         await pumpScreen(tester, label, () => taps++);
-        final footer = find.byType(FooterButton);
+        final footer = find.byType(ElevatedButton);
         expect(tester.getBottomLeft(footer).dy, 800 - bottom);
         expect(tester.getTopLeft(find.byType(AppBar)).dy, 0);
         await tester.tap(find.text(label));
@@ -59,7 +58,7 @@ void main() {
     tester.view.padding =
         const FakeViewPadding(top: 24, left: 20, right: 30, bottom: 24);
     await pumpScreen(tester, 'Next', () {});
-    final footer = find.byType(FooterButton);
+    final footer = find.byType(ElevatedButton);
     expect(tester.getTopLeft(footer).dx, 20);
     expect(tester.getSize(footer).width, 350);
     final context = tester.element(footer);
@@ -77,13 +76,13 @@ void main() {
     tester.view.viewInsets = const FakeViewPadding(bottom: 300);
     tester.view.padding = const FakeViewPadding(top: 24);
     await tester.pumpAndSettle();
-    expect(tester.getBottomLeft(find.byType(FooterButton)).dy, 500);
+    expect(tester.getBottomLeft(find.byType(ElevatedButton)).dy, 500);
     await tester.tap(find.text('Login'));
     expect(taps, 1);
     tester.view.viewInsets = const FakeViewPadding();
     tester.view.padding = const FakeViewPadding(top: 24, bottom: 48);
     await tester.pumpAndSettle();
-    expect(tester.getBottomLeft(find.byType(FooterButton)).dy, 752);
+    expect(tester.getBottomLeft(find.byType(ElevatedButton)).dy, 752);
     expect(find.text('assessor'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });

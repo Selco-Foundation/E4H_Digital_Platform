@@ -2,7 +2,6 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:ui';
 
-import 'package:digit_ui_components/digit_components.dart';
 import 'package:digit_ui_components/services/location_bloc.dart';
 import 'package:dio/dio.dart';
 import 'package:firebase_core/firebase_core.dart';
@@ -274,7 +273,7 @@ class _MainAppState extends State<MainApp> {
                           ),
                         ),
                         scaffoldMessengerKey: scaffoldMessengerKey,
-                        theme: DigitTheme.instance.mobileTheme,
+                        theme: buildFieldTheme(),
                         // AutoRouteObserver drives didPopNext (pages reload
                         // when the user comes back to them); nested routers
                         // inherit it.
@@ -309,14 +308,14 @@ class _MainAppState extends State<MainApp> {
 
               return state.maybeWhen(
                 orElse: () => MaterialApp(
-                    theme: DigitTheme.instance.mobileTheme,
+                    theme: buildFieldTheme(),
                     home: const LocalizationLoadingScreen()),
                 loadingMdms: (appConfig) => buildShell(appConfig),
                 defaulted: (appConfig) => buildShell(appConfig),
                 error: (_) => cachedAppConfig != null
                     ? buildShell(cachedAppConfig)
                     : MaterialApp(
-                        theme: DigitTheme.instance.mobileTheme,
+                        theme: buildFieldTheme(),
                         home: const LocalizationLoadingScreen()),
                 initialized: (
                   appConfig,

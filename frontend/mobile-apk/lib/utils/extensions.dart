@@ -1,12 +1,7 @@
-import 'package:digit_ui_components/digit_components.dart';
 import 'package:flutter/material.dart';
 
 import '../blocs/localization/app_localization.dart';
 import 'error_localization.dart';
-
-extension on ThemeData {
-  get transparent => DigitTheme.instance.colors.transparent;
-}
 
 extension ContextExt on BuildContext {
   ThemeData get theme => Theme.of(this);

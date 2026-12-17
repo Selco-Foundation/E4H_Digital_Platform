@@ -2,10 +2,8 @@ import 'dart:convert';
 
 import 'package:dio/dio.dart';
 import 'package:field_ui/field_ui.dart';
-import 'package:isar_community/isar.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import '../../data/nosql/localization.dart';
 import '../../utils/envConfig.dart';
 
 /// Privacy Policy and Terms of Use: the same MDMS masters the web portal
@@ -123,7 +121,6 @@ class PolicyDocumentStore {
 
   String get _base => envConfig.variables.baseUrl;
   String _docCacheKey(PolicyKind kind) => 'new_ui_policy_doc_${kind.name}';
-  String _textCacheKey(PolicyKind kind) => 'new_ui_policy_en_${kind.name}';
 
   Map<String, dynamic> get _requestInfo => {
     'RequestInfo': {'apiId': 'Rainmaker', 'msgId': '${DateTime.now().millisecondsSinceEpoch}|$fallbackLocale'},
@@ -159,45 +156,5 @@ class PolicyDocumentStore {
       }
     }
     return data == null ? null : parsePolicyDoc(data);
-  }
-
-  /// English texts of [keys]: from the phone's English localisation when it
-  /// is there, else fetched once (rainmaker-common, en_IN) and kept.
-  Future<Map<String, String>> englishTexts(PolicyKind kind, Isar isar, Set<String> keys) async {
-    final out = <String, String>{};
-    final wrappers = await isar.localizationWrappers.filter().localeEqualTo(fallbackLocale).findAll();
-    for (final w in wrappers) {
-      for (final Localization m in w.localization ?? const []) {
-        if (keys.contains(m.code) && m.message.trim().isNotEmpty) out[m.code] = m.message;
-      }
-    }
-    if (out.length >= keys.length) return out;
-
-    final prefs = await _prefs();
-    final cached = prefs.getString(_textCacheKey(kind));
-    if (cached != null) {
-      try {
-        (jsonDecode(cached) as Map).forEach((k, v) => out.putIfAbsent('$k', () => '$v'));
-      } catch (_) {}
-    }
-    if (out.length >= keys.length) return out;
-
-    try {
-      final resp = await _dio.post(
-        '${_base}localization/messages/v1/_search',
-        queryParameters: {'locale': fallbackLocale, 'module': 'rainmaker-common', 'tenantId': envConfig.variables.tenantId},
-        data: _requestInfo,
-      );
-      final messages = (resp.data is Map ? resp.data['messages'] : null) as List?;
-      final fetched = <String, String>{
-        for (final m in messages?.whereType<Map>() ?? const <Map>[])
-          if (keys.contains(m['code']) && '${m['message'] ?? ''}'.trim().isNotEmpty) '${m['code']}': '${m['message']}',
-      };
-      if (fetched.isNotEmpty) {
-        await prefs.setString(_textCacheKey(kind), jsonEncode(fetched));
-        fetched.forEach((k, v) => out.putIfAbsent(k, () => v));
-      }
-    } catch (_) {}
-    return out;
   }
 }

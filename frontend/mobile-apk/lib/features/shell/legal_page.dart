@@ -2,7 +2,6 @@ import 'package:field_ui/field_ui.dart';
 import 'package:flutter/material.dart';
 
 import '../../router/app_router.dart';
-import '../../utils/constants.dart';
 import '../../utils/extensions.dart';
 import '../../utils/i18_key_constants.dart' as i18;
 import '../i18n/auth_text.dart';
@@ -30,7 +29,6 @@ class FieldLegalPage extends StatefulWidget {
 class _FieldLegalPageState extends State<FieldLegalPage> {
   final _store = PolicyDocumentStore();
   PolicyDocKeys? _doc;
-  Map<String, String> _english = const {};
   bool _loading = true;
 
   PolicyKind get _kind => widget.kind == LegalKind.privacy ? PolicyKind.privacy : PolicyKind.terms;
@@ -44,25 +42,16 @@ class _FieldLegalPageState extends State<FieldLegalPage> {
   Future<void> _load() async {
     if (!_loading) setState(() => _loading = true);
     final doc = await _store.load(_kind);
-    var english = const <String, String>{};
-    if (doc != null) {
-      try {
-        english = await _store.englishTexts(_kind, await Constants().isar, doc.allKeys.toSet());
-      } catch (_) {}
-    }
     if (!mounted) return;
     setState(() {
       _doc = doc;
-      _english = english;
       _loading = false;
     });
   }
 
-  /// The user's language first, then English; null when neither has it.
-  String? _text(String key) {
-    final t = context.translate(key);
-    return t != key ? t : _english[key];
-  }
+  /// The user's language only, like every other text: a missing key shows
+  /// as the key.
+  String? _text(String key) => context.translate(key);
 
   @override
   Widget build(BuildContext context) {

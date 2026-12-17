@@ -72,7 +72,7 @@ re-checking fixes. P0–P5 (about 8,300 lines) took about 7 hours to build.
 - [x] **L3 Help, Privacy, Terms** (build 1 h · test 0.25 d)
   - `FieldHelpRoute`, `FieldLegalRoute(kind)` registered in both the signed-out and signed-in route groups. Guest: logo + language only; signed in: menu + bottom bar (no tab selected).
   - New field_ui `FieldHelpCard`, `FieldContactButton`, `FieldAccordion`.
-  - Waiting on answers: the real CRM toll-free number (`kHelpTollFreeNumber` in `help_page.dart`; the design's number is a sample, so the card says "will be added soon"); walkthrough video files (card says "coming soon"). Privacy / Terms (2026-12-16): drawn in the design's card from the same data the web portal shows: MDMS `commonUiConfig.PrivacyPolicy` (record `E4H`) and `commonUiConfig.TermsOfUse` (record `E4H_TOU`) hold the structure as keys, the texts are in `rainmaker-common` (en_IN only for now, so other languages fall back to English). Kept on the phone for offline (`lib/features/shell/policy_document.dart`, field_ui `FieldPolicyDocument`). No backend change.
+  - Waiting on answers: the real CRM toll-free number (`kHelpTollFreeNumber` in `help_page.dart`; the design's number is a sample, so the card says "will be added soon"); walkthrough video files (card says "coming soon"). Privacy / Terms (2026-12-16): drawn in the design's card from the same data the web portal shows: MDMS `commonUiConfig.PrivacyPolicy` (record `E4H`) and `commonUiConfig.TermsOfUse` (record `E4H_TOU`) hold the structure as keys, the texts are in `rainmaker-common` (en_IN only for now; with no English fallback, other languages show the keys until translated). Kept on the phone for offline (`lib/features/shell/policy_document.dart`, field_ui `FieldPolicyDocument`). No backend change.
 - **Checkpoint**: every role goes splash → login → home; forgot password end to end; logout; language switch.
 
 ### Installation – field staff
@@ -160,8 +160,9 @@ re-checking fixes. P0–P5 (about 8,300 lines) took about 7 hours to build.
 
 ### Switch-over
 
-- [ ] **X1 Switch-over** (build 2 h · test 1 d)
+- [x] **X1 Switch-over** (build 2 h · test 1 d)
   - New UI for every user and role; old pages, routes and the global DIGIT theme removed; tests for the new screens; full pass on a phone.
+  - Built (2026-12-17): all 47 old pages, their routes and path constants, the old scanner page (and its helpers), and 40 old widgets (drawer, navbar, BOM buttons, old cards, uploaders, progress overlay, rectification badge, …) removed with the tests that only covered them. The two route wrappers moved to `lib/router/route_wrappers.dart` (no old navbar/drawer; only the blocs the new screens read). `MaterialApp` uses `buildFieldTheme()`. New tests: `test/features/router_test.dart` (only new-UI routes), `packages/field_ui/test/card_and_code_test.dart`. Phone pass: pending.
 
 ### Phase 1 totals
 
@@ -192,7 +193,7 @@ Planned in detail (with estimates) when phase 1 is nearly done. The order:
 | R5 | `background_service.dart` (tap to sync) | outbox queue + `workmanager` (sends in the background) |
 | R6 | `auto_route` | `go_router` |
 | R7 | remaining DIGIT packages (`digit_ui_components`, `digit_scanner`) | `field_ui`, `mobile_scanner`, `geolocator` |
-| R8 | leftovers | clean-up, tests, release build |
+| R8 | leftovers | clean-up, tests, release build. Left by X1, unreachable but not UI: `blocs/` app_bloc_observer, cache_amc_media_upload, cache_installation_image, installation_images, role_selection; `model/` entities/project_facility, facilities/facility, individual, project_staff, transaction_reason, transaction_type; `utils/` asset_images, debouncer, facility_list_filter, report_date_label |
 
 `frontend/mobile-ui` (rewrite started 10 Dec, M0–M1) is paused: its env setup,
 lint rules and optional Firebase are reused in R1 and R8.
@@ -227,3 +228,6 @@ Update this line at the end of each session.
 - 2026-12-16: S2 Assessment form, drafts tab with Sync, submitted screen. Assessment module done.
 - 2026-12-17: Ported from the old-UI `mobile` branch: BOM sections hidden when `bom_*_applicable` is "No" (report hub + review too), search total taken from the `_search` reply (no second count call), and the removed-facility check before submit (send screen then offers only "Back to reports"). Partial search was already here.
 - 2026-12-17: Before X1: the last three cards that opened old screens now open the new read-only summary (`FieldReviewRoute(canEdit: false)`): waiting-to-sync reports and the user's own pending report (were `OverallAssetSummaryRoute`), and field staff's QC-rejected report (was `SubmitForApprovalRoute`; the summary now shows the red "Rejected on" note and the reviewer notes). No new-UI code opens an old page. Rectification sites: wrench left of the name on cards; rectification notice blue. Document steps: upload instructions above the card. Next: X1.
+- 2026-12-17: X1 built: old pages, routes, old widgets and the DIGIT theme removed; app routes only to the new UI. analyze: no errors; tests: 309 pass (3 failures that also fail before X1: template counter test, a network-dependent offline test, missing docs/localization JSON); field_ui 31 pass; debug APK builds. Next: full pass on a phone.
+- 2026-12-17: English fallback removed: `context.ui` and the Privacy/Terms pages show only the server's message (a missing key shows as the key), as the old UI does. `python3 tool/new_ui_keys.py` now also writes `new_ui_localization.postman_collection.json` (321 NEW_UI_ keys + 3 old keys missing on dev).
+- 2026-12-17: field_ui `FieldTabs`: a strip wider than the screen now scrolls by itself to centre the selected tab (on tap, on swiping the list, and when a list opens on a later tab). Test: `packages/field_ui/test/tabs_scroll_test.dart`.

@@ -2,9 +2,10 @@ import 'package:flutter/widgets.dart';
 
 import '../../utils/extensions.dart';
 
-/// A localisation key with the design's English text. New-UI keys are not
-/// on the localisation server yet, so [BuildContext.ui] falls back to [en]
-/// when the server has no message for [key].
+/// A localisation key with the design's English text. [BuildContext.ui]
+/// shows the server's message only, like the old UI: a key missing on the
+/// server shows as the key. [en] is the text to upload
+/// (`NEW_UI_LOCALISATION.md`, `tool/new_ui_keys.py`).
 ///
 /// Rule: a text the old UI already had keeps what the old UI used: its
 /// localisation key (e.g. `CORE_COMMON_RETRY`), or [UiText.direct] when the
@@ -23,8 +24,7 @@ class UiText {
 extension UiTextX on BuildContext {
   String ui(UiText t) {
     if (t.key.isEmpty) return t.en;
-    final v = translate(t.key);
-    return v == t.key ? t.en : v;
+    return translate(t.key);
   }
 
   /// [ui] with `{name}` placeholders filled.

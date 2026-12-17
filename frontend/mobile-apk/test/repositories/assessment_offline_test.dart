@@ -13,7 +13,6 @@ import '../../lib/repositories/assessment_form_repo.dart';
 import '../../lib/repositories/assessment_draft_repo.dart';
 import '../../lib/model/assessment/assessment_queue.dart';
 import '../../lib/repositories/assessment_queue_repo.dart';
-import '../../lib/pages/assessment_work_home.dart';
 import '../../lib/repositories/assessment_queue_cache_repo.dart';
 import '../support/offline_isar.dart';
 
@@ -119,15 +118,6 @@ void main() {
     expect(cached.facilities.single.onRemoteQuestionnaire, 'AWC_NEW_PHONE');
     expect(cached.facilities.single.onSiteQuestionnaire, 'AWC_FIELD');
     expect(cached.count, 1);
-    await expectLater(
-      loadAssessmentWorkCounts(
-        repository: repo(user: 'other'),
-        hasRemoteAssessment: true,
-        hasOnSiteAssessment: false,
-      ),
-      throwsA(isA<DioException>()),
-    );
-
     for (final (repository, mode) in [
       (repo(), AssessmentMode.onSite),
       (repo(user: 'other'), AssessmentMode.remote),
