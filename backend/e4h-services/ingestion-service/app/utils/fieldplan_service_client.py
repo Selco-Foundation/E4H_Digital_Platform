@@ -286,6 +286,56 @@ class FieldPlanServiceClient:
             raise req_err
 
 
+    def search_fieldplan_ids_by_project(self, request_info: RequestInfo, project_id: str) -> List[str]:
+        """Ids of the project's installation plans (plan_type FIELD_PLAN - the search excludes assessments)."""
+        tenant_id = "in"
+        limit = 1000
+        url = f"{self.fieldPlan_service_url}/field-planner/v1/field-plans/_search"
+        payload = {
+            "RequestInfo": request_info.model_dump(by_alias=True, exclude_none=True),
+            "FieldPlans": {"projectIds": [project_id], "tenantId": tenant_id},
+        }
+        params = {"tenantId": tenant_id, "limit": limit, "offset": 0, "includeDeleted": "false"}
+
+        plan_ids: List[str] = []
+        while True:
+            response = requests.post(url, headers={"Content-Type": "application/json"}, json=payload, params=params)
+            response.raise_for_status()
+            data = response.json()
+            rows = data.get("FieldPlans", []) or []
+            plan_ids.extend(plan.get("id") for plan in rows if plan.get("id"))
+            params["offset"] += len(rows)
+            if not rows or params["offset"] >= (data.get("TotalCount") or 0):
+                break
+        return plan_ids
+
+    def search_fieldplan_facilities_by_facility_ids(
+        self, request_info: RequestInfo, facility_ids: List[str], fieldplan_ids: List[str]
+    ) -> List[Dict[str, Any]]:
+        """The live FieldPlanFacility links of the given facilities on the given installation plans."""
+        if not facility_ids or not fieldplan_ids:
+            return []
+        tenant_id = "in"
+        limit = 1000
+        url = f"{self.fieldPlan_service_url}/field-planner/v1/field-plans/facility/_search"
+        payload = {
+            "RequestInfo": request_info.model_dump(by_alias=True, exclude_none=True),
+            "FieldPlanFacility": {"facilityId": list(facility_ids), "fieldPlanId": list(fieldplan_ids)},
+        }
+        params = {"tenantId": tenant_id, "limit": limit, "offset": 0, "includeDeleted": "false"}
+
+        links: List[Dict[str, Any]] = []
+        while True:
+            response = requests.post(url, headers={"Content-Type": "application/json"}, json=payload, params=params)
+            response.raise_for_status()
+            data = response.json()
+            rows = data.get("FieldPlanFacilities", []) or []
+            links.extend(rows)
+            params["offset"] += len(rows)
+            if not rows or params["offset"] >= (data.get("TotalCount") or 0):
+                break
+        return links
+
     def unlink_fieldplan_facility(self, request_info: RequestInfo, fieldplan_id: str, facility_id: str,
                                   fieldplan_facility_data: Dict[str, Any] = None):
         """
