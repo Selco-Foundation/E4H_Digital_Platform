@@ -387,7 +387,7 @@ export function MobileOtpLogin({ onAuthenticated }: MobileOtpLoginProps) {
                         "CORE_LOGIN_MOBILE_PLACEHOLDER",
                         "Enter your mobile number",
                       )}
-                      className="h-9 rounded border-input py-2 pr-3 pl-11 text-sm leading-[21px] text-foreground placeholder:text-neutral-400"
+                      className="h-9 rounded border-input py-2 pr-3 pl-11 text-sm leading-[21px] text-foreground"
                       {...field}
                       onChange={(event) => field.onChange(sanitizeMobileInput(event.target.value))}
                     />

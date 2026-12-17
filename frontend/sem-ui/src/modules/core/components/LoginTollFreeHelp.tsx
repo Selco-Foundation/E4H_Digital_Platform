@@ -141,7 +141,7 @@ function TollFreeContactsBody() {
             onChange={(event) => setQuery(event.target.value)}
             placeholder={searchLabel}
             autoComplete="off"
-            className="text-sm leading-[21px] text-foreground placeholder:text-neutral-400"
+            className="text-sm leading-[21px] text-foreground"
           />
         </div>
       ) : null}

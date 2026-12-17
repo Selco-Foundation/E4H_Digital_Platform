@@ -320,17 +320,18 @@ export function ProfilePage() {
               />
 
               <div className="flex flex-col gap-2">
-                <label className="text-sm leading-[21px] font-medium text-ink-950">
+                {/* The field is always disabled: style guide greys its label and text to Neutral_400. */}
+                <label className="text-sm leading-[21px] font-medium text-neutral-400">
                   {translateOr(t, "CORE_PROFILE_MOBILE_LABEL", "Mobile No.")}
                 </label>
                 <div className="relative">
-                  <span className="absolute inset-y-0 left-3 flex items-center text-sm text-ink-600">
+                  <span className="absolute inset-y-0 left-3 flex items-center text-sm text-neutral-400">
                     +91
                   </span>
                   <Input
                     value={profile?.mobileNumber ?? ""}
                     disabled
-                    className="h-9 rounded border-ink-300 bg-muted px-3 py-2 pl-10 text-sm leading-[21px] text-ink-950"
+                    className="h-9 rounded border-ink-300 px-3 py-2 pl-10 text-sm leading-[21px]"
                   />
                 </div>
               </div>
