@@ -169,7 +169,7 @@ export type { BreadcrumbEntry } from "./components/breadcrumbs";
 export { FormSectionCard } from "./components/form-section-card";
 export { TopBar } from "./components/top-bar";
 export { LanguageSwitcher } from "./components/language-switcher";
-export { SplitButton } from "./components/split-button";
+export { SplitButton, splitButtonClasses } from "./components/split-button";
 export type { SplitButtonProps } from "./components/split-button";
 export { PasswordField } from "./components/password-field";
 export { Pagination } from "./components/pagination";

@@ -14,7 +14,7 @@ export function TicketSubmittedDialog({ ticketId }: { ticketId?: string }) {
       wide
       title={translateOr(t, "CS_COMMON_COMPLAINT_SUBMITTED", "Ticket Submitted")}
       actions={
-        <Button asChild className="h-10 rounded-lg px-6 text-body-7">
+        <Button asChild size="lg">
           {/* Not CORE_COMMON_GO_TO_HOME: micro-ui's message for it is "Go back to home page". */}
           <Link to={employeeHomePath()}>{translateOr(t, "IM_GO_TO_HOME", "Go to home")}</Link>
         </Button>

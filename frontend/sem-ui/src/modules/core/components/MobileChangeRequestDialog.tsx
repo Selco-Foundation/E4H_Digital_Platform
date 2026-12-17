@@ -224,7 +224,7 @@ export function MobileChangeRequestDialog({
                   >
                     {translateOr(t, "CORE_COMMON_CANCEL", "Cancel")}
                   </Button>
-                  <Button type="submit" size="sm" disabled={mutation.isPending || !isNumberValid}>
+                  <Button type="submit" size="sm" disabled={mutation.isPending || !isNumberValid} loading={mutation.isPending}>
                     {mutation.isPending
                       ? translateOr(t, "MOBILE_CHANGE_SUBMIT_LOADING", "Submitting...")
                       : translateOr(t, "MOBILE_CHANGE_DIALOG_SUBMIT", "Submit")}

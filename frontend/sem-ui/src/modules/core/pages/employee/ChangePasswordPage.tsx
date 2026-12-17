@@ -211,7 +211,7 @@ export function ChangePasswordPage() {
             autoComplete="new-password"
           />
 
-          <Button type="submit" size="lg" disabled={isSubmitting} className="w-full">
+          <Button type="submit" size="lg" loading={isSubmitting} className="w-full">
             {isSubmitting
               ? translateOr(t, "CORE_CHANGE_PASSWORD_BUTTON_LOADING", "Changing password...")
               : translateOr(t, "CORE_CHANGE_PASSWORD_BUTTON", "Change Password")}

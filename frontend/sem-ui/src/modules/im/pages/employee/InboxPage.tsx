@@ -195,11 +195,10 @@ export function InboxPage() {
           ]}
           actions={
             canCreateIncident(user?.roles) ? (
-              // The TopBar's small size, as tall as the language switcher beside it; phones get the
-              // design's 16px label, which also makes it as wide as the design (137px).
-              <Button asChild size="sm" className="max-lg:text-base">
+              // The TopBar's small size, as tall as the language switcher beside it.
+              <Button asChild size="sm">
                 <Link to={`${basePath}/incident/create`}>
-                  <Plus className="size-4" aria-hidden="true" />
+                  <Plus aria-hidden="true" />
                   {translateOr(t, "IM_RAISE_TICKET", "Raise Ticket")}
                 </Link>
               </Button>
