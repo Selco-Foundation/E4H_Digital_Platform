@@ -591,6 +591,18 @@ class BomRepository {
     );
   }
 
+  /// Fires when the project's BOM key-values (synced or locally merged) change.
+  Stream<void> watchProjectBomKV({
+    required Isar isar,
+    required String activityFacilityId,
+    required String userType,
+  }) {
+    return isar.cacheActivityFacilityBomValues
+        .where()
+        .entryKeyEqualTo('$activityFacilityId::$userType')
+        .watchLazy(fireImmediately: false);
+  }
+
   Stream<void> watchBomForSchema({
     required Isar isar,
     required String projectId,

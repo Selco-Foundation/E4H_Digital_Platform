@@ -2,6 +2,7 @@ import 'package:field_ui/field_ui.dart';
 import 'package:flutter/widgets.dart';
 
 import '../i18n/download_text.dart';
+import '../../utils/utils.dart';
 import '../i18n/installations_text.dart';
 import '../i18n/ui_text.dart';
 import 'installation_item.dart';
@@ -82,6 +83,7 @@ class InstallationCardView extends StatelessWidget {
       bookmarkLabel: t(InstallationsText.bookmark),
       removeBookmarkLabel: t(InstallationsText.removeBookmark),
       alert: status == InstallationStatus.rejected ? facts.wf.workflow?.comment : null,
+      titleIcon: isRectificationSite(facts.wf) ? FieldIcons.wrench : null,
       details: [
         if (facts.system.isNotEmpty) (t(InstallationsText.solarSystem), facts.system),
         if (facts.project.isNotEmpty) (t(InstallationsText.project), facts.project),

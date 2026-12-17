@@ -5,12 +5,11 @@ All `NEW_UI_` texts added by the new UI, to upload to localisation in one go at 
 from `lib/features/i18n/*.dart`: do not edit by hand, run the script after adding texts.
 Old keys the new UI reuses are not listed; they already exist.
 
-Total: 322 keys.
+Total: 321 keys.
 
 | Key | English | Used in |
 |---|---|---|
 | `NEW_UI_AMC_CLEAR_SEARCH` | Clear search | amc_text.dart, assessment_text.dart |
-| `NEW_UI_AMC_CODE_SENT_TO` | We sent a 4-digit code to {name}, phone ending {phone}. | amc_text.dart |
 | `NEW_UI_AMC_CONTINUE` | Continue AMC Report | amc_text.dart |
 | `NEW_UI_AMC_COUNT` | {n} visits | amc_text.dart |
 | `NEW_UI_AMC_COUNT_ONE` | 1 visit | amc_text.dart |

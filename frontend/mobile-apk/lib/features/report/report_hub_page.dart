@@ -192,9 +192,16 @@ class _ReportHubPageState extends State<ReportHubPage> {
     final forms = <_FormStep>[];
     final entries =
         solutionDesignBom.where((e) => e.data.systemCode == system).map((e) => e.data.bomForms).firstOrNull ?? const [];
+    // The facility's BOM data says which sections apply (`bom_*_applicable`).
+    final bomValues = await BomRepository().getInitialFormValues(
+      isar: isar,
+      activityFacilityId: _id,
+      userType: _userType,
+    );
     for (final entry in entries) {
       try {
         final r = await bomRouteAndLabel(entry.name);
+        if (!isBomSectionApplicable(bomValues, r.applicabilityKey)) continue;
         final filled = await BomRepository().hasBomForSchema(isar: isar, projectId: _id, schemaKey: r.schemaName);
         forms.add(
           _FormStep(
@@ -581,7 +588,7 @@ class _ReportHubPageState extends State<ReportHubPage> {
       notice: context.ui(ReportText.saved),
       banner:
           _rejectionBanner() ??
-          (rectification ? FieldNotice(context.ui(ReportText.rectification), tone: FieldTone.warning) : null),
+          (rectification ? FieldNotice(context.ui(ReportText.rectification), tone: FieldTone.info) : null),
       progressCaption: context.uiArgs(ReportText.stepsDone, {'n': done, 'm': steps.length}),
       steps: steps,
       onLockedTap: () => _showLocked(_openBeforeSend(_stepsUnlocked())),

@@ -415,7 +415,7 @@ class _SendStepPageState extends State<SendStepPage> {
                   const Padding(padding: EdgeInsets.all(FieldSpace.s8), child: Center(child: FieldSpinner()))
                 else ...[
                   if (widget.rectification) ...[
-                    FieldNotice(context.ui(ReportText.rectification), tone: FieldTone.warning),
+                    FieldNotice(context.ui(ReportText.rectification), tone: FieldTone.info),
                     const SizedBox(height: FieldSpace.s4),
                   ],
                   if (widget.fixNotes case final notes? when notes.isNotEmpty) ...[

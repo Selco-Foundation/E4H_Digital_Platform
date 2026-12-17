@@ -1075,6 +1075,16 @@ Future<void> _performSubmissionForActivityFacility({
       service: service,
     );
 
+    // Before any upload: a facility removed on the server must not get
+    // images, BOM or assets sent for it.
+    await _ensureFacilityStillAssigned(
+      isar: isar,
+      activityFacilityId: activityFacilityId,
+      userType: userType,
+      remoteRepo: remoteRepo,
+      workflowRepo: workflowRepo,
+    );
+
     final eligibility = AssetSubmissionEligibilityRepository(isar);
     final workflowRow = await isar.cacheActivityFacilityWorkflows
         .where()
@@ -1827,33 +1837,11 @@ Future<void> _performSubmissionForActivityFacility({
     );
     if (cleanupCheckpoint?.status != OperationCheckpointStatuses.success) {
       savedLocally = false;
-      await UnsubmittedActivityFacilityRepository(isar)
-          .delete(activityFacilityId, userType);
-      await UnsubmittedActivityFacilityRepository(isar)
-          .deleteAddNewAsset(activityFacilityId);
-      await PrefilledActivityFacilityRepository(isar)
-          .delete(activityFacilityId: activityFacilityId, userType: userType);
-      await CompletionReportRepository(isar)
-          .delete(projectId: activityFacilityId);
-      await BomRepository()
-          .delete(isar: isar, activityFacilityId: activityFacilityId);
-      await BomRepository()
-          .deleteAllBomDocs(isar: isar, activityFacilityId: activityFacilityId);
-      await InstallationImagesRepository(isar).deleteAllCachedImages(
-        activityFacilityId: activityFacilityId,
-      );
-      await InstallationCompletionCertificateRepository(isar).clearProject(
-        activityFacilityId: activityFacilityId,
-      );
-      await AssetHandoverDocumentRepository(isar).clearProject(
-        activityFacilityId: activityFacilityId,
-      );
-      await WarrantyCardRepository(isar).clearProject(
-        activityFacilityId: activityFacilityId,
-      );
-      await workflowRepo.deleteWorkflowMediaDocs(
+      await _clearLocalReport(
         isar: isar,
         activityFacilityId: activityFacilityId,
+        userType: userType,
+        workflowRepo: workflowRepo,
       );
       await _saveCheckpoint(
         isar: isar,
@@ -1868,6 +1856,85 @@ Future<void> _performSubmissionForActivityFacility({
     AppLogger.instance.info("e ${e.toString()}");
     throw PlainError(reportErrorKey(_pretty(e), savedLocally: savedLocally));
   }
+}
+
+/// Removes every locally saved piece of one facility's report.
+Future<void> _clearLocalReport({
+  required Isar isar,
+  required String activityFacilityId,
+  required String userType,
+  required ActivityFacilityWorkflowRepository workflowRepo,
+}) async {
+    await UnsubmittedActivityFacilityRepository(isar)
+        .delete(activityFacilityId, userType);
+    await UnsubmittedActivityFacilityRepository(isar)
+        .deleteAddNewAsset(activityFacilityId);
+    await PrefilledActivityFacilityRepository(isar)
+        .delete(activityFacilityId: activityFacilityId, userType: userType);
+    await CompletionReportRepository(isar)
+        .delete(projectId: activityFacilityId);
+    await BomRepository()
+        .delete(isar: isar, activityFacilityId: activityFacilityId);
+    await BomRepository()
+        .deleteAllBomDocs(isar: isar, activityFacilityId: activityFacilityId);
+    await InstallationImagesRepository(isar).deleteAllCachedImages(
+      activityFacilityId: activityFacilityId,
+    );
+    await InstallationCompletionCertificateRepository(isar).clearProject(
+      activityFacilityId: activityFacilityId,
+    );
+    await AssetHandoverDocumentRepository(isar).clearProject(
+      activityFacilityId: activityFacilityId,
+    );
+    await WarrantyCardRepository(isar).clearProject(
+      activityFacilityId: activityFacilityId,
+    );
+    await workflowRepo.deleteWorkflowMediaDocs(
+      isar: isar,
+      activityFacilityId: activityFacilityId,
+    );
+}
+
+/// Stops a submission for a facility the server no longer lists for this user
+/// (removed from the installation plan, or unassigned) before anything is
+/// uploaded. Its report can never be submitted, so the draft and the cached
+/// list row are removed too. Skipped once the workflow step has succeeded: the
+/// report is then already submitted and only the local cleanup is left.
+Future<void> _ensureFacilityStillAssigned({
+  required Isar isar,
+  required String activityFacilityId,
+  required String userType,
+  required ActivityFacilityRemoteRepository remoteRepo,
+  required ActivityFacilityWorkflowRepository workflowRepo,
+}) async {
+  final workflowCheckpoint = await _getCheckpoint(
+    isar: isar,
+    activityFacilityId: activityFacilityId,
+    operationType: OperationTypes.submit,
+    checkpointKey: 'workflow_finalize',
+    itemKey: activityFacilityId,
+  );
+  if (workflowCheckpoint?.status == OperationCheckpointStatuses.success) {
+    return;
+  }
+  if (await remoteRepo.isStillAssigned(activityFacilityId)) return;
+
+  AppLogger.instance.info(
+    'Activity facility $activityFacilityId is no longer assigned; '
+    'discarding its local report',
+    title: '[BG] Facility removed',
+  );
+  await _clearLocalReport(
+    isar: isar,
+    activityFacilityId: activityFacilityId,
+    userType: userType,
+    workflowRepo: workflowRepo,
+  );
+  await isar.writeTxn(() => isar.cacheActivityFacilityWorkflows
+      .where()
+      .activityFacilityIdEqualTo(activityFacilityId)
+      .deleteAll());
+  throw Exception(ErrorKeys.facilityRemoved);
 }
 
 Future<void> _performRejectionForActivityFacility({

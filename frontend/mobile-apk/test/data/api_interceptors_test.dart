@@ -76,6 +76,21 @@ void main() {
 
       expect(logs, isEmpty);
     });
+
+    test('prints only the start of a very long response body', () async {
+      final logs = <String>[];
+      final dio = _dioWithResponse(
+        statusCode: 200,
+        responseBody: {'items': 'x' * 20000},
+        logs: logs,
+      );
+
+      await dio.post('/activities/_search', data: {'tenantId': 'default'});
+
+      const limit = DebugHttpBodyLoggingInterceptor.maxResponseLogChars;
+      expect(logs.last.length, lessThan(limit + 300));
+      expect(logs.last, contains('more characters not printed'));
+    });
   });
 }
 

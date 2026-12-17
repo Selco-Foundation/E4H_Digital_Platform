@@ -12,6 +12,7 @@ import '../../router/app_router.dart';
 import '../../utils/app_logger.dart';
 import '../../utils/utils.dart';
 import '../home/home_counts.dart';
+import '../new_ui_flags.dart';
 import '../i18n/download_text.dart';
 import '../i18n/installations_text.dart';
 import '../i18n/report_text.dart';
@@ -90,17 +91,34 @@ class _DownloadReportsPageState extends State<DownloadReportsPage> {
     });
     try {
       final statuses = _type == USER_TYPES.SUPERVISOR ? HomeStatuses.supApproved : HomeStatuses.staffApproved;
-      final o = await downloadOptions(context.read<ActivityFacilityBloc>().isar, statuses);
-      if (!mounted) return;
-      setState(() {
+      final isar = context.read<ActivityFacilityBloc>().isar;
+      void show(({List<DownloadOption> projects, List<DownloadOption> districts}) o) {
         _projectOptions = o.projects;
         _districtOptions = o.districts;
         _projects.removeWhere((p) => !o.projects.any((x) => x.id == p));
         _districts.removeWhere((d) => !o.districts.any((x) => x.id == d));
-      });
+      }
+
+      // The cards saved on the phone first (instant), then the server list.
+      try {
+        final cached = await downloadOptions(isar, statuses, cachedOnly: true);
+        if (!mounted) return;
+        if (cached.districts.isNotEmpty) {
+          setState(() {
+            show(cached);
+            _loadingOptions = false;
+          });
+        }
+      } catch (e) {
+        AppLogger.instance.info('cached download options failed: $e');
+      }
+      final o = await downloadOptions(isar, statuses);
+      if (!mounted) return;
+      setState(() => show(o));
     } catch (e) {
       AppLogger.instance.info('download options failed: $e');
-      if (mounted) setState(() => _optionsFailed = true);
+      // Keep the saved-card choices if they are already showing.
+      if (mounted) setState(() => _optionsFailed = _districtOptions.isEmpty);
     } finally {
       if (mounted) setState(() => _loadingOptions = false);
     }
@@ -110,7 +128,9 @@ class _DownloadReportsPageState extends State<DownloadReportsPage> {
 
   bool get _hasDate => _days.isNotEmpty || (_from != null && _to != null && !_badRange);
 
-  bool get _ready => _hasDate && _projects.isNotEmpty && _districts.isNotEmpty;
+  /// With the project filter hidden, no project is sent (the API then
+  /// counts all of the user's projects).
+  bool get _ready => _hasDate && (!kShowProjectFilter || _projects.isNotEmpty) && _districts.isNotEmpty;
 
   /// The widest of the ticked ranges and the From–To dates, as the design
   /// counts them; To runs to the end of its day.
@@ -127,7 +147,7 @@ class _DownloadReportsPageState extends State<DownloadReportsPage> {
     return DownloadCriteria(
       from: froms.reduce((a, b) => a.isBefore(b) ? a : b),
       to: tos.reduce((a, b) => a.isAfter(b) ? a : b),
-      projectIds: {..._projects},
+      projectIds: kShowProjectFilter ? {..._projects} : const {},
       districtCodes: {..._districts},
     );
   }
@@ -357,12 +377,14 @@ class _DownloadReportsPageState extends State<DownloadReportsPage> {
             ],
           ),
         ),
-        const SizedBox(height: FieldSpace.s4),
-        FieldSectionCard(
-          icon: FieldIcons.clipboardList,
-          title: context.ui(DownloadText.selectProject),
-          child: _optionsBody(_projectOptions, _projects),
-        ),
+        if (kShowProjectFilter) ...[
+          const SizedBox(height: FieldSpace.s4),
+          FieldSectionCard(
+            icon: FieldIcons.clipboardList,
+            title: context.ui(DownloadText.selectProject),
+            child: _optionsBody(_projectOptions, _projects),
+          ),
+        ],
         const SizedBox(height: FieldSpace.s4),
         FieldSectionCard(
           icon: FieldIcons.mapPin,

@@ -148,24 +148,18 @@ String? districtCode(String? boundaryCode) {
 
 /// Projects and districts of the user's approved reports, for the choices.
 /// There is no filter-options API, so they come from the approved list
-/// (up to [kMaxDownloadReports], the download cap).
+/// (up to [kMaxDownloadReports], the download cap). [cachedOnly] reads only
+/// the approved cards saved on the phone: instant, shown while the server
+/// list (about 130 KB a record) is still loading.
 Future<({List<DownloadOption> projects, List<DownloadOption> districts})> downloadOptions(
   Isar isar,
-  List<String> approvedStatuses,
-) async {
+  List<String> approvedStatuses, {
+  bool cachedOnly = false,
+}) async {
   final projects = <String, String>{};
   final districts = <String, String>{};
-  final body = ActivityFacilitySearchModel(tenantId: envConfig.variables.tenantId);
-  var offset = 0;
-  const page = 100;
-  while (offset < kMaxDownloadReports) {
-    final r = await ActivityFacilityRepository(isar).fetchByWorkflowPaginated(
-      body: body,
-      workflowStatuses: approvedStatuses,
-      limit: page,
-      offset: offset,
-    );
-    for (final wf in r.items) {
+  void collect(Iterable<ActivityFacilityWorkflow> items) {
+    for (final wf in items) {
       final p = wf.activityFacility.fieldPlan?.project;
       if (p?.id case final id? when id.isNotEmpty) projects[id] = p?.name ?? wf.activityFacility.fieldPlan?.name ?? id;
       final f = wf.activityFacility.facility;
@@ -174,8 +168,27 @@ Future<({List<DownloadOption> projects, List<DownloadOption> districts})> downlo
         districts[code] = name.isNotEmpty ? name : (f?.address?.district ?? code);
       }
     }
-    offset += r.items.length;
-    if (r.items.length < page || offset >= r.totalCount) break;
+  }
+
+  if (cachedOnly) {
+    collect(
+      (await ActivityFacilityRepository(isar).cachedByWorkflow(workflowStatuses: approvedStatuses)).take(kMaxDownloadReports),
+    );
+  } else {
+    final body = ActivityFacilitySearchModel(tenantId: envConfig.variables.tenantId);
+    var offset = 0;
+    const page = 100;
+    while (offset < kMaxDownloadReports) {
+      final r = await ActivityFacilityRepository(isar).fetchByWorkflowPaginated(
+        body: body,
+        workflowStatuses: approvedStatuses,
+        limit: page,
+        offset: offset,
+      );
+      collect(r.items);
+      offset += r.items.length;
+      if (r.items.length < page || offset >= r.totalCount) break;
+    }
   }
   List<DownloadOption> sorted(Map<String, String> m) =>
       [for (final e in m.entries) DownloadOption(e.key, e.value)]

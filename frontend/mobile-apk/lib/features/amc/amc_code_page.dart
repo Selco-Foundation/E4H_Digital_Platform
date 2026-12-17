@@ -52,18 +52,21 @@ class _AmcCodePageState extends State<AmcCodePage> {
     context.read<AmcOtpBloc>().add(AmcOtpEvent.submit(visitId: _id, schemaCode: '12345678', version: 1, otp: code));
   }
 
-  /// Opened from the AMC list: back to it. Opened right after sending (it
-  /// replaced the Sending screen): the visit now waits for the code, so back
-  /// rebuilds Home → AMC list instead of returning to the sent report.
-  void _back() {
+  /// Opened from the AMC list: a normal pop back to it.
+  bool get _fromList {
     final stack = context.router.stack;
-    final below = stack.length > 1 ? stack[stack.length - 2].name : null;
-    if (below == FieldAmcRoute.name) {
-      context.router.maybePop();
-    } else {
-      openAmcModule(context, tab: AmcTab.pendingCode.name, fresh: true);
-    }
+    return stack.length > 1 && stack[stack.length - 2].name == FieldAmcRoute.name;
   }
+
+  /// Opened right after sending (it replaced the Sending screen): the visit
+  /// now waits for the code, so back rebuilds Home → AMC list on that tab
+  /// instead of returning to the sent report.
+  void _backToPendingCode() => openAmcModule(context, tab: AmcTab.pendingCode.name, fresh: true);
+
+  // The page only blocks the pop when it must rebuild the list; calling
+  // maybePop() under a blocking PopScope re-entered this callback forever and
+  // froze the app.
+  void _back() => _fromList ? context.router.maybePop() : _backToPendingCode();
 
   void _resend() {
     if (_id.isEmpty) return;
@@ -103,10 +106,13 @@ class _AmcCodePageState extends State<AmcCodePage> {
     final facility = widget.visit.facility;
     final phone = lastPhoneDigits(facility?.facility_poc_phone ?? '****', count: 4);
     final name = (facility?.facility_poc_name ?? '').trim();
+    final busy = submitting || resending;
+    final bold = FieldText.body9.copyWith(color: FieldColors.textSecondary, fontWeight: FontWeight.w600);
+    final fromList = _fromList;
     return PopScope(
-      canPop: false,
+      canPop: fromList,
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) _back();
+        if (!didPop) _backToPendingCode();
       },
       child: BlocListener<AmcOtpBloc, AmcOtpState>(
         listener: _onState,
@@ -116,39 +122,57 @@ class _AmcCodePageState extends State<AmcCodePage> {
           body: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              FieldPageTitle(context.ui(AmcText.codeTitle), onBack: _back, backLabel: context.ui(ShellText.back)),
-              const SizedBox(height: FieldSpace.s2),
-              Text(
-                context.uiArgs(AmcText.codeSentTo, {'name': name.isEmpty ? '—' : name, 'phone': phone}),
-                style: FieldText.body9.copyWith(color: FieldColors.textSecondary),
-              ),
-              const SizedBox(height: FieldSpace.s6),
-              FieldCodeInput(
-                length: kAmcCodeLength,
-                controller: _code,
-                label: context.ui(AmcText.codeLabel),
-                autofocus: true,
-                error: _error,
-                onChanged: (_) => setState(() => _error = null),
-              ),
-              const SizedBox(height: FieldSpace.s3),
-              Align(
-                alignment: AlignmentDirectional.centerStart,
-                child: FieldButton.tertiary(
-                  label: context.ui(resending ? AmcText.codeResending : AmcText.codeResend),
-                  size: FieldButtonSize.sm,
-                  onPressed: resending || submitting ? null : _resend,
+              FieldPageTitle(context.ui(AmcText.enterCode), onBack: _back, backLabel: context.ui(ShellText.back)),
+              const SizedBox(height: FieldSpace.s4),
+              // Design "Invoice and Send" code block: card with the heading,
+              // who the code went to, the 4 boxes and a full-width Resend.
+              FieldSectionCard(
+                icon: FieldIcons.stCode,
+                title: context.ui(AmcText.codeTitle),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text.rich(
+                      TextSpan(
+                        style: FieldText.body9.copyWith(color: FieldColors.textSecondary),
+                        children: [
+                          TextSpan(text: '${context.ui(AmcText.codeSentTo1)} '),
+                          TextSpan(text: '${name.isEmpty ? '—' : name} ', style: bold),
+                          TextSpan(text: '${context.ui(AmcText.codeSentTo2)} '),
+                          TextSpan(text: '${context.ui(AmcText.codeMaskedPhone)}$phone', style: bold),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: FieldSpace.s3),
+                    FieldCodeInput(
+                      length: kAmcCodeLength,
+                      controller: _code,
+                      label: context.ui(AmcText.codeLabel),
+                      autofocus: true,
+                      expand: true,
+                      error: _error,
+                      onChanged: (_) => setState(() => _error = null),
+                    ),
+                    const SizedBox(height: FieldSpace.s6),
+                    FieldButton.secondary(
+                      label: context.ui(resending ? AmcText.codeResending : AmcText.codeResend),
+                      size: FieldButtonSize.md,
+                      fullWidth: true,
+                      processing: resending,
+                      onPressed: busy ? null : _resend,
+                    ),
+                  ],
                 ),
               ),
               const SizedBox(height: FieldSpace.s4),
               FieldNotice(context.ui(AmcText.codeNetwork), tone: FieldTone.info),
               const SizedBox(height: FieldSpace.s6),
               FieldButton(
-                label: context.ui(AmcText.codeSubmit),
+                label: context.ui(resending ? AmcText.codeResending : AmcText.codeSubmit),
                 size: FieldButtonSize.md,
                 fullWidth: true,
                 processing: submitting,
-                onPressed: _code.text.trim().length == kAmcCodeLength && !submitting && !resending ? _submit : null,
+                onPressed: _code.text.trim().length == kAmcCodeLength && !busy ? _submit : null,
               ),
             ],
           ),

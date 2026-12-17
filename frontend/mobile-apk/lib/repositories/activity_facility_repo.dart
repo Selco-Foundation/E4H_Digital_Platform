@@ -36,6 +36,15 @@ class PaginatedActivityFacilities {
   });
 }
 
+/// One page of `activities/_search`, with the server's `totalCount` for the
+/// whole search (null when the reply has none).
+class ActivityFacilitySearchPage {
+  final List<ActivityFacilityWorkflow> items;
+  final int? totalCount;
+
+  const ActivityFacilitySearchPage({required this.items, this.totalCount});
+}
+
 class ActivityFacilityRemoteRepository {
   final Dio dio;
   final SecureStore bookmarkStorage;
@@ -46,6 +55,22 @@ class ActivityFacilityRemoteRepository {
         bookmarkStorage = bookmarkStorage ?? SecureStore();
 
   FutureOr<List<ActivityFacilityWorkflow>> searchByWorkflow(
+          {required ActivityFacilitySearchModel body,
+          required List<String> workflowStatuses,
+          int limit = 10,
+          offset = 0,
+          sortDirection = DEFAULT_SORT_DIRECTION}) async =>
+      (await searchByWorkflowPage(
+              body: body,
+              workflowStatuses: workflowStatuses,
+              limit: limit,
+              offset: offset,
+              sortDirection: sortDirection))
+          .items;
+
+  /// The search and its total count in one request: every `_search` reply
+  /// already carries `totalCount`, so no separate count call is needed.
+  Future<ActivityFacilitySearchPage> searchByWorkflowPage(
       {required ActivityFacilitySearchModel body,
       required List<String> workflowStatuses,
       int limit = 10,
@@ -81,10 +106,50 @@ class ActivityFacilityRemoteRepository {
         activityFacilityList
             .add(ActivityFacilityWorkflow.fromJson(activityFacility));
       }
-      return activityFacilityList;
+      final total = response.data['totalCount'];
+      return ActivityFacilitySearchPage(
+        items: activityFacilityList,
+        totalCount: total is num ? total.toInt() : int.tryParse('$total'),
+      );
     } catch (err) {
       AppLogger.instance.error(
         title: "Activity Search",
+        message: err.toString(),
+      );
+      rethrow;
+    }
+  }
+
+  /// Whether the server still lists this activity facility for the current
+  /// user. False once it was removed from the installation plan (the
+  /// ingestion soft-deletes it) or is no longer assigned to this user: the
+  /// search skips deleted rows and is scoped to the caller's assignments, the
+  /// same search that builds their facility lists. Network errors propagate,
+  /// so an offline device is never told a facility was removed.
+  Future<bool> isStillAssigned(String activityFacilityId) async {
+    try {
+      final response = await dio.post(
+        'activity/v1/activities/_search',
+        queryParameters: {
+          'tenantId': envConfig.variables.tenantId,
+          'limit': 1,
+          'offset': 0,
+          'includeDeleted': false,
+          'includeDescendants': false,
+          'includeAncestors': false,
+        },
+        data: {
+          'ActivityFacility': {
+            'ids': [activityFacilityId],
+            'tenantId': envConfig.variables.tenantId,
+          },
+        },
+      );
+      final facilities = response.data['facility'];
+      return facilities is List && facilities.isNotEmpty;
+    } catch (err) {
+      AppLogger.instance.error(
+        title: 'Activity facility check',
         message: err.toString(),
       );
       rethrow;
@@ -289,13 +354,14 @@ class ActivityFacilityRepository {
   }) async {
     final userTypes = _resolveUserTypes(workflowStatuses);
     try {
-      final remoteList = await _remote.searchByWorkflow(
+      final page = await _remote.searchByWorkflowPage(
         body: body,
         workflowStatuses: workflowStatuses,
         limit: limit,
         offset: offset,
         sortDirection: sortDirection,
       );
+      final remoteList = page.items;
 
       await _upsertCache(remoteList);
 
@@ -303,20 +369,12 @@ class ActivityFacilityRepository {
       final filteredRemoteList = _applyExclusion(remoteList, excludedIds);
       final pageSize = limit;
 
+      // The total comes with the search reply; a second count request used to
+      // double the wait on every first page.
+      final remoteCount = page.totalCount;
       int totalCount;
-      if (offset == 0) {
-        try {
-          final remoteCount = await _remote.searchByWorkflowCount(
-            body: body,
-            workflowStatuses: workflowStatuses,
-          );
-          totalCount = (remoteCount - excludedIds.length).clamp(0, remoteCount);
-        } catch (error) {
-          if (isAuthenticationFailure(error)) rethrow;
-          totalCount = offset +
-              filteredRemoteList.length +
-              (remoteList.length == pageSize ? 1 : 0);
-        }
+      if (offset == 0 && remoteCount != null) {
+        totalCount = (remoteCount - excludedIds.length).clamp(0, remoteCount);
       } else {
         totalCount = offset +
             filteredRemoteList.length +
@@ -349,6 +407,49 @@ class ActivityFacilityRepository {
       totalCount: filteredCache.length,
       fromCache: true,
     );
+  }
+
+  /// Only the number [fetchByWorkflowPaginated] would report as its total,
+  /// without loading any record (a `limit=0` search). Offline: counted from
+  /// the cards saved on the phone.
+  Future<int> countByWorkflow({
+    required ActivityFacilitySearchModel body,
+    required List<String> workflowStatuses,
+  }) async {
+    final excludedIds =
+        await _excludedIdsFor(_resolveUserTypes(workflowStatuses));
+    try {
+      final remoteCount = await _remote.searchByWorkflowCount(
+        body: body,
+        workflowStatuses: workflowStatuses,
+      );
+      return (remoteCount - excludedIds.length).clamp(0, remoteCount);
+    } catch (e) {
+      if (isAuthenticationFailure(e)) rethrow;
+    }
+    final cached = await cachedByWorkflow(
+      workflowStatuses: workflowStatuses,
+      facilityName: body.facilityName,
+    );
+    return cached.length;
+  }
+
+  /// Cards of [workflowStatuses] saved on the phone, newest first, without
+  /// asking the server.
+  Future<List<ActivityFacilityWorkflow>> cachedByWorkflow({
+    required List<String> workflowStatuses,
+    String? facilityName,
+  }) async {
+    final excludedIds =
+        await _excludedIdsFor(_resolveUserTypes(workflowStatuses));
+    final cachedSorted = await _readCacheSorted(
+      statuses: workflowStatuses,
+      sortDirection: DEFAULT_SORT_DIRECTION,
+    );
+    return _applyExclusion(cachedSorted, excludedIds)
+        .where((wf) => matchesFacilityName(
+            wf.activityFacility.facility?.facilityName, facilityName))
+        .toList();
   }
 
   Future<void> _upsertCache(

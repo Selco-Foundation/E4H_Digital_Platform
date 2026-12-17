@@ -55,10 +55,13 @@ abstract final class AmcText {
   static const notSent = UiText('NEW_UI_INST_NOT_SENT', 'Report not sent');
 
   // End user code (old AMC OTP page).
-  static const codeTitle = UiText('AMC_OTP_INSTRUCTION', 'Enter the code sent to the end user');
-  static const codeSentTo = UiText('NEW_UI_AMC_CODE_SENT_TO', 'We sent a 4-digit code to {name}, phone ending {phone}.');
+  static const codeTitle = UiText('AMC_OTP_INSTRUCTION', 'Please ask for AMC Service completion code from the Health Staff');
+  // Old sentence: <1> <name> <2> <masked phone><last 4 digits>.
+  static const codeSentTo1 = UiText('AMC_OTP_RECEIVER_INSTRUCTION_1', 'AMC Service completion code has been sent to');
+  static const codeSentTo2 = UiText('AMC_OTP_RECEIVER_INSTRUCTION_2', 'on mobile number');
+  static const codeMaskedPhone = UiText('AMC_OTP_MASKED_PHONE', '******');
   static const codeLabel = UiText('AMC_OTP_ENTER_CODE', 'Enter code');
-  static const codeResend = UiText('AMC_OTP_RESEND_CODE', 'Resend code');
+  static const codeResend = UiText('AMC_OTP_RESEND_CODE', 'Resend AMC Service completion code');
   static const codeResending = UiText('AMC_OTP_RESENDING', 'Resending…');
   static const codeResent = UiText('AMC_OTP_RESEND_SUCCESS', 'Code sent again');
   static const codeVerified = UiText('AMC_OTP_VERIFY_SUCCESS', 'Code verified. Report sent for approval.');

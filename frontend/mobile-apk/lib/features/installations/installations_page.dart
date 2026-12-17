@@ -11,6 +11,7 @@ import '../../blocs/auth/authbloc.dart';
 import '../../router/app_router.dart';
 import '../../utils/utils.dart';
 import '../shell/field_mdms_gate.dart';
+import '../new_ui_flags.dart';
 import '../i18n/installations_text.dart';
 import '../i18n/shell_text.dart';
 import '../i18n/ui_text.dart';
@@ -92,7 +93,7 @@ class _FieldInstallationsPageState extends State<FieldInstallationsPage>
     if (widget.initialTab == oldWidget.initialTab) return;
     final InstallationTab? next = _tabs.where((t) => t.name == widget.initialTab).firstOrNull;
     if (next == null) return;
-    setState(() => _tab = next);
+    _tab = next;
     unawaited(_bookmarks.load());
     _reloadAll();
   }
@@ -121,10 +122,18 @@ class _FieldInstallationsPageState extends State<FieldInstallationsPage>
     if (mounted) setState(() {});
   }
 
+  /// The open tab loads its list; the others only fetch their number (each
+  /// list reply is large) and load when opened.
   void _reloadAll() {
-    for (final d in _data.values) {
-      unawaited(d.reload(_q));
+    for (final e in _data.entries) {
+      unawaited(e.key == _tab ? e.value.reload(_q) : e.value.refreshCount(_q));
     }
+  }
+
+  void _selectTab(InstallationTab t) {
+    setState(() => _tab = t);
+    final d = _data[t]!;
+    if (d.needsLoad) unawaited(d.reload(_q));
   }
 
   void _setQuery(InstallationQuery q, {bool reload = true}) {
@@ -168,11 +177,12 @@ class _FieldInstallationsPageState extends State<FieldInstallationsPage>
     final f = await showFieldFilterSheet(
       context,
       categories: [
-        FieldFilterCategory(
-          key: InstallationFilter.project,
-          label: context.ui(InstallationsText.fProject),
-          options: opts('project'),
-        ),
+        if (kShowProjectFilter)
+          FieldFilterCategory(
+            key: InstallationFilter.project,
+            label: context.ui(InstallationsText.fProject),
+            options: opts('project'),
+          ),
         FieldFilterCategory(
           key: InstallationFilter.district,
           label: context.ui(InstallationsText.fDistrict),
@@ -257,13 +267,16 @@ class _FieldInstallationsPageState extends State<FieldInstallationsPage>
     final items = d.visible(_q);
     // The server total holds only while nothing is filtered on the phone.
     final n = _q.filterCount == 0 && d.total != null ? d.total! : items.length;
+    // A tab whose list is not loaded yet (only its count) shows the spinner,
+    // not "no installations", while it is swiped into view.
+    final waiting = (d.loading || d.needsLoad) && items.isEmpty;
     return FieldListPane(
-      loading: d.loading && items.isEmpty,
+      loading: waiting,
       loadingMore: d.loadingMore,
       hasMore: d.hasMore,
       onLoadMore: () => d.loadMore(_q),
       onRefresh: () => d.reload(_q),
-      countText: d.loading && items.isEmpty ? null : _countText(n),
+      countText: waiting ? null : _countText(n),
       trailing:
           tab == InstallationTab.approved && items.isNotEmpty
               ? FieldButton.tertiary(
@@ -378,7 +391,7 @@ class _FieldInstallationsPageState extends State<FieldInstallationsPage>
           ],
           tabs: [for (final t in _tabs) FieldTabItem(value: t, label: context.ui(tabLabel(t)), count: _data[t]!.total)],
           value: _tab,
-          onTabChanged: (t) => setState(() => _tab = t),
+          onTabChanged: _selectTab,
           paneBuilder: _pane,
           bottomNav: appBottomNav(context, AppNavTab.installations),
         ),

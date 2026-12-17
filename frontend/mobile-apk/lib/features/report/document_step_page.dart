@@ -49,7 +49,8 @@ class DocumentStepPage extends StatefulWidget {
 }
 
 class _DocumentStepPageState extends State<DocumentStepPage> {
-  late final DocumentStore _store = widget.store ?? DocumentStore(context.read<ActivityFacilityBloc>().isar);
+  late final DocumentStore _store =
+      widget.store ?? DocumentStore(context.read<ActivityFacilityBloc>().isar);
 
   List<StoredDocument> _files = const [];
 
@@ -158,7 +159,10 @@ class _DocumentStepPageState extends State<DocumentStepPage> {
         added = await _pickPdfs(left);
       } else {
         final paths = await takeReportPhotos(context, source, max: left);
-        added = [for (final path in paths) StoredDocument(path: path, name: _basename(path), pdf: false)];
+        added = [
+          for (final path in paths)
+            StoredDocument(path: path, name: _basename(path), pdf: false),
+        ];
       }
       final ok = <StoredDocument>[];
       var tooBig = false;
@@ -171,12 +175,27 @@ class _DocumentStepPageState extends State<DocumentStepPage> {
         ok.add(f);
       }
       if (!mounted) return;
-      if (tooBig) showFieldToast(context, title: context.ui(ReportText.docMaxSize), tone: FieldTone.error);
-      if (added.length > left) showFieldToast(context, title: context.ui(ReportText.docMaxFiles), tone: FieldTone.warning);
+      if (tooBig)
+        showFieldToast(
+          context,
+          title: context.ui(ReportText.docMaxSize),
+          tone: FieldTone.error,
+        );
+      if (added.length > left)
+        showFieldToast(
+          context,
+          title: context.ui(ReportText.docMaxFiles),
+          tone: FieldTone.warning,
+        );
       if (ok.isNotEmpty) setState(() => _files = [..._files, ...ok]);
     } catch (e) {
       AppLogger.instance.info('document pick failed: $e');
-      if (mounted) showFieldToast(context, title: context.ui(ReportText.docFailed), tone: FieldTone.error);
+      if (mounted)
+        showFieldToast(
+          context,
+          title: context.ui(ReportText.docFailed),
+          tone: FieldTone.error,
+        );
     } finally {
       if (mounted) setState(() => _picking = false);
     }
@@ -192,11 +211,23 @@ class _DocumentStepPageState extends State<DocumentStepPage> {
     for (final f in result?.files ?? const <PlatformFile>[]) {
       final path = f.path;
       if (path == null || path.isEmpty) continue;
-      if (extensionOfFileName(f.name) != 'pdf' && extensionOfFileName(path) != 'pdf') {
-        if (mounted) showFieldToast(context, title: context.ui(ReportText.docOnlyPdf), tone: FieldTone.error);
+      if (extensionOfFileName(f.name) != 'pdf' &&
+          extensionOfFileName(path) != 'pdf') {
+        if (mounted)
+          showFieldToast(
+            context,
+            title: context.ui(ReportText.docOnlyPdf),
+            tone: FieldTone.error,
+          );
         continue;
       }
-      out.add(StoredDocument(path: await copyFileToLocalDir(File(path)), name: f.name, pdf: true));
+      out.add(
+        StoredDocument(
+          path: await copyFileToLocalDir(File(path)),
+          name: f.name,
+          pdf: true,
+        ),
+      );
     }
     return out;
   }
@@ -205,7 +236,12 @@ class _DocumentStepPageState extends State<DocumentStepPage> {
 
   void _open(int i) {
     final f = _files[i];
-    openReportFile(context, path: _local[f.path]?.path ?? f.path, name: f.name, pdf: f.pdf);
+    openReportFile(
+      context,
+      path: _local[f.path]?.path ?? f.path,
+      name: f.name,
+      pdf: f.pdf,
+    );
   }
 
   Future<(String, String)?> _location() async {
@@ -217,7 +253,12 @@ class _DocumentStepPageState extends State<DocumentStepPage> {
             .firstWhere((x) => x.latitude != null && x.longitude != null)
             .timeout(const Duration(seconds: 10));
       } catch (_) {
-        if (mounted) showFieldToast(context, title: context.ui(ReportText.noLocation), tone: FieldTone.error);
+        if (mounted)
+          showFieldToast(
+            context,
+            title: context.ui(ReportText.noLocation),
+            tone: FieldTone.error,
+          );
         return null;
       }
     }
@@ -258,7 +299,12 @@ class _DocumentStepPageState extends State<DocumentStepPage> {
       }
     } catch (e) {
       AppLogger.instance.info('document step save failed: $e');
-      if (mounted) showFieldToast(context, title: context.ui(ReportText.docFailed), tone: FieldTone.error);
+      if (mounted)
+        showFieldToast(
+          context,
+          title: context.ui(ReportText.docFailed),
+          tone: FieldTone.error,
+        );
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -283,26 +329,52 @@ class _DocumentStepPageState extends State<DocumentStepPage> {
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          FieldPageTitle(title, onBack: () => context.router.maybePop(), backLabel: context.ui(ShellText.back)),
+          FieldPageTitle(
+            title,
+            onBack: () => context.router.maybePop(),
+            backLabel: context.ui(ShellText.back),
+          ),
           const SizedBox(height: FieldSpace.s4),
           if (_loading)
-            const Padding(padding: EdgeInsets.all(FieldSpace.s8), child: Center(child: FieldSpinner()))
+            const Padding(
+              padding: EdgeInsets.all(FieldSpace.s8),
+              child: Center(child: FieldSpinner()),
+            )
           else ...[
+            // Upload instructions sit above the card; the card holds only the prompt.
+            Text(context.ui(_lines.first), style: FieldText.body10),
+            const SizedBox(height: FieldSpace.s1),
+            for (final l in _lines.skip(1))
+              Text(
+                context.ui(l),
+                style: FieldText.body9.copyWith(
+                  color: FieldColors.textSecondary,
+                ),
+              ),
+            const SizedBox(height: FieldSpace.s4),
             FieldSectionCard(
               icon: FieldIcons.fileText,
               title: context.ui(_prompt),
-              description: [for (final l in _lines) context.ui(l)].join('\n'),
               child: FieldPhotoField(
                 label: context.ui(ReportText.docFiles),
                 photos: [
                   for (final f in _files)
                     f.pdf || _local[f.path] == null
-                        ? FieldPhotoItem.file(name: f.name, icon: f.pdf ? FieldIcons.fileText : FieldIcons.camera)
-                        : FieldPhotoItem(image: FileImage(_local[f.path]!), name: f.name),
+                        ? FieldPhotoItem.file(
+                          name: f.name,
+                          icon: f.pdf ? FieldIcons.fileText : FieldIcons.camera,
+                        )
+                        : FieldPhotoItem(
+                          image: FileImage(_local[f.path]!),
+                          name: f.name,
+                        ),
                 ],
                 max: kReportDocumentMaxFiles,
                 busy: _picking,
-                onAdd: _saving || _files.length >= kReportDocumentMaxFiles ? null : _add,
+                onAdd:
+                    _saving || _files.length >= kReportDocumentMaxFiles
+                        ? null
+                        : _add,
                 onRemove: _saving || _picking ? null : _remove,
                 onOpen: _open,
                 openLabel: null,
@@ -313,11 +385,16 @@ class _DocumentStepPageState extends State<DocumentStepPage> {
             ),
             const SizedBox(height: FieldSpace.s6),
             FieldButton(
-              label: context.ui(_next == null && widget.after == null ? ReportText.save : ReportText.saveNext),
+              label: context.ui(
+                _next == null && widget.after == null
+                    ? ReportText.save
+                    : ReportText.saveNext,
+              ),
               size: FieldButtonSize.md,
               fullWidth: true,
               processing: _saving,
-              onPressed: _files.isNotEmpty && !_saving && !_picking ? _save : null,
+              onPressed:
+                  _files.isNotEmpty && !_saving && !_picking ? _save : null,
             ),
           ],
         ],

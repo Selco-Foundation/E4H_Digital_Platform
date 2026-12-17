@@ -46,7 +46,7 @@ class DebugHttpBodyLoggingInterceptor extends Interceptor {
       _logWriter(
         '[HTTP RESPONSE] ${response.statusCode} '
         '${response.requestOptions.method} ${response.requestOptions.uri}\n'
-        'Body: ${response.data}',
+        'Body: ${_short(response.data)}',
       );
     }
     handler.next(response);
@@ -62,6 +62,18 @@ class DebugHttpBodyLoggingInterceptor extends Interceptor {
       );
     }
     handler.next(err);
+  }
+
+  /// Longest response body printed. debugPrint writes about 12 KB a second,
+  /// so a whole list reply (over 1 MB) would hold every later log line back
+  /// for minutes and slow the debug app down.
+  static const maxResponseLogChars = 8000;
+
+  static String _short(Object? data) {
+    final text = '$data';
+    if (text.length <= maxResponseLogChars) return text;
+    return '${text.substring(0, maxResponseLogChars)}… '
+        '[${text.length - maxResponseLogChars} more characters not printed]';
   }
 
   bool _shouldLog(RequestOptions options) {

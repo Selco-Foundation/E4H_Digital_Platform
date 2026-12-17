@@ -68,9 +68,15 @@ class InstallationsTabData extends ChangeNotifier {
 
   List<String> get _statuses => statusesFor(tab, type);
 
+  /// True when the list was not loaded for the current search yet (only its
+  /// count was): the page loads it when the tab is opened.
+  bool needsLoad = true;
+
   Future<void> reload(InstallationQuery q) async {
     final gen = ++_gen;
+    needsLoad = false;
     loading = true;
+    loadingMore = false;
     failed = false;
     _notify();
     _items.clear();
@@ -79,20 +85,52 @@ class InstallationsTabData extends ChangeNotifier {
     await _fetch(q, gen);
   }
 
+  /// Only the tab's number (a `limit=0` search, no records), for tabs not on
+  /// screen; the list waits until the tab is opened ([needsLoad]).
+  Future<void> refreshCount(InstallationQuery q) async {
+    final gen = ++_gen;
+    needsLoad = true;
+    loading = false;
+    loadingMore = false;
+    failed = false;
+    _items.clear();
+    _offset = 0;
+    hasMore = false;
+    fromCache = false;
+    final body = _body(q);
+    int? n;
+    try {
+      n =
+          tab == InstallationTab.pending
+              ? await _serverCount(body)
+              : await ActivityFacilityRepository(isar).countByWorkflow(body: body, workflowStatuses: _statuses);
+    } catch (_) {
+      n = null;
+    }
+    if (gen != _gen) return;
+    if (tab == InstallationTab.pending) _serverTotal = n;
+    total = n ?? total;
+    _notify();
+  }
+
   Future<void> loadMore(InstallationQuery q) async {
-    if (loading || loadingMore || !hasMore) return;
+    if (loading || loadingMore || !hasMore || needsLoad) return;
     loadingMore = true;
     _notify();
     await _fetch(q, _gen);
   }
 
+  ActivityFacilitySearchModel _body(InstallationQuery q) => ActivityFacilitySearchModel(
+    tenantId: envConfig.variables.tenantId,
+    facilityName: q.text.trim().isEmpty ? null : q.text.trim(),
+  );
+
+  /// Every change to the tab waits until the reply is known to belong to the
+  /// latest [reload] ([gen]): a slow reply for an older search must not move
+  /// the offset, count or "more" flag of the newer one.
   Future<void> _fetch(InstallationQuery q, int gen) async {
-    final body = ActivityFacilitySearchModel(
-      tenantId: envConfig.variables.tenantId,
-      facilityName: q.text.trim().isEmpty ? null : q.text.trim(),
-    );
+    final body = _body(q);
     try {
-      List<ActivityFacilityWorkflow> page;
       if (tab == InstallationTab.pending) {
         final r = await UnsubmittedActivityFacilityRepository(isar).fetchPage(
           userType: type.name,
@@ -102,11 +140,14 @@ class InstallationsTabData extends ChangeNotifier {
           sortDirection: q.serverDirection,
           cacheOnly: _offset > 0 ? fromCache : null,
         );
-        page = r.items;
+        final first = _serverTotal == null || _items.isEmpty;
+        final server = first ? await _serverCount(body) : _serverTotal;
+        if (gen != _gen) return;
         _offset = r.nextOffset;
         hasMore = r.hasMore;
         fromCache = r.fromCache;
-        if (_serverTotal == null || _items.isEmpty) _serverTotal = await _serverCount(body);
+        _serverTotal = server;
+        _add(r.items);
       } else {
         final r = await ActivityFacilityRepository(isar).fetchByWorkflowPaginated(
           body: body,
@@ -114,17 +155,16 @@ class InstallationsTabData extends ChangeNotifier {
           offset: _offset,
           sortDirection: q.serverDirection,
         );
-        page = r.items;
+        if (gen != _gen) return;
         _offset += r.items.length;
         fromCache = r.fromCache;
         if (_items.isEmpty) total = r.totalCount;
         hasMore = r.items.isNotEmpty && _offset < r.totalCount;
+        _add(r.items);
       }
-      if (gen != _gen) return;
-      final seen = _items.map((e) => e.activityFacility.id).toSet();
-      _items.addAll(page.where((e) => seen.add(e.activityFacility.id)));
       // Chips ("Waiting to sync", "In progress") need the phone's state.
       if (tab == InstallationTab.assigned || tab == InstallationTab.pending) await _readLocal();
+      if (gen != _gen) return;
       if (tab == InstallationTab.pending) total = _pendingCount();
     } catch (_) {
       if (gen != _gen) return;
@@ -136,6 +176,11 @@ class InstallationsTabData extends ChangeNotifier {
     loading = false;
     loadingMore = false;
     _notify();
+  }
+
+  void _add(List<ActivityFacilityWorkflow> page) {
+    final seen = _items.map((e) => e.activityFacility.id).toSet();
+    _items.addAll(page.where((e) => seen.add(e.activityFacility.id)));
   }
 
   /// Server count plus reports waiting to sync whose last known status is

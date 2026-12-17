@@ -31,6 +31,7 @@ class FieldInstallationCard extends StatelessWidget {
     this.progress,
     this.progressCaption,
     this.alert,
+    this.titleIcon,
     this.actions = const [],
   });
 
@@ -62,6 +63,10 @@ class FieldInstallationCard extends StatelessWidget {
   /// Red line under the place (e.g. the rejection reason).
   final String? alert;
 
+  /// Icon left of the name, in the name's size and colour (e.g. a wrench
+  /// for rectification sites), drawn mirrored left-right as designed.
+  final String? titleIcon;
+
   /// Buttons at the bottom when expanded: one full-width or two side by side.
   final List<Widget> actions;
 
@@ -80,7 +85,17 @@ class FieldInstallationCard extends StatelessWidget {
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Padding(
                 padding: const EdgeInsets.only(top: 1),
-                child: Text(title, style: FieldText.body10),
+                child: titleIcon == null
+                    ? Text(title, style: FieldText.body10)
+                    : Row(children: [
+                        // Mirrored left-right, as the design team asked.
+                        Transform.flip(
+                          flipX: true,
+                          child: FieldIcon(titleIcon!, size: FieldSize.iconSm, color: FieldColors.textPrimary),
+                        ),
+                        const SizedBox(width: FieldSpace.s1),
+                        Expanded(child: Text(title, style: FieldText.body10)),
+                      ]),
               ),
               if (place.isNotEmpty)
                 Row(children: [

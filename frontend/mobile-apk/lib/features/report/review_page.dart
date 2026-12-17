@@ -21,6 +21,7 @@ import '../../model/mdms/mdms.dart';
 import '../../model/solution_design_type/solution_design_type.dart';
 import '../../model/solution_design_type_bom/solution_design_type_bom.dart';
 import '../../repositories/activity_facility_workflow_repo.dart';
+import '../../repositories/dynamic_form_repo.dart';
 import '../../router/app_router.dart';
 import '../../utils/app_logger.dart';
 import '../../utils/extensions.dart';
@@ -40,6 +41,8 @@ import 'file_viewer_page.dart';
 import 'form_schema.dart';
 import 'form_store.dart';
 import 'photo_store.dart';
+import 'rejection.dart';
+import 'reviewer_notes.dart';
 import 'send_store.dart';
 import 'unit_store.dart';
 
@@ -94,6 +97,9 @@ class ReviewPage extends StatefulWidget {
 class _ReviewPageState extends State<ReviewPage> {
   ActivityFacilityWorkflow? _wf;
   late final String _userType;
+
+  /// Set when the report was sent back: the banner and reviewer notes.
+  ReportRejection? _rej;
   bool _loading = true;
   int _gen = 0;
 
@@ -121,6 +127,7 @@ class _ReviewPageState extends State<ReviewPage> {
     );
     _wf = context.read<SelectedActivityFacilityBloc>().state.whenOrNull(selected: (wf) => wf);
     if (_wf == null) return;
+    _rej = readRejection(_wf!);
     _startOldSetup();
     // The server's report lands on the phone a moment later: reload then.
     _subs
@@ -215,9 +222,16 @@ class _ReviewPageState extends State<ReviewPage> {
       final entries =
           solutionDesignBom.where((e) => e.data.systemCode == system).map((e) => e.data.bomForms).firstOrNull ??
           const [];
+      // The facility's BOM data says which sections apply (`bom_*_applicable`).
+      final bomValues = await BomRepository().getInitialFormValues(
+        isar: isar,
+        activityFacilityId: _id,
+        userType: _userType,
+      );
       for (final entry in entries) {
         try {
           final r = await bomRouteAndLabel(entry.name);
+          if (!isBomSectionApplicable(bomValues, r.applicabilityKey)) continue;
           LoadedForm? form;
           try {
             form = await FormStore(isar).load(schemaName: r.schemaName, activityFacilityId: _id, userType: _userType);
@@ -474,6 +488,23 @@ class _ReviewPageState extends State<ReviewPage> {
     for (final (i, c) in cards.indexed) ...[if (i > 0) const SizedBox(height: FieldSpace.s3), c],
   ];
 
+  /// Red "Rejected on <date>" note with the reason and every reviewer note,
+  /// as the old view-only rejected page listed them.
+  Widget? _rejection() {
+    final rej = _rej;
+    if (rej == null) return null;
+    final notes = [for (final l in rej.notes.values) ...l];
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      FieldStatusNote(
+        title: rej.date == null
+            ? context.ui(HomeText.rejected)
+            : context.uiArgs(ReportText.rejectedOn, {'date': fieldDateText(rej.date!.toLocal())}),
+        body: rej.reason,
+      ),
+      if (notes.isNotEmpty) ...[const SizedBox(height: FieldSpace.s3), ReviewerNotes(notes)],
+    ]);
+  }
+
   Widget _info(InstallationFacts f) {
     final start = f.start;
     return FieldInstallationInfo(
@@ -524,6 +555,7 @@ class _ReviewPageState extends State<ReviewPage> {
           ),
           const SizedBox(height: FieldSpace.s4),
           _info(InstallationFacts(wf)),
+          if (_rejection() case final note?) ...[const SizedBox(height: FieldSpace.s3), note],
           if (widget.canEdit) ...[
             const SizedBox(height: FieldSpace.s3),
             FieldNotice(context.ui(ReportText.reviewHint), tone: FieldTone.info),

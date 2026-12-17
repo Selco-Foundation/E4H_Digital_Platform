@@ -59,6 +59,27 @@ class ActivityRemote extends ActivityFacilityRemoteRepository {
           int limit = 100,
           offset = 0}) async =>
       items.length;
+
+  int pageRequests = 0;
+
+  @override
+  Future<ActivityFacilitySearchPage> searchByWorkflowPage(
+      {required ActivityFacilitySearchModel body,
+      required List<String> workflowStatuses,
+      int limit = 10,
+      offset = 0,
+      sortDirection = 'DESC'}) async {
+    pageRequests++;
+    return ActivityFacilitySearchPage(
+        items: await searchByWorkflow(
+            body: body,
+            workflowStatuses: workflowStatuses,
+            limit: limit,
+            offset: offset,
+            sortDirection: sortDirection),
+        totalCount: await searchByWorkflowCount(
+            body: body, workflowStatuses: workflowStatuses));
+  }
 }
 
 class PagedActivityRemote extends ActivityRemote {

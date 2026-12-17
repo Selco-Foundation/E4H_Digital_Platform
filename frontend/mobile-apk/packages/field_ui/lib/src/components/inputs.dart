@@ -663,10 +663,15 @@ class FieldCodeInput extends StatefulWidget {
     this.onCompleted,
     this.autofocus = false,
     this.controller,
+    this.expand = false,
   });
 
   final int length;
   final ValueChanged<String> onChanged;
+
+  /// Boxes share the full width (design `.code`: 4 equal columns, 16px gap)
+  /// instead of 64px each, e.g. inside a card.
+  final bool expand;
   final ValueChanged<String>? onCompleted;
 
   /// Read by screen readers, e.g. "Enter OTP".
@@ -696,6 +701,8 @@ class _FieldCodeInputState extends State<FieldCodeInput> {
     super.dispose();
   }
 
+  Widget _fit(Widget box) => widget.expand ? Expanded(child: box) : box;
+
   @override
   Widget build(BuildContext context) {
     final text = _c.text;
@@ -705,8 +712,8 @@ class _FieldCodeInputState extends State<FieldCodeInput> {
         Row(children: [
           for (var i = 0; i < widget.length; i++) ...[
             if (i > 0) const SizedBox(width: FieldSpace.s4),
-            Container(
-              width: 64,
+            _fit(Container(
+              width: widget.expand ? null : 64,
               height: 64,
               alignment: Alignment.center,
               decoration: BoxDecoration(
@@ -728,7 +735,7 @@ class _FieldCodeInputState extends State<FieldCodeInput> {
                   color: i < text.length ? FieldColors.textPrimary : FieldColors.textPlaceholder,
                 ),
               ),
-            ),
+            )),
           ],
         ]),
         Positioned.fill(

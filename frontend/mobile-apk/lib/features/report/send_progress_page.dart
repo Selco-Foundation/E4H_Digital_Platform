@@ -9,6 +9,7 @@ import '../../utils/extensions.dart';
 import '../../utils/operation_progress.dart';
 import '../../utils/sync_popup_guard.dart';
 import '../../utils/utils.dart';
+import '../../utils/error_localization.dart';
 import '../i18n/installations_text.dart';
 import '../i18n/report_text.dart';
 import '../i18n/shell_text.dart';
@@ -179,13 +180,23 @@ class _SendProgressPageState extends State<SendProgressPage> {
     message: context.ui(ReportText.notSentBody),
     detail: p.errorMessage == null ? null : context.localizeError(p.errorMessage!),
     content: [_info()],
-    actions: [
-      FieldButton.secondary(
-        label: context.ui(ReportText.submitLater),
-        onPressed: () => _leave(InstallationTab.pending),
-      ),
-      FieldButton(label: context.ui(ReportText.tryAgain), onPressed: _retry),
-    ],
+    // A facility removed from the plan (or unassigned): its local report was
+    // discarded and can never be sent, so only the way back is offered.
+    actions:
+        errorMessageKey(p.errorMessage) == ErrorKeys.facilityRemoved
+            ? [
+              FieldButton(
+                label: context.ui(ReportText.backToReports),
+                onPressed: () => _leave(InstallationTab.assigned),
+              ),
+            ]
+            : [
+              FieldButton.secondary(
+                label: context.ui(ReportText.submitLater),
+                onPressed: () => _leave(InstallationTab.pending),
+              ),
+              FieldButton(label: context.ui(ReportText.tryAgain), onPressed: _retry),
+            ],
   );
 
   @override

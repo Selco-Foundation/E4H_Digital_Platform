@@ -56,6 +56,8 @@ re-checking fixes. P0–P5 (about 8,300 lines) took about 7 hours to build.
   - `lib/features/installations/`: `FieldInstallationsRoute(initialTab)` + `FieldBookmarkedRoute`.
   - Card actions still open the old report screens (`installation_actions.dart`) until I1 / I6 / I8.
   - Search is server-side (end user name only). Filters, filter options and name/place sort are dummies on loaded pages.
+  - Project filter hidden (`kShowProjectFilter` = false in `lib/features/new_ui_flags.dart`) until the project / installation plan names are improved. Code kept; set it to true to bring it back.
+  - Speed (2026-12-17): only the open tab loads its list; the other tabs fetch just their number (`limit=0`) and load when opened. Replies for an older search are ignored. A list record is about 240 KB (full `workflow` history + `fieldPlan`), so 10 records can be 1.3 MB: backend ask for a lighter list reply.
 
 ### Login
 
@@ -115,6 +117,7 @@ re-checking fixes. P0–P5 (about 8,300 lines) took about 7 hours to build.
   - Bulk "Download Reports" API is ready (`frontend-integration-curls.md` §2): `installation-report/_count` for "Download N reports" and `installation-report/_download` for the list (`reports[] {activityFacilityId, facilityName, filestoreId, projectId, projectName, approvedAt}`, `missingReportCount`, `truncated` over 500), criteria `approvedFrom/approvedTo` (epoch ms, on the APPROVED_BY_QC_SPOC date), `projectIds`, `districtCodes`; each PDF from filestore one by one.
   - Done (2026-12-15): `download_reports_page.dart` (`FieldDownloadReportsRoute`, from the Approved tab's Download), `report_download.dart`, `report_download_action.dart`. Select Date (Last 7 / 30 days / 3 months + From–To; the widest wins), Select Project, Select District (at least one in each, as designed); the button counts with `_count` ("Download 12 reports"); `_download` then each PDF from filestore one by one ("Downloading 3 of 12"), saved to Downloads/E4H through a new `saveToDownloads` method on the `org.e4h.asset/image_tools` channel (MediaStore on Android 10+, storage permission on 9 and older); "Download Completed" (or partial / failed with Try again for the failed ones); over 500 → "Too many reports"; `missingReportCount` shown. Approved card Download saves that report's INSTALLATION_REPORT_BOM PDF and opens it; no PDF yet → "not ready" message.
   - Gap: no filter-options API, so the project and district choices come from the user's approved reports (first 500).
+  - Select Project is hidden by the same `kShowProjectFilter` switch; with it off no `projectIds` are sent and only date + district are needed.
 
 ### Installation – supervisor (not in the design)
 
@@ -222,3 +225,5 @@ Update this line at the end of each session.
 - 2026-12-16: A3 AMC send + rework (sending screens, rejected rework, Send again, read-only summary). AMC module done.
 - 2026-12-16: S1 Assessment list (remote / on-site tabs, couldn't reach, bookmarks, drafts link).
 - 2026-12-16: S2 Assessment form, drafts tab with Sync, submitted screen. Assessment module done.
+- 2026-12-17: Ported from the old-UI `mobile` branch: BOM sections hidden when `bom_*_applicable` is "No" (report hub + review too), search total taken from the `_search` reply (no second count call), and the removed-facility check before submit (send screen then offers only "Back to reports"). Partial search was already here.
+- 2026-12-17: Before X1: the last three cards that opened old screens now open the new read-only summary (`FieldReviewRoute(canEdit: false)`): waiting-to-sync reports and the user's own pending report (were `OverallAssetSummaryRoute`), and field staff's QC-rejected report (was `SubmitForApprovalRoute`; the summary now shows the red "Rejected on" note and the reviewer notes). No new-UI code opens an old page. Rectification sites: wrench left of the name on cards; rectification notice blue. Document steps: upload instructions above the card. Next: X1.

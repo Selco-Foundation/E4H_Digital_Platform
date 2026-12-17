@@ -12,9 +12,9 @@ import '../../utils/utils.dart';
 import '../report/rejection.dart';
 import 'installation_item.dart';
 
-/// Opens a record in the old report screens, setting the same blocs the old
-/// lists set. New, in-progress and rejected reports open the new hub (I1,
-/// I6); review and view-only records open the new summary (I8).
+/// Opens a record, setting the same blocs the old lists set. New, in-progress
+/// and rejected reports open the new hub (I1, I6); review, sent, waiting and
+/// view-only records open the new read-only summary (I8).
 Future<void> openInstallation(
   BuildContext context,
   ActivityFacilityWorkflow wf,
@@ -22,7 +22,6 @@ Future<void> openInstallation(
   USER_TYPES type,
 ) async {
   context.read<SelectedActivityFacilityBloc>().add(SelectedActivityFacilityEvent.select(wf));
-  final refresh = DateTime.now().millisecondsSinceEpoch;
   void report(String kind) => context.read<ReportTypeBloc>().add(ReportTypeEvent.typeSelected(kind));
   void inbox(int i) => context.read<InboxTypeBloc>().add(InboxTypeEvent.typeSelected(i));
 
@@ -36,7 +35,7 @@ Future<void> openInstallation(
       await context.router.push(const FieldReportHubRoute());
     case InstallationStatus.waitingSync:
       report('submitted');
-      await context.router.push(OverallAssetSummaryRoute(refresh: refresh));
+      await context.router.push(FieldReviewRoute(canEdit: false));
     case InstallationStatus.pending:
       // The user's own submission opens like the old "Pending approval" list;
       // later stages open read-only like the old inbox.
@@ -46,7 +45,7 @@ Future<void> openInstallation(
               : WORKFLOW_STATUS_FIELD_STAFF.SUBMITTED_BY_FIELD_STAFF.name;
       if (wf.status == own) {
         report('submitted');
-        await context.router.push(OverallAssetSummaryRoute(refresh: refresh));
+        await context.router.push(FieldReviewRoute(canEdit: false));
       } else {
         report('inbox');
         inbox(2);
@@ -70,7 +69,7 @@ Future<void> openInstallation(
         // Field staff report the QC sent back: view-only, the supervisor fixes it.
         report('inbox');
         inbox(1);
-        await context.router.push(SubmitForApprovalRoute(refresh: refresh));
+        await context.router.push(FieldReviewRoute(canEdit: false));
       }
     case InstallationStatus.approved:
       report('inbox');
