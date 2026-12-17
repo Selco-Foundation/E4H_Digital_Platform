@@ -1,6 +1,6 @@
 import { translateOr, useTranslate } from "@/shared";
-import { Checkbox, Input, Popover, PopoverContent, PopoverTrigger, Sheet, SheetTrigger, cn } from "@/ui";
-import { ChevronDown, Filter, Search } from "lucide-react";
+import { Checkbox, Popover, PopoverContent, PopoverTrigger, SearchInput, Sheet, SheetTrigger, cn } from "@/ui";
+import { ChevronDown, Filter } from "lucide-react";
 import { useState } from "react";
 import { useInboxFilterOptions } from "../../hooks/use-inbox-filter-options";
 import { CHECKBOX_CLASS } from "../common/control-styles";
@@ -146,20 +146,14 @@ export function InboxFilterPopover({
   // line each. Desktop: a fixed 240px box.
   const optionList = (phone: boolean) => (
     <div className={phone ? "flex h-full flex-col gap-3 px-4 pt-4" : "space-y-3"}>
-      <div className="relative shrink-0">
-        <Search
-          className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-neutral-400"
-          aria-hidden="true"
-        />
-        <Input
-          type="search"
-          value={query}
-          onChange={(event) => setQuery(event.target.value)}
-          placeholder={translateOr(t, "IM_SEARCH", "Search")}
-          aria-label={`${translateOr(t, "IM_SEARCH", "Search")} ${active.label}`}
-          className="h-8 rounded-md border-neutral-300 bg-neutral-25 pl-8 text-body-9 placeholder:text-neutral-400"
-        />
-      </div>
+      <SearchInput
+        type="search"
+        value={query}
+        onChange={(event) => setQuery(event.target.value)}
+        placeholder={translateOr(t, "IM_SEARCH", "Search")}
+        aria-label={`${translateOr(t, "IM_SEARCH", "Search")} ${active.label}`}
+        wrapperClassName="shrink-0"
+      />
       {/* A fixed height, so the box is the same size for every category, short list or long. */}
       <div
         className={cn(

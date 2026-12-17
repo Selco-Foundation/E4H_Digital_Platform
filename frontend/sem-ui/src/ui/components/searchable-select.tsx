@@ -1,10 +1,10 @@
 import { useId, useMemo, useState } from "react";
 import { translateOr, useTranslate } from "@/shared";
 import { cn } from "@/ui/lib/utils";
-import { Input } from "@/ui/components/ui/input";
+import { SearchInput } from "@/ui/components/search-input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/ui/components/ui/popover";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/ui/components/ui/tooltip";
-import { ChevronDownIcon, InfoIcon, SearchIcon } from "./icons";
+import { ChevronDownIcon, InfoIcon } from "./icons";
 
 export interface SearchableSelectOption {
   code: string;
@@ -134,16 +134,13 @@ export function SearchableSelect<TOption extends SearchableSelectOption>({
           className="w-(--radix-popover-trigger-width) p-2"
           onOpenAutoFocus={(event) => event.preventDefault()}
         >
-          <div className="relative mb-2">
-            <SearchIcon className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground" />
-            <Input
-              autoFocus
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-              placeholder={translateOr(t, "ES_COMMON_SEARCH", "Search")}
-              className="h-8 pl-8 text-sm"
-            />
-          </div>
+          <SearchInput
+            autoFocus
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            placeholder={translateOr(t, "ES_COMMON_SEARCH", "Search")}
+            wrapperClassName="mb-2"
+          />
           <div className="flex max-h-56 flex-col gap-0.5 overflow-y-auto pr-2">
             {filteredOptions.length === 0 ? (
               <p className="px-2 py-1.5 text-sm text-muted-foreground">
