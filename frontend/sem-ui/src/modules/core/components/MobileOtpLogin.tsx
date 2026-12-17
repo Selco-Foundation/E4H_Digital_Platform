@@ -398,7 +398,7 @@ export function MobileOtpLogin({ onAuthenticated }: MobileOtpLoginProps) {
             )}
           />
 
-          <Button type="submit" size="lg" disabled={Boolean(pending)} className="w-full">
+          <Button type="submit" size="lg" disabled={Boolean(pending)} loading={pending === "send"} className="w-full">
             {pending === "send"
               ? translateOr(t, "CORE_LOGIN_SENDING_OTP", "Sending OTP...")
               : translateOr(t, "CORE_LOGIN_SEND_OTP", "Send OTP")}
@@ -441,6 +441,7 @@ export function MobileOtpLogin({ onAuthenticated }: MobileOtpLoginProps) {
           type="submit"
           size="lg"
           disabled={Boolean(pending) || !isCompleteOtp(otp)}
+          loading={pending === "verify" || pending === "login"}
           className="w-full"
         >
           {pending === "verify" || pending === "login"
@@ -518,7 +519,13 @@ export function MobileOtpLogin({ onAuthenticated }: MobileOtpLoginProps) {
         </p>
       ) : null}
 
-      <Button type="submit" size="lg" disabled={Boolean(pending) || !selectedKey} className="w-full">
+      <Button
+        type="submit"
+        size="lg"
+        disabled={Boolean(pending) || !selectedKey}
+        loading={pending === "login"}
+        className="w-full"
+      >
         {pending === "login"
           ? translateOr(t, "CORE_LOGIN_LOGGING_IN", "Logging in...")
           : translateOr(t, "CORE_LOGIN_CONTINUE_AS_ACCOUNT", "Login")}

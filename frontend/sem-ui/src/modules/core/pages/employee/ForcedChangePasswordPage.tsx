@@ -255,7 +255,7 @@ export function ForcedChangePasswordPage() {
           />
 
           <div className="mt-2 flex flex-col gap-3">
-            <Button type="submit" size="lg" disabled={!canSubmit || isBusy} className="w-full">
+            <Button type="submit" size="lg" disabled={!canSubmit || isBusy} loading={isSubmitting} className="w-full">
               {isSubmitting
                 ? translateOr(t, "CORE_CHANGE_PASSWORD_BUTTON_LOADING", "Changing password...")
                 : translateOr(t, "CORE_CHANGE_PASSWORD_BUTTON", "Change Password")}

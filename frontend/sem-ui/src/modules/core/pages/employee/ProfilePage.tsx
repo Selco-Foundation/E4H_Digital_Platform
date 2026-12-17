@@ -409,6 +409,7 @@ export function ProfilePage() {
                 type="submit"
                 size="sm"
                 disabled={isSubmitting || !hasProfileChanges}
+                loading={isSubmitting}
                 className="w-fit"
               >
                 {isSubmitting

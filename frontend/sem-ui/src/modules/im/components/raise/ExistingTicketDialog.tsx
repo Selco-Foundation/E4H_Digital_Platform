@@ -25,10 +25,10 @@ export function ExistingTicketDialog({ tickets, onContinue, onLeave }: ExistingT
       title={translateOr(t, "IM_ATTENTION", "Attention")}
       actions={
         <>
-          <Button variant="outline" className="h-10 flex-1 rounded-lg text-body-7" onClick={onLeave}>
+          <Button variant="outline" size="lg" className="flex-1" onClick={onLeave}>
             {translateOr(t, "TL_COMMON_NO", "No")}
           </Button>
-          <Button className="h-10 flex-1 rounded-lg text-body-7" onClick={onContinue}>
+          <Button size="lg" className="flex-1" onClick={onContinue}>
             {translateOr(t, "TL_COMMON_YES", "Yes")}
           </Button>
         </>

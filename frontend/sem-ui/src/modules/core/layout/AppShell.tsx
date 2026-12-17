@@ -168,7 +168,7 @@ export function AppShell() {
           <Button
             variant="outline"
             size="sm"
-            className="w-full justify-center gap-2 text-foreground md:justify-start"
+            className="w-full justify-center md:justify-start"
             onClick={() => setConfirmOpen(true)}
           >
             <LogOutIcon />
@@ -261,13 +261,13 @@ export function AppShell() {
                     <Button
                       variant="outline"
                       size="sm"
-                      className="w-full justify-center gap-2 text-foreground"
+                      className="w-full justify-center"
                       onClick={() => {
                         setMobileNavOpen(false);
                         setConfirmOpen(true);
                       }}
                     >
-                      <LogOutIcon className="size-4" />
+                      <LogOutIcon />
                       <span>
                         {translateOr(t, "CORE_COMMON_LOGOUT_DIALOGUE_HEADER", "Sign out")}
                       </span>

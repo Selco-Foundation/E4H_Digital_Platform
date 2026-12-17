@@ -121,7 +121,7 @@ export function ForgotPasswordPage() {
             )}
           />
 
-          <Button type="submit" size="lg" disabled={isSubmitting} className="w-full">
+          <Button type="submit" size="lg" loading={isSubmitting} className="w-full">
             {isSubmitting
               ? translateOr(t, "CORE_FORGOT_PASSWORD_BUTTON_LOADING", "Sending OTP...")
               : translateOr(t, "CORE_FORGOT_PASSWORD_BUTTON", "Send OTP")}

@@ -81,7 +81,7 @@ export function ImOverviewActions() {
     // The TopBar's small size, the same as the language switcher beside it.
     <Button asChild size="sm">
       <Link to={`${basePath}/incident/create`}>
-        <PlusIcon className="size-4" aria-hidden="true" />
+        <PlusIcon aria-hidden="true" />
         {translateOr(t, "IM_RAISE_TICKET", "Raise Ticket")}
       </Link>
     </Button>
@@ -122,16 +122,15 @@ export function ImOverviewBanner() {
           {translateOr(t, "ES_IM_RAISE_TICKET_BANNER_DESC", "Raise a ticket and our support team will resolve it.")}
         </p>
       </div>
-      {/* Design: white button with a Primary_600 semibold label and 20px icon; 32px with a 14px
-          label on mobile, 40px with a 16px label on md+. */}
+      {/* Secondary button: Small on mobile, Medium (40px, 8px corners, 16px label) on md+. */}
       <Button
         asChild
         size="sm"
         variant="outline"
-        className="col-start-1 gap-2 justify-self-start leading-[21px] text-primary-600 has-[>svg]:px-3 md:h-10 md:rounded-lg md:text-base md:leading-6 md:has-[>svg]:px-4"
+        className="col-start-1 justify-self-start md:h-10 md:rounded-lg md:px-4 md:py-2 md:text-base"
       >
         <Link to={`${basePath}/incident/create`}>
-          <PlusIcon className="size-5" aria-hidden="true" />
+          <PlusIcon aria-hidden="true" />
           <span>{translateOr(t, "ES_IM_RAISE_TICKET_SHORT", "Raise Ticket")}</span>
         </Link>
       </Button>

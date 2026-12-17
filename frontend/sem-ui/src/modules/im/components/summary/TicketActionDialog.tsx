@@ -400,14 +400,16 @@ export function TicketActionDialog({ action, incident, context, isSubmitting, on
         ) : null}
 
         <DialogFooter className="flex-row justify-center gap-3 pt-1 sm:justify-center">
-          <Button type="button" variant="outline" className={DIALOG_FOOTER_BUTTON} onClick={onClose} disabled={isSubmitting}>
+          <Button type="button" variant="outline" size="lg" className={DIALOG_FOOTER_BUTTON} onClick={onClose} disabled={isSubmitting}>
             {translateOr(t, "CORE_COMMON_CANCEL", "Cancel")}
           </Button>
           <Button
             type="button"
+            size="lg"
             className={DIALOG_FOOTER_BUTTON}
             onClick={submit}
             disabled={Boolean(problem) || uploads.isUploading || isSubmitting}
+            loading={isSubmitting}
           >
             {say(form.submitLabel)}
           </Button>

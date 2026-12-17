@@ -252,6 +252,7 @@ export function LoginPage() {
           type="submit"
           size="lg"
           disabled={isSubmitting || isResolvingQr}
+          loading={isSubmitting}
           className="w-full"
         >
           {isSubmitting
