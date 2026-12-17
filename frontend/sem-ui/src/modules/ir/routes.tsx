@@ -5,12 +5,36 @@ import { ClipboardCheck } from "lucide-react";
 import { IrKpis } from "./components/IrOverview";
 import { IR_ROUTES } from "./constants/routes";
 import { InstallationPlanInbox } from "./pages/employee/InstallationPlanInbox";
+import { ReviewFacilityWorklist } from "./pages/employee/ReviewFacilityWorklist";
 import { hasIrAccess, IR_ROLES } from "./utils/access";
 
 export interface InstallationPlansRouteSearch {
   /** Plan name typed into the search box. The page size is fixed at 10, so it isn't in the URL. */
   search?: string;
   pageOffset: number;
+}
+
+export interface ReviewFacilitiesRouteSearch {
+  /** Facility name typed into the search box. */
+  search?: string;
+  pageOffset: number;
+  /** District codes. */
+  district?: string[];
+  /** Block codes. */
+  block?: string[];
+  /** The Status filter's codes. */
+  status?: string[];
+}
+
+function toOptionalString(value: unknown): string | undefined {
+  // The router JSON-parses search values, so a purely numeric text arrives as a number.
+  return value === undefined || value === null || value === "" ? undefined : String(value);
+}
+
+/** A list of codes from the URL, or undefined when there are none. */
+function toCodeList(value: unknown): string[] | undefined {
+  const codes = Array.isArray(value) ? value.filter((code) => code !== null && code !== "").map(String) : [];
+  return codes.length ? codes : undefined;
 }
 
 function toFiniteNumber(value: unknown, fallback: number): number {
@@ -74,18 +98,28 @@ export function createIrRoutes(rootRoute: AnyRoute, employeeLayoutRoute: AnyRout
     getParentRoute: () => irParentRoute,
     path: installationPlansPath,
     validateSearch: (search: Record<string, unknown>): InstallationPlansRouteSearch => ({
-      // The router JSON-parses search values, so a purely numeric name arrives as a number.
-      search:
-        search.search === undefined || search.search === null || search.search === ""
-          ? undefined
-          : String(search.search),
+      search: toOptionalString(search.search),
       pageOffset: toFiniteNumber(search.pageOffset, 0),
     }),
     component: InstallationPlanInbox,
   });
 
+  // `$planId` is the activity assignment's id, as installation-ui's QC routes use it.
+  const reviewFacilitiesRoute = createRoute({
+    getParentRoute: () => irParentRoute,
+    path: `${installationPlansPath}/$planId/activities`,
+    validateSearch: (search: Record<string, unknown>): ReviewFacilitiesRouteSearch => ({
+      search: toOptionalString(search.search),
+      pageOffset: toFiniteNumber(search.pageOffset, 0),
+      district: toCodeList(search.district),
+      block: toCodeList(search.block),
+      status: toCodeList(search.status),
+    }),
+    component: ReviewFacilityWorklist,
+  });
+
   return {
-    routes: [irParentRoute, irIndexRoute, installationPlansRoute],
+    routes: [irParentRoute, irIndexRoute, installationPlansRoute, reviewFacilitiesRoute],
     navItems: [
       {
         id: "ir-installation-plans",

@@ -1,0 +1,61 @@
+import { translateOr, useTranslate } from "@/shared";
+import type { InstallationPlan } from "../../types/installation-plan";
+import { assignedFacilitiesCount, unassignedFacilitiesCount } from "../../utils/installation-plan-mapping";
+
+interface PlanInfoCardProps {
+  plan: InstallationPlan | undefined;
+}
+
+/** The plan's dates, assignment counts and completion, above its worklist. */
+export function PlanInfoCard({ plan }: PlanInfoCardProps) {
+  const { t } = useTranslate();
+  const completionRate = plan?.completionRate ?? 0;
+
+  const items = [
+    { key: "start", label: translateOr(t, "CORE_COMMON_START_DATE", "Start Date"), value: plan?.startDate ?? "-" },
+    {
+      key: "end",
+      label: translateOr(t, "CORE_COMMON_COMPLETION_DATE", "Completion Date"),
+      value: plan?.endDate ?? "-",
+    },
+    {
+      key: "unassigned",
+      label: translateOr(t, "FIELD_PLAN_NO_OF_FACILITIES_UNASSIGNED", "Unassigned Facilities"),
+      value: plan ? unassignedFacilitiesCount(plan.statusCounts) : "-",
+    },
+    {
+      key: "assigned",
+      label: translateOr(t, "FIELD_PLAN_NO_OF_FACILITIES_ASSIGNED", "Assigned Facilities"),
+      value: plan ? assignedFacilitiesCount(plan.statusCounts) : "-",
+    },
+  ];
+
+  return (
+    <div className="grid gap-6 rounded-xl border border-neutral-200 bg-neutral-25 px-6 py-5 shadow-default sm:grid-cols-3 lg:grid-cols-5">
+      {items.map((item) => (
+        <div key={item.key}>
+          <p className="text-body-9 text-neutral-500">{item.label}</p>
+          <p className="text-body-8 text-neutral-950">{item.value}</p>
+        </div>
+      ))}
+      <div>
+        <p className="text-body-9 text-neutral-500">
+          {translateOr(t, "FIELD_PLAN_COMPLETION_RATE", "Completion Rate")}
+        </p>
+        <div className="flex h-6 items-center gap-2">
+          <div
+            role="progressbar"
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={completionRate}
+            aria-label={translateOr(t, "FIELD_PLAN_COMPLETION_RATE", "Completion Rate")}
+            className="h-2 w-24 overflow-hidden rounded-full bg-primary-100"
+          >
+            <div className="h-full rounded-full bg-primary-500" style={{ width: `${completionRate}%` }} />
+          </div>
+          <span className="text-body-8 text-neutral-950">{completionRate}%</span>
+        </div>
+      </div>
+    </div>
+  );
+}

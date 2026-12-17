@@ -3,7 +3,13 @@ import { render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { IrKpis } from "./components/IrOverview";
 import { IR_ROUTES } from "./constants/routes";
-import { createIrModule, createIrRoutes, IrModuleWrapper, type InstallationPlansRouteSearch } from "./routes";
+import {
+  createIrModule,
+  createIrRoutes,
+  IrModuleWrapper,
+  type InstallationPlansRouteSearch,
+  type ReviewFacilitiesRouteSearch,
+} from "./routes";
 import { IR_ROLES } from "./utils/access";
 
 vi.mock("@/shared", async (importOriginal) => ({
@@ -16,7 +22,7 @@ import { employeeHomePath, useAuthStore, useModuleI18n } from "@/shared";
 const initialAuth = useAuthStore.getState();
 const rootRoute = createRootRoute();
 const { routes, navItems } = createIrRoutes(rootRoute, rootRoute);
-const [irParentRoute, irIndexRoute, installationPlansRoute] = routes;
+const [irParentRoute, irIndexRoute, installationPlansRoute, reviewFacilitiesRoute] = routes;
 
 const irRootPath = `/sem-ui${IR_ROUTES.irRoot}`;
 const installationPlansPath = `/sem-ui${IR_ROUTES.installationPlans}`;
@@ -40,6 +46,9 @@ describe("createIrRoutes", () => {
   it("builds the ir-root and installation-plans paths", () => {
     expect((irIndexRoute.options as { path?: string }).path).toBe(irRootPath);
     expect((installationPlansRoute.options as { path?: string }).path).toBe(installationPlansPath);
+    expect((reviewFacilitiesRoute.options as { path?: string }).path).toBe(
+      `${installationPlansPath}/$planId/activities`,
+    );
   });
 
   it("gates the subtree: redirects a user without the reviewer role to Overview", () => {
@@ -80,6 +89,24 @@ describe("createIrRoutes", () => {
       pageOffset: 20,
     });
     expect(validateSearch({ search: "", pageOffset: "x" })).toEqual({ search: undefined, pageOffset: 0 });
+  });
+
+  it("reads the worklist's search, page and filters from the URL with defaults", () => {
+    const validateSearch = reviewFacilitiesRoute.options.validateSearch as (
+      search: Record<string, unknown>,
+    ) => ReviewFacilitiesRouteSearch;
+
+    expect(validateSearch({})).toEqual({
+      search: undefined,
+      pageOffset: 0,
+      district: undefined,
+      block: undefined,
+      status: undefined,
+    });
+    expect(
+      validateSearch({ search: 42, pageOffset: "10", district: ["D1", ""], block: [], status: ["SCHEDULED"] }),
+    ).toEqual({ search: "42", pageOffset: 10, district: ["D1"], block: undefined, status: ["SCHEDULED"] });
+    expect(validateSearch({ district: "D1" }).district).toBeUndefined();
   });
 
   it("adds one sidebar item for the reviewer", () => {
