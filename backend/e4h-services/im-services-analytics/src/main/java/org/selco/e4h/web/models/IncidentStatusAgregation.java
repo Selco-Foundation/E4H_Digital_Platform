@@ -39,6 +39,10 @@ public class IncidentStatusAgregation {
     @JsonProperty("openTickets")
     private int totalOpenOccurrences;
 
+    /** Tickets in OUT_OF_WARRANTY_ON_HOLD; excluded from {@link #totalOpenOccurrences}. */
+    @JsonProperty("onHoldTickets")
+    private int totalOnHoldOccurrences;
+
     @JsonProperty("closedTickets")
     private int totalCloseOccurrences;
 

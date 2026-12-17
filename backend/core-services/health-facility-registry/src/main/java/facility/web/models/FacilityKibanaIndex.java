@@ -66,6 +66,9 @@ public class FacilityKibanaIndex {
     
     @JsonProperty("openTickets")
     private Integer openTickets;
+
+    @JsonProperty("onHoldTickets")
+    private Integer onHoldTickets;
     
     @JsonProperty("closedTickets")
     private Integer closedTickets;
