@@ -83,6 +83,39 @@ class FieldPlanActivityServiceClient:
             logger.error(f"Request error searching facility activity: {req_err}", exc_info=True)
             raise req_err
 
+    def search_activity_facilities_by_facility_ids(
+        self, request_info: RequestInfo, facility_ids: List[str]
+    ) -> List[Dict[str, Any]]:
+        """
+        Every live ActivityFacility of the given facilities, across all installation plans - each
+        with its installation plan (`fieldPlan`, carrying `projectId`). Raises on any failed page,
+        so a caller never acts on a partial answer.
+        """
+        if not facility_ids:
+            return []
+        tenant_id = "in"
+        limit = 1000
+        url = f"{self.fieldPlan_activity_service_url}/activity/v1/activities/_search"
+        payload = {
+            "RequestInfo": request_info.model_dump(by_alias=True, exclude_none=True),
+            "ActivityFacility": {"tenantId": tenant_id, "facilityIds": list(facility_ids)},
+        }
+        params = {"tenantId": tenant_id, "limit": limit, "offset": 0, "includeDeleted": "false"}
+
+        activity_facilities: List[Dict[str, Any]] = []
+        while True:
+            response = requests.post(url, headers={"Content-Type": "application/json"}, json=payload, params=params)
+            response.raise_for_status()
+            data = response.json()
+            rows = data.get("facility", []) or []
+            activity_facilities.extend(
+                row.get("activityFacility") for row in rows if row.get("activityFacility")
+            )
+            params["offset"] += len(rows)
+            if not rows or params["offset"] >= (data.get("totalCount") or 0):
+                break
+        return activity_facilities
+
 
     def get_installation_report_submission_dates(
         self,
