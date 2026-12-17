@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ActivityAssignment } from "../types/installation-plan";
-import { toInstallationPlan } from "./installation-plan-mapping";
+import { assignedFacilitiesCount, toInstallationPlan, unassignedFacilitiesCount } from "./installation-plan-mapping";
 
 const row: ActivityAssignment = {
   id: "assignment-1",
@@ -78,5 +78,19 @@ describe("toInstallationPlan", () => {
         statusCounts: {},
       }),
     );
+  });
+});
+
+describe("facility assignment counts", () => {
+  const counts = { SCHEDULED: 3, SUBMITTED_BY_SUPERVISOR: 2, APPROVED_BY_QC_SPOC: 4 };
+
+  it("counts scheduled facilities as unassigned", () => {
+    expect(unassignedFacilitiesCount(counts)).toBe(3);
+    expect(unassignedFacilitiesCount({})).toBe(0);
+  });
+
+  it("counts every later status as assigned", () => {
+    expect(assignedFacilitiesCount(counts)).toBe(6);
+    expect(assignedFacilitiesCount({})).toBe(0);
   });
 });
