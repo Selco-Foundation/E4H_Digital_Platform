@@ -22,7 +22,7 @@ import { employeeHomePath, useAuthStore, useModuleI18n } from "@/shared";
 const initialAuth = useAuthStore.getState();
 const rootRoute = createRootRoute();
 const { routes, navItems } = createIrRoutes(rootRoute, rootRoute);
-const [irParentRoute, irIndexRoute, installationPlansRoute, reviewFacilitiesRoute] = routes;
+const [irParentRoute, irIndexRoute, installationPlansRoute, reviewFacilitiesRoute, facilityReviewRoute] = routes;
 
 const irRootPath = `/sem-ui${IR_ROUTES.irRoot}`;
 const installationPlansPath = `/sem-ui${IR_ROUTES.installationPlans}`;
@@ -48,6 +48,9 @@ describe("createIrRoutes", () => {
     expect((installationPlansRoute.options as { path?: string }).path).toBe(installationPlansPath);
     expect((reviewFacilitiesRoute.options as { path?: string }).path).toBe(
       `${installationPlansPath}/$planId/activities`,
+    );
+    expect((facilityReviewRoute.options as { path?: string }).path).toBe(
+      `${installationPlansPath}/$planId/activities/$activityId/review`,
     );
   });
 

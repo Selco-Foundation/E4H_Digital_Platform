@@ -4,6 +4,7 @@ import { createRoute, notFound, Outlet, redirect } from "@tanstack/react-router"
 import { ClipboardCheck } from "lucide-react";
 import { IrKpis } from "./components/IrOverview";
 import { IR_ROUTES } from "./constants/routes";
+import { FacilityReview } from "./pages/employee/FacilityReview";
 import { InstallationPlanInbox } from "./pages/employee/InstallationPlanInbox";
 import { ReviewFacilityWorklist } from "./pages/employee/ReviewFacilityWorklist";
 import { hasIrAccess, IR_ROLES } from "./utils/access";
@@ -118,8 +119,15 @@ export function createIrRoutes(rootRoute: AnyRoute, employeeLayoutRoute: AnyRout
     component: ReviewFacilityWorklist,
   });
 
+  // `$activityId` is the activity facility's id: one installation of the plan.
+  const facilityReviewRoute = createRoute({
+    getParentRoute: () => irParentRoute,
+    path: `${installationPlansPath}/$planId/activities/$activityId/review`,
+    component: FacilityReview,
+  });
+
   return {
-    routes: [irParentRoute, irIndexRoute, installationPlansRoute, reviewFacilitiesRoute],
+    routes: [irParentRoute, irIndexRoute, installationPlansRoute, reviewFacilitiesRoute, facilityReviewRoute],
     navItems: [
       {
         id: "ir-installation-plans",
