@@ -5,6 +5,12 @@ export const SOURCE_LOCALE = "en_IN";
 // The roles that may call /translation-service/v1/_translate
 export const TRANSLATE_ROLES = ["LOC_ADMIN", "MDMS_ADMIN"];
 
+// English first, then the other languages by name: the order of the search columns and of the edit dialog
+export const orderLanguages = (languages = []) => [
+  ...languages.filter(({ code }) => code === SOURCE_LOCALE),
+  ...languages.filter(({ code }) => code !== SOURCE_LOCALE).sort((a, b) => (a.label || a.code).localeCompare(b.label || b.code)),
+];
+
 // The service accepts at most 25 messages per request
 const GROUP_SIZE = 25;
 

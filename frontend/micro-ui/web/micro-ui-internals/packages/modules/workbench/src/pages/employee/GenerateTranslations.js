@@ -1,8 +1,9 @@
-import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Prompt } from "react-router-dom";
 import { ActionBar, Button, Card, CardLabel, Dropdown, Header, Loader, SubmitBar, TextInput } from "@egovernments/digit-ui-react-components";
 import { AlertCard, Toast } from "@egovernments/digit-ui-components";
+import AutoTextarea from "../../components/AutoTextarea";
 import {
   SOURCE_LOCALE,
   TRANSLATE_ROLES,
@@ -27,26 +28,6 @@ const cellStyle = { padding: "0.75rem", verticalAlign: "top", borderBottom: "1px
 const hasText = (text) => Boolean(text?.trim());
 
 /** A text box that grows with its text, so long texts are never cut off. */
-const AutoTextarea = ({ value, ...props }) => {
-  const ref = useRef(null);
-  useLayoutEffect(() => {
-    const box = ref.current;
-    if (!box) return;
-    box.style.height = "auto";
-    box.style.height = `${box.scrollHeight + 2}px`;
-  }, [value]);
-  return (
-    <textarea
-      ref={ref}
-      className="employee-card-textarea"
-      rows={2}
-      style={{ width: "100%", maxWidth: "100%", margin: 0, overflow: "hidden", resize: "vertical" }}
-      value={value}
-      {...props}
-    />
-  );
-};
-
 const partStyle = {
   removed: { background: "#FDECEA", color: "#A4262C", textDecoration: "line-through" },
   added: { background: "#E6F4EA", color: "#0B6623" },

@@ -435,6 +435,458 @@
       .digit-header-img-ulb-wrapper-mobileview .topbar-divider {
         display: none;
       }
+      /* ---- Manage Localisation clean-up 2026-12-18 (development/modules/workbench/localisation-page-ui-plan.md) ---- */
+      /* header: the second logo box (state logo, not set for Livelihood) stayed as an empty box next to the Setu logo */
+      .digit-topbar .digit-topbar-ulb:has(> img.state:not([src])),
+      .digit-topbar .digit-topbar-ulb:has(> img.state[src=""]) {
+        display: none;
+      }
+      /* search card: no gap under the fields; Search and Clear search in the fields' row, right after them */
+      .workbench .wbh-loc-search .section.search {
+        height: auto;
+        min-height: 0;
+        align-items: stretch;
+      }
+      .workbench .wbh-loc-search .section.search > div {
+        width: 100%;
+      }
+      .workbench .wbh-loc-search .search-wrapper {
+        padding: 1.25rem 1.5rem;
+      }
+      /* the results box keeps its margins while empty (before a search) */
+      .workbench .wbh-loc-search .localization-search-table:empty {
+        display: none;
+      }
+      .workbench .wbh-loc-search .search-field-wrapper {
+        align-items: end;
+      }
+      .workbench .wbh-loc-search .search-field-wrapper .label-field-pair > *,
+      .workbench .wbh-loc-search .search-field-wrapper .employee-select-wrap,
+      .workbench .wbh-loc-search .search-field-wrapper .text-input,
+      .workbench .wbh-loc-search .search-field-wrapper input {
+        margin-bottom: 0;
+      }
+      .workbench .wbh-loc-search .search-field-wrapper .search-button-wrapper.wbh-loc-search-buttons {
+        margin-top: 0 !important;
+        padding-top: 0;
+        align-items: center !important;
+        gap: 1.5rem;
+        height: 2.5rem;
+      }
+      .workbench .wbh-loc-search .search-button-wrapper.wbh-loc-search-buttons .submit-bar {
+        width: auto;
+        min-width: 9rem;
+        height: 2.5rem;
+      }
+      .workbench .wbh-loc-search .search-button-wrapper.wbh-loc-search-buttons .link-label {
+        width: auto;
+        margin: 0;
+      }
+      /* (i) hint after the Keycode label */
+      .wbh-hint {
+        position: relative;
+        display: inline-flex;
+        vertical-align: -0.2rem;
+        margin-left: 0.35rem;
+        color: #505a5f;
+        cursor: help;
+        border-radius: 50%;
+      }
+      .wbh-hint:focus-visible {
+        outline: 2px solid #7a2829;
+        outline-offset: 1px;
+      }
+      .wbh-hint-text {
+        display: none;
+        position: absolute;
+        left: -0.5rem;
+        top: calc(100% + 0.4rem);
+        width: 20rem;
+        padding: 0.5rem 0.75rem;
+        border-radius: 4px;
+        background: #0b0c0c;
+        color: #fff;
+        font-size: 0.875rem;
+        font-weight: 400;
+        line-height: 1.25rem;
+        white-space: normal;
+        text-transform: none;
+        z-index: 20;
+      }
+      .wbh-hint:hover .wbh-hint-text,
+      .wbh-hint:focus .wbh-hint-text {
+        display: block;
+      }
+      /* before the first search */
+      .workbench .wbh-loc-empty {
+        margin-top: 1.5rem;
+        padding: 2.5rem 1rem;
+        border: 1px dashed #b1b4b6;
+        border-radius: 4px;
+        background: #fff;
+        color: #505a5f;
+        text-align: center;
+      }
+      .workbench .wbh-loc-search:has(.localization-search-table > *) .wbh-loc-empty {
+        display: none;
+      }
+      /* results: one white card; the filter is its top bar (label and box on the left), then the table, then paging */
+      .workbench .wbh-loc-search .localization-search-table {
+        margin-top: 1.5rem;
+        border-radius: 4px;
+        background: #fff;
+        box-shadow: 0 1px 2px rgba(0, 0, 0, 0.16);
+        overflow: hidden;
+      }
+      .workbench .wbh-loc-search .global-search-results-table-wrapper {
+        display: flex;
+        flex-direction: row;
+        align-items: center;
+        justify-content: flex-start;
+        gap: 1rem;
+        padding: 1rem 1.5rem;
+        border-bottom: 1px solid #d6d5d4;
+        background: #fff;
+      }
+      .workbench .wbh-loc-search .global-search-results-table-header {
+        margin: 0;
+        white-space: nowrap;
+      }
+      .workbench .wbh-loc-search .global-search-results-table {
+        width: 26rem;
+        max-width: 100%;
+        margin: 0;
+      }
+      .workbench .wbh-loc-search .global-search-results-table .input-container {
+        position: relative;
+      }
+      .workbench .wbh-loc-search .global-search-results-table input {
+        padding: 0 2.75rem 0 2.5rem !important;
+        background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%23505A5F' d='M15.5 14h-.79l-.28-.27A6.47 6.47 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z'/%3E%3C/svg%3E") 0.75rem center / 1.25rem no-repeat;
+      }
+      .workbench .wbh-loc-search .global-search-results-table .input-container > span.digit-cursor-pointer {
+        display: none;
+      }
+      .wbh-filter-clear {
+        position: absolute;
+        right: 0.5rem;
+        top: 50%;
+        transform: translateY(-50%);
+        display: inline-flex;
+        padding: 0.25rem;
+        border: 0;
+        border-radius: 50%;
+        background: none;
+        color: #505a5f;
+        cursor: pointer;
+      }
+      .wbh-filter-clear[hidden] {
+        display: none;
+      }
+      .wbh-filter-clear:hover {
+        background: #f0f0f0;
+        color: #0b0c0c;
+      }
+      /* table: fills the card; Keycode (left) and Edit (right) stay in place with a soft edge while the languages scroll */
+      .workbench .wbh-loc-search .localization-search-table .search-component-table {
+        max-height: calc(100vh - 13rem);
+      }
+      .workbench .wbh-loc-search .localization-search-table table {
+        width: 100%;
+        padding: 0 !important;
+        border-collapse: separate;
+        border-spacing: 0;
+      }
+      .workbench .wbh-loc-search .localization-search-table th,
+      .workbench .wbh-loc-search .localization-search-table td {
+        min-width: 10rem;
+        vertical-align: top;
+        border-bottom: 1px solid #e7e7e7;
+      }
+      .workbench .wbh-loc-search .localization-search-table thead th {
+        background: #f5f6f7;
+        border-bottom: 1px solid #d6d5d4;
+        vertical-align: middle;
+      }
+      .workbench .wbh-loc-search .localization-search-table th:first-child,
+      .workbench .wbh-loc-search .localization-search-table td:first-child {
+        min-width: 15rem;
+        box-shadow: 6px 0 6px -6px rgba(0, 0, 0, 0.25);
+      }
+      .workbench .wbh-loc-search .localization-search-table thead th:first-child {
+        background: #f5f6f7;
+      }
+      .workbench .wbh-loc-search .localization-search-table th:last-child,
+      .workbench .wbh-loc-search .localization-search-table td:last-child {
+        position: sticky;
+        right: 0;
+        z-index: 1;
+        min-width: 5rem;
+        width: 5rem;
+        text-align: center;
+        background: #fff;
+        box-shadow: -6px 0 6px -6px rgba(0, 0, 0, 0.25);
+      }
+      .workbench .wbh-loc-search .localization-search-table thead th:last-child {
+        z-index: 3;
+        background: #f5f6f7;
+      }
+      .workbench .wbh-loc-search .localization-search-table tbody tr:hover td {
+        background: #f8f8f8;
+      }
+      .workbench .wbh-loc-search .localization-search-table .pagination {
+        margin: 0;
+        border-top: 1px solid #e7e7e7;
+      }
+      .wbh-loc-keycode {
+        font-weight: 500;
+      }
+      .wbh-loc-na {
+        color: #9aa0a6;
+        font-style: italic;
+      }
+      .wbh-loc-edit-button {
+        display: inline-flex;
+        padding: 0.375rem;
+        border: 0;
+        border-radius: 4px;
+        background: none;
+        cursor: pointer;
+      }
+      .wbh-loc-edit-button:hover {
+        background: #f3e9e9;
+      }
+      .wbh-loc-edit-button:focus-visible,
+      .wbh-dialog-close:focus-visible,
+      .wbh-filter-clear:focus-visible,
+      .wbh-link-button:focus-visible {
+        outline: 2px solid #7a2829;
+        outline-offset: 1px;
+      }
+      /* edit dialog: header | body (the one scroll area) | buttons always visible */
+      /* the grey overlay also covers the app's top bar (z-index 9999999); the page's toasts use 10000001 */
+      /* ... and centres the dialog on the screen */
+      .popup-wrap.wbh-loc-edit-overlay {
+        z-index: 10000000;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+      .popup-module.wbh-loc-edit {
+        display: flex;
+        flex-direction: column;
+        margin: 1.5rem auto !important;
+        max-height: calc(100vh - 3rem);
+        /* only as tall as its content (the overlay stretched it to the maximum, leaving space under the buttons) */
+        align-self: center;
+        height: auto;
+        border-radius: 4px;
+        overflow: hidden;
+      }
+      .popup-module.wbh-loc-edit .header-wrap {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        flex: none;
+        height: auto;
+        margin: 0;
+        padding: 1rem 1rem 1rem 1.5rem;
+        border-bottom: 1px solid #d6d5d4;
+      }
+      .popup-module.wbh-loc-edit .header-wrap .header-content,
+      .popup-module.wbh-loc-edit .header-wrap .header-end {
+        margin: 0;
+        height: auto;
+      }
+      .popup-module.wbh-loc-edit .header-wrap .heading-m {
+        margin: 0;
+        padding: 0;
+        font-size: 1.5rem;
+        line-height: 2rem;
+      }
+      .wbh-dialog-close {
+        display: inline-flex;
+        padding: 0.375rem;
+        border: 0;
+        border-radius: 4px;
+        background: none;
+        color: #505a5f;
+        cursor: pointer;
+      }
+      .wbh-dialog-close:hover {
+        background: #f0f0f0;
+        color: #0b0c0c;
+      }
+      .popup-module.wbh-loc-edit .popup-module-main {
+        flex: 1 1 auto;
+        min-height: 0;
+        max-height: none;
+        overflow-y: auto;
+        padding: 1.25rem 1.5rem 0;
+      }
+      .popup-module.wbh-loc-edit .popup-module-main .popup-module-action-bar {
+        display: flex;
+        justify-content: flex-end;
+        gap: 0.75rem;
+        margin: 0 -1.5rem;
+        padding: 0.75rem 1.5rem;
+        border-top: 1px solid #d6d5d4;
+        box-shadow: none;
+      }
+      .popup-module.wbh-loc-edit .popup-module-action-bar button {
+        min-width: 7.5rem;
+        height: 2.5rem;
+        margin: 0 !important;
+        border-radius: 4px;
+      }
+      .popup-module.wbh-loc-edit .popup-module-action-bar button:first-child {
+        border: 1px solid #7a2829;
+        background: #fff;
+        color: #7a2829;
+        box-shadow: none;
+      }
+      .popup-module.wbh-loc-edit .popup-module-action-bar button:first-child * {
+        color: #7a2829;
+      }
+      .wbh-loc-meta {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.5rem 2.5rem;
+        margin: 0 0 1.25rem;
+        padding: 0.75rem 1rem;
+        border-radius: 4px;
+        background: #f5f6f7;
+      }
+      .wbh-loc-meta dt {
+        margin: 0;
+        color: #505a5f;
+        font-size: 0.75rem;
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+      }
+      .wbh-loc-meta dd {
+        margin: 0;
+        font-weight: 600;
+        overflow-wrap: anywhere;
+      }
+      .wbh-loc-field {
+        display: flex;
+        flex-direction: column;
+        gap: 0.375rem;
+        min-width: 0;
+      }
+      .wbh-loc-field-head {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+        min-height: 1.5rem;
+      }
+      .wbh-loc-field-head input[type="checkbox"] {
+        width: 1.125rem;
+        height: 1.125rem;
+        margin: 0;
+        accent-color: #7a2829;
+        cursor: pointer;
+      }
+      .wbh-loc-field-head label {
+        display: flex;
+        flex: 1;
+        align-items: center;
+        gap: 0.5rem;
+        font-weight: 600;
+      }
+      .wbh-loc-field textarea {
+        min-height: 2.5rem;
+        padding: 0.5rem 0.75rem;
+        font-size: 1rem;
+        line-height: 1.375rem;
+      }
+      .wbh-loc-field--source textarea {
+        background: #f5f9fc;
+      }
+      .wbh-loc-field--changed textarea {
+        border-color: #1d70b8;
+        box-shadow: 0 0 0 1px #1d70b8;
+      }
+      .wbh-loc-source-tag {
+        padding: 0 0.5rem;
+        border-radius: 999px;
+        background: #e8eef4;
+        color: #1d4f73;
+        font-size: 0.75rem;
+        font-weight: 500;
+        line-height: 1.25rem;
+      }
+      .wbh-loc-note {
+        color: #d4351c;
+        font-size: 0.875rem;
+      }
+      .wbh-loc-note--good {
+        color: #00703c;
+      }
+      .wbh-loc-toolbar {
+        position: sticky;
+        top: -1.25rem;
+        z-index: 2;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.75rem 1rem;
+        margin: 1.25rem 0 1rem;
+        padding: 0.75rem 0;
+        border-bottom: 1px solid #e7e7e7;
+        background: #fff;
+      }
+      .wbh-loc-toolbar h2 {
+        margin: 0;
+        font-size: 1.125rem;
+        font-weight: 700;
+      }
+      .wbh-loc-toolbar-actions {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.5rem 1.25rem;
+      }
+      .wbh-loc-pick {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.5rem;
+        color: #505a5f;
+      }
+      .wbh-loc-hint {
+        margin: 0.125rem 0 0;
+        color: #505a5f;
+        font-size: 0.875rem;
+      }
+      .wbh-link-button {
+        padding: 0;
+        border: 0;
+        background: none;
+        color: #7a2829;
+        font: inherit;
+        text-decoration: underline;
+        cursor: pointer;
+      }
+      .wbh-link-button:disabled {
+        color: #b1b4b6;
+        cursor: default;
+      }
+      .wbh-loc-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 1.25rem 1.5rem;
+        padding-bottom: 1.25rem;
+      }
+      @media (max-width: 720px) {
+        .wbh-loc-grid {
+          grid-template-columns: minmax(0, 1fr);
+        }
+        .workbench .wbh-loc-search .global-search-results-table-wrapper {
+          flex-wrap: wrap;
+        }
+      }
       /* 24, 25. phones: form fields in one column (label above the box), crumbs wrap instead of being cut off, and
          cards keep a margin from the screen edges */
       @media (max-width: 640px) {

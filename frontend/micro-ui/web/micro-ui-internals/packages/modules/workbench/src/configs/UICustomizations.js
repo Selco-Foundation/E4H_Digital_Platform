@@ -1,7 +1,7 @@
 import { Link, useHistory } from "react-router-dom";
 import _ from "lodash";
 import React from 'react';
-import { Button } from "@egovernments/digit-ui-react-components";
+import { Button, EditIcon } from "@egovernments/digit-ui-react-components";
 
 //create functions here based on module name set in mdms(eg->SearchProjectConfig)
 //how to call these -> Digit?.Customizations?.[masterName]?.[moduleName]
@@ -761,6 +761,27 @@ export const UICustomizations = {
       return data;
     },
     additionalCustomizations: (row, key, column, value, t, searchResult) => {
+      // Selco: localisation results
+      if (column?.wbhKeycode) {
+        // a long keycode wraps after its underscores, not in the middle of a word
+        return <span className="wbh-loc-keycode">{String(value).split("_").map((part, index, parts) => (
+          <React.Fragment key={index}>{part}{index < parts.length - 1 ? "_" : ""}{index < parts.length - 1 && <wbr />}</React.Fragment>
+        ))}</span>;
+      }
+      if (column?.wbhLanguage) {
+        // a missing translation is a grey "NA", so it is not taken for a translated text
+        return value?.trim?.() ? value : (
+          <span className="wbh-loc-na" title={t("WBH_LOC_NO_TRANSLATION", "No translation yet")}>{t("ES_COMMON_NA", "NA")}</span>
+        );
+      }
+      if (column?.wbhEdit) {
+        const label = `${t("WBH_LOC_EDIT", "Edit")} ${row?.code || ""}`.trim();
+        return (
+          <button type="button" className="wbh-loc-edit-button" title={t("WBH_LOC_EDIT", "Edit")} aria-label={label} onClick={() => column.onEdit?.(row)}>
+            <EditIcon />
+          </button>
+        );
+      }
       //here we can add multiple conditions
       //like if a cell is link then we return link
       //first we can identify which column it belongs to then we can return relevant result

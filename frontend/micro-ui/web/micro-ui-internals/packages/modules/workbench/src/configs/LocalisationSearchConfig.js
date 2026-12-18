@@ -21,12 +21,14 @@ export const Config = {
   sections: {
     search: {
       uiConfig: {
+        // Selco: Search and Clear search sit in the fields' row, at its right end (row-reverse: the library renders
+        // Clear search first, so it ends up rightmost)
+        searchWrapperClassName: "wbh-loc-search-buttons",
         searchWrapperStyles:{
-          flexDirection:"column-reverse",
-          marginTop:"2rem",
+          flexDirection:"row-reverse",
           alignItems:"center",
-          justifyContent:"end",
-          gridColumn:"4"
+          justifyContent:"flex-start",
+          gridColumn:"3 / span 2"
         },
         headerStyle: null,
         formClassName: "", //"custom-both-clear-search",
@@ -86,21 +88,23 @@ export const Config = {
       uiConfig: {
         tableClassName:"table-fixed-last-column table",
         resultsWrapperClassName:"localization-search-table",
-        // Selco: LocalisationSearch.js inserts one column per language (common-masters.Languages) after the module name
+        // Selco: LocalisationSearch.js inserts one column per language (common-masters.Languages) after the keycode.
+        // No module column: every row is of the module searched. The edit column is drawn by
+        // UICustomizations.SearchLocalisationConfig (a labelled button instead of a bare icon).
         columns: [
           {
             label: "WBH_LOC_HEADER_CODE",
             jsonPath: "code",
-          },
-          {
-            label: "WBH_LOC_HEADER_MODULENAME",
-            jsonPath: "module",
+            additionalCustomization: true,
+            wbhKeycode: true,
           },
           {
             label: "CS_COMMON_ACTION",
-            // jsonPath: "message",
-            // type:"action",
-            svg:"EditIcon",
+            // any field other than "code" (the table needs one id per column); the button only uses the row
+            jsonPath: "module",
+            additionalCustomization: true,
+            disableSortBy: true,
+            wbhEdit: true,
           },
         ],
         enableGlobalSearch: true,
