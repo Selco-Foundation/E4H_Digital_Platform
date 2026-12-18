@@ -38,10 +38,38 @@ export interface ActivityFacilityRecord {
     facility_type?: string;
     boundary?: ActivityFacilityBoundary;
   };
+  fieldPlan?: {
+    name?: string;
+    project?: { name?: string };
+  };
+}
+
+/** A document the field team attached to a workflow step. */
+export interface WorkflowDocument {
+  documentType?: string;
+  fileStoreId?: string;
+  [key: string]: unknown;
+}
+
+export interface ActivityWorkflowStep {
+  id?: string;
+  action?: string;
+  documents?: WorkflowDocument[];
+  state?: { state?: string };
+  auditDetails?: { lastModifiedTime?: number };
+}
+
+export interface ActivityTransaction {
+  /** The workflow step it belongs to. */
+  processInstanceId?: string;
+  comments?: Array<{ assetType?: string; commentMessage?: string }>;
 }
 
 export interface ActivityFacilityRow {
   activityFacility: ActivityFacilityRecord;
+  /** Newest first. */
+  workflow?: ActivityWorkflowStep[];
+  transactions?: ActivityTransaction[];
 }
 
 export interface ActivityFacilitySearchResponse {

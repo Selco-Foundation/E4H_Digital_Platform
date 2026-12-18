@@ -1,6 +1,10 @@
 import { apiClient, type AuthUser } from "@/shared";
 import { createRequestInfo } from "@/shared/api/request-info";
-import type { ActivityFacilitySearchResponse, BulkWorkflowUpdateResponse } from "../types/activity-facility";
+import type {
+  ActivityFacilitySearchResponse,
+  BulkWorkflowUpdateResponse,
+  WorkflowDocument,
+} from "../types/activity-facility";
 
 /** The `ActivityFacility` criteria of `/activity/v1/activities/_search`. */
 export interface ActivityFacilitySearchCriteria {
@@ -79,4 +83,25 @@ export async function bulkUpdateActivityFacilitiesWorkflow(
   );
 
   return { status: response.status, data: response.data };
+}
+
+/** The body of `/activity/v1/activities/workflow/update`: one decision on one installation. */
+export interface WorkflowUpdateBody {
+  activityFacilityId: string;
+  workflow: { action: string; comment: string; documents: WorkflowDocument[] };
+  /** The rejection reasons, one comment each. */
+  transactions: Array<{ comments: Array<{ commentMessage: string; assetType: string }> }>;
+}
+
+export async function updateActivityFacilityWorkflow(
+  body: WorkflowUpdateBody,
+  accessToken: string,
+  user?: AuthUser | null,
+): Promise<unknown> {
+  const { data } = await apiClient.post<unknown>("/activity/v1/activities/workflow/update", {
+    RequestInfo: createRequestInfo(accessToken, user),
+    ...body,
+  });
+
+  return data;
 }
