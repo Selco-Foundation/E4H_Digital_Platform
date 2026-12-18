@@ -69,13 +69,61 @@ public class IMConstants {
 
     public static final String MDMS_SERVICEDEF_SEARCH = "$.MdmsRes.Incident.ServiceDefs[?(@.serviceCode=='{SERVICEDEF}')]";
 
-    // SEM 4.0 Ticket Reporting masters (module Incident)
-    public static final String MDMS_COMPONENT = "Component";
-    public static final String COMPONENT_CATEGORY_THEFT = "THEFT";
-    public static final String COMPONENT_CATEGORY_SUPPORT_REQUEST = "SUPPORT_REQUEST";
-    public static final String MDMS_COMPONENT_SEARCH = "$.MdmsRes.Incident.Component[?(@.code=='{CODE}')]";
-    // Facility user observations of a component: Incident.ServiceDefs entries of channel HF (SEM 4.0 Ticket Reporting)
-    public static final String MDMS_HF_SERVICEDEF_SEARCH = "$.MdmsRes.Incident.ServiceDefs[?(@.componentCode=='{COMPONENT}' && @.channel=='HF')]";
+    /** Incident.ActionLimits: how many times a repeatable workflow action may be taken on one ticket. */
+    public static final String MDMS_ACTION_LIMITS = "ActionLimits";
+
+    /** Incident.ResolvedBy: the CRM Resolve "Resolved By" options (#3374 FR-8), read by sem-ui and the validator. */
+    public static final String MDMS_RESOLVED_BY = "ResolvedBy";
+
+    public static final String MDMS_ACTION_LIMITS_JSONPATH = "$.MdmsRes." + MDMS_MODULE_NAME + "." + MDMS_ACTION_LIMITS;
+
+    public static final String ACTION_LIMIT_REACHED = "ACTION_LIMIT_REACHED";
+
+    public static final String PREVIOUS_VENDOR_NOT_FOUND = "PREVIOUS_VENDOR_NOT_FOUND";
+
+    public static final String SAME_VENDOR_ORGANISATION = "SAME_VENDOR_ORGANISATION";
+
+    public static final String NEW_VENDOR_REQUIRED = "NEW_VENDOR_REQUIRED";
+
+    /** HTTP 409: the ticket changed since the caller loaded it. */
+    public static final String TICKET_ALREADY_ACTIONED = "TICKET_ALREADY_ACTIONED";
+
+    public static final String STATE_SPOC_NOT_MAPPED = "STATE_SPOC_NOT_MAPPED";
+
+    public static final String TECH_POC_NOT_MAPPED = "TECH_POC_NOT_MAPPED";
+
+    public static final String ROLE_HOLDER_CHECK_UNAVAILABLE = "ROLE_HOLDER_CHECK_UNAVAILABLE";
+
+    // incident.additionalDetail keys written by ActionResponseService (Q-5, Q-11)
+    public static final String ASSESSED_ISSUE = "assessedIssue";
+    public static final String ASSESSED_ISSUE_HISTORY = "assessedIssueHistory";
+    public static final String RESOLVED_BY = "resolvedBy";
+    public static final String RESOLVE_RESPONSES = "resolveResponses";
+    public static final String SPC_RESPONSES = "spcResponses";
+    public static final String OOW_RESPONSES = "oowResponses";
+    public static final String QUOTATION_REVISIONS = "quotationRevisions";
+    public static final String ACTION_RESPONSES = "actionResponses";
+
+    /** Kept from the stored ticket on every update: the client cannot rewrite or drop them. */
+    public static final List<String> SERVER_OWNED_DETAIL_KEYS = List.of(ASSESSED_ISSUE, ASSESSED_ISSUE_HISTORY,
+            RESOLVED_BY, RESOLVE_RESPONSES, SPC_RESPONSES, OOW_RESPONSES, QUOTATION_REVISIONS, ACTION_RESPONSES);
+
+    /** Actions whose form has the assessed issue field (#3374 FR-18: Resolve and Assign, not Decline; vendor forms). */
+    public static final Set<String> ASSESSED_ISSUE_ACTIONS = Set.of("RESOLVE", "ASSIGN", "SPARE_PART_NEEDED",
+            "OUT_OF_WARRANTY", "SUBMIT");
+
+    public static final String ASSESSED_ISSUE_NOT_ALLOWED = "ASSESSED_ISSUE_NOT_ALLOWED";
+    public static final String ASSESSED_ISSUE_NOT_EDITABLE = "ASSESSED_ISSUE_NOT_EDITABLE";
+    public static final String ASSESSED_ISSUE_INVALID = "ASSESSED_ISSUE_INVALID";
+
+    public static final String REPORTER_TYPE_RMS = "RMS";
+    // Facility user issues: Incident.ServiceDefs entries of channel HF (SEM 4.0 Ticket Reporting)
+    public static final String HF_CHANNEL = "HF";
+    public static final String MDMS_HF_SERVICEDEFS_SEARCH = "$.MdmsRes.Incident.ServiceDefs[?(@.channel=='HF')]";
+    /** The facility user issue type of support requests: one ticket per request, no duplicate check. */
+    public static final String HF_SUPPORT_TYPE = "ADDITIONAL SUPPORT";
+    public static final String HF_UNINSTALL_SUBTYPE = "ADDITIONAL_SUPPORT_UNINSTALLATION_REQUIRED";
+    public static final String HF_REINSTALL_SUBTYPE = "ADDITIONAL_SUPPORT_REINSTALLATION_REQUIRED";
 
     public static final String MDMS_DEPARTMENT_SEARCH = "$.MdmsRes.RAINMAKER-im.ServiceDefs[?(@.serviceCode=='{SERVICEDEF}')].department";
 
@@ -127,6 +175,10 @@ public class IMConstants {
     public static final String TICKET_TYPE_RMS = "RMS Device";
     public static final String TICKET_TYPE_THEFT = "Theft";
 
+    /** CRM issue types that change the facility status (see InstallationTickets for the facility user ones). */
+    public static final String TICKET_TYPE_UNINSTALL = "Uninstall";
+    public static final String TICKET_TYPE_REINSTALL = "Reinstall";
+
     public static final String OUT_OF_SCOPE = "OUT_OF_SCOPE";
 
     public static final String OUT_OF_WARRANTY_PENDING_TECH_POC = "OUT_OF_WARRANTY_PENDING_TECH_POC";
@@ -159,6 +211,27 @@ public class IMConstants {
     public static final int ON_HOLD_COMMENT_MAX_LENGTH = 500;
 
     public static final String PENDING_RESOLUTION_OUT_OF_SCOPE = "PENDING_RESOLUTION_OUT_OF_SCOPE";
+
+    // SEM 4.0 states (#3372–#3382). The send-back and updated-quotation counts per vendor are capped by
+    // MDMS Incident.ActionLimits, not by extra states.
+
+    /** The vendor's first response again, after a State SPOC or Tech PoC send-back. */
+    public static final String PENDING_RESOLUTION_SENT_BACK = "PENDING_RESOLUTION_SENT_BACK";
+
+    public static final String PENDING_REVISION_ROUND_2 = "PENDING_REVISION_ROUND_2";
+    public static final String PENDING_REVISION_ROUND_3 = "PENDING_REVISION_ROUND_3";
+    public static final String OUT_OF_WARRANTY_PENDING_TECH_POC_ROUND_3 = "OUT_OF_WARRANTY_PENDING_TECH_POC_ROUND_3";
+    public static final String OUT_OF_WARRANTY_PENDING_TECH_POC_ROUND_4 = "OUT_OF_WARRANTY_PENDING_TECH_POC_ROUND_4";
+
+    public static final String PENDING_UPDATED_QUOTATION = "PENDING_UPDATED_QUOTATION";
+    public static final String PENDING_UPDATED_QUOTATION_ROUND_2 = "PENDING_UPDATED_QUOTATION_ROUND_2";
+    public static final String PENDING_UPDATED_QUOTATION_ROUND_3 = "PENDING_UPDATED_QUOTATION_ROUND_3";
+    public static final String PENDING_SPOC_QUOTATION_REVIEW = "PENDING_SPOC_QUOTATION_REVIEW";
+    public static final String PENDING_SPOC_QUOTATION_REVIEW_ROUND_2 = "PENDING_SPOC_QUOTATION_REVIEW_ROUND_2";
+    public static final String PENDING_SPOC_QUOTATION_REVIEW_ROUND_3 = "PENDING_SPOC_QUOTATION_REVIEW_ROUND_3";
+
+    /** An RMS Device ticket the Tech PoC declined. The CRM can REOPEN it to RMS Device intake, or it closes. */
+    public static final String RMS_DEVICE_REJECTED = "RMS_DEVICE_REJECTED";
 
     public static final String RESOLVED = "RESOLVED";
 
@@ -302,11 +375,21 @@ public class IMConstants {
     public static final String REVISE_ACTION = "REVISE";
     public static final String SUBMIT_ACTION = "SUBMIT";
     public static final String APPROVE_ACTION = "APPROVE";
+    /** State SPOC: not out of scope, back to the same vendor (capped by ActionLimits). */
+    public static final String OOS_SEND_BACK = "OOS_SEND_BACK";
+    /** Tech PoC: not out of warranty, back to the same vendor (capped by ActionLimits). */
+    public static final String OOW_SEND_BACK = "OOW_SEND_BACK";
+    /** Vendor's out-of-warranty submission after a spare-part change; it has its own form. */
+    public static final String OOW_SPARE_PART = "OOW_SPARE_PART";
+    public static final String REQUEST_UPDATED_QUOTATION = "REQUEST_UPDATED_QUOTATION";
+    public static final String SUBMIT_UPDATED_QUOTATION = "SUBMIT_UPDATED_QUOTATION";
+    /** Tech PoC declines an RMS Device ticket, to RMS_DEVICE_REJECTED. */
+    public static final String DECLINE_ACTION = "DECLINE";
 
     public static final String ASIA_KOLKATA = "Asia/Kolkata";
 
     public static final Set<String> SLA_CLOCK_STOPPED_STATUSES =
-            Set.of(REJECTED, CLOSED_AFTER_REJECTION, RESOLVED, CLOSED_AFTER_RESOLUTION);
+            Set.of(REJECTED, RMS_DEVICE_REJECTED, CLOSED_AFTER_REJECTION, RESOLVED, CLOSED_AFTER_RESOLUTION);
 
     // A ticket counts as nearing SLA once this share of its state SLA (or less) is left.
     public static final double NEARING_SLA_REMAINING_RATIO = 0.3;
@@ -314,15 +397,11 @@ public class IMConstants {
     public static final String PENDINGFORASSIGNMENT_PREFIX = "PENDINGFORASSIGNMENT_";
 
     /**
-     * Assigns an out-of-scope ticket to a vendor other than the one that already worked it, landing in
-     * PENDINGRESOLUTION instead of PENDING_RESOLUTION_OUT_OF_SCOPE. Emitted only by
-     * WorkflowService, never by a client: the workflow action carries the SYSTEM role so that it stays
-     * out of the actions offered to the SPOC.
+     * State SPOC on an out-of-scope ticket: give it to a vendor from another organisation, landing in
+     * PENDINGRESOLUTION. A SPOC action in the business service since SEM 4.0 (#3380); the send-back
+     * counts in Incident.ActionLimits reset on it.
      */
     public static final String ASSIGN_NEW_VENDOR = "ASSIGN_NEW_VENDOR";
-
-    /** Role the workflow config grants to machine-driven transitions (the CLOSE action carries it too). */
-    public static final String ROLE_SYSTEM = "SYSTEM";
 
     /**
      * Roles whose work is pooled rather than owned: a ticket waiting on one of them is left with no
@@ -351,5 +430,16 @@ public class IMConstants {
             RMS_DEVICE_PENDINGRESOLUTION,
             PENDING_RESOLUTION_OUT_OF_SCOPE,
             PENDING_RESOLUTION_OUT_OF_WARRANTY,
-            PENDING_RESOLUTION_SPARE_PART_NEEDED));
+            PENDING_RESOLUTION_SPARE_PART_NEEDED,
+            PENDING_RESOLUTION_SENT_BACK,
+            PENDING_REVISION,
+            PENDING_REVISION_ROUND_2,
+            PENDING_REVISION_ROUND_3,
+            PENDING_UPDATED_QUOTATION,
+            PENDING_UPDATED_QUOTATION_ROUND_2,
+            PENDING_UPDATED_QUOTATION_ROUND_3));
+
+    /** Vendor actions whose assigner is the vendor working the ticket (the fallback for the previous vendor). */
+    public static final Set<String> VENDOR_SUBMISSION_ACTIONS = Set.of(MARK_OUT_OF_SCOPE_ACTION, OUT_OF_WARRANTY_ACTION,
+            OOW_SPARE_PART, SUBMIT_ACTION, SUBMIT_UPDATED_QUOTATION);
 }

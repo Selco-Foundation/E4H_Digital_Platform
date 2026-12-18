@@ -19,6 +19,7 @@ import java.util.*;
 import java.util.stream.Collectors;
 
 import static org.egov.im.util.IMConstants.*;
+import org.egov.im.service.ActionLimitService;
 import org.egov.im.service.SLAService;
 import org.egov.im.service.WorkflowService;
 import org.egov.im.util.JurisdictionAuthorizer;
@@ -44,16 +45,24 @@ public class ServiceRequestValidator {
 
     private final SLAService slaService;
 
+    private final ActionLimitService actionLimitService;
+
+    private final ActionRulesValidator actionRulesValidator;
+
     @Autowired
     public ServiceRequestValidator(IMConfiguration config, IMRepository repository, HRMSUtil hrmsUtil,
                                    JurisdictionAuthorizer jurisdictionAuthorizer,
-                                   @Lazy WorkflowService workflowService, @Lazy SLAService slaService) {
+                                   @Lazy WorkflowService workflowService, @Lazy SLAService slaService,
+                                   ActionLimitService actionLimitService,
+                                   ActionRulesValidator actionRulesValidator) {
         this.config = config;
         this.repository = repository;
         this.hrmsUtil = hrmsUtil;
         this.jurisdictionAuthorizer = jurisdictionAuthorizer;
         this.workflowService = workflowService;
         this.slaService = slaService;
+        this.actionLimitService = actionLimitService;
+        this.actionRulesValidator = actionRulesValidator;
     }
 
     /**
@@ -146,11 +155,13 @@ public class ServiceRequestValidator {
         Map<String,String> errorMap = new HashMap<>();
         validateUserData(request,errorMap);
         //validateSource(request.getService().getSource());
-        validateComponentAndObservations(request, mdmsData, errorMap);
         validateIncidentTypeProvided(request, errorMap);
         if(!errorMap.isEmpty())
             throw new CustomException(errorMap);
         validateMDMS(request, mdmsData);
+        validateFirDocument(request, mdmsData, errorMap);
+        if(!errorMap.isEmpty())
+            throw new CustomException(errorMap);
         //validateDepartment(request, mdmsData);
         validateBoundary(request, errorMap);
         if(!errorMap.isEmpty())
@@ -161,72 +172,26 @@ public class ServiceRequestValidator {
     }
 
     /**
-     * incidentType and incidentSubType are mandatory. A facility user ticket sends a component and
-     * observations instead - both are then set from the primary observation before validation.
+     * incidentType and incidentSubType are mandatory: for a facility user they are the component (HF
+     * ServiceDefs menuPath) and the observation (its serviceCode).
      */
     private void validateIncidentTypeProvided(IncidentRequest request, Map<String, String> errorMap) {
         Incident incident = request.getIncident();
-        if (StringUtils.isNotBlank(incident.getComponent())) {
-            return;
-        }
         if (StringUtils.isBlank(incident.getIncidentType()) || StringUtils.isBlank(incident.getIncidentSubType())) {
-            errorMap.put("INVALID_REQUEST", "incidentType and incidentSubType are mandatory when no component is provided");
+            errorMap.put("INVALID_REQUEST", "incidentType and incidentSubType are mandatory");
         }
     }
 
     /**
-     * The component must be an active MDMS Incident.Component and every observation an Incident.ServiceDefs
-     * entry of channel HF of that component - their priorities set the ticket priority, and the first one
-     * of highest priority sets incidentType/incidentSubType. At least one observation is required; a
-     * support request takes exactly one, as each of its observations is a ticket type of its own
-     * (Shifting, Uninstall, Reinstall, ...). A component of category THEFT needs the FIR document.
+     * A facility user's theft report must carry the FIR or complaint letter, attached as a workflow
+     * document of type FIR - photos may be attached too, so any other document does not count.
      */
-    void validateComponentAndObservations(IncidentRequest request, Object mdmsData, Map<String, String> errorMap) {
-        String component = request.getIncident().getComponent();
-        List<String> observations = request.getIncident().getObservations();
-        if (StringUtils.isEmpty(component)) {
-            if (!CollectionUtils.isEmpty(observations)) {
-                errorMap.put("INVALID_OBSERVATIONS", "Observations require a component");
-            }
+    void validateFirDocument(IncidentRequest request, Object mdmsData, Map<String, String> errorMap) {
+        Incident incident = request.getIncident();
+        if (!TICKET_TYPE_THEFT.equalsIgnoreCase(StringUtils.trim(incident.getIncidentType()))
+                || !HfServiceDefs.isHfIssue(mdmsData, incident)) {
             return;
         }
-        Object category;
-        try {
-            List<Object> components = JsonPath.read(mdmsData, MDMS_COMPONENT_SEARCH.replace("{CODE}", component));
-            if (CollectionUtils.isEmpty(components)) {
-                errorMap.put("INVALID_COMPONENT", "The component: " + component + " is not present in MDMS");
-                return;
-            }
-            category = components.get(0) instanceof Map ? ((Map<?, ?>) components.get(0)).get("category") : null;
-        } catch (Exception e) {
-            throw new CustomException("JSONPATH_ERROR", "Failed to parse mdms response");
-        }
-        if (COMPONENT_CATEGORY_THEFT.equals(category)) {
-            validateFirDocument(request, component, errorMap);
-        }
-        if (CollectionUtils.isEmpty(observations)) {
-            errorMap.put("OBSERVATION_REQUIRED", "At least one observation is required for component: " + component);
-            return;
-        }
-        Set<String> offered = HfServiceDefs.forComponent(mdmsData, component).stream()
-                .map(entry -> String.valueOf(entry.get(HfServiceDefs.SERVICE_CODE)))
-                .collect(Collectors.toSet());
-        List<String> invalid = observations.stream()
-                .filter(code -> !offered.contains(code))
-                .collect(Collectors.toList());
-        if (!invalid.isEmpty()) {
-            errorMap.put("INVALID_OBSERVATIONS",
-                    "Observations " + invalid + " are not present in MDMS for component: " + component);
-        } else if (COMPONENT_CATEGORY_SUPPORT_REQUEST.equals(category) && new HashSet<>(observations).size() > 1) {
-            errorMap.put("INVALID_OBSERVATIONS", "Exactly one observation is allowed for component: " + component);
-        }
-    }
-
-    /**
-     * A theft report must carry the FIR or complaint letter, attached as a workflow document of type
-     * FIR - photos may be attached too, so any other document does not count.
-     */
-    private void validateFirDocument(IncidentRequest request, String component, Map<String, String> errorMap) {
         List<Document> documents = request.getWorkflow() == null ? null : request.getWorkflow().getVerificationDocuments();
         boolean hasFir = !CollectionUtils.isEmpty(documents)
                 && documents.stream().anyMatch(document -> document != null
@@ -234,7 +199,7 @@ public class ServiceRequestValidator {
                         && StringUtils.isNotBlank(document.getFileStoreId()));
         if (!hasFir) {
             errorMap.put("FIR_DOCUMENT_MANDATORY",
-                    "The FIR or complaint letter (document of type " + FIR_DOCUMENT_TYPE + ") is mandatory for component: " + component);
+                    "The FIR or complaint letter (document of type " + FIR_DOCUMENT_TYPE + ") is mandatory for a theft report");
         }
     }
 
@@ -244,7 +209,8 @@ public class ServiceRequestValidator {
      * @param request The request to update complaint
      * @param mdmsData The master data for im
      */
-    public void validateUpdate(IncidentRequest request, Object mdmsData){
+    /** @return the stored incident the update applies to */
+    public Incident validateUpdate(IncidentRequest request, Object mdmsData){
         log.info("serviceRequestValidator::Validating incident update request");
         String id = request.getIncident().getId();
         String tenantId = request.getIncident().getTenantId();
@@ -269,15 +235,18 @@ public class ServiceRequestValidator {
         if (request.getIncident().getWarrantyStatus() == null && existingIncident != null) {
             request.getIncident().setWarrantyStatus(existingIncident.getWarrantyStatus());
         }
-        // incidentType/incidentSubType are no longer mandatory in the payload (a facility user sends a
-        // component instead on create) - an update that leaves them out keeps the stored ones
+        // The reported issue never changes after creation (#3374 FR-14, #3377 E-FR-5): an update keeps
+        // the stored incidentType/incidentSubType whatever it sends. A changed view of the problem is
+        // the assessed issue, kept apart in additionalDetail.
         if (existingIncident != null) {
-            if (StringUtils.isBlank(request.getIncident().getIncidentType())) {
-                request.getIncident().setIncidentType(existingIncident.getIncidentType());
-            }
-            if (StringUtils.isBlank(request.getIncident().getIncidentSubType())) {
-                request.getIncident().setIncidentSubType(existingIncident.getIncidentSubType());
-            }
+            request.getIncident().setIncidentType(existingIncident.getIncidentType());
+            request.getIncident().setIncidentSubType(existingIncident.getIncidentSubType());
+            validateAssessedIssue(request, existingIncident, mdmsData);
+        }
+
+        if (existingIncident != null) {
+            validateNotAlreadyActioned(request, existingIncident);
+            validateResponsibleRoleExists(request, existingIncident);
         }
 
         // The stored boundary and the stored state, never the request body's: a check against what
@@ -287,7 +256,144 @@ public class ServiceRequestValidator {
                     existingIncident.getBoundaryCode());
         }
 
+        if (existingIncident != null) {
+            actionRulesValidator.validate(request, existingIncident.getApplicationStatus(), mdmsData);
+        }
+        validateActionLimit(request, mdmsData);
+
         OnHoldSystemFunctional.carryOver(request.getIncident(), existingIncident);
+        return existingIncident;
+    }
+
+    /**
+     * The assessed issue an action may carry (Q-5, Q-19). Only actions whose form has the field may send
+     * one (Resolve, Assign and the vendor forms; not Decline). It is not editable on RMS-generated
+     * tickets, nor on CRM-raised tickets other than RMS Device; on an RMS Device ticket the Type stays
+     * RMS Device and only the Sub-Type changes. The pair must be a CRM-channel Incident.ServiceDefs entry,
+     * the list the CRM raises tickets from.
+     */
+    @SuppressWarnings("unchecked")
+    void validateAssessedIssue(IncidentRequest request, Incident existing, Object mdmsData) {
+        Workflow workflow = request.getWorkflow();
+        if (workflow == null || !(workflow.getAdditionalDetail() instanceof Map)) {
+            return;
+        }
+        Object raw = ((Map<String, Object>) workflow.getAdditionalDetail()).get(ASSESSED_ISSUE);
+        if (!(raw instanceof Map) || StringUtils.isBlank(asText(((Map<String, Object>) raw).get("type")))) {
+            return; // blank keeps the current value
+        }
+        String type = asText(((Map<String, Object>) raw).get("type"));
+        String subType = asText(((Map<String, Object>) raw).get("subType"));
+        String action = StringUtils.trimToEmpty(workflow.getAction()).toUpperCase();
+        if (!ASSESSED_ISSUE_ACTIONS.contains(action)) {
+            throw new CustomException(ASSESSED_ISSUE_NOT_ALLOWED, "The assessed issue can't be set with " + action + ".");
+        }
+        String reporterType = StringUtils.trimToEmpty(existing.getReporterType());
+        boolean rmsDevice = TICKET_TYPE_RMS.equalsIgnoreCase(StringUtils.trimToEmpty(existing.getIncidentType()));
+        if (REPORTER_TYPE_RMS.equalsIgnoreCase(reporterType) || (CRM.equalsIgnoreCase(reporterType) && !rmsDevice)) {
+            throw new CustomException(ASSESSED_ISSUE_NOT_EDITABLE, "The assessed issue can't be changed on this ticket.");
+        }
+        if (rmsDevice && !TICKET_TYPE_RMS.equalsIgnoreCase(type)) {
+            throw new CustomException(ASSESSED_ISSUE_NOT_EDITABLE, "Only the RMS Device sub-type can be changed on this ticket.");
+        }
+        if (StringUtils.isBlank(subType) || !isCrmServiceDef(mdmsData, type, subType)) {
+            throw new CustomException(ASSESSED_ISSUE_INVALID, "Choose a valid issue type and sub-type.");
+        }
+    }
+
+    private static boolean isCrmServiceDef(Object mdmsData, String type, String subType) {
+        List<Map<String, Object>> defs;
+        try {
+            defs = JsonPath.read(mdmsData, "$.MdmsRes." + MDMS_MODULE_NAME + "." + MDMS_SERVICEDEF);
+        } catch (Exception e) {
+            log.warn("No Incident.ServiceDefs to check the assessed issue against");
+            return false;
+        }
+        return defs.stream().anyMatch(d -> type.equalsIgnoreCase(asText(d.get(HfServiceDefs.MENU_PATH)))
+                && subType.equals(asText(d.get(HfServiceDefs.SERVICE_CODE)))
+                && !"HF".equalsIgnoreCase(asText(d.get("channel"))));
+    }
+
+    private static String asText(Object value) {
+        return value == null ? null : StringUtils.trimToNull(String.valueOf(value));
+    }
+
+    /**
+     * HTTP 409 when the ticket changed since the caller loaded it: reassigned, closed or actioned by
+     * someone else (Q-1). The request carries the status and lastModifiedTime it was loaded with; either
+     * differing from the stored ticket means the caller acted on a stale copy. One check for every actor:
+     * a second CRM, Tech PoC, vendor or SPOC acting on the same ticket.
+     */
+    void validateNotAlreadyActioned(IncidentRequest request, Incident existing) {
+        if (request.getWorkflow() == null || StringUtils.isBlank(request.getWorkflow().getAction())) {
+            return;
+        }
+        Incident sent = request.getIncident();
+        String sentStatus = StringUtils.trimToNull(sent.getApplicationStatus());
+        String storedStatus = StringUtils.trimToNull(existing.getApplicationStatus());
+        Long sentModified = sent.getAuditDetails() == null ? null : sent.getAuditDetails().getLastModifiedTime();
+        Long storedModified = existing.getAuditDetails() == null ? null : existing.getAuditDetails().getLastModifiedTime();
+        boolean statusChanged = sentStatus != null && storedStatus != null && !sentStatus.equalsIgnoreCase(storedStatus);
+        boolean modifiedSince = sentModified != null && storedModified != null && !sentModified.equals(storedModified);
+        if (statusChanged || modifiedSince) {
+            log.info("Stale {} on incident {}: sent status {} at {}, stored {} at {}", request.getWorkflow().getAction(),
+                    sent.getIncidentId(), sentStatus, sentModified, storedStatus, storedModified);
+            throw new ActionConflictException(TICKET_ALREADY_ACTIONED,
+                    "This ticket was updated by someone else. Reload it to see its current status.");
+        }
+    }
+
+    /**
+     * Refuses an action whose next owner does not exist where the ticket is (Q-26, Q-42): marking a
+     * ticket out of scope needs a State SPOC, and assigning an RMS Device ticket needs a Tech PoC, at the
+     * ticket's stored boundary or above it. Fails closed when HRMS cannot be asked.
+     */
+    void validateResponsibleRoleExists(IncidentRequest request, Incident existing) {
+        if (request.getWorkflow() == null || StringUtils.isBlank(request.getWorkflow().getAction())) {
+            return;
+        }
+        String action = request.getWorkflow().getAction().trim();
+        String storedStatus = StringUtils.trimToEmpty(existing.getApplicationStatus());
+        String role;
+        String code;
+        String message;
+        if (MARK_OUT_OF_SCOPE_ACTION.equalsIgnoreCase(action)) {
+            role = ROLE_COMPLAINT_FACILITATOR_1;
+            code = STATE_SPOC_NOT_MAPPED;
+            message = "No State SPOC is mapped to this state. The ticket can't be marked out of scope.";
+        } else if (ASSIGN.equalsIgnoreCase(action) && PENDINGFORASSIGNMENT_RMS_DEVICE.equals(storedStatus)) {
+            role = ROLE_COMPLAINT_FACILITATOR_2;
+            code = TECH_POC_NOT_MAPPED;
+            message = "No Tech PoC is mapped to this ticket's jurisdiction. The ticket can't be assigned.";
+        } else {
+            return;
+        }
+        String tenantId = request.getIncident().getTenantId();
+        String chain = jurisdictionAuthorizer.ancestorChainCsv(request.getRequestInfo(), existing.getBoundaryCode(), tenantId);
+        if (!hrmsUtil.hasActiveRoleHolder(request.getRequestInfo(), tenantId, role, chain)) {
+            throw new CustomException(code, message);
+        }
+    }
+
+    /**
+     * Refuses a repeatable action (a State SPOC or Tech PoC send-back) once the ticket has used up its
+     * MDMS Incident.ActionLimits allowance. The history is fetched only for an action a record names.
+     */
+    private void validateActionLimit(IncidentRequest request, Object mdmsData) {
+        if (request.getWorkflow() == null || StringUtils.isBlank(request.getWorkflow().getAction())) {
+            return;
+        }
+        String action = request.getWorkflow().getAction();
+        List<Map<String, Object>> limits = actionLimitService.limits(mdmsData);
+        if (!actionLimitService.isLimited(action, limits)) {
+            return;
+        }
+        Incident incident = request.getIncident();
+        Priority priority = slaService.getPriorityFromIMPriorityTable(incident);
+        String businessService = workflowService.getBusinessService(request, priority).getBusinessService();
+        actionLimitService.check(action, businessService,
+                workflowService.getAllProcessInstances(incident.getTenantId(), incident.getIncidentId(), request.getRequestInfo()),
+                limits);
     }
 
     /**
@@ -405,7 +511,7 @@ public class ServiceRequestValidator {
      *
      * @param request
      */
-    private void validateReOpen(IncidentRequest request){
+    void validateReOpen(IncidentRequest request){
         log.info("serviceRequestValidator::Validating incident reopen request");
         if(!request.getWorkflow().getAction().equalsIgnoreCase(IM_WF_REOPEN))
             return;
@@ -419,6 +525,10 @@ public class ServiceRequestValidator {
             if(!requestInfo.getUserInfo().getUuid().equalsIgnoreCase(incident.getAccountId()))
                 throw new CustomException("INVALID_ACTION","Not authorized to re-open the complain");
         }
+
+        // The CRM reopens a ticket the Tech PoC declined (#3376); the idle limit is for complainants.
+        if (RMS_DEVICE_REJECTED.equalsIgnoreCase(StringUtils.trimToEmpty(incident.getApplicationStatus())))
+            return;
 
         if(System.currentTimeMillis()-lastModifiedTime > config.getComplainMaxIdleTime())
             throw new CustomException("INVALID_ACTION","Complaint is closed");

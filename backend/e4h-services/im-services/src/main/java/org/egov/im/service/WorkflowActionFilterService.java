@@ -7,10 +7,13 @@ import org.egov.im.config.IMConfiguration;
 import org.egov.im.repository.IMRepository;
 import org.egov.im.repository.ServiceRequestRepository;
 import org.egov.im.util.JurisdictionAuthorizer;
+import org.egov.im.util.MDMSUtils;
 import org.egov.im.web.models.IncidentWrapper;
 import org.egov.im.web.models.RequestInfoWrapper;
 import org.egov.im.web.models.RequestSearchCriteria;
+import org.egov.im.web.models.workflow.ProcessInstance;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 import org.springframework.util.CollectionUtils;
 import org.springframework.util.StringUtils;
@@ -21,6 +24,10 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
+
+import static org.egov.im.util.IMConstants.MDMS_ACTION_LIMITS;
+import static org.egov.im.util.IMConstants.MDMS_MODULE_NAME;
 
 /**
  * Workflow's process search, with actions the caller may not take where the ticket is removed.
@@ -60,6 +67,16 @@ public class WorkflowActionFilterService {
     @Autowired
     private ObjectMapper mapper;
 
+    @Autowired
+    private ActionLimitService actionLimitService;
+
+    @Autowired
+    private MDMSUtils mdmsUtils;
+
+    @Lazy
+    @Autowired
+    private WorkflowService workflowService;
+
     /**
      * @param queryParams forwarded to workflow verbatim, so the caller controls history, paging and
      *                    anything else workflow supports without this needing to know about it
@@ -92,6 +109,8 @@ public class WorkflowActionFilterService {
         // dozens of entries and they all share a boundary.
         Map<String, List<String>> boundaryByBusinessId = new HashMap<>();
         Map<String, Boolean> decisionCache = new HashMap<>();
+        List<Map<String, Object>> limits = null; // fetched from MDMS on first use
+        Map<String, List<ProcessInstance>> historyByBusinessId = new HashMap<>();
 
         for (Map<String, Object> processInstance : processInstances) {
             List<Map<String, Object>> nextActions =
@@ -114,9 +133,62 @@ public class WorkflowActionFilterService {
                     permitted.add(action);
                 }
             }
+            if (!permitted.isEmpty()) {
+                if (limits == null) {
+                    limits = fetchLimits(requestInfo, tenantId);
+                }
+                permitted = applyLimits(requestInfo, tenantId, businessId,
+                        asText(processInstance.get("businessService")), permitted, limits, historyByBusinessId);
+            }
             processInstance.put("nextActions", permitted);
         }
         return response;
+    }
+
+    /**
+     * Drops an action whose MDMS ActionLimits allowance is used up, and puts {@code used} and
+     * {@code limit} on each limited action that is kept, for the "1 of 3" display (#3380 FR-12).
+     */
+    private List<Map<String, Object>> applyLimits(RequestInfo requestInfo, String tenantId, String businessId,
+                                                  String businessService, List<Map<String, Object>> actions,
+                                                  List<Map<String, Object>> limits,
+                                                  Map<String, List<ProcessInstance>> historyByBusinessId) {
+        if (actions.stream().noneMatch(a -> actionLimitService.isLimited(asText(a.get("action")), limits))) {
+            return actions;
+        }
+        List<ProcessInstance> history;
+        try {
+            history = historyByBusinessId.computeIfAbsent(businessId,
+                    id -> workflowService.getAllProcessInstances(tenantId, id, requestInfo));
+        } catch (Exception e) {
+            // Presentation only: the update path enforces the limit, so offer the actions unchanged.
+            log.warn("Could not read the history of ticket {}; limits not shown", businessId, e);
+            return actions;
+        }
+        List<Map<String, Object>> kept = new ArrayList<>();
+        for (Map<String, Object> action : actions) {
+            Optional<ActionLimitService.Usage> usage =
+                    actionLimitService.evaluate(asText(action.get("action")), businessService, history, limits);
+            if (usage.isPresent() && usage.get().reached()) {
+                continue;
+            }
+            usage.ifPresent(u -> {
+                action.put("used", u.used());
+                action.put("limit", u.max());
+            });
+            kept.add(action);
+        }
+        return kept;
+    }
+
+    private List<Map<String, Object>> fetchLimits(RequestInfo requestInfo, String tenantId) {
+        try {
+            return actionLimitService.limits(mdmsUtils.fetchMDMSData(requestInfo, tenantId, MDMS_MODULE_NAME,
+                    Collections.singletonList(MDMS_ACTION_LIMITS), "$.[?(@.active==true)]"));
+        } catch (Exception e) {
+            log.warn("Could not fetch Incident.ActionLimits; limits not shown", e);
+            return Collections.emptyList();
+        }
     }
 
     @SuppressWarnings("unchecked")

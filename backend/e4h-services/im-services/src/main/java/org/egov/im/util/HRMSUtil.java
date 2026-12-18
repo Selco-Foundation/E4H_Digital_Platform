@@ -15,6 +15,8 @@ import org.springframework.util.CollectionUtils;
 import java.util.List;
 
 import static org.egov.im.util.IMConstants.HRMS_DEPARTMENT_JSONPATH;
+import static org.egov.im.util.IMConstants.HRMS_EMP_UUID_JSONPATH;
+import static org.egov.im.util.IMConstants.ROLE_HOLDER_CHECK_UNAVAILABLE;
 
 @Component
 public class HRMSUtil {
@@ -59,6 +61,29 @@ public class HRMSUtil {
 
         return departments;
 
+    }
+
+    /**
+     * True when at least one active employee holds {@code role} at one of {@code boundaryCodes} (a
+     * comma-separated ancestor chain). Throws when HRMS cannot be asked or answers with something
+     * unreadable, so callers fail closed rather than read an outage as "nobody".
+     */
+    public boolean hasActiveRoleHolder(RequestInfo requestInfo, String tenantId, String role, String boundaryCodes) {
+        if (StringUtils.isBlank(boundaryCodes)) {
+            throw new CustomException(ROLE_HOLDER_CHECK_UNAVAILABLE, "Could not resolve the ticket's jurisdiction. Please retry.");
+        }
+        StringBuilder url = getHRMSURI(null, tenantId, role, boundaryCodes);
+        Object res = serviceRequestRepository.fetchResult(url, RequestInfoWrapper.builder().requestInfo(requestInfo).build());
+        if (res == null) {
+            throw new CustomException(ROLE_HOLDER_CHECK_UNAVAILABLE, "Could not reach HRMS. Please retry.");
+        }
+        List<String> uuids;
+        try {
+            uuids = JsonPath.read(res, HRMS_EMP_UUID_JSONPATH);
+        } catch (Exception e) {
+            throw new CustomException(ROLE_HOLDER_CHECK_UNAVAILABLE, "Could not read the HRMS response. Please retry.");
+        }
+        return !CollectionUtils.isEmpty(uuids);
     }
 
     /**

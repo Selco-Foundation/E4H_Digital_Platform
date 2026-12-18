@@ -18,6 +18,19 @@ public final class EscalationWorkflowStates {
     public static final String OUT_OF_WARRANTY_PENDING_TECH_POC_ROUND_2 = "OUT_OF_WARRANTY_PENDING_TECH_POC_ROUND_2";
     public static final String PENDING_REVISION = "PENDING_REVISION";
     public static final String PENDING_FOR_REASSIGNMENT = "PENDINGFORREASSIGNMENT";
+    // SEM 4.0 round states (#3372–#3382)
+    public static final String PENDING_RESOLUTION_SENT_BACK = "PENDING_RESOLUTION_SENT_BACK";
+    public static final String OUT_OF_WARRANTY_PENDING_TECH_POC_ROUND_3 = "OUT_OF_WARRANTY_PENDING_TECH_POC_ROUND_3";
+    public static final String OUT_OF_WARRANTY_PENDING_TECH_POC_ROUND_4 = "OUT_OF_WARRANTY_PENDING_TECH_POC_ROUND_4";
+    public static final String PENDING_REVISION_ROUND_2 = "PENDING_REVISION_ROUND_2";
+    public static final String PENDING_REVISION_ROUND_3 = "PENDING_REVISION_ROUND_3";
+    public static final String PENDING_UPDATED_QUOTATION = "PENDING_UPDATED_QUOTATION";
+    public static final String PENDING_UPDATED_QUOTATION_ROUND_2 = "PENDING_UPDATED_QUOTATION_ROUND_2";
+    public static final String PENDING_UPDATED_QUOTATION_ROUND_3 = "PENDING_UPDATED_QUOTATION_ROUND_3";
+    public static final String PENDING_SPOC_QUOTATION_REVIEW = "PENDING_SPOC_QUOTATION_REVIEW";
+    public static final String PENDING_SPOC_QUOTATION_REVIEW_ROUND_2 = "PENDING_SPOC_QUOTATION_REVIEW_ROUND_2";
+    public static final String PENDING_SPOC_QUOTATION_REVIEW_ROUND_3 = "PENDING_SPOC_QUOTATION_REVIEW_ROUND_3";
+    public static final String RMS_DEVICE_REJECTED = "RMS_DEVICE_REJECTED";
 
     public static final List<String> STATE_SPOC_DAILY_STATES = List.of(
             PENDING_FOR_ASSIGNMENT,
@@ -44,17 +57,30 @@ public final class EscalationWorkflowStates {
     public static final Set<String> CRM_STATES = Set.of(PENDING_FOR_ASSIGNMENT);
     public static final Set<String> TECH_POC_STATES = Set.of(
             RMS_DEVICE_PENDING_TECH_POC,
-            OUT_OF_WARRANTY_PENDING_TECH_POC
+            OUT_OF_WARRANTY_PENDING_TECH_POC,
+            OUT_OF_WARRANTY_PENDING_TECH_POC_ROUND_2,
+            OUT_OF_WARRANTY_PENDING_TECH_POC_ROUND_3,
+            OUT_OF_WARRANTY_PENDING_TECH_POC_ROUND_4
     );
     public static final Set<String> STATE_SPOC_STATES = Set.of(
             OUT_OF_SCOPE,
-            PENDING_ASSIGNMENT_OUT_OF_WARRANTY
+            PENDING_ASSIGNMENT_OUT_OF_WARRANTY,
+            PENDING_SPOC_QUOTATION_REVIEW,
+            PENDING_SPOC_QUOTATION_REVIEW_ROUND_2,
+            PENDING_SPOC_QUOTATION_REVIEW_ROUND_3
     );
     public static final Set<String> VENDOR_STATES = Set.of(
             PENDING_RESOLUTION,
             PENDING_RESOLUTION_SPARE_PART_NEEDED,
             PENDING_RESOLUTION_OUT_OF_WARRANTY,
-            PENDING_RESOLUTION_OUT_OF_SCOPE
+            PENDING_RESOLUTION_OUT_OF_SCOPE,
+            PENDING_RESOLUTION_SENT_BACK,
+            PENDING_REVISION,
+            PENDING_REVISION_ROUND_2,
+            PENDING_REVISION_ROUND_3,
+            PENDING_UPDATED_QUOTATION,
+            PENDING_UPDATED_QUOTATION_ROUND_2,
+            PENDING_UPDATED_QUOTATION_ROUND_3
     );
 
     private EscalationWorkflowStates() {
