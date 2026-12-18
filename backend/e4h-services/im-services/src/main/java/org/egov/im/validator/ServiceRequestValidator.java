@@ -155,11 +155,13 @@ public class ServiceRequestValidator {
         Map<String,String> errorMap = new HashMap<>();
         validateUserData(request,errorMap);
         //validateSource(request.getService().getSource());
-        validateComponentAndObservations(request, mdmsData, errorMap);
         validateIncidentTypeProvided(request, errorMap);
         if(!errorMap.isEmpty())
             throw new CustomException(errorMap);
         validateMDMS(request, mdmsData);
+        validateFirDocument(request, mdmsData, errorMap);
+        if(!errorMap.isEmpty())
+            throw new CustomException(errorMap);
         //validateDepartment(request, mdmsData);
         validateBoundary(request, errorMap);
         if(!errorMap.isEmpty())
@@ -170,72 +172,26 @@ public class ServiceRequestValidator {
     }
 
     /**
-     * incidentType and incidentSubType are mandatory. A facility user ticket sends a component and
-     * observations instead - both are then set from the primary observation before validation.
+     * incidentType and incidentSubType are mandatory: for a facility user they are the component (HF
+     * ServiceDefs menuPath) and the observation (its serviceCode).
      */
     private void validateIncidentTypeProvided(IncidentRequest request, Map<String, String> errorMap) {
         Incident incident = request.getIncident();
-        if (StringUtils.isNotBlank(incident.getComponent())) {
-            return;
-        }
         if (StringUtils.isBlank(incident.getIncidentType()) || StringUtils.isBlank(incident.getIncidentSubType())) {
-            errorMap.put("INVALID_REQUEST", "incidentType and incidentSubType are mandatory when no component is provided");
+            errorMap.put("INVALID_REQUEST", "incidentType and incidentSubType are mandatory");
         }
     }
 
     /**
-     * The component must be an active MDMS Incident.Component and every observation an Incident.ServiceDefs
-     * entry of channel HF of that component - their priorities set the ticket priority, and the first one
-     * of highest priority sets incidentType/incidentSubType. At least one observation is required; a
-     * support request takes exactly one, as each of its observations is a ticket type of its own
-     * (Shifting, Uninstall, Reinstall, ...). A component of category THEFT needs the FIR document.
+     * A facility user's theft report must carry the FIR or complaint letter, attached as a workflow
+     * document of type FIR - photos may be attached too, so any other document does not count.
      */
-    void validateComponentAndObservations(IncidentRequest request, Object mdmsData, Map<String, String> errorMap) {
-        String component = request.getIncident().getComponent();
-        List<String> observations = request.getIncident().getObservations();
-        if (StringUtils.isEmpty(component)) {
-            if (!CollectionUtils.isEmpty(observations)) {
-                errorMap.put("INVALID_OBSERVATIONS", "Observations require a component");
-            }
+    void validateFirDocument(IncidentRequest request, Object mdmsData, Map<String, String> errorMap) {
+        Incident incident = request.getIncident();
+        if (!TICKET_TYPE_THEFT.equalsIgnoreCase(StringUtils.trim(incident.getIncidentType()))
+                || !HfServiceDefs.isHfIssue(mdmsData, incident)) {
             return;
         }
-        Object category;
-        try {
-            List<Object> components = JsonPath.read(mdmsData, MDMS_COMPONENT_SEARCH.replace("{CODE}", component));
-            if (CollectionUtils.isEmpty(components)) {
-                errorMap.put("INVALID_COMPONENT", "The component: " + component + " is not present in MDMS");
-                return;
-            }
-            category = components.get(0) instanceof Map ? ((Map<?, ?>) components.get(0)).get("category") : null;
-        } catch (Exception e) {
-            throw new CustomException("JSONPATH_ERROR", "Failed to parse mdms response");
-        }
-        if (COMPONENT_CATEGORY_THEFT.equals(category)) {
-            validateFirDocument(request, component, errorMap);
-        }
-        if (CollectionUtils.isEmpty(observations)) {
-            errorMap.put("OBSERVATION_REQUIRED", "At least one observation is required for component: " + component);
-            return;
-        }
-        Set<String> offered = HfServiceDefs.forComponent(mdmsData, component).stream()
-                .map(entry -> String.valueOf(entry.get(HfServiceDefs.SERVICE_CODE)))
-                .collect(Collectors.toSet());
-        List<String> invalid = observations.stream()
-                .filter(code -> !offered.contains(code))
-                .collect(Collectors.toList());
-        if (!invalid.isEmpty()) {
-            errorMap.put("INVALID_OBSERVATIONS",
-                    "Observations " + invalid + " are not present in MDMS for component: " + component);
-        } else if (COMPONENT_CATEGORY_SUPPORT_REQUEST.equals(category) && new HashSet<>(observations).size() > 1) {
-            errorMap.put("INVALID_OBSERVATIONS", "Exactly one observation is allowed for component: " + component);
-        }
-    }
-
-    /**
-     * A theft report must carry the FIR or complaint letter, attached as a workflow document of type
-     * FIR - photos may be attached too, so any other document does not count.
-     */
-    private void validateFirDocument(IncidentRequest request, String component, Map<String, String> errorMap) {
         List<Document> documents = request.getWorkflow() == null ? null : request.getWorkflow().getVerificationDocuments();
         boolean hasFir = !CollectionUtils.isEmpty(documents)
                 && documents.stream().anyMatch(document -> document != null
@@ -243,7 +199,7 @@ public class ServiceRequestValidator {
                         && StringUtils.isNotBlank(document.getFileStoreId()));
         if (!hasFir) {
             errorMap.put("FIR_DOCUMENT_MANDATORY",
-                    "The FIR or complaint letter (document of type " + FIR_DOCUMENT_TYPE + ") is mandatory for component: " + component);
+                    "The FIR or complaint letter (document of type " + FIR_DOCUMENT_TYPE + ") is mandatory for a theft report");
         }
     }
 

@@ -65,13 +65,13 @@ public class RequestsApiController{
     }
 
     /**
-     * Open tickets of a facility for a component (SEM 4.0 Ticket Reporting duplicate check), called
-     * right after the component is chosen - creating a ticket while one is open is refused.
+     * Open tickets of a facility for an issue type (SEM 4.0 Ticket Reporting duplicate check), called
+     * right after a facility user chooses the component - creating a ticket while one is open is refused.
      */
     @RequestMapping(value="/request/_duplicateCheck", method = RequestMethod.POST)
     public ResponseEntity<DuplicateCheckResponse> requestsDuplicateCheckPost(@Valid @RequestBody DuplicateCheckRequest request) {
         log.trace("RequestsApiController::requestsDuplicateCheckPost method invoked");
-        log.info("Received duplicate check for boundaryCode={} component={}", request.getBoundaryCode(), request.getComponent());
+        log.info("Received duplicate check for boundaryCode={} incidentType={}", request.getBoundaryCode(), request.getIncidentType());
         DuplicateCheckResponse response = imService.checkDuplicates(request);
         response.setResponseInfo(responseInfoFactory.createResponseInfoFromRequestInfo(request.getRequestInfo(), true));
         return new ResponseEntity<>(response, HttpStatus.OK);

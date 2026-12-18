@@ -10,6 +10,7 @@ import org.egov.im.producer.Producer;
 import org.egov.im.repository.IMRepository;
 import org.egov.im.util.HfServiceDefs;
 import org.egov.im.util.IMUtils;
+import org.egov.im.util.InstallationTickets;
 import org.egov.im.util.MDMSUtils;
 import org.egov.im.util.OnHoldSystemFunctional;
 import org.egov.im.validator.ServiceRequestValidator;
@@ -70,8 +71,6 @@ public class IMService {
     private final String UNINSTALLED = "UNINSTALLED";
 
     private final String ACTIVE = "ACTIVE";
-    private final String REINSTALL = "Reinstall";
-    private final String UNINSTALL = "Uninstall";
 
     @Autowired
     public IMService(
@@ -103,8 +102,8 @@ public class IMService {
     }
 
     /**
-     * Open tickets of a facility for a component, checked right after the reporter picks the
-     * component - none for a support request component.
+     * Open tickets of a facility for an issue type, checked right after a facility user picks the
+     * component - none for Additional Support or a type outside the HF ServiceDefs.
      */
     public DuplicateCheckResponse checkDuplicates(DuplicateCheckRequest request) {
         log.trace("IMService::checkDuplicates method invoked");
@@ -113,10 +112,10 @@ public class IMService {
                 .incident(Incident.builder().tenantId(request.getTenantId()).build())
                 .build();
         Object mdmsData = mdmsUtils.mDMSCall(mdmsRequest);
-        boolean applicable = duplicateCheckService.isApplicable(request.getComponent(), mdmsData);
+        boolean applicable = duplicateCheckService.isApplicable(request.getIncidentType(), mdmsData);
         List<DuplicateTicket> duplicates = applicable
                 ? duplicateCheckService.toDuplicateTickets(duplicateCheckService.findOpenTickets(
-                        request.getTenantId(), request.getBoundaryCode(), request.getComponent()))
+                        request.getTenantId(), request.getBoundaryCode(), request.getIncidentType()))
                 : Collections.emptyList();
         return DuplicateCheckResponse.builder()
                 .duplicateCheckApplicable(applicable)
@@ -128,8 +127,7 @@ public class IMService {
     /**
      * The RMS Device flow (#3376) is chosen by the ticket's type, not by who raised it: a ticket whose
      * resolved incidentType is RMS Device starts with APPLY_RMS_DEVICE, so it goes to the Tech PoC after
-     * the CRM assigns it, whatever action the client sent. Runs after {@link #applyPrimaryObservation},
-     * which sets the type of a facility user's ticket.
+     * the CRM assigns it, whatever action the client sent.
      */
     static void applyIntakeAction(IncidentRequest request) {
         String incidentType = request.getIncident().getIncidentType();
@@ -147,25 +145,6 @@ public class IMService {
     }
 
     /**
-     * A facility user ticket (SEM 4.0 Ticket Reporting) sends a component and observations: its
-     * incidentType and incidentSubType are those of the observation of highest priority (menuPath and
-     * serviceCode of its Incident.ServiceDefs entry), whatever the payload says. Invalid observations
-     * are left to the validator.
-     */
-    private void applyPrimaryObservation(IncidentRequest request, Object mdmsData) {
-        Incident incident = request.getIncident();
-        if (StringUtils.isBlank(incident.getComponent())) {
-            return;
-        }
-        HfServiceDefs.primaryObservation(mdmsData, incident).ifPresent(entry -> {
-            incident.setIncidentType(String.valueOf(entry.get(HfServiceDefs.MENU_PATH)));
-            incident.setIncidentSubType(String.valueOf(entry.get(HfServiceDefs.SERVICE_CODE)));
-            log.info("Ticket type set from component {}: incidentType={} incidentSubType={}",
-                    incident.getComponent(), incident.getIncidentType(), incident.getIncidentSubType());
-        });
-    }
-
-    /**
      * Creates a complaint in the system
      * @param request The service request containg the complaint information
      * @return
@@ -176,7 +155,6 @@ public class IMService {
         String tenantId = request.getIncident().getTenantId();
         log.trace("Fetching MDMS data for create request");
         Object mdmsData = mdmsUtils.mDMSCall(request);
-        applyPrimaryObservation(request, mdmsData);
         applyIntakeAction(request);
         log.trace("Validating create request");
         validator.validateCreate(request, mdmsData);
@@ -192,16 +170,21 @@ public class IMService {
             }
             String facilityStatus = (String) facilityDetails.get("facility_status");
             if (facilityStatus !=null){
-                if (facilityStatus.trim().equalsIgnoreCase(UNINSTALLED) && !request.getIncident().getIncidentType().equalsIgnoreCase(REINSTALL)){
+                // An uninstalled facility can only ask to be reinstalled; a facility user may raise any
+                // Additional Support request (Reinstallation Required among them)
+                boolean reinstall = InstallationTickets.isReinstall(request.getIncident());
+                boolean hfSupport = InstallationTickets.isHfSupport(request.getIncident())
+                        && HfServiceDefs.isHfIssue(mdmsData, request.getIncident());
+                if (facilityStatus.trim().equalsIgnoreCase(UNINSTALLED) && !reinstall && !hfSupport){
                     throw new CustomException("CREATION_ERROR", "The facility status is UNINSTALLED, then the only available issue type should be Reinstall");
                 }
 
-                if (facilityStatus.trim().equalsIgnoreCase(UNINSTALLED) && request.getIncident().getIncidentType().equalsIgnoreCase(REINSTALL)
-                        && !request.getIncident().getSystemFunctional().equalsIgnoreCase("NON_FUNCTIONAL")){
+                if (facilityStatus.trim().equalsIgnoreCase(UNINSTALLED) && reinstall
+                        && !"NON_FUNCTIONAL".equalsIgnoreCase(request.getIncident().getSystemFunctional())){
                     throw new CustomException("CREATION_ERROR", "Reinstall request cannot be raised while System Functional is Functional");
                 }
 
-                if (facilityStatus.trim().equalsIgnoreCase(ACTIVE) && request.getIncident().getIncidentType().equalsIgnoreCase(REINSTALL)){
+                if (facilityStatus.trim().equalsIgnoreCase(ACTIVE) && reinstall){
                     throw new CustomException("CREATION_ERROR", "Reinstall can be raised only for facilities with an uninstalled solar system.");
                 }
             }
@@ -209,7 +192,7 @@ public class IMService {
         }
 
         // System uninstallation process
-        if(request.getIncident().getIncidentType() !=null && request.getIncident().getIncidentType().trim().equalsIgnoreCase(UNINSTALL)){
+        if(InstallationTickets.isUninstall(request.getIncident())){
             if (!"FUNCTIONAL".equalsIgnoreCase(request.getIncident().getSystemFunctional())){
                 throw new CustomException("CREATION_ERROR", "Uninstall request cannot be raised while System Functional is Non Functional");
             }
@@ -229,11 +212,11 @@ public class IMService {
 
         }
 
-        // A ticket reported with a component is checked by facility + component (SEM 4.0 Ticket
-        // Reporting); any other ticket keeps the facility + incidentType + incidentSubType check.
-        boolean componentReported = StringUtils.isNotBlank(request.getIncident().getComponent());
+        // A facility user issue is refused while the facility has an open ticket of the same component
+        // (SEM 4.0 Ticket Reporting); any other ticket is only flagged on facility + incidentType + incidentSubType.
+        boolean hfChecked = duplicateCheckService.isApplicable(request.getIncident(), mdmsData);
         List<IncidentWrapper> incidentWrappers = null;
-        if (componentReported) {
+        if (hfChecked) {
             duplicateCheckService.checkOnCreate(request, mdmsData);
         } else {
             RequestSearchCriteria searchCriteria = RequestSearchCriteria.builder()
@@ -254,7 +237,9 @@ public class IMService {
         enrichmentService.enrichCreateRequest(request, boundary);
         log.trace("Checking for potential duplicates");
 
-        if (!componentReported) {
+        if (hfChecked) {
+            request.getIncident().setPotentialDuplicate(false);
+        } else {
             boolean isDuplicate = incidentWrappers != null && !incidentWrappers.isEmpty();
             request.getIncident().setPotentialDuplicate(isDuplicate);
         }
@@ -420,7 +405,7 @@ public class IMService {
 
         // System uninstallation process
         // HCR cannot only create ticket for other issue type if uninstall ticket status is PENDINGRESOLUTION
-        if(request.getIncident().getIncidentType() !=null && request.getIncident().getIncidentType().trim().equalsIgnoreCase(UNINSTALL)
+        if(InstallationTickets.isUninstall(request.getIncident())
                 && updatedProcessInstance.getState() != null && updatedProcessInstance.getState().getApplicationStatus()!=null
                 && updatedProcessInstance.getState().getApplicationStatus().equals("PENDINGRESOLUTION")){
 
@@ -439,9 +424,9 @@ public class IMService {
         // Handle the case where, when the ticket is of type UNINSTALL and the status is REJECTED(After user decline ticket) and
         // when the ticket is of type REINSTALL and the status is RESOLVED, then set HF status to ACTIVE and System functional to FUNCTIONAL
         if (updatedProcessInstance != null) {
-            String incidentType = request.getIncident().getIncidentType();
             String status = updatedProcessInstance.getState().getApplicationStatus();
-            boolean shouldUpdate = (UNINSTALL.equalsIgnoreCase(incidentType) && "REJECTED".equals(status)) || (REINSTALL.equalsIgnoreCase(incidentType) && "RESOLVED".equals(status));
+            boolean shouldUpdate = (InstallationTickets.isUninstall(request.getIncident()) && "REJECTED".equals(status))
+                    || (InstallationTickets.isReinstall(request.getIncident()) && "RESOLVED".equals(status));
             if (shouldUpdate) {
                 request.getIncident().setSystemFunctional("FUNCTIONAL");
                 String facilityId = imUtils.extractFacilityCode(request.getIncident().getBoundaryCode());
@@ -675,7 +660,7 @@ public class IMService {
 		wrapper.setProcessInstance(imUtils.trimRolesFromProcessInstance(currentProcessInstance));
 
 		log.trace("Enriching total SLA for reindex");
-		workflowService.enrichTotalSlaForResync(wrapper, currentProcessInstance, mdmsData);
+		workflowService.enrichTotalSlaForResync(wrapper, currentProcessInstance);
 
 		Boundary boundary = boundaryService.fetchBoundaryFromBoundaryCode(requestInfo, incident.getBoundaryCode(), tenantId);
 		if (boundary == null) {

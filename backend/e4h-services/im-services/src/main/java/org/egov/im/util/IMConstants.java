@@ -69,9 +69,6 @@ public class IMConstants {
 
     public static final String MDMS_SERVICEDEF_SEARCH = "$.MdmsRes.Incident.ServiceDefs[?(@.serviceCode=='{SERVICEDEF}')]";
 
-    // SEM 4.0 Ticket Reporting masters (module Incident)
-    public static final String MDMS_COMPONENT = "Component";
-
     /** Incident.ActionLimits: how many times a repeatable workflow action may be taken on one ticket. */
     public static final String MDMS_ACTION_LIMITS = "ActionLimits";
 
@@ -120,11 +117,13 @@ public class IMConstants {
     public static final String ASSESSED_ISSUE_INVALID = "ASSESSED_ISSUE_INVALID";
 
     public static final String REPORTER_TYPE_RMS = "RMS";
-    public static final String COMPONENT_CATEGORY_THEFT = "THEFT";
-    public static final String COMPONENT_CATEGORY_SUPPORT_REQUEST = "SUPPORT_REQUEST";
-    public static final String MDMS_COMPONENT_SEARCH = "$.MdmsRes.Incident.Component[?(@.code=='{CODE}')]";
-    // Facility user observations of a component: Incident.ServiceDefs entries of channel HF (SEM 4.0 Ticket Reporting)
-    public static final String MDMS_HF_SERVICEDEF_SEARCH = "$.MdmsRes.Incident.ServiceDefs[?(@.componentCode=='{COMPONENT}' && @.channel=='HF')]";
+    // Facility user issues: Incident.ServiceDefs entries of channel HF (SEM 4.0 Ticket Reporting)
+    public static final String HF_CHANNEL = "HF";
+    public static final String MDMS_HF_SERVICEDEFS_SEARCH = "$.MdmsRes.Incident.ServiceDefs[?(@.channel=='HF')]";
+    /** The facility user issue type of support requests: one ticket per request, no duplicate check. */
+    public static final String HF_SUPPORT_TYPE = "ADDITIONAL SUPPORT";
+    public static final String HF_UNINSTALL_SUBTYPE = "ADDITIONAL_SUPPORT_UNINSTALLATION_REQUIRED";
+    public static final String HF_REINSTALL_SUBTYPE = "ADDITIONAL_SUPPORT_REINSTALLATION_REQUIRED";
 
     public static final String MDMS_DEPARTMENT_SEARCH = "$.MdmsRes.RAINMAKER-im.ServiceDefs[?(@.serviceCode=='{SERVICEDEF}')].department";
 
@@ -175,6 +174,10 @@ public class IMConstants {
     /** Ticket types that sync to facility_rms_inactive_incident (create/re-open = insert, resolve/decline/close = delete). */
     public static final String TICKET_TYPE_RMS = "RMS Device";
     public static final String TICKET_TYPE_THEFT = "Theft";
+
+    /** CRM issue types that change the facility status (see InstallationTickets for the facility user ones). */
+    public static final String TICKET_TYPE_UNINSTALL = "Uninstall";
+    public static final String TICKET_TYPE_REINSTALL = "Reinstall";
 
     public static final String OUT_OF_SCOPE = "OUT_OF_SCOPE";
 
