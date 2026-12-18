@@ -99,8 +99,15 @@ public class ActivityFacilitySearchCriteria {
     private boolean noProjectMatch;
 
     /**
-     * Sort direction for created_time: ASC (oldest first) or DESC (newest first).
-     * Defaults to DESC when not specified.
+     * Sort key for /_search: lastModifiedTime (the default), facilityName or districtName.
+     * An unrecognised value falls back to lastModifiedTime rather than failing the search, so a
+     * client sending a key this version does not know still gets its page.
+     */
+    @JsonProperty("sort_by")
+    private String sortBy = null;
+
+    /**
+     * Sort direction for {@link #sortBy}: ASC or DESC. Defaults to DESC when not specified.
      */
     @JsonProperty("sort_direction")
     private String sortDirection = null;

@@ -65,7 +65,7 @@ class ActivitySummaryQueryBuilderTest {
 
         assertTrue(sql.startsWith("SELECT fa.status AS status, fa.field_plan_id AS field_plan_id, COUNT(*) AS occurrences"));
         assertTrue(sql.trim().endsWith("GROUP BY fa.status, fa.field_plan_id"));
-        assertFalse(sql.contains("DENSE_RANK"));
+        assertFalse(sql.contains("offset_"));
         assertTrue(sql.contains("fa.isdeleted = false"));
         assertEquals(sql.chars().filter(c -> c == '?').count(), binds.size());
     }

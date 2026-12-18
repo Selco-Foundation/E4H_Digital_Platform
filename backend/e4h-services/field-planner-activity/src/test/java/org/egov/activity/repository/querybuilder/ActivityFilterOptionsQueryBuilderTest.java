@@ -63,7 +63,7 @@ class ActivityFilterOptionsQueryBuilderTest {
                 + "(fa.additional_details::jsonb ->> 'systemType') AS system_type"));
         assertTrue(sql.trim().endsWith("GROUP BY fa.field_plan_id, fac.boundary_code, (fa.additional_details::jsonb ->> 'systemType')"));
         assertTrue(sql.contains(SCOPE_CLAUSE));
-        assertFalse(sql.contains("DENSE_RANK"));
+        assertFalse(sql.contains("offset_"));
         assertEquals(List.of("in%", UUID), binds);
         assertEquals(placeholders(sql), binds.size());
     }

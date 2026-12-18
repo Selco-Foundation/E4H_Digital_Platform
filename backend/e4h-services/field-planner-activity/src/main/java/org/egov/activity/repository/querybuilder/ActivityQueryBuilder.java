@@ -14,6 +14,7 @@ import org.springframework.util.CollectionUtils;
 
 import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 
 import static org.egov.activity.util.ActivityConstants.*;
 
@@ -53,8 +54,31 @@ public class ActivityQueryBuilder {
             SYSTEM_TYPE_COLUMN + " AS system_type " +
             "FROM facility_activities fa LEFT JOIN public.facility AS fac ON fa.facility_id = fac.id LEFT JOIN public.activities AS ac ON fa.activity_id = ac.id";
 
+    /**
+     * Sort keys /_search accepts, mapped to the expression each orders on. The mapped value is
+     * concatenated into the SQL, so the caller's sort_by is only ever used to look one up here and
+     * is never interpolated itself.
+     * <p>
+     * districtName orders on the district segment of the facility's boundary code
+     * (India_&lt;State&gt;_&lt;District&gt;_&lt;Block&gt;_&lt;facility&gt;), not on the localized district name:
+     * that name is resolved from boundary-service and localization at read time and exists nowhere
+     * in the database. The two orderings agree in en_IN, where the code carries the English name.
+     */
+    private static final Map<String, String> SORT_COLUMNS = Map.of(
+            "lastModifiedTime", "fa_lastModifiedTime",
+            "facilityName", "LOWER(fac_facilityName)",
+            "districtName", "LOWER(split_part(fac_boundaryCode, '_', 3))"
+    );
+
+    private static final String DEFAULT_SORT_COLUMN = "fa_lastModifiedTime";
+
+    /**
+     * ROW_NUMBER rather than DENSE_RANK: the trailing fa_facilityactivityid keeps the ordering
+     * total, but on a non-unique sort key DENSE_RANK would hand tied rows the same offset_ and the
+     * paging window would then skip or repeat them.
+     */
     private static final String PAGINATION_WRAPPER_TEMPLATE = "SELECT * FROM " +
-            "(SELECT *, DENSE_RANK() OVER (ORDER BY fa_lastModifiedTime %s , fa_facilityactivityid) offset_ FROM " +
+            "(SELECT *, ROW_NUMBER() OVER (ORDER BY %s %s NULLS LAST, fa_facilityactivityid) offset_ FROM " +
             "({})" +
             " result) result_offset " +
             "WHERE offset_ > ? AND offset_ <= ?";
@@ -109,7 +133,8 @@ public class ActivityQueryBuilder {
         }
 
         //Wrap constructed SQL query with where criteria in pagination query
-        return addPaginationWrapper(queryBuilder.toString(), preparedStmtList, urlParams.getLimit(), urlParams.getOffset(), criteria.getSortDirection());
+        return addPaginationWrapper(queryBuilder.toString(), preparedStmtList, urlParams.getLimit(),
+                urlParams.getOffset(), criteria.getSortBy(), criteria.getSortDirection());
     }
 
     /**
@@ -323,11 +348,13 @@ public class ActivityQueryBuilder {
         }
     }
 
-    private String addPaginationWrapper(String query, List<Object> preparedStmtList, Integer limitParam, Integer offsetParam, String sortDirection) {
+    private String addPaginationWrapper(String query, List<Object> preparedStmtList, Integer limitParam,
+                                        Integer offsetParam, String sortBy, String sortDirection) {
         int limit = config.getDefaultLimit();
         int offset = config.getDefaultOffset();
+        String column = SORT_COLUMNS.getOrDefault(sortBy == null ? "" : sortBy.trim(), DEFAULT_SORT_COLUMN);
         String direction = "ASC".equalsIgnoreCase(sortDirection) ? "ASC" : "DESC";
-        String finalQuery = String.format(PAGINATION_WRAPPER_TEMPLATE, direction).replace("{}", query);
+        String finalQuery = String.format(PAGINATION_WRAPPER_TEMPLATE, column, direction).replace("{}", query);
 
         if (limitParam != null) {
             if (limitParam <= config.getMaxLimit())
