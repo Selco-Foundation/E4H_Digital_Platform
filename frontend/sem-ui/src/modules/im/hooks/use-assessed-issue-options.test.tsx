@@ -20,6 +20,8 @@ const serviceDefs = [
   { menuPath: "Retired", serviceCode: "Gone", deprecated: true },
   { menuPath: "Battery", serviceCode: "BatteryIssueHF", channel: "HF", order: 1 },
   { menuPath: "Lights", serviceCode: "LightsHF", channel: "HF", order: 1 },
+  { menuPath: "Battery", serviceCode: "BatteryDisconnected", channel: "RMS" },
+  { menuPath: "Grid", serviceCode: "ReverseVoltage", channel: "RMS" },
 ];
 
 function wrapper({ children }: { children: ReactNode }) {
@@ -42,7 +44,7 @@ afterEach(() => {
 });
 
 describe("useAssessedIssueOptions", () => {
-  it("lists the CRM's issue types only, without HF or deprecated rows", async () => {
+  it("lists the CRM's issue types only, without HF, RMS or deprecated rows", async () => {
     const { result } = setup();
 
     await waitFor(() => expect(result.current.types).not.toEqual([]));

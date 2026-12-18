@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   buildDuplicateCheckFilters,
   buildRaiseTicketPayload,
+  hfInstallationWorking,
   installationPreset,
   needsFirUpload,
   serviceDefsForReporter,
@@ -33,6 +34,7 @@ const CABLES = [
   { menuPath: "CABLES", serviceCode: "CABLE_OTHER_ISSUE", channel: "HF", order: 3 },
   { menuPath: "CABLES", serviceCode: "CABLE_DAMAGED", channel: "HF", order: 1 },
   { menuPath: "CABLES", serviceCode: "CABLE_LOOSE_DISCONNECTED", channel: "HF", order: 2 },
+  { menuPath: "CABLES", serviceCode: "CableCutRms", channel: "RMS" },
 ];
 
 describe("serviceDefsForReporter", () => {
@@ -45,7 +47,7 @@ describe("serviceDefsForReporter", () => {
     ]);
   });
 
-  it("gives everyone else the issues that aren't HF", () => {
+  it("gives everyone else the issues that aren't HF or rms-service's own", () => {
     const defs = serviceDefsForReporter(CABLES, false);
     expect(toObservationOptions(defs, "CABLES", tr).map((option) => option.value)).toEqual([
       "CableCutDamage",
@@ -123,6 +125,13 @@ describe("installationPreset and needsFirUpload", () => {
     expect(installationPreset("Battery")).toBeUndefined();
   });
 
+  it("fixes the answer for a facility user's uninstall and reinstall requests only", () => {
+    expect(hfInstallationWorking("ADDITIONAL_SUPPORT_UNINSTALLATION_REQUIRED")).toBe("FUNCTIONAL");
+    expect(hfInstallationWorking("ADDITIONAL_SUPPORT_REINSTALLATION_REQUIRED")).toBe("NON_FUNCTIONAL");
+    expect(hfInstallationWorking("ADDITIONAL_SUPPORT_SHIFTING_REQUIRED")).toBeUndefined();
+    expect(hfInstallationWorking(undefined)).toBeUndefined();
+  });
+
   it("asks for an FIR on theft", () => {
     expect(needsFirUpload("Theft")).toBe(true);
     expect(needsFirUpload("Battery")).toBe(false);
@@ -173,7 +182,7 @@ describe("toFacilityChoices and toLocationOptions", () => {
 
 describe("duplicate check", () => {
   it("searches open Incident tickets for the facility, component and observation", () => {
-    const filters = buildDuplicateCheckFilters("FAC_1", "Battery", "NotCharging");
+    const filters = buildDuplicateCheckFilters("FAC_1", "Battery", "NotCharging")!;
     expect(filters).toMatchObject({
       services: ["Incident"],
       facility: "FAC_1",
@@ -187,6 +196,19 @@ describe("duplicate check", () => {
       expect.arrayContaining(["PENDING_RESOLUTION_SENT_BACK", "PENDING_SPOC_QUOTATION_REVIEW"]),
     );
     expect(filters.applicationStatus?.split(",")).not.toContain("RESOLVED");
+  });
+
+  it("searches a facility user's open tickets of the same issue type, whatever the sub type", () => {
+    const filters = buildDuplicateCheckFilters("FAC_1", "BATTERY", "BATTERY_NOT_CHARGING", true)!;
+    expect(filters).toMatchObject({ facility: "FAC_1", incidentType: "BATTERY" });
+    expect(filters).not.toHaveProperty("incidentSubType");
+  });
+
+  it("skips the search for a facility user's Additional Support request", () => {
+    expect(
+      buildDuplicateCheckFilters("FAC_1", "ADDITIONAL SUPPORT", "ADDITIONAL_SUPPORT_SHIFTING_REQUIRED", true),
+    ).toBeUndefined();
+    expect(buildDuplicateCheckFilters("FAC_1", "ADDITIONAL SUPPORT", "Other")).toBeDefined();
   });
 
   it("lists every ticket the search found", () => {
@@ -233,7 +255,7 @@ describe("buildRaiseTicketPayload", () => {
       district: "Bidar",
       block: "Aurad",
       incidentType: "Battery",
-      incidentSubtype: "NotCharging",
+      incidentSubType: "NotCharging",
       systemFunctional: "NON_FUNCTIONAL",
       boundaryCode: "FAC_1",
       comments: "Not charging since Monday",

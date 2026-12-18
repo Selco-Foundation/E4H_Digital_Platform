@@ -12,6 +12,7 @@ import { toast } from "@/ui";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import {
+  HF_SUPPORT_COMPONENT,
   MAX_COMMENT_LENGTH,
   REINSTALL_COMPONENT,
   UNINSTALLED_FACILITY_STATUS,
@@ -24,6 +25,7 @@ import type { ExistingTicket } from "../utils/raise-ticket";
 import {
   buildDuplicateCheckFilters,
   buildRaiseTicketPayload,
+  hfInstallationWorking,
   installationPreset,
   needsFirUpload,
   serviceDefsForReporter,
@@ -103,15 +105,18 @@ export function useRaiseTicket(layout: RaiseTicketLayout = "wizard") {
   const facility = picks.facility ?? only?.code;
   const location = toLocationOptions(facilities, district, block, t);
 
-  // An uninstalled facility can only ask to be reinstalled; Uninstall/Reinstall fix the rest.
+  // An uninstalled facility can only ask to be reinstalled: CRM through Reinstall, a facility user
+  // through any Additional Support request. Uninstall/Reinstall fix the rest.
+  const facilityUser = isFacilityUser(user?.roles);
   const uninstalled =
     facilities.find((choice) => choice.code === facility)?.status === UNINSTALLED_FACILITY_STATUS;
-  const component = uninstalled ? REINSTALL_COMPONENT : picks.component;
-  const preset = installationPreset(component);
+  const lockedComponent = facilityUser ? HF_SUPPORT_COMPONENT : REINSTALL_COMPONENT;
+  const component = uninstalled ? lockedComponent : picks.component;
+  const preset = facilityUser ? undefined : installationPreset(component);
   const observation = preset?.observation ?? picks.observation;
-  const working = preset?.systemFunctional ?? picks.working;
+  const working = preset?.systemFunctional ?? hfInstallationWorking(observation) ?? picks.working;
 
-  const serviceDefs = serviceDefsForReporter(masters.data?.ServiceDefs, isFacilityUser(user?.roles));
+  const serviceDefs = serviceDefsForReporter(masters.data?.ServiceDefs, facilityUser);
   const components = toComponentOptions(serviceDefs, t);
   let observations = toObservationOptions(serviceDefs, component, t);
   if (preset && !observations.some((option) => option.value === preset.observation)) {
@@ -171,17 +176,16 @@ export function useRaiseTicket(layout: RaiseTicketLayout = "wizard") {
     }
   };
 
-  /** Looks for an open ticket on the same facility, component and observation before going on. */
+  /** Looks for an open ticket that makes this one a duplicate before going on. */
   const checkDuplicatesThenContinue = async () => {
+    const filters = buildDuplicateCheckFilters(facility!, component!, observation!, facilityUser);
+    if (!filters) {
+      proceedPastDuplicateCheck();
+      return;
+    }
     setCheckingDuplicates(true);
     try {
-      const response = await searchInbox(
-        employeeTenantId!,
-        undefined,
-        buildDuplicateCheckFilters(facility!, component!, observation!),
-        accessToken!,
-        user,
-      );
+      const response = await searchInbox(employeeTenantId!, undefined, filters, accessToken!, user);
       const found = toExistingTickets(response, employeeTenantId!);
       if (found.length) {
         setExistingTickets(found);
@@ -223,11 +227,13 @@ export function useRaiseTicket(layout: RaiseTicketLayout = "wizard") {
     isLoading: masters.isLoading || facilitiesQuery.isLoading,
     isCheckingDuplicates,
     existingTickets,
-    /** "Yes, continue" on the existing-ticket notice. */
-    continueDespiteExisting: () => {
-      setExistingTickets([]);
-      proceedPastDuplicateCheck();
-    },
+    /** "Yes, continue" on the existing-ticket notice; none for a facility user, whom the backend refuses. */
+    continueDespiteExisting: facilityUser
+      ? undefined
+      : () => {
+          setExistingTickets([]);
+          proceedPastDuplicateCheck();
+        },
     values: { district, block, facility, component, observation, working, comments },
     options: { ...location, components, observations, workingOptions },
     /** Several facilities to choose between: the location pickers are shown. */

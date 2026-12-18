@@ -58,8 +58,11 @@ beforeEach(() => {
     ServiceDefs: [
       { menuPath: "Battery", serviceCode: "NotCharging", channel: "HF" },
       { menuPath: "Theft", serviceCode: "Stolen", channel: "HF" },
-      { menuPath: "Reinstall", serviceCode: "ReinstallSolarSystem", channel: "HF" },
+      { menuPath: "ADDITIONAL SUPPORT", serviceCode: "ADDITIONAL_SUPPORT_UNINSTALLATION_REQUIRED", channel: "HF" },
+      { menuPath: "ADDITIONAL SUPPORT", serviceCode: "ADDITIONAL_SUPPORT_REINSTALLATION_REQUIRED", channel: "HF" },
       { menuPath: "Battery", serviceCode: "BatteryDead", channel: "CRM" },
+      { menuPath: "Reinstall", serviceCode: "ReinstallSolarSystem", channel: "CRM" },
+      { menuPath: "Battery", serviceCode: "BatteryDisconnected", channel: "RMS" },
       { menuPath: "Grid", serviceCode: "NoPower" },
     ],
     SystemFunctionality: [
@@ -73,6 +76,10 @@ beforeEach(() => {
   facilities({ boundaryCode: "FAC_1" });
 });
 
+function asCrm() {
+  useAuthStore.setState({ user: { uuid: "u2", tenantId: "ka", roles: [{ code: "COMPLAINT_ASSESSOR" }] } });
+}
+
 afterEach(() => {
   useAuthStore.setState({ accessToken: null, employeeTenantId: null, user: null });
   vi.clearAllMocks();
@@ -82,16 +89,16 @@ describe("useRaiseTicket", () => {
   it("offers a facility user only the HF issue types and sub types", async () => {
     const { result } = await renderReady();
 
-    expect(result.current.options.components.map((option) => option.value)).toEqual(["Battery", "Reinstall", "Theft"]);
+    expect(result.current.options.components.map((option) => option.value)).toEqual(["ADDITIONAL SUPPORT", "Battery", "Theft"]);
     act(() => result.current.set.component("Battery"));
     expect(result.current.options.observations.map((option) => option.value)).toEqual(["NotCharging"]);
   });
 
-  it("offers CRM only the issue types and sub types that aren't HF", async () => {
-    useAuthStore.setState({ user: { uuid: "u2", tenantId: "ka", roles: [{ code: "COMPLAINT_ASSESSOR" }] } });
+  it("offers CRM only the issue types and sub types that aren't HF or RMS", async () => {
+    asCrm();
     const { result } = await renderReady("form");
 
-    expect(result.current.options.components.map((option) => option.value)).toEqual(["Battery", "Grid"]);
+    expect(result.current.options.components.map((option) => option.value)).toEqual(["Battery", "Grid", "Reinstall"]);
     act(() => result.current.set.component("Battery"));
     expect(result.current.options.observations.map((option) => option.value)).toEqual(["BatteryDead"]);
   });
@@ -126,7 +133,37 @@ describe("useRaiseTicket", () => {
     expect(result.current.step).toBe(2);
   });
 
-  it("only lets an uninstalled facility ask to be reinstalled, with the answers filled in", async () => {
+  it("only lets an uninstalled facility ask a facility user for Additional Support", async () => {
+    facilities({ boundaryCode: "FAC_1", facility_status: "UNINSTALLED" });
+    const { result } = await renderReady();
+
+    await waitFor(() => expect(result.current.values.component).toBe("ADDITIONAL SUPPORT"));
+    expect(result.current.componentLocked).toBe(true);
+    expect(result.current.answersLocked).toBe(false);
+    expect(result.current.options.observations.map((option) => option.value)).toEqual([
+      "ADDITIONAL_SUPPORT_REINSTALLATION_REQUIRED",
+      "ADDITIONAL_SUPPORT_UNINSTALLATION_REQUIRED",
+    ]);
+  });
+
+  it("fixes the working answer of a facility user's uninstall and reinstall requests", async () => {
+    const { result } = await renderReady();
+    act(() => {
+      result.current.set.component("ADDITIONAL SUPPORT");
+      result.current.set.working("FUNCTIONAL");
+      result.current.set.observation("ADDITIONAL_SUPPORT_REINSTALLATION_REQUIRED");
+    });
+    expect(result.current.values.working).toBe("NON_FUNCTIONAL");
+
+    act(() => {
+      result.current.set.working("NON_FUNCTIONAL");
+      result.current.set.observation("ADDITIONAL_SUPPORT_UNINSTALLATION_REQUIRED");
+    });
+    expect(result.current.values.working).toBe("FUNCTIONAL");
+  });
+
+  it("only lets an uninstalled facility ask CRM to be reinstalled, with the answers filled in", async () => {
+    asCrm();
     facilities({ boundaryCode: "FAC_1", facility_status: "UNINSTALLED" });
     const { result } = await renderReady();
 
@@ -139,7 +176,7 @@ describe("useRaiseTicket", () => {
     expect(result.current.answersLocked).toBe(true);
   });
 
-  it("stops on step 2 when an open ticket already exists, until the user chooses to continue", async () => {
+  it("stops a facility user on step 2 when an open ticket of the same issue type exists", async () => {
     vi.mocked(searchInbox).mockResolvedValue({
       items: [{ businessObject: { incident: { incidentId: "KA-1", tenantId: "ka" } } }],
       totalCount: 1,
@@ -160,14 +197,57 @@ describe("useRaiseTicket", () => {
     expect(searchInbox).toHaveBeenCalledWith(
       "ka",
       undefined,
-      expect.objectContaining({ facility: "FAC_1", incidentType: "Battery", incidentSubType: "NotCharging" }),
+      expect.objectContaining({ facility: "FAC_1", incidentType: "Battery" }),
       "token-1",
       expect.objectContaining({ uuid: "u1" }),
     );
+    expect(vi.mocked(searchInbox).mock.calls[0][2]).not.toHaveProperty("incidentSubType");
+    expect(result.current.continueDespiteExisting).toBeUndefined();
+  });
 
-    act(() => result.current.continueDespiteExisting());
+  it("lets CRM continue past an open ticket of the same issue and sub type", async () => {
+    asCrm();
+    vi.mocked(searchInbox).mockResolvedValue({
+      items: [{ businessObject: { incident: { incidentId: "KA-1", tenantId: "ka" } } }],
+      totalCount: 1,
+    } as never);
+    const { result } = await renderReady();
+    await waitFor(() => expect(result.current.values.facility).toBe("FAC_1"));
+    act(() => {
+      result.current.set.component("Battery");
+      result.current.set.working("NON_FUNCTIONAL");
+    });
+    act(() => result.current.next());
+    act(() => result.current.set.observation("BatteryDead"));
+
+    act(() => result.current.next());
+
+    await waitFor(() => expect(result.current.existingTickets).toHaveLength(1));
+    expect(searchInbox).toHaveBeenCalledWith(
+      "ka",
+      undefined,
+      expect.objectContaining({ facility: "FAC_1", incidentType: "Battery", incidentSubType: "BatteryDead" }),
+      "token-1",
+      expect.objectContaining({ uuid: "u2" }),
+    );
+
+    act(() => result.current.continueDespiteExisting!());
     expect(result.current.step).toBe(3);
     expect(result.current.existingTickets).toEqual([]);
+  });
+
+  it("raises a facility user's Additional Support request without looking for open tickets", async () => {
+    const { result } = await renderReady("form");
+    await waitFor(() => expect(result.current.values.facility).toBe("FAC_1"));
+    act(() => {
+      result.current.set.component("ADDITIONAL SUPPORT");
+      result.current.set.observation("ADDITIONAL_SUPPORT_REINSTALLATION_REQUIRED");
+    });
+
+    act(() => result.current.next());
+
+    await waitFor(() => expect(result.current.submittedTicketId).toBe("KA-9"));
+    expect(searchInbox).not.toHaveBeenCalled();
   });
 
   it("as one form, needs every answer before Submit, then checks for an open ticket and submits", async () => {
@@ -188,7 +268,8 @@ describe("useRaiseTicket", () => {
     expect(result.current.step).toBe(1);
   });
 
-  it("as one form, submits on Yes, continue when an open ticket exists", async () => {
+  it("as one form, submits on Yes, continue when CRM finds an open ticket", async () => {
+    asCrm();
     vi.mocked(searchInbox).mockResolvedValue({
       items: [{ businessObject: { incident: { incidentId: "KA-1", tenantId: "ka" } } }],
       totalCount: 1,
@@ -198,14 +279,14 @@ describe("useRaiseTicket", () => {
     act(() => {
       result.current.set.component("Battery");
       result.current.set.working("NON_FUNCTIONAL");
-      result.current.set.observation("NotCharging");
+      result.current.set.observation("BatteryDead");
     });
 
     act(() => result.current.next());
     await waitFor(() => expect(result.current.existingTickets).toHaveLength(1));
     expect(submitIncident).not.toHaveBeenCalled();
 
-    act(() => result.current.continueDespiteExisting());
+    act(() => result.current.continueDespiteExisting!());
     await waitFor(() => expect(result.current.submittedTicketId).toBe("KA-9"));
   });
 
@@ -233,7 +314,7 @@ describe("useRaiseTicket", () => {
       incident: {
         boundaryCode: "FAC_1",
         incidentType: "Battery",
-        incidentSubtype: "NotCharging",
+        incidentSubType: "NotCharging",
         systemFunctional: "NON_FUNCTIONAL",
         comments: "Not charging",
         district: "BIDAR",

@@ -34,11 +34,14 @@ export const OPEN_TICKET_STATUSES = [
   "PENDING_RESOLUTION_OUT_OF_WARRANTY",
 ] as const;
 
-/** A facility with this status can only raise a Reinstall ticket. */
+/**
+ * A facility with this status can only ask to be reinstalled: CRM through the Reinstall component, a
+ * facility user through any Additional Support request.
+ */
 export const UNINSTALLED_FACILITY_STATUS = "UNINSTALLED";
 
 /**
- * Components whose observation and "is it working" answer are fixed, keyed by the upper-cased
+ * CRM components whose observation and "is it working" answer are fixed, keyed by the upper-cased
  * component code.
  */
 export const INSTALLATION_COMPONENTS: Record<string, { observation: string; systemFunctional: string }> = {
@@ -47,6 +50,19 @@ export const INSTALLATION_COMPONENTS: Record<string, { observation: string; syst
 };
 
 export const REINSTALL_COMPONENT = "Reinstall";
+
+/** The facility users' Additional Support component (HF ServiceDefs menuPath): no duplicate check. */
+export const HF_SUPPORT_COMPONENT = "ADDITIONAL SUPPORT";
+
+/** Facility user observations whose "is it working" answer is fixed, as the backend requires it. */
+export const HF_INSTALLATION_OBSERVATIONS: Record<string, string> = {
+  ADDITIONAL_SUPPORT_UNINSTALLATION_REQUIRED: "FUNCTIONAL",
+  ADDITIONAL_SUPPORT_REINSTALLATION_REQUIRED: "NON_FUNCTIONAL",
+};
+
+/** ServiceDefs channels: HF for facility users; RMS for codes only rms-service raises (in no list). */
+export const HF_CHANNEL = "HF";
+export const RMS_CHANNEL = "RMS";
 
 /** The component that needs an FIR / police letter before it can be submitted. */
 export const THEFT_COMPONENT = "THEFT";

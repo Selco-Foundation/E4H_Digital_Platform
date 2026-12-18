@@ -1,8 +1,12 @@
 import { translateOr, type AuthUser, type BoundaryHierarchy } from "@/shared";
 import {
   CREATE_WORKFLOW_ACTIONS,
+  HF_CHANNEL,
+  HF_INSTALLATION_OBSERVATIONS,
+  HF_SUPPORT_COMPONENT,
   INSTALLATION_COMPONENTS,
   OPEN_TICKET_STATUSES,
+  RMS_CHANNEL,
   THEFT_COMPONENT,
 } from "../constants/create-ticket";
 import { INCIDENT_BUSINESS_SERVICE } from "../constants/inbox";
@@ -30,19 +34,21 @@ interface ServiceDef {
   deprecated?: boolean;
   menuPath?: string;
   serviceCode?: string;
-  /** "HF" for the issues facility users report; CRM's have "CRM" or none. */
+  /** "HF" for the issues facility users report; CRM's have "CRM" or none; "RMS" for rms-service only. */
   channel?: string;
   /** Display order of an HF issue under its component. */
   order?: number;
 }
 
 /**
- * The ServiceDefs meant for whoever is raising the ticket: facility users get the HF ones, everyone
- * else the rest, so neither sees the other's copy of an issue ("Damaged" twice). The same split as
- * micro-ui's feature/facility-user-tk-3201 (CRM: channel != 'HF'; facility users: channel == 'HF').
+ * The ServiceDefs meant for whoever is raising the ticket: facility users get the HF ones (menuPath =
+ * component, serviceCode = observation), everyone else the CRM ones, so neither sees the other's copy
+ * of an issue ("Damaged" twice). Codes only rms-service raises (channel RMS) are in neither list.
  */
 export function serviceDefsForReporter(serviceDefs: unknown[] | undefined, facilityUser: boolean): ServiceDef[] {
-  return ((serviceDefs ?? []) as ServiceDef[]).filter((def) => (def.channel === "HF") === facilityUser);
+  return ((serviceDefs ?? []) as ServiceDef[]).filter((def) =>
+    facilityUser ? def.channel === HF_CHANNEL : def.channel !== HF_CHANNEL && def.channel !== RMS_CHANNEL,
+  );
 }
 
 const byLabel = (a: ChoiceOption, b: ChoiceOption) => a.label.localeCompare(b.label);
@@ -114,9 +120,14 @@ export function toWorkingOptions(rows: unknown[] | undefined, t: Translate): Cho
     .sort((a, b) => workingRank(a.value) - workingRank(b.value) || byLabel(a, b));
 }
 
-/** Uninstall and Reinstall come with their observation and "working" answer already decided. */
+/** CRM's Uninstall and Reinstall come with their observation and "working" answer already decided. */
 export function installationPreset(component: string | undefined) {
   return component ? INSTALLATION_COMPONENTS[component.toUpperCase()] : undefined;
+}
+
+/** A facility user's uninstall / reinstall request comes with its "working" answer already decided. */
+export function hfInstallationWorking(observation: string | undefined): string | undefined {
+  return observation ? HF_INSTALLATION_OBSERVATIONS[observation] : undefined;
 }
 
 export function needsFirUpload(component: string | undefined): boolean {
@@ -196,12 +207,20 @@ export function toLocationOptions(
   };
 }
 
-/** The caller's open tickets for the same facility, component and observation. */
+/**
+ * The open tickets that make this one a duplicate: for CRM, the same facility, component and
+ * observation; for a facility user, the same facility and component whatever the observation (the
+ * backend refuses those), and none for Additional Support. Undefined when nothing is to be checked.
+ */
 export function buildDuplicateCheckFilters(
   facility: string,
   component: string,
   observation: string,
-): IncidentFilterInput {
+  facilityUser = false,
+): IncidentFilterInput | undefined {
+  if (facilityUser && component === HF_SUPPORT_COMPONENT) {
+    return undefined;
+  }
   return {
     limit: 100,
     offset: 0,
@@ -209,7 +228,7 @@ export function buildDuplicateCheckFilters(
     sortOrder: "DESC",
     facility,
     incidentType: component,
-    incidentSubType: observation,
+    ...(facilityUser ? {} : { incidentSubType: observation }),
     applicationStatus: OPEN_TICKET_STATUSES.join(","),
   };
 }
@@ -249,7 +268,7 @@ export function buildRaiseTicketPayload(input: RaiseTicketInput) {
       district: input.districtName,
       block: input.blockName,
       incidentType: input.component,
-      incidentSubtype: input.observation,
+      incidentSubType: input.observation,
       systemFunctional: input.working,
       boundaryCode: input.facility,
       comments: input.comments,
