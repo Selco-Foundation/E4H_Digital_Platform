@@ -1091,7 +1091,10 @@ const CreateFieldPlan = () => {
       try {
         await assignActivityUsers(activityData);
 
-        if (schedulingFieldPlan) {
+        // An already scheduled plan is sent as SCHEDULED again, same as a draft being scheduled: the
+        // backend then creates activity facilities for facilities added since (only those), with
+        // their BOM taken from the ICC templates uploaded on the previous step.
+        if (schedulingFieldPlan || isScheduledFieldPlan(createdFieldPlan?.status)) {
           const fieldPlanUpdateData = {
             FieldPlans: [{
               ...createdFieldPlan,
@@ -1178,17 +1181,19 @@ const CreateFieldPlan = () => {
           const newRows = getNewICCPrepopulationRows(rows);
 
           if (newRows.length) {
-            if (isScheduledFieldPlan(createdFieldPlan?.status)) {
+            const selectedFieldPlanId = createdFieldPlan?.id || fieldPlanId;
+            const rowsToCreate = newRows.filter((row) => !isSavedICCPrepopulationTemplate(row, selectedFieldPlanId));
+            const rowsToUpdate = newRows.filter((row) => isSavedICCPrepopulationTemplate(row, selectedFieldPlanId));
+
+            // A scheduled field plan can get templates for newly added facilities, but the saved
+            // ones are locked: their BOM was already copied to the scheduled facilities.
+            if (rowsToUpdate.length && isScheduledFieldPlan(createdFieldPlan?.status)) {
               setToast({
                 key: "error",
                 label: "PRE_FILLING_TEMPLATE_SCHEDULED_ERROR",
               });
               return;
             }
-
-            const selectedFieldPlanId = createdFieldPlan?.id || fieldPlanId;
-            const rowsToCreate = newRows.filter((row) => !isSavedICCPrepopulationTemplate(row, selectedFieldPlanId));
-            const rowsToUpdate = newRows.filter((row) => isSavedICCPrepopulationTemplate(row, selectedFieldPlanId));
 
             if (rowsToCreate.length) {
               const createReportsData = getICCReportsFormData(rowsToCreate, selectedFieldPlanId, tenantId);

@@ -59,6 +59,9 @@ public class FieldPlannerConfiguration {
     @Value("${egov.facility.activity.create.url}")
     private String facilityActivityCreateUrl;
 
+    @Value("${egov.facility.activity.search.url:/activity/v1/activities/_search}")
+    private String facilityActivitySearchUrl;
+
     /**
      * Number of ActivityFacility items sent per HTTP call to facilityActivityCreateUrl. Caps the
      * batch Kafka message / in-memory payload size on the activity service side for field plans
