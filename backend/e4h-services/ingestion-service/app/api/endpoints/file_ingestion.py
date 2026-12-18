@@ -61,7 +61,12 @@ from app.utils.boundary_service_client import BoundaryServiceClient
 from app.utils.facility_service_client import FacilityServiceClient
 from app.utils.fieldplan_activity_service_client import FieldPlanActivityServiceClient
 from app.utils.fieldplan_service_client import FieldPlanServiceClient
-from app.utils.fieldplan_facility_removal import remove_facility_from_fieldplan
+from app.utils.fieldplan_facility_removal import (
+    project_removal_blocking_statuses,
+    project_removal_error,
+    remove_facility_from_fieldplan,
+    remove_facility_from_project_fieldplans,
+)
 from app.utils.assessment_service_client import AssessmentServiceClient
 from app.utils.assessment_questionnaire import (
     QUESTIONNAIRE_HEADERS,
@@ -2599,6 +2604,53 @@ def process_update_incident_data_response(response, df, idx):
         df.at[idx, 'error'] = str(e)
 
 
+def _project_include_column(df: pd.DataFrame) -> Optional[str]:
+    """The sheet's "Include in Project" column, matched the same way the upload step matches it."""
+    return next((c for c in df.columns if "include in project" in str(c).lower()), None)
+
+
+def _project_removal_validation_errors(
+        df: pd.DataFrame,
+        request_info: RequestInfo,
+        project_client: ProjectServiceClient,
+        project_id: str,
+) -> List[List[str]]:
+    """
+    Per-row errors for facilities the sheet would remove from the project (linked today, Include in
+    Project not Yes) whose installation report has already been submitted on one of the project's
+    installation plans - awaiting QC approval or past it. Such a facility stays on the project, the
+    same rule as removing it from an installation plan.
+    """
+    errors: List[List[str]] = [[] for _ in range(len(df))]
+    include_col = _project_include_column(df)
+    if 'Facility Id' not in df.columns:
+        return errors
+
+    linked = project_client.search_project_facility(request_info, project_id) or {}
+    linked_ids = {pf.get("facilityId") for pf in linked.get("ProjectFacilities", []) or [] if pf.get("facilityId")}
+
+    removal_rows: Dict[int, str] = {}
+    for i in range(len(df)):
+        facility_id_val = df.at[i, 'Facility Id']
+        facility_id = str(facility_id_val).strip() if pd.notna(facility_id_val) else ""
+        include_val = str(df.at[i, include_col]).strip().lower() if include_col and pd.notna(df.at[i, include_col]) else ""
+        if facility_id and facility_id in linked_ids and include_val != "yes":
+            removal_rows[i] = facility_id
+    if not removal_rows:
+        return errors
+
+    blocking = project_removal_blocking_statuses(
+        request_info=request_info,
+        fieldplan_activity_client=FieldPlanActivityServiceClient(fieldPlan_activity_service_url),
+        project_id=project_id,
+        facility_ids=removal_rows.values(),
+    )
+    for i, facility_id in removal_rows.items():
+        if facility_id in blocking:
+            errors[i].append(project_removal_error(blocking[facility_id]))
+    return errors
+
+
 @router.post('/facilitiesValidateData',
              summary='Validate facility Excel file before processing',
              response_description='Returns validation report Excel with PASSED/FAILED rows')
@@ -2705,6 +2757,8 @@ async def validate_facilities_excel_sheet(
         validation_errors = merge_assessment_validation_errors(boundary_errors, validation_errors)
         category_errors = validate_facility_category_matches_project(df, project_category)
         validation_errors = merge_assessment_validation_errors(validation_errors, category_errors)
+        removal_errors = _project_removal_validation_errors(df, request_info_obj, project_client, project_id)
+        validation_errors = merge_assessment_validation_errors(validation_errors, removal_errors)
 
         # Mark rows based on validation results
         error_count = 0
@@ -3047,6 +3101,33 @@ async def create_facilities_and_update_project(
         linked_facilities = linked_facilities_resp.get("ProjectFacilities", []) if linked_facilities_resp else []
         linked_facility_ids = {pf.get("facilityId") for pf in linked_facilities if pf.get("facilityId")}
 
+        # Facilities whose installation report was already submitted on one of this project's plans
+        # stay on the project. Validation already fails such rows; this re-check keeps the rule if the
+        # status changed between validating and uploading.
+        removal_candidates = set()
+        for _, candidate_row in df.iterrows():
+            candidate_id = candidate_row.get(facility_id_col, None)
+            candidate_id = str(candidate_id).strip() if pd.notna(candidate_id) else ""
+            candidate_include = str(candidate_row.get(include_col or "Include in Project (Mandatory)", "")).strip().lower()
+            if candidate_id in linked_facility_ids and candidate_include != "yes":
+                removal_candidates.add(candidate_id)
+        removal_activity_client = FieldPlanActivityServiceClient(fieldPlan_activity_service_url)
+        removal_fieldplan_client = FieldPlanServiceClient(fieldPlan_service_url)
+        removal_blocked = project_removal_blocking_statuses(
+            request_info=request_info,
+            fieldplan_activity_client=removal_activity_client,
+            project_id=project_id,
+            facility_ids=removal_candidates,
+        ) if removal_candidates else {}
+        # Each removed facility also leaves every installation plan of the project, at once - not on
+        # the next plan template download, which a removal could otherwise wait on indefinitely.
+        removal_plan_links: Dict[str, List[Dict]] = {}
+        if removal_candidates:
+            project_plan_ids = removal_fieldplan_client.search_fieldplan_ids_by_project(request_info, project_id)
+            for link in removal_fieldplan_client.search_fieldplan_facilities_by_facility_ids(
+                    request_info, sorted(removal_candidates), project_plan_ids):
+                removal_plan_links.setdefault(link.get("facilityId"), []).append(link)
+
         creation_tasks = []
         pending_bulk_links = []
         existing_or_skipped_indexes = []
@@ -3076,8 +3157,23 @@ async def create_facilities_and_update_project(
                 if facility_id in linked_facility_ids:
                     if should_link:
                         df.at[index, 'Project Linking Status'] = "Already Linked"
+                    elif facility_id in removal_blocked:
+                        df.at[index, 'Project Linking Status'] = project_removal_error(removal_blocked[facility_id])
                     else:
                         try:
+                            # Plans first: a plan that refuses or fails keeps the facility on the
+                            # project, so the row can be retried instead of leaving it off the
+                            # project but still on a plan.
+                            removed_from_plans, plans_status = remove_facility_from_project_fieldplans(
+                                request_info=request_info,
+                                fieldplan_client=removal_fieldplan_client,
+                                fieldplan_activity_client=removal_activity_client,
+                                facility_id=facility_id,
+                                fieldplan_links=removal_plan_links.get(facility_id, []),
+                            )
+                            if not removed_from_plans:
+                                df.at[index, 'Project Linking Status'] = plans_status
+                                continue
                             project_facility_data = next((pf for pf in linked_facilities if pf.get("facilityId") == facility_id), None)
                             project_client.unlink_project_facility(
                                 request_info=request_info,
