@@ -6,7 +6,7 @@ import java.util.List;
 /** One translation engine. To add an engine, add one class that implements this, and its settings. */
 public interface TranslationProvider {
 
-    /** Name used in translation.provider.default and translation.provider.overrides. */
+    /** Name used in translation.provider.default and in the engine field of the MDMS language record. */
     String name();
 
     /** True when the credentials are present. */

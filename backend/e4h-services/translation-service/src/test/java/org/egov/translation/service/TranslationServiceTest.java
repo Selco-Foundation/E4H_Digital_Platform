@@ -12,11 +12,11 @@ import org.egov.translation.web.models.TranslationResponse;
 import org.egov.translation.web.models.TranslationStatus;
 import org.junit.jupiter.api.Test;
 
+import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 import java.util.function.UnaryOperator;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -66,11 +66,14 @@ class TranslationServiceTest {
     private TranslationService service(String defaultProvider) {
         TranslationConfiguration config = TranslationConfiguration.builder()
                 .defaultProvider(defaultProvider)
-                .providerOverrides(Map.of("mr_IN", "OTHER"))
-                .locales(Map.of("hi_IN", "hi", "ka_IN", "kn", "mr_IN", "mr"))
+                .languagesCacheSeconds(300).languagesRetrySeconds(30)
                 .maxMessages(25).maxMessageLength(2000).batchSize(2).deadlineMs(35000)
                 .build();
-        return new TranslationService(config, new TranslationRequestValidator(config),
+        LanguageCatalog catalog = new LanguageCatalog(config, tenant -> List.of(
+                new LanguageCatalog.Language("hi_IN", "hi", null, false),
+                new LanguageCatalog.Language("ka_IN", "kn", "", false),
+                new LanguageCatalog.Language("mr_IN", "mr", "OTHER", false)), Clock.systemUTC());
+        return new TranslationService(config, new TranslationRequestValidator(config, catalog),
                 List.of(main, other, withoutKey));
     }
 
@@ -182,7 +185,7 @@ class TranslationServiceTest {
     }
 
     @Test
-    void localeOverrideComesBeforeTheDefault() {
+    void engineOfTheLanguageComesBeforeTheDefault() {
         assertEquals("OTHER", service("MAIN").translate(request("mr_IN", "One")).getProvider());
         assertTrue(main.calls.isEmpty());
     }

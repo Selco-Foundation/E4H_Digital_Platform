@@ -1,16 +1,20 @@
 package org.egov.translation.web;
 
+import org.egov.translation.config.TranslationConfiguration;
 import org.egov.translation.provider.TranslationProvider;
+import org.egov.translation.service.LanguageCatalog;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Primary;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 
+import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
 
@@ -19,10 +23,9 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-/** The whole application with tracer, and a second engine chosen by configuration only. */
+/** The whole application with tracer, a stub engine, and a language list instead of MDMS. */
 @SpringBootTest(properties = {
         "translation.provider.default=STUB",
-        "translation.provider.overrides=hi_IN:BHASHINI",
         "translation.bhashini.key="
 })
 @AutoConfigureMockMvc
@@ -30,6 +33,15 @@ class TranslationApiTest {
 
     @TestConfiguration
     static class StubEngine {
+        /** ka_IN uses the default engine; hi_IN names BHASHINI, which has no key here. */
+        @Bean
+        @Primary
+        LanguageCatalog testLanguages(TranslationConfiguration config) {
+            return new LanguageCatalog(config, tenant -> List.of(
+                    new LanguageCatalog.Language("ka_IN", "kn", null, false),
+                    new LanguageCatalog.Language("hi_IN", "hi", "BHASHINI", false)), Clock.systemUTC());
+        }
+
         @Bean
         TranslationProvider stubProvider() {
             return new TranslationProvider() {

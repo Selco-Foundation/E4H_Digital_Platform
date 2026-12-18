@@ -30,7 +30,8 @@ characters each.
 | Error code (HTTP 400) | Meaning |
 |---|---|
 | `TRANSLATION_INVALID_REQUEST` | A field is missing, or there are too many or too long messages |
-| `TRANSLATION_UNSUPPORTED_LOCALE` | `targetLocale` is not in `translation.locales` |
+| `TRANSLATION_UNSUPPORTED_LOCALE` | `targetLocale` has no active record in the MDMS master `common-masters.TranslationLanguages` |
+| `TRANSLATION_LANGUAGES_UNAVAILABLE` | The language list could not be read from MDMS, and there is no earlier list |
 | `TRANSLATION_PROVIDER_NOT_CONFIGURED` | The engine is unknown or its key is missing |
 
 ## How it works
@@ -45,14 +46,31 @@ characters each.
 | Environment variable | Default | Meaning |
 |---|---|---|
 | `BHASHINI_INFERENCE_KEY` | empty | Bhashini key. Without it the service starts, but `_translate` returns `TRANSLATION_PROVIDER_NOT_CONFIGURED` |
-| `TRANSLATION_PROVIDER_DEFAULT` | `BHASHINI` | Engine for all languages |
-| `TRANSLATION_PROVIDER_OVERRIDES` | empty | Another engine for some languages, e.g. `ka_IN:GOOGLE,hi_IN:GOOGLE` |
-| `TRANSLATION_LOCALES` | the six platform languages | Locales that can be translated to, with the language code of the engines |
+| `TRANSLATION_PROVIDER_DEFAULT` | `BHASHINI` | Engine for languages whose MDMS record names no engine |
+| `EGOV_MDMS_HOST` | `http://egov-mdms-service:8080` | MDMS v2, where the language list is kept |
+| `EGOV_MDMS_V2_SEARCH_ENDPOINT` | `/egov-mdms-service/v2/_search` | MDMS v2 search path |
+| `TRANSLATION_LANGUAGES_CACHE_SECONDS` | `300` | How long the language list is used before it is read again |
 
 The other settings are in `application.properties`.
+
+## Languages
+
+The languages that can be translated to are records of the MDMS master `common-masters.TranslationLanguages`,
+one per language, at state level:
+
+| Field | Meaning |
+|---|---|
+| `code` | Platform locale, e.g. `ka_IN` (as in `common-masters.Languages`) |
+| `engineCode` | Language code the engine uses, e.g. `kn` |
+| `engine` | Optional engine for this language, e.g. `GOOGLE`. Empty = `TRANSLATION_PROVIDER_DEFAULT` |
+| `checkCarefully` | Optional. The engine often drops part of the text; the workbench asks for a careful check |
+
+To add a language, add a record (and the language in `common-masters.Languages`). The service uses it within
+`TRANSLATION_LANGUAGES_CACHE_SECONDS`, without a restart. To stop translating to a language, disable its record.
+When MDMS can't be read, the service keeps the last list it read and tries again after 30 seconds.
 
 ## Adding an engine
 
 1. Write one class that implements `TranslationProvider` and is a `@Component`.
 2. Add its URL and key to `TranslationConfiguration` and `application.properties`, and the key to the Kubernetes secret.
-3. Set `TRANSLATION_PROVIDER_DEFAULT` or `TRANSLATION_PROVIDER_OVERRIDES` to its name and restart.
+3. Set `TRANSLATION_PROVIDER_DEFAULT` to its name and restart, or put its name in the `engine` field of a language.

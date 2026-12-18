@@ -7,9 +7,6 @@ import lombok.NoArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
-import java.util.LinkedHashMap;
-import java.util.Map;
-
 @Getter
 @Builder
 @NoArgsConstructor
@@ -20,13 +17,24 @@ public class TranslationConfiguration {
     @Value("${translation.provider.default}")
     private String defaultProvider;
 
-    /** Locale to engine name, for languages that should not use the default engine. */
-    @Value("#{T(org.egov.translation.config.TranslationConfiguration).parsePairs('${translation.provider.overrides:}')}")
-    private Map<String, String> providerOverrides;
+    /** MDMS v2, where the languages that can be translated to are kept. */
+    @Value("${egov.mdms.host}")
+    private String mdmsHost;
 
-    /** Locale to the language code the engines use, e.g. ka_IN to kn. */
-    @Value("#{T(org.egov.translation.config.TranslationConfiguration).parsePairs('${translation.locales}')}")
-    private Map<String, String> locales;
+    @Value("${egov.mdms.v2.search.endpoint}")
+    private String mdmsSearchEndpoint;
+
+    /** The MDMS master with one record per language, see LanguageCatalog. */
+    @Value("${translation.languages.schema}")
+    private String languagesSchema;
+
+    /** How long the language list is used before it is read again. */
+    @Value("${translation.languages.cache.seconds}")
+    private long languagesCacheSeconds;
+
+    /** When MDMS can't be read, the last list is kept and MDMS is tried again after this. */
+    @Value("${translation.languages.retry.seconds}")
+    private long languagesRetrySeconds;
 
     @Value("${translation.max.messages}")
     private int maxMessages;
@@ -51,20 +59,4 @@ public class TranslationConfiguration {
 
     @Value("${translation.bhashini.key}")
     private String bhashiniKey;
-
-    /** Reads "a:b,c:d". A malformed value stops the start-up, so a typing error is noticed at once. */
-    public static Map<String, String> parsePairs(String text) {
-        Map<String, String> pairs = new LinkedHashMap<>();
-        if (text == null || text.isBlank()) {
-            return pairs;
-        }
-        for (String pair : text.split(",")) {
-            String[] parts = pair.trim().split(":");
-            if (parts.length != 2 || parts[0].isBlank() || parts[1].isBlank()) {
-                throw new IllegalArgumentException("Expected pairs like hi_IN:hi,ka_IN:kn but found '" + pair + "'");
-            }
-            pairs.put(parts[0].trim(), parts[1].trim());
-        }
-        return pairs;
-    }
 }

@@ -42,15 +42,15 @@ public class TranslationService {
 
     public TranslationResponse translate(TranslationRequest request) {
         Instant start = Instant.now();
-        validator.validate(request);
+        LanguageCatalog.Language language = validator.validate(request);
         String locale = request.getTargetLocale();
-        TranslationProvider provider = chooseProvider(locale);
+        TranslationProvider provider = chooseProvider(language);
 
         List<List<Line>> linesByMessage = request.getMessages().stream()
                 .map(message -> toLines(message.getMessage()))
                 .toList();
         translateLines(linesByMessage.stream().flatMap(List::stream).filter(line -> line.send).toList(),
-                provider, config.getLocales().get(locale), start.plusMillis(config.getDeadlineMs()));
+                provider, language.engineCode(), start.plusMillis(config.getDeadlineMs()));
 
         List<Translation> translations = new ArrayList<>();
         for (int i = 0; i < linesByMessage.size(); i++) {
@@ -64,8 +64,9 @@ public class TranslationService {
                 .build();
     }
 
-    private TranslationProvider chooseProvider(String locale) {
-        String name = config.getProviderOverrides().getOrDefault(locale, config.getDefaultProvider());
+    private TranslationProvider chooseProvider(LanguageCatalog.Language language) {
+        String name = language.engine() == null || language.engine().isBlank()
+                ? config.getDefaultProvider() : language.engine();
         return providers.stream()
                 .filter(provider -> provider.name().equalsIgnoreCase(name) && provider.isConfigured())
                 .findFirst()

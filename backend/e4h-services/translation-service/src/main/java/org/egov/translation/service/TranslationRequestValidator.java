@@ -16,8 +16,10 @@ public class TranslationRequestValidator {
     static final String UNSUPPORTED_LOCALE = "TRANSLATION_UNSUPPORTED_LOCALE";
 
     private final TranslationConfiguration config;
+    private final LanguageCatalog catalog;
 
-    public void validate(TranslationRequest request) {
+    /** Returns the language to translate to. */
+    public LanguageCatalog.Language validate(TranslationRequest request) {
         require(request.getRequestInfo() != null, "RequestInfo is required");
         require(hasText(request.getTenantId()), "tenantId is required");
         require(hasText(request.getTargetLocale()), "targetLocale is required");
@@ -30,9 +32,8 @@ public class TranslationRequestValidator {
             require(message.getMessage().length() <= config.getMaxMessageLength(),
                     "A message can have at most " + config.getMaxMessageLength() + " characters");
         }
-        if (!config.getLocales().containsKey(request.getTargetLocale())) {
-            throw new CustomException(UNSUPPORTED_LOCALE, "This targetLocale cannot be translated to");
-        }
+        return catalog.find(request.getTenantId(), request.getTargetLocale())
+                .orElseThrow(() -> new CustomException(UNSUPPORTED_LOCALE, "This targetLocale cannot be translated to"));
     }
 
     private static boolean hasText(String text) {
