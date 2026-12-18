@@ -38,7 +38,8 @@ const WorkbenchBreadCrumb = ({ location, defaultPath }) => {
       internalLink: `/${window.contextPath}/employee/workbench/localisation-search`,
       content: t(`LOCALISATION_SEARCH`),
       show: from ? false : pathVar.includes("localisation-") ? true : false,
-      isBack: pathVar.includes("localisation-search") ? true : false,
+      // Selco: no isBack here. On Manage Localisation it is the current page, and isBack made the library run
+      // history.back() on click (back to wherever the user came from, e.g. the home page)
       // query:`moduleName=${moduleName}&masterName=${masterName}`
     },
 
@@ -49,7 +50,7 @@ const WorkbenchBreadCrumb = ({ location, defaultPath }) => {
         : `moduleName=${moduleName}&masterName=${masterName}`,
       content: t(`${Digit.Utils.workbench.getMDMSLabel(pathVar, masterName, moduleName)}`),
       show: masterName && moduleName ? true : false,
-      isBack: pathVar.includes("mdms-search-v2") ? true : false,
+      // Selco: no isBack (see the Manage Localisation crumb): on the master's list it is the current page
     },
     {
       internalLink: `/${window.contextPath}/employee/workbench/mdms-view`,
