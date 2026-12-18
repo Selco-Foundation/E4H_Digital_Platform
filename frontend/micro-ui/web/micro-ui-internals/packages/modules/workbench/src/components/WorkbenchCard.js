@@ -29,8 +29,8 @@ const WorkbenchCard = () => {
       roles: ROLES.LOCALISATION,
     },
     {
-      label: t("WBH_LOC_MISSING_TRANSLATIONS"),
-      link: `/${window?.contextPath}/employee/workbench/localisation-missing`,
+      label: t("WBH_LOC_GENERATE_TRANSLATIONS", "Generate translations"),
+      link: `/${window?.contextPath}/employee/workbench/generate-translations`,
       roles: TRANSLATE_ROLES,
     },
     // {

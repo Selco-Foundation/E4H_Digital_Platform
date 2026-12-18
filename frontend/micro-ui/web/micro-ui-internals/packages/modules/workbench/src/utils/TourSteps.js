@@ -41,12 +41,17 @@ export const TourSteps = {
     step(".results-table-wrapper", "WBH_TOUR_LOC_SEARCH_RESULTS", "Texts", "Each row is one text with its value in every language. Click the pencil to change it.", "top"),
     step(".mdms-add-btn", "WBH_TOUR_LOC_SEARCH_ADD", "Add", "Click here to add new texts.", "top"),
   ],
-  "localisation-missing": [
-    step("#missing-module", "WBH_TOUR_LOC_MISSING_MODULE", "Module", "Choose the module whose texts you want to check."),
-    step("#missing-language", "WBH_TOUR_LOC_MISSING_LANGUAGE", "Language", "Choose the language. The page lists the texts that have English but no text in this language."),
-    step(".wbh-missing-suggest", "WBH_TOUR_LOC_MISSING_SUGGEST", "Suggest", "Fills the empty boxes on this page with machine translations. Check each one before saving."),
-    step(".wbh-missing-table", "WBH_TOUR_LOC_MISSING_TABLE", "Texts", "Type or correct the text in the last column. Only ticked rows are saved.", "top"),
-    step(".wbh-missing-save", "WBH_TOUR_LOC_MISSING_SAVE", "Save", "Saves the ticked rows.", "top"),
+  "generate-translations": [
+    step("#generate-module", "WBH_TOUR_LOC_GENERATE_MODULE", "Module", "Choose the module whose texts you want to translate."),
+    step("#generate-language", "WBH_TOUR_LOC_GENERATE_LANGUAGE", "Language", "Choose the language to translate into. Only languages that can be machine translated are listed."),
+    step("#generate-mode", "WBH_TOUR_LOC_GENERATE_MODE", "Texts to translate",
+      "Missing translations lists the texts that have no translation in this language yet. Update existing translations lists the ones that have one, so you can translate them again."),
+    step("#generate-filter", "WBH_TOUR_LOC_GENERATE_FILTER", "Filter", "Type part of a code or a text to find the texts you want."),
+    step(".wbh-generate-all", "WBH_TOUR_LOC_GENERATE_BUTTONS", "Generate",
+      "Fill the empty boxes with machine translations, for this page or for all listed texts. Generate all shows its progress and can be stopped."),
+    step(".wbh-generate-table", "WBH_TOUR_LOC_GENERATE_TABLE", "Texts",
+      "Check and correct each suggestion. Only ticked rows are saved. When updating, the changes to the current translation are shown under the box.", "top"),
+    step(".wbh-generate-save", "WBH_TOUR_LOC_GENERATE_SAVE", "Save", "Saves the ticked rows of all pages.", "top"),
   ],
   "localisation-add": [
     step(".wbh-loc-add-select", "WBH_TOUR_LOC_ADD_SELECT", "Language and module", "Choose the language and the module of the texts you want to add."),
