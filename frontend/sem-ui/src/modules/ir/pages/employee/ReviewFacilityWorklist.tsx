@@ -16,6 +16,7 @@ import {
   type FacilityFilterKey,
   type FacilityFilters,
 } from "../../components/activities/FacilityFilterPopover";
+import { FacilityCardList } from "../../components/activities/FacilityCardList";
 import { FacilityTable } from "../../components/activities/FacilityTable";
 import { FacilityToolbar } from "../../components/activities/FacilityToolbar";
 import { PlanInfoCard } from "../../components/activities/PlanInfoCard";
@@ -237,23 +238,32 @@ export function ReviewFacilityWorklist() {
   } else if (facilities.length === 0) {
     list = emptyMessage(translateOr(t, "CS_NO_FACILITIES_FOUND", "No facilities found"));
   } else {
+    const selectionProps = {
+      planId,
+      facilities,
+      selectedIds: current.ids,
+      allSelected: current.all,
+      onToggleAll: (checked: boolean) => setSelection({ scope, ids: checked ? selectableIds : [], all: checked }),
+      onToggleOne: (id: string, checked: boolean) => {
+        // Unticking one row after "all" keeps the page's other rows ticked, and stops meaning "all".
+        const base = current.all ? selectableIds : current.ids;
+        setSelection({
+          scope,
+          ids: checked ? [...base.filter((value) => value !== id), id] : base.filter((value) => value !== id),
+          all: false,
+        });
+      },
+    };
+    // Phones get one card per installation instead of the wide table; both share one selection.
     list = (
-      <FacilityTable
-        planId={planId}
-        facilities={facilities}
-        selectedIds={current.ids}
-        allSelected={current.all}
-        onToggleAll={(checked) => setSelection({ scope, ids: checked ? selectableIds : [], all: checked })}
-        onToggleOne={(id, checked) => {
-          // Unticking one row after "all" keeps the page's other rows ticked, and stops meaning "all".
-          const base = current.all ? selectableIds : current.ids;
-          setSelection({
-            scope,
-            ids: checked ? [...base.filter((value) => value !== id), id] : base.filter((value) => value !== id),
-            all: false,
-          });
-        }}
-      />
+      <>
+        <div className="hidden md:block">
+          <FacilityTable {...selectionProps} />
+        </div>
+        <div className="md:hidden">
+          <FacilityCardList {...selectionProps} />
+        </div>
+      </>
     );
   }
 
