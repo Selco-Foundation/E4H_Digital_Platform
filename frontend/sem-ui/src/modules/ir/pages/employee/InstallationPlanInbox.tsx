@@ -2,6 +2,7 @@ import { employeeHomePath, translateOr, useAuthStore, useTranslate } from "@/sha
 import { Pagination, Skeleton, TopBar } from "@/ui";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import { InstallationPlanSearch } from "../../components/inbox/InstallationPlanSearch";
+import { InstallationPlanCardList } from "../../components/inbox/InstallationPlanCardList";
 import { InstallationPlanTable } from "../../components/inbox/InstallationPlanTable";
 import { useInstallationPlans } from "../../hooks/use-installation-plans";
 import type { InstallationPlansRouteSearch } from "../../routes";
@@ -60,7 +61,17 @@ export function InstallationPlanInbox() {
   } else if (plans.length === 0) {
     list = emptyMessage(translateOr(t, "CS_NO_FIELD_PLANS_FOUND", "No installation plans found"));
   } else {
-    list = <InstallationPlanTable plans={plans} />;
+    // Phones get one card per plan instead of the wide table.
+    list = (
+      <>
+        <div className="hidden md:block">
+          <InstallationPlanTable plans={plans} />
+        </div>
+        <div className="md:hidden">
+          <InstallationPlanCardList plans={plans} />
+        </div>
+      </>
+    );
   }
 
   return (
