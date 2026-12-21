@@ -491,7 +491,7 @@ export function MobileOtpLogin({ onAuthenticated }: MobileOtpLoginProps) {
                 value={account.key}
                 checked={isSelected}
                 onChange={() => setSelectedKey(account.key)}
-                className="mt-1 shrink-0 accent-primary"
+                className="sem-radio mt-1"
               />
               <span className="flex min-w-0 flex-1 flex-col gap-1">
                 {/* Names can repeat across accounts, so the username leads. */}

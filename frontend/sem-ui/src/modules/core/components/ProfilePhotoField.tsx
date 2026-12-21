@@ -77,7 +77,7 @@ export function ProfilePhotoField({
   return (
     <div className="flex flex-col gap-2">
       <div className="flex items-center gap-6">
-        <Avatar className="size-20 border border-border">
+        <Avatar className="size-[103px] border-[1.5px] border-neutral-300">
           {imageUrl ? (
             <AvatarImage
               src={imageUrl}

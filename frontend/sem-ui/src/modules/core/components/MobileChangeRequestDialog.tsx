@@ -46,9 +46,7 @@ interface MobileChangeRequestDialogProps {
  * Typography uses plain Tailwind classes equal to the style-guide tokens
  * (title = Body/8 16/24/600, label = Body/10 14/21/500) because `cn`'s
  * tailwind-merge doesn't know the custom `text-body-*` sizes yet and would
- * drop them when merged with shadcn's defaults. For the same reason the
- * Floating shadow is written `shadow-(--shadow-floating)`: `shadow-floating`
- * would be kept next to shadcn's `shadow-lg` instead of replacing it.
+ * drop them when merged with shadcn's defaults.
  */
 export function MobileChangeRequestDialog({
   open,
@@ -118,7 +116,7 @@ export function MobileChangeRequestDialog({
     >
       <DialogContent
         showCloseButton={false}
-        className="gap-4 rounded-xl border-0 bg-card p-6 shadow-(--shadow-floating) sm:max-w-md"
+        className="gap-4 rounded-xl border-0 bg-card p-6 shadow-floating sm:max-w-md"
       >
         {submittedNumber ? (
           <div className="flex flex-col items-center gap-4 text-center">

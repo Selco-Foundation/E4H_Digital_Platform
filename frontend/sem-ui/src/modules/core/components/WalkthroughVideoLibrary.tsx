@@ -1,27 +1,38 @@
 import { getConfigString, translateOr, useTranslate } from "@/shared";
-import { FormSectionCard, PlayIcon, VideoIcon } from "@/ui";
+import { CirclePlayIcon, VideoIcon } from "@/ui";
 import { WALKTHROUGH_VIDEOS, type WalkthroughVideo } from "../constants/help";
 
 /** The "Walkthrough Video Library" card, shown on the Help page and the home page. */
 export function WalkthroughVideoLibrary() {
   const { t } = useTranslate();
 
+  // Built to the home design rather than with FormSectionCard: no border, 12px corners,
+  // 24px/16px padding, and a round 40px icon badge centred on the title block.
   return (
-    <FormSectionCard
-      icon={VideoIcon}
-      title={translateOr(t, "CORE_HELP_VIDEOS_HEADER", "Walkthrough Video Library")}
-      description={translateOr(
-        t,
-        "CORE_HELP_VIDEOS_SUBTEXT",
-        "A guided walkthrough of the ticket workflow and portal features.",
-      )}
-    >
+    <section className="flex flex-col gap-4 rounded-[12px] bg-card px-4 py-6 shadow-default">
+      <div className="flex items-center gap-2">
+        <span className="flex size-10 shrink-0 items-center justify-center rounded-full border border-primary-100 bg-primary-50 text-primary-600">
+          <VideoIcon strokeWidth={1.5} aria-hidden="true" />
+        </span>
+        <div className="flex flex-col gap-1">
+          <h2 className="text-body-8 text-foreground">
+            {translateOr(t, "CORE_HELP_VIDEOS_HEADER", "Walkthrough Video Library")}
+          </h2>
+          <p className="text-body-9 text-muted-foreground">
+            {translateOr(
+              t,
+              "CORE_HELP_VIDEOS_SUBTEXT",
+              "A guided walkthrough of the ticket workflow and portal features.",
+            )}
+          </p>
+        </div>
+      </div>
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {WALKTHROUGH_VIDEOS.map((video) => (
           <VideoTile key={video.id} video={video} />
         ))}
       </div>
-    </FormSectionCard>
+    </section>
   );
 }
 
@@ -36,7 +47,8 @@ function VideoTile({ video }: { video: WalkthroughVideo }) {
 
   const content = (
     <>
-      <span className="relative block aspect-video w-full">
+      {/* The design's thumbnail is a fixed 140px band, cropped to fit. */}
+      <span className="relative block h-[140px] w-full">
         {thumbnail ? (
           <img src={thumbnail} alt="" className="size-full object-cover" />
         ) : (
@@ -47,21 +59,21 @@ function VideoTile({ video }: { video: WalkthroughVideo }) {
           />
         )}
         <span className="absolute inset-0 flex items-center justify-center">
-          {/* Disabled look (Neutral_300 fill) until the video has a link. */}
+          {/* Primary_600 play badge; Neutral_300 until the video has a link. */}
           <span
-            className={`flex size-10 items-center justify-center rounded-full border-2 border-primary-foreground text-primary-foreground ${
-              isAvailable ? "bg-primary" : "bg-neutral-300"
+            className={`flex size-10 items-center justify-center rounded-full text-primary-foreground ${
+              isAvailable ? "bg-primary-600" : "bg-neutral-300"
             }`}
           >
-            <PlayIcon className="size-4 fill-current" aria-hidden="true" />
+            <CirclePlayIcon strokeWidth={1.5} aria-hidden="true" />
           </span>
         </span>
       </span>
       <span className="flex flex-col gap-1 p-3">
-        <span className="text-body-11 text-foreground">
+        <span className="text-body-8 text-foreground">
           {translateOr(t, video.titleKey, video.title)}
         </span>
-        <span className="text-body-12 text-muted-foreground">
+        <span className="text-body-9 text-muted-foreground">
           {translateOr(t, video.descriptionKey, video.description)}
         </span>
         {isAvailable ? (
