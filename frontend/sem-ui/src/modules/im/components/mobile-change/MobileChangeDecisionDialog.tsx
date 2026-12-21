@@ -7,7 +7,6 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-  cn,
 } from "@/ui";
 import { useId, useState } from "react";
 import {
@@ -123,7 +122,7 @@ export function MobileChangeDecisionDialog({
               setComment(event.target.value);
               setShowError(false);
             }}
-            className={cn(TEXTAREA_CLASS, "aria-invalid:border-destructive")}
+            className={TEXTAREA_CLASS}
           />
         </Field>
 

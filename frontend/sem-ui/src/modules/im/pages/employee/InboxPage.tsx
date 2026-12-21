@@ -5,7 +5,7 @@ import {
   useAuthStore,
   useTranslate,
 } from "@/shared";
-import { Button, Pagination, Skeleton, TopBar } from "@/ui";
+import { Button, PAGE_SIZE_OPTIONS, Pagination, Skeleton, TopBar } from "@/ui";
 import { Link, useNavigate, useSearch } from "@tanstack/react-router";
 import { Plus } from "lucide-react";
 import { UnderlineTabs } from "../../components/common/UnderlineTabs";
@@ -34,9 +34,7 @@ import {
 type AssignmentTab = "ASSIGNED_TO_ME" | "ASSIGNED_TO_ALL";
 
 // Written out in full so Tailwind finds them.
-const PHONE_TOP_BAR =
-  "max-md:[&_h1]:sr-only max-md:[&_[data-slot=breadcrumb-separator]>svg]:hidden max-md:[&_[data-slot=breadcrumb-separator]]:after:content-['/']";
-const NO_PAGE_SIZE = "[&_div:has(>label[for=pagination-page-size])]:hidden [&>div]:justify-end";
+const PHONE_TOP_BAR = "max-md:[&_h1]:sr-only";
 
 export function InboxPage() {
   const { t } = useTranslate();
@@ -53,8 +51,8 @@ export function InboxPage() {
 
   const filters = search.filter;
   const pageOffset = search.pageOffset ?? 0;
-  // Fixed: the page-size control is gone, so an old ?pageSize= link can't strand the list.
-  const pageSize = 10;
+  // Only a size the "Items per page" picker offers, so a hand-edited ?pageSize= can't leave it blank.
+  const pageSize = PAGE_SIZE_OPTIONS.includes(search.pageSize) ? search.pageSize : 10;
   const defaultAssignedToMe = defaultsToAssignedToMe(user?.roles);
   const assignedToMe = filters?.wfFilters?.assignedToMe ?? defaultAssignedToMe;
   const selectedStatuses = splitCodes(filters?.pgrQuery?.applicationStatus);
@@ -185,7 +183,7 @@ export function InboxPage() {
     // Phones: 24px side margins (the shell gives 16px), as the mobile design.
     <div className="space-y-4 max-md:px-2 md:space-y-6">
       {/* Phones follow the mobile design without changing the shared TopBar: no page title on screen
-          (kept for screen readers) and "Home / View all tickets" with a slash. */}
+          (kept for screen readers). */}
       <div className={PHONE_TOP_BAR}>
         <TopBar
           title={translateOr(t, "ES_IM_ALL_TICKETS", "All Tickets")}
@@ -235,18 +233,16 @@ export function InboxPage() {
 
       {list}
 
-      {/* No "Items per Page": the list stays at 10 a page. Hidden here so the shared Pagination is unchanged. */}
-      <div className={NO_PAGE_SIZE}>
-        <Pagination
-          currentPage={Math.floor(pageOffset / pageSize)}
-          totalRecords={totalRecords}
-          pageSizeLimit={pageSize}
-          onNextPage={() => goToOffset(pageOffset + pageSize)}
-          onPrevPage={() => goToOffset(pageOffset - pageSize)}
-          onPageChange={(page) => goToOffset(page * pageSize)}
-          onPageSizeChange={() => undefined}
-        />
-      </div>
+      {/* A new page size starts again from the first page. */}
+      <Pagination
+        currentPage={Math.floor(pageOffset / pageSize)}
+        totalRecords={totalRecords}
+        pageSizeLimit={pageSize}
+        onNextPage={() => goToOffset(pageOffset + pageSize)}
+        onPrevPage={() => goToOffset(pageOffset - pageSize)}
+        onPageChange={(page) => goToOffset(page * pageSize)}
+        onPageSizeChange={(size) => updateSearch({ pageSize: size })}
+      />
     </div>
   );
 }
