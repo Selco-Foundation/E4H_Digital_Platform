@@ -9,11 +9,11 @@ import {
 import {
   Button,
   StatTile,
-  CheckCircle2Icon,
-  ClockIcon,
-  FileTextIcon,
   ImageIcon,
+  NearingSlaStatIcon,
   PlusIcon,
+  ResolvedStatIcon,
+  TotalStatIcon,
 } from "@/ui";
 import { Link } from "@tanstack/react-router";
 import { useEffect } from "react";
@@ -43,22 +43,22 @@ export function ImKpis() {
   return (
     <>
       <StatTile
-        icon={<FileTextIcon className="h-6 w-6" />}
-        iconClassName="bg-info text-info-foreground"
+        icon={<TotalStatIcon className="size-full" />}
+        iconClassName="bg-transparent"
         label={translateOr(t, "TOTAL_IM", "Total")}
         value={isLoading ? "-" : (data?.totalCount ?? "-")}
         link={`${basePath}/inbox`}
       />
       <StatTile
-        icon={<ClockIcon className="h-6 w-6" />}
-        iconClassName="bg-warning text-warning-foreground"
+        icon={<NearingSlaStatIcon className="size-full" />}
+        iconClassName="bg-transparent"
         label={translateOr(t, "TOTAL_NEARING_SLA", "Nearing SLA")}
         value={isLoading ? "-" : (data?.nearingSlaCount ?? "-")}
         link={`${basePath}/inbox?nearing=1`}
       />
       <StatTile
-        icon={<CheckCircle2Icon className="h-6 w-6" />}
-        iconClassName="bg-success text-success-foreground"
+        icon={<ResolvedStatIcon className="size-full" />}
+        iconClassName="bg-transparent"
         label={translateOr(t, "CS_COMMON_RESOLVED", "Resolved")}
         value={isLoading ? "-" : (data?.resolvedCount ?? "-")}
         link={`${basePath}/inbox?filter=${RESOLVED_FILTER}`}
@@ -104,7 +104,9 @@ export function ImOverviewBanner() {
     // Mobile (as in the design): one column, the image pinned to the bottom-right corner under the
     // text, so the description can run the full width on one line.
     // md+: text and button on the left, image spanning both rows on the right.
-    <section className="relative isolate grid grid-cols-1 gap-y-3 overflow-hidden rounded-lg bg-gradient-banner px-3 pt-3 pb-4 text-primary-foreground shadow-default md:grid-cols-[1fr_auto] md:items-center md:gap-x-6 md:p-6">
+    // Home design: no shadow, 12px corners, a 1px #D8E7F3 border (the design's "Saura / Primary / 100",
+    // a local swatch slightly off the palette's Primary_100 #D4E7F7).
+    <section className="relative isolate grid grid-cols-1 gap-y-3 overflow-hidden rounded-[12px] border border-[#d8e7f3] bg-gradient-banner px-3 pt-3 pb-4 text-primary-foreground md:grid-cols-[1fr_auto] md:items-center md:gap-x-6 md:p-6">
       {/* Design: faint circle behind the illustration. Its centre sits near the bottom-right corner
           (just outside on mobile, 40px inside on md+), so only an arc shows. Mobile sizes it from the
           banner height (192%, as in the design) so the arc keeps its shape when the text wraps. */}

@@ -38,10 +38,10 @@ interface FieldProps {
 /** A labelled field, with an optional red asterisk, hint and error. */
 export function Field({ label, required, htmlFor, children, hint, error }: FieldProps) {
   return (
-    <div className="space-y-1.5">
+    <div className="space-y-1">
       <label htmlFor={htmlFor} className="block text-body-10 text-neutral-950">
         {label}
-        {required ? <span className="ml-[3px] text-failure-100">*</span> : null}
+        {required ? <span className="ml-1 text-failure-100">*</span> : null}
       </label>
       {children}
       {hint ? <p className="text-body-12 text-neutral-500">{hint}</p> : null}

@@ -1,7 +1,7 @@
 import { translateOr, useTranslate } from "@/shared";
 import { Checkbox, Popover, PopoverContent, PopoverTrigger, SearchInput, Sheet, SheetTrigger, cn } from "@/ui";
 import { ChevronDown, Filter } from "lucide-react";
-import { useState } from "react";
+import { useId, useState } from "react";
 import { useInboxFilterOptions } from "../../hooks/use-inbox-filter-options";
 import { CHECKBOX_CLASS } from "../common/control-styles";
 import { OptionText, optionTitle } from "../common/OptionText";
@@ -58,6 +58,7 @@ export function InboxFilterPopover({
   const [mobileOpen, setMobileOpen] = useState(false);
   const [activeKey, setActiveKey] = useState<InboxFilterKey>("state");
   const [query, setQuery] = useState("");
+  const radioName = useId();
 
   const picked = (key: InboxFilterKey) => splitCodes(pgrQuery?.[key]);
   const boundaryPick = (current: string | undefined) => (current ? [current] : []);
@@ -173,12 +174,29 @@ export function InboxFilterPopover({
                     active.locked ? "cursor-default" : "cursor-pointer hover:bg-primary-50",
                   )}
                 >
-                  <Checkbox
-                    checked={active.selected.includes(option.value)}
-                    onCheckedChange={(checked) => toggle(active, option.value, checked === true)}
-                    disabled={active.locked}
-                    className={phone ? SHEET_CHECKBOX_CLASS : CHECKBOX_CLASS}
-                  />
+                  {active.single ? (
+                    // One pick, so a radio. Clicking the picked one again still clears it, as the
+                    // checkbox did, so a level can be unpicked without clearing every filter.
+                    <input
+                      type="radio"
+                      name={`${radioName}-${phone ? "sheet" : "popover"}-${active.key}`}
+                      value={option.value}
+                      checked={active.selected.includes(option.value)}
+                      onChange={() => toggle(active, option.value, true)}
+                      onClick={() => {
+                        if (active.selected.includes(option.value)) toggle(active, option.value, false);
+                      }}
+                      disabled={active.locked}
+                      className="sem-radio"
+                    />
+                  ) : (
+                    <Checkbox
+                      checked={active.selected.includes(option.value)}
+                      onCheckedChange={(checked) => toggle(active, option.value, checked === true)}
+                      disabled={active.locked}
+                      className={phone ? SHEET_CHECKBOX_CLASS : CHECKBOX_CLASS}
+                    />
+                  )}
                   <OptionText label={option.label} count={option.count} />
                 </label>
               </li>
