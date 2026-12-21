@@ -13,9 +13,10 @@ import Otp from "./Otp";
 import ViewUrl from "./ViewUrl";
 import UserProfile from "../citizen/Home/UserProfile";
 import ErrorComponent from "../../components/ErrorComponent";
-import { PrivateRoute } from "@egovernments/digit-ui-components";
+import { PrivateRoute, Loader } from "@egovernments/digit-ui-components";
 import ImageComponent from "../../components/ImageComponent";
 import TermsPrivacyPolicy from "./TermsPrivacyPolicy";
+import { usePasswordChangeCheck } from "../../utilities/passwordChangeRequired";
 const userScreensExempted = ["user/landing", "user/profile", "user/error", "user/productPage"];
 
 const EmployeeApp = ({
@@ -59,6 +60,16 @@ const EmployeeApp = ({
       history.replace(`${path}/sandbox/productPage`);
     }
   }, [location.pathname, location.search, path, history, isSuperUserWithMultipleRootTenant]);
+
+  // while the backend says this user must change their password, every employee route
+  // except the change screen (and login) redirects to it. Gating the route - not hiding the
+  // navigation - means a typed URL, Back or a refresh cannot get around it.
+  // Kept after every hook above, so the hooks always run in the same order.
+  // The flag needs one user search after login; a loader shows until it answers.
+  const { checking: isCheckingPasswordChange, redirect: passwordChangeRedirect } = usePasswordChangeCheck(location.pathname);
+  if (isCheckingPasswordChange) return <Loader />;
+  if (passwordChangeRedirect) return <Redirect to={passwordChangeRedirect} />;
+
   return (
     <div className="employee">
       <Switch>

@@ -70,6 +70,34 @@ SECTION_TEMPLATE_HEADERS = {
     "Bill Of Material": "Bill Of Material(For Solar System)",
 }
 
+# Per-BOM-section Yes/No toggle deciding whether the mobile app shows that section. The key is
+# fixed per section rather than slugified from the header text: the wording already differs
+# between formats ("Bill of material*s* (For RMS)", ac_on_grid's unqualified "Bill Of Material"),
+# and slugify() can emit digit-leading keys, which JSONPath only addresses in bracket notation.
+SECTION_VISIBILITY_KEYS = {
+    "Bill Of Material (For Solar System)": "bom_solar_system_applicable",
+    "Bill Of Material": "bom_solar_system_applicable",
+    "Bill of material (For Luminaries & Fans)": "bom_luminaries_fans_applicable",
+    "Bill of materials (For RMS)": "bom_rms_applicable",
+    "Bill Of Material (For Load Wiring)": "bom_load_wiring_applicable",
+}
+
+# Field Label of the Data_Ingestion_Map row pointing at a section's Yes/No toggle cell.
+SECTION_VISIBILITY_LABEL = "Include this section"
+
+# Yes/No toggles of the optional image groups of the "Images" section, keyed by the normalized
+# Field Label of their Data_Ingestion_Map row (the group title printed next to the toggle). They
+# decide whether the mobile app asks for those images. Fixed keys, like SECTION_VISIBILITY_KEYS,
+# instead of the slugified fallback key every other "Images" row gets.
+IMAGE_SECTION_VISIBILITY_KEYS = {
+    "outdoor light images to be captured": "images_outdoor_light_applicable",
+    "rms site photo": "images_rms_applicable",
+    "lightning arrestor images to be captured": "images_lightning_arrestor_applicable",
+}
+
+SECTION_VISIBILITY_YES = "Yes"
+SECTION_VISIBILITY_NO = "No"
+
 SERIAL_RE = re.compile(r"^\d+[a-z]?$")
 PLACEHOLDER_RE = re.compile(r"\{\{\s*([a-zA-Z0-9_]+)\s*\}\}")
 
@@ -198,6 +226,7 @@ SFP_FIELD_MAP_HYBRID = {
 
 SFP_FIELD_MAP_AC_OFF = {
     (138, 1): "sfp_date",
+    (138, 13): "sfp_time",
     (139, 6): "sfp_weather",
     (141, 4): "array_size_kwp",
     (141, 10): "array_no_modules",
@@ -591,6 +620,37 @@ def make_fallback_key(section, label, idx, cell_count):
     return key if cell_count == 1 else f"{key}_{idx + 1}"
 
 
+def normalize_section_visibility(value):
+    """A section toggle cell's value, as stored in the converted JSON.
+
+    Anything that is not an explicit "No" - a blank cell, a missing toggle row, an ICC workbook
+    predating the toggle - reads as "Yes", so a section is shown unless it was deliberately
+    switched off. That is also why no migration is needed for BOMs already in the database.
+    """
+    if value is not None and str(value).strip().lower() == "no":
+        return SECTION_VISIBILITY_NO
+    return SECTION_VISIBILITY_YES
+
+
+def pop_section_visibility(ws, section_instances):
+    """Splits a BOM section's Data_Ingestion_Map instances into (bom_rows, visibility_value).
+
+    The toggle row has no counterpart in the pdf-service template, so it has to come out before
+    align_bom_rows() pairs template rows with Excel rows - left in, it shifts every row of the
+    section by one and ends up in unmatched_excel_fields.
+    """
+    bom_rows = []
+    raw = None
+    toggle_label = normalize_label(SECTION_VISIBILITY_LABEL)
+    for inst in section_instances:
+        if normalize_label(inst["label"]) == toggle_label:
+            row_no, col_no = inst["cells"][0]
+            raw = ws.cell(row=row_no, column=col_no).value
+        else:
+            bom_rows.append(inst)
+    return bom_rows, normalize_section_visibility(raw)
+
+
 def strip_label_role_suffix(label):
     return LABEL_ROLE_SUFFIX_RE.sub("", label).strip()
 
@@ -713,10 +773,28 @@ def extract_section_rows(template, header_text):
     return rows
 
 
+UOM_HEADER = "uom"
+QUANTITY_HEADERS = ("quantity", "qty", "qty.")
+
+
 def extract_bom_entries(rows):
+    """(label, per-column placeholder keys) for each item row of a section's BOM tables.
+
+    The report's UoM column is left out: the uploaded Excel has no input cell for it (its UoM
+    column is computed and not in Data_Ingestion_Map), and the columns are aligned with the
+    Excel cells by position, so keeping it would shift Quantity onto the wrong key. Each table's
+    header row says where its UoM column is, if it has one.
+    """
     entries = []
+    uom_col = None
     for row in rows:
         texts = [cell_text(c).strip() for c in row]
+        lowered = [t.lower() for t in texts]
+        if any(t in QUANTITY_HEADERS for t in lowered):
+            uom_col = lowered.index(UOM_HEADER) if UOM_HEADER in lowered else None
+            continue
+        if uom_col is not None and uom_col < len(texts):
+            texts = texts[:uom_col] + texts[uom_col + 1:]
         if len(texts) < 3 or not SERIAL_RE.match(texts[0]):
             continue
         label = texts[1]
@@ -759,14 +837,25 @@ def align_bom_rows(template_entries, excel_instances, section, unmatched):
 
 
 def zip_section(template_entries, excel_instances, section, unmatched):
+    """
+    Map each template placeholder key to the Excel cell(s) it reads from.
+
+    A template cell can hold several placeholders while the Excel row only has one value cell
+    for it - e.g. RMS "{{rms_type_installed}} : {{rms_type_description}}" over the single merged
+    "Installation Description" N:W cell. In those RMS rows the first key (rms_type_installed,
+    rms_installation_status, rms_meter_status, rms_airtel_network_available, rms_type) is
+    filled from the mobile app, so only the last key (the *_description / *_notes one) reads the
+    Excel value; the others are listed with no cell (null by default).
+    """
     output = {}
     for _label, value_keys, excel_cells in align_bom_rows(template_entries, excel_instances, section, unmatched):
         for col_idx, keys in enumerate(value_keys):
             if col_idx >= len(excel_cells) or not keys:
                 continue
             row_no, col_no = excel_cells[col_idx]
-            for key in keys:
-                output.setdefault(key, []).append((row_no, col_no))
+            output.setdefault(keys[-1], []).append((row_no, col_no))
+            for mobile_key in keys[:-1]:
+                output.setdefault(mobile_key, [])
     return output
 
 
@@ -782,9 +871,8 @@ BOM_ROLE_SUFFIXES = OrderedDict([
 def _bom_role_for_keys(keys):
     """Returns the display role name ('Make'/'Capacity'/'Quantity') for a template column's
     placeholder key(s), or None if none of them are a required BOM role (e.g. "_remarks",
-    "_description" alone). A column can carry more than one key (e.g. Load Wiring's combined
-    "Description & Make" column has both a "_description" and a "_make" key) - the column
-    counts as a "Make" column if any of its keys end with "_make"."""
+    "_description" alone). A column can carry more than
+    one key - it counts as a "Make" column if any of its keys end with "_make"."""
     for key in keys:
         for suffix, role in BOM_ROLE_SUFFIXES.items():
             if key.endswith(suffix):
@@ -878,6 +966,13 @@ def validate_bom_editable_fields_filled(wb, detected_type, enforce_mandatory_com
             # Image / Annexure) - out of scope for this check.
             continue
 
+        section_instances, visibility = pop_section_visibility(ws, section_instances)
+        if visibility == SECTION_VISIBILITY_NO:
+            # Section switched off in the workbook: its rows are meant to be left empty, so
+            # neither the mandatory Make/Capacity/Quantity check nor the numeric Quantity
+            # check applies to it.
+            continue
+
         rows = extract_section_rows(template, header_text)
         template_entries = extract_bom_entries(rows)
 
@@ -950,6 +1045,12 @@ def convert_icc_report(wb, detected_type):
 
         if not header_text and section.strip().lower().startswith(NO_TEMPLATE_COVERAGE_PREFIXES):
             for inst in section_instances:
+                visibility_key = IMAGE_SECTION_VISIBILITY_KEYS.get(normalize_label(inst["label"]))
+                if visibility_key:
+                    row_no, col_no = inst["cells"][0]
+                    output[visibility_key] = normalize_section_visibility(
+                        ws.cell(row=row_no, column=col_no).value)
+                    continue
                 for idx, (row_no, col_no) in enumerate(inst["cells"]):
                     key = make_fallback_key(section, inst["label"], idx, len(inst["cells"]))
                     output[key] = ws.cell(row=row_no, column=col_no).value
@@ -987,10 +1088,19 @@ def convert_icc_report(wb, detected_type):
                     output[key] = None
             continue
 
+        section_instances, visibility = pop_section_visibility(ws, section_instances)
+        visibility_key = SECTION_VISIBILITY_KEYS.get(section)
+        if visibility_key:
+            output[visibility_key] = visibility
+
         rows = extract_section_rows(template, header_text)
         template_entries = extract_bom_entries(rows)
         key_cells = zip_section(template_entries, section_instances, section, unmatched_excel_fields)
         for key, cell_list in key_cells.items():
+            if not cell_list:
+                # Mobile-filled placeholder of a multi-key template cell: no Excel cell, null by default.
+                output.setdefault(key, None)
+                continue
             row_no, col_no = cell_list[-1]
             output[key] = ws.cell(row=row_no, column=col_no).value
 

@@ -14,13 +14,18 @@ public class IncidentQueryBuilder {
     private static final String CLOSED_STATUSES =
             "'RESOLVED', 'CLOSEDAFTERRESOLUTION', 'REJECTED', 'CLOSEDAFTERREJECTION'";
 
+    /** Parked tickets: counted as on hold, not open. Still "not closed" for solar panel status. */
+    private static final String ON_HOLD_STATUSES = "'OUT_OF_WARRANTY_ON_HOLD'";
+
     private static final String STATUS_COUNT_QUERY =
             "SELECT " +
                     "    boundarycode, " +
                     "    COUNT(*) AS total_occurrences, " +
                     "    SUM(CASE WHEN applicationstatus NOT IN (" +
-                    "        " + CLOSED_STATUSES + ") " +
+                    "        " + CLOSED_STATUSES + ", " + ON_HOLD_STATUSES + ") " +
                     "    THEN 1 ELSE 0 END) AS total_open_occurrences, " +
+                    "    SUM(CASE WHEN applicationstatus IN (" + ON_HOLD_STATUSES + ") " +
+                    "    THEN 1 ELSE 0 END) AS total_on_hold_occurrences, " +
                     "    SUM(CASE WHEN applicationstatus IN (" +
                     "        " + CLOSED_STATUSES + ") " +
                     "    THEN 1 ELSE 0 END) AS total_close_occurrences " +

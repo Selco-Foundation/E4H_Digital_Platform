@@ -20,10 +20,15 @@ const fetchProject = async (filter, limit, offset, sortBy, sortDir) => {
 
 const useProject = (queryFilter = {}, limit = 10, offset = 0, sortBy = null, sortDir = "DESC") => {
 
-  const {id, name, subProjectTypeId} = queryFilter;
+  const {id, name, search, subProjectTypeId} = queryFilter;
 
   const filter = {
     Project: {}
+  }
+
+  // The My Projects search box: partial and case-insensitive in the project's name, type or state.
+  if (search) {
+    filter.searchText = search;
   }
 
   if (id?.length) {

@@ -53,4 +53,11 @@ public class AssetSearchCriteria {
     @JsonProperty("wfStatus")
     private String wfStatus = null;
 
+    /**
+     * Optional free-text "contains" search (case-insensitive) across asset ID, serial number,
+     * model number, brand and asset type. Applied in addition to the other filters.
+     */
+    @JsonProperty("searchText")
+    private String searchText = null;
+
 }

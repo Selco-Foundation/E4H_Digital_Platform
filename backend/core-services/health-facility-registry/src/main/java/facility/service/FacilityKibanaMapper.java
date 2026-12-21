@@ -107,6 +107,7 @@ public class FacilityKibanaMapper {
                 .synced(false)
                 .totalTickets(0)
                 .openTickets(0)
+                .onHoldTickets(0)
                 .closedTickets(0)
                 .lastModifiedTime(System.currentTimeMillis());
 
@@ -1050,6 +1051,7 @@ public class FacilityKibanaMapper {
             Object geoPointObj = ((Map<String, Object>) dataObj).get("geo-point");
             Integer total_tickets = (Integer)((Map<String, Object>) dataObj).get("total_tickets");
             Integer open_tickets = (Integer)((Map<String, Object>) dataObj).get("open_tickets");
+            Integer on_hold_tickets = (Integer)((Map<String, Object>) dataObj).get("on_hold_tickets");
             Integer closed_tickets = (Integer)((Map<String, Object>) dataObj).get("closed_tickets");
             String solar_panel_status = (String)((Map<String, Object>) dataObj).get("solar_panel_status");
             existingDoc.setTenantIdLocalized(tenantIdLocalized);
@@ -1066,6 +1068,7 @@ public class FacilityKibanaMapper {
             existingDoc.setGeoPoint(geoPointStr);
             existingDoc.setTotalTickets(total_tickets);
             existingDoc.setOpenTickets(open_tickets);
+            existingDoc.setOnHoldTickets(on_hold_tickets);
             existingDoc.setClosedTickets(closed_tickets);
             existingDoc.setSolarPanelStatus(solar_panel_status);
             log.info("Successfully fetched existing Kibana document for facilityId={} tenantId={}", facilityId, tenantId);

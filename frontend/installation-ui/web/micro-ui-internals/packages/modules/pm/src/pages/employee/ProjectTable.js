@@ -1,6 +1,6 @@
 import React, {useEffect, useRef, useState, useMemo} from "react";
 import {useTranslation} from "react-i18next";
-import {Loader, TextInput, Table, SubmitBar} from "@egovernments/digit-ui-react-components";
+import {Loader, TextInput, Table} from "@egovernments/digit-ui-react-components";
 import {ArrowUpward, ArrowDownward, ImportExport} from "@egovernments/digit-ui-svg-components";
 import {Link, useHistory, useLocation} from "react-router-dom";
 import useProject from "../../hooks/useProject";
@@ -40,7 +40,7 @@ const ProjectTable = () => {
   const [queryFilter, setQueryFilter] = useState(initialFilter);
   const [pageSize, setPageSize] = useState(parseInt(queryParams.get("pageSize")) || 10);
   const [pageOffset, setPageOffset] = useState(parseInt(queryParams.get("pageOffset")) || 0);
-  const [searchText, setSearchText] = useState(queryFilter.name || "");
+  const [searchText, setSearchText] = useState(queryFilter.search || "");
   const [sortBy, setSortBy] = useState(queryParams.get("sortBy") || "");
   const [sortDir, setSortDir] = useState(queryParams.get("sortDir") || SORT_DIR.DESC);
 
@@ -73,12 +73,19 @@ const ProjectTable = () => {
     }
   }, [queryFilter, pageSize]);
 
-  const handleSearch = () => {
-    setQueryFilter({
-      name: searchText,
-      subProjectTypeId: "PROJECT"
-    });
-  };
+  // Results follow the typing: the search runs once the user pauses, rather than on a button.
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      const search = searchText.trim();
+      setQueryFilter((current) => {
+        if ((current.search || "") === search) {
+          return current;
+        }
+        return search ? { subProjectTypeId: "PROJECT", search } : { subProjectTypeId: "PROJECT" };
+      });
+    }, 400);
+    return () => clearTimeout(timer);
+  }, [searchText]);
 
   const handleClear = () => {
     setSearchText("");
@@ -246,61 +253,41 @@ const ProjectTable = () => {
           borderRadius: "2px",
           minWidth: "700px",
         }}>
-        <div style={{
-          marginBottom: "8px",
-          color: "#0B0C0C",
-          fontWeight: 400,
-          fontSize: "16px"
-        }}>
-          {t("PM_LABEL_SEARCH_PROJECT_ID")}
-        </div>
         <div
           style={{
             display: "flex",
-            alignItems: "center",
+            alignItems: "flex-end",
             justifyContent: "space-between",
             width: "100%",
+            gap: "24px",
           }}>
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              handleSearch();
-            }}
-          >
+          {/* One box: matches the project ID (name), project type or state, partially. */}
+          <div>
+            <div style={{ marginBottom: "8px", color: "#0B0C0C", fontWeight: 400, fontSize: "16px" }}>
+              {t("PM_LABEL_SEARCH_PROJECT")}
+            </div>
             <TextInput
-              name="serviceRequestId"
+              name="projectSearch"
               value={searchText}
-              onChange={(e) => {
-                setSearchText(e.target.value);
-              }}
+              onChange={(e) => setSearchText(e.target.value)}
               style={{ width: "300px", marginBottom: "0" }}
-            ></TextInput>
-          </form>
-          <div
-            style={{
-              display: "flex",
-              alignItems: "center",
-              gap: "12px"
-            }}>
-            <button
-              type="button"
-              onClick={handleClear}
-              style={{
-                border: "none",
-                background: "transparent",
-                color: "#C84C0E",
-                fontSize: "16px",
-                fontFamily: "Roboto",
-                fontWeight: 400,
-                cursor: "pointer",
-              }}>
-              {t("CORE_COMMON_CLEAR_SEARCH")}
-            </button>
-            <SubmitBar
-              label={t("CORE_COMMON_SEARCH")}
-              onSubmit={handleSearch}
             />
           </div>
+          <button
+            type="button"
+            onClick={handleClear}
+            style={{
+              border: "none",
+              background: "transparent",
+              color: "#C84C0E",
+              fontSize: "16px",
+              fontFamily: "Roboto",
+              fontWeight: 400,
+              cursor: "pointer",
+              paddingBottom: "8px",
+            }}>
+            {t("CORE_COMMON_CLEAR_SEARCH")}
+          </button>
         </div>
       </div>
 

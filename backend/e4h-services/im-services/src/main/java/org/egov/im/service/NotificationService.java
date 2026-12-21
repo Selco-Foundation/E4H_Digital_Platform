@@ -43,6 +43,9 @@ import static org.egov.im.util.IMConstants.*;
 @Slf4j
 public class NotificationService {
 
+    @org.springframework.beans.factory.annotation.Autowired
+    private org.egov.im.util.JurisdictionAuthorizer jurisdictionAuthorizer;
+
     private IMConfiguration config;
     private NotificationUtil notificationUtil;
     private WorkflowService workflowService;
@@ -96,7 +99,7 @@ public class NotificationService {
             Map<String, List<String>> finalMessage = getFinalMessage(request, topic, applicationStatus);
             String employeeMobileNumber = null;
             String citizenMobileNumber = null;
-            String crmMobileNumber = null;
+            List<String> crmMobileNumbers = Collections.emptyList();
             Boolean crmUser = false;
 
             if (isTicketCreationNotification(applicationStatus, action)) {
@@ -115,7 +118,7 @@ public class NotificationService {
                 ProcessInstance processInstance = getEmployeeName(incidentWrapper.getIncident().getTenantId(), incidentWrapper.getIncident().getIncidentId(), request.getRequestInfo(), IM_WF_RESOLVE);
                 citizenMobileNumber = getAssignerMobile(processInstance);
 
-                crmMobileNumber = resolveCrmMobileForResolve(request, incidentWrapper);
+                crmMobileNumbers = resolveCrmMobilesForResolve(request, incidentWrapper);
             } else if (applicationStatus.equalsIgnoreCase(PENDINGFORASSIGNMENT) && action.equalsIgnoreCase(IM_WF_REOPEN)) {
                 ProcessInstance processInstance = getEmployeeName(incidentWrapper.getIncident().getTenantId(), incidentWrapper.getIncident().getIncidentId(), request.getRequestInfo(), IM_WF_RESOLVE);
                 if (processInstance.getAssigner() == null) {
@@ -176,7 +179,9 @@ public class NotificationService {
 
                             for (String msg : entry.getValue()) {
                                 List<SMSRequest> smsRequests = new ArrayList<>();
-                                smsRequests = enrichSmsRequest(crmMobileNumber, msg);
+                                for (String crmMobileNumber : crmMobileNumbers) {
+                                    smsRequests.addAll(enrichSmsRequest(crmMobileNumber, msg));
+                                }
                                 if (!CollectionUtils.isEmpty(smsRequests)) {
                                     notificationUtil.sendSMS(tenantId, smsRequests);
                                 }
@@ -734,7 +739,15 @@ public class NotificationService {
         return vendorDetails != null ? vendorDetails.get("employeeMobile") : null;
     }
 
-    private String resolveCrmMobileForResolve(IncidentRequest request, IncidentWrapper incidentWrapper) {
+    /**
+     * Who to tell, as CRM, that a ticket was resolved.
+     *
+     * <p>The CRM who assigned the ticket, when the history names one. Otherwise - an RMS ticket the
+     * system raised and assigned itself - every CRM with jurisdiction over the ticket: CRM is a pooled
+     * role, so no one of them owns it, and picking the first HRMS match would tell a CRM from any level
+     * above the ticket while the others never hear of it.
+     */
+    private List<String> resolveCrmMobilesForResolve(IncidentRequest request, IncidentWrapper incidentWrapper) {
         String tenantId = incidentWrapper.getIncident().getTenantId();
         String incidentId = incidentWrapper.getIncident().getIncidentId();
         RequestInfo requestInfo = request.getRequestInfo();
@@ -743,17 +756,16 @@ public class NotificationService {
             ProcessInstance crmAssign = getProcessInstanceByActionAndTargetStatus(
                     tenantId, incidentId, requestInfo, ASSIGN, RMS_DEVICE_PENDING_TECH_POC);
             if (crmAssign.getAssigner() != null && StringUtils.hasText(crmAssign.getAssigner().getMobileNumber())) {
-                return crmAssign.getAssigner().getMobileNumber();
+                return Collections.singletonList(crmAssign.getAssigner().getMobileNumber());
             }
-            Map<String, String> crmDetails = getHRMSEmployee(request, ROLE_COMPLAINT_ASSESSOR);
-            return crmDetails != null ? crmDetails.get("employeeMobile") : null;
+            return getHRMSEmployeeMobiles(request, ROLE_COMPLAINT_ASSESSOR);
         }
 
         ProcessInstance assignInstance = getEmployeeName(tenantId, incidentId, requestInfo, ASSIGN);
-        if (assignInstance.getAssigner() != null) {
-            return assignInstance.getAssigner().getMobileNumber();
+        if (assignInstance.getAssigner() != null && StringUtils.hasText(assignInstance.getAssigner().getMobileNumber())) {
+            return Collections.singletonList(assignInstance.getAssigner().getMobileNumber());
         }
-        return null;
+        return Collections.emptyList();
     }
 
     public String getDepartment(IncidentRequest request) {
@@ -789,16 +801,16 @@ public class NotificationService {
      */
     private StringBuilder buildHRMSSearchUrl(IncidentRequest request, String role, String boundaryCode) {
         String tenantId = request.getIncident().getTenantId();
-        boolean isStateJurisdictionRole = ROLE_COMPLAINT_FACILITATOR_1.equals(role) || ROLE_COMPLAINT_FACILITATOR_2.equals(role);
-        if (isStateJurisdictionRole && tenantId != null && tenantId.contains(".")) {
-            tenantId = tenantId.split("\\.")[0];
-        }
-        if (isStateJurisdictionRole) {
-            // State SPOC and Tech POC are registered at state jurisdiction "India_<State>"; scope the search to it.
-            boundaryCode = IMUtils.extractStateBoundaryCode(boundaryCode);
-        } else if (STATE_LEVEL_ROLES.contains(role)) {
-            // CRM is registered at state level; search across the whole tenant.
-            boundaryCode = null;
+        // Search the ticket's boundary and every boundary above it, for every role alike.
+        //
+        // This replaces two hacks that tried to guess where a role is registered: CRM searched the
+        // whole tenant (matching holders off to the side, not just above this ticket), and State
+        // SPOC / Tech POC had their boundary truncated to "India_<State>" by splitting the code on
+        // underscores. Both were wrong in each direction - any role may be held at any level, so a
+        // role not on the list silently found nobody, while a listed one found everybody.
+        String chain = jurisdictionAuthorizer.ancestorChainCsv(request.getRequestInfo(), boundaryCode, tenantId);
+        if (!chain.isEmpty()) {
+            boundaryCode = chain;
         }
         if (request.getWorkflow() != null && request.getWorkflow().getAssignes() != null)
             return hrmsUtils.getHRMSURI(request.getWorkflow().getAssignes(), tenantId, role, boundaryCode);

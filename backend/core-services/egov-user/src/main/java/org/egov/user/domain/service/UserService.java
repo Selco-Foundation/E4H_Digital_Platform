@@ -5,8 +5,11 @@ import static org.apache.commons.lang3.StringUtils.isEmpty;
 import static org.egov.user.config.UserServiceConstants.USER_CLIENT_ID;
 import static org.springframework.util.CollectionUtils.isEmpty;
 
+import org.apache.commons.lang3.time.DateUtils;
 import java.util.Collection;
+import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Date;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -20,6 +23,7 @@ import java.util.stream.Collectors;
 import org.apache.commons.lang3.StringUtils;
 import org.egov.common.contract.request.RequestInfo;
 import org.egov.tracer.model.CustomException;
+import org.egov.user.security.oauth2.custom.RegistrationTokenIssuer;
 import org.egov.user.domain.exception.AtleastOneRoleCodeException;
 import org.egov.user.domain.exception.DuplicateUserNameException;
 import org.egov.user.domain.exception.InvalidUpdatePasswordRequestException;
@@ -44,24 +48,21 @@ import org.egov.user.web.contract.Otp;
 import org.egov.user.web.contract.OtpValidateRequest;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.http.HttpEntity;
-import org.springframework.http.HttpHeaders;
-import org.springframework.http.MediaType;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.oauth2.common.OAuth2AccessToken;
 import org.springframework.security.oauth2.common.exceptions.OAuth2Exception;
 import org.springframework.security.oauth2.provider.token.TokenStore;
 import org.springframework.stereotype.Service;
 import org.springframework.util.CollectionUtils;
-import org.springframework.util.LinkedMultiValueMap;
-import org.springframework.util.MultiValueMap;
-import org.springframework.web.client.RestTemplate;
 
 import lombok.extern.slf4j.Slf4j;
 
 @Service
 @Slf4j
 public class UserService {
+
+    // Upper bound on accounts listed for one phone number during OTP login.
+    private static final int MAX_ACCOUNTS_PER_MOBILE_NUMBER = 50;
 	
 	private UserUtils userUtils;
     private UserRepository userRepository;
@@ -73,9 +74,6 @@ public class UserService {
     private FileStoreRepository fileRepository;
     private EncryptionDecryptionUtil encryptionDecryptionUtil;
     private TokenStore tokenStore;
-
-    @Value("${egov.user.host}")
-    private String userHost;
 
     @Value("${account.unlock.cool.down.period.minutes}")
     private Long accountUnlockCoolDownPeriod;
@@ -100,10 +98,19 @@ public class UserService {
     private Integer pwdMaxLength;
 
     @Autowired
-    private RestTemplate restTemplate;
+    private RegistrationTokenIssuer registrationTokenIssuer;
 
     @Autowired
     private NotificationUtil notificationUtil;
+
+    /**
+     * How long a password the user chose themselves stays valid. Changing it moves
+     * pwdExpiryDate this far ahead, which clears the "change your password" prompt the web app
+     * shows when an admin-set password has expired (MH2-10). Nothing blocks login on this date.
+     * A field with a default rather than a constructor argument, so existing callers are unchanged.
+     */
+    @Value("${user.password.change.expiry.in.years:10}")
+    private int passwordChangeExpiryInYears = 10;
 
     public UserService(UserRepository userRepository, OtpRepository otpRepository, FileStoreRepository fileRepository, UserUtils userUtils,
                        PasswordEncoder passwordEncoder, EncryptionDecryptionUtil encryptionDecryptionUtil, TokenStore tokenStore,
@@ -160,6 +167,49 @@ public class UserService {
             throw new DuplicateUserNameException(userSearchCriteria);
 
         return users.get(0);
+    }
+
+    /**
+     * Active users of the given type whose registered mobile number (not the alternate one) matches.
+     * Mobile numbers are not unique, so several accounts can come back (one person, several facilities).
+     */
+    public List<User> findActiveUsersByMobileNumber(String mobileNumber, String tenantId, UserType userType) {
+        if (isEmpty(mobileNumber) || isEmpty(tenantId) || isNull(userType))
+            return Collections.emptyList();
+
+        UserSearchCriteria criteria = UserSearchCriteria.builder()
+                .mobileNumber(mobileNumber)
+                .tenantId(userUtils.getStateLevelTenantForCitizen(tenantId, userType))
+                .type(userType)
+                .active(true)
+                .offset(0)
+                .limit(MAX_ACCOUNTS_PER_MOBILE_NUMBER)
+                .build();
+        criteria = encryptionDecryptionUtil.encryptObject(criteria, "User", UserSearchCriteria.class);
+
+        return userRepository.findAll(criteria).stream()
+                .map(this::decryptAsSelf)
+                .collect(Collectors.toList());
+    }
+
+    /**
+     * Decrypts a user record as if the user were reading their own profile (same as the login flow).
+     */
+    private User decryptAsSelf(User user) {
+        List<org.egov.common.contract.request.Role> contractRoles = new ArrayList<>();
+        if (user.getRoles() != null) {
+            for (org.egov.user.domain.model.Role role : user.getRoles()) {
+                contractRoles.add(org.egov.common.contract.request.Role.builder()
+                        .code(role.getCode()).name(role.getName()).build());
+            }
+        }
+        org.egov.common.contract.request.User userInfo = org.egov.common.contract.request.User.builder()
+                .uuid(user.getUuid())
+                .type(user.getType() != null ? user.getType().name() : null)
+                .roles(contractRoles)
+                .build();
+        RequestInfo requestInfo = RequestInfo.builder().userInfo(userInfo).build();
+        return encryptionDecryptionUtil.decryptObject(user, "UserSelf", User.class, requestInfo);
     }
 
     public User getUserByUuid(String uuid) {
@@ -317,30 +367,19 @@ public class UserService {
     public Object registerWithLogin(User user, RequestInfo requestInfo) {
         user.setActive(true);
         createCitizen(user, requestInfo);
-        return getAccess(user, user.getOtpReference());
+        return getAccess(user);
     }
 
-    private Object getAccess(User user, String password) {
+    /**
+     * Issues the access token for a citizen just created by registerWithLogin. The OTP was already
+     * validated (and consumed) while creating the user, so the token is created in-process rather than
+     * by calling /user/oauth/token, which always validates credentials.
+     */
+    private Object getAccess(User user) {
         log.info("Fetch access token for register with login flow");
         try {
-            HttpHeaders headers = new HttpHeaders();
-            headers.setContentType(MediaType.APPLICATION_FORM_URLENCODED);
-            headers.set("Authorization", "Basic ZWdvdi11c2VyLWNsaWVudDo=");
-            MultiValueMap<String, String> map = new LinkedMultiValueMap<>();
-            map.add("username", user.getUsername());
-            if (!isEmpty(password))
-                map.add("password", password);
-            else
-                map.add("password", user.getPassword());
-            map.add("grant_type", "password");
-            map.add("scope", "read");
-            map.add("tenantId", user.getTenantId());
-            map.add("isInternal", "true");
-            map.add("userType", UserType.CITIZEN.name());
-
-            HttpEntity<MultiValueMap<String, String>> request = new HttpEntity<MultiValueMap<String, String>>(map,
-                    headers);
-            return restTemplate.postForEntity(userHost + "/user/oauth/token", request, Map.class).getBody();
+            User registeredUser = decryptAsSelf(getUniqueUser(user.getUsername(), user.getTenantId(), UserType.CITIZEN));
+            return registrationTokenIssuer.issueToken(registeredUser, user.getTenantId());
 
         } catch (Exception e) {
             log.error("Error occurred while logging-in via register flow", e);
@@ -400,8 +439,51 @@ public class UserService {
             resetFailedLoginAttempts(user);
 
         User encryptedUpdatedUserfromDB = getUserByUuid(user.getUuid());
+
+        // Roles are a snapshot taken at login and kept with the token in Redis, so an access token
+        // issued before this update keeps the old access until it expires. Drop those tokens: the
+        // client's next call fails, and its refresh_token grant reloads the user with what was saved.
+        if (accessChanged(existingUser, encryptedUpdatedUserfromDB))
+            revokeAccessTokens(existingUser, requestInfo);
+
         User decryptedupdatedUserfromDB = encryptionDecryptionUtil.decryptObject(encryptedUpdatedUserfromDB, "UserSelf", User.class, requestInfo);
         return decryptedupdatedUserfromDB;
+    }
+
+    /**
+     * Whether an update changed what the user may do: their roles, their type, or their ability to sign in.
+     * Roles are compared by code and tenant only, the fields that grant access.
+     */
+    static boolean accessChanged(User before, User after) {
+        if (before == null || after == null)
+            return false;
+        return !roleKeys(before).equals(roleKeys(after))
+                || !Objects.equals(before.getType(), after.getType())
+                || (Boolean.TRUE.equals(before.getActive()) && !Boolean.TRUE.equals(after.getActive()))
+                || (!Boolean.TRUE.equals(before.getAccountLocked()) && Boolean.TRUE.equals(after.getAccountLocked()));
+    }
+
+    private static java.util.Set<String> roleKeys(User user) {
+        if (user.getRoles() == null)
+            return Collections.emptySet();
+        return user.getRoles().stream()
+                .filter(Objects::nonNull)
+                .map(role -> String.valueOf(role.getCode()).toUpperCase() + "|" + String.valueOf(role.getTenantId()).toLowerCase())
+                .collect(Collectors.toSet());
+    }
+
+    /**
+     * Revokes the user's access tokens without failing the update that triggered it. Takes the user as
+     * stored before the update, since the tokens were issued under that userName, tenant and type, and
+     * decrypts it because the tokens hold the plain userName.
+     */
+    private void revokeAccessTokens(User userBeforeUpdate, RequestInfo requestInfo) {
+        try {
+            removeTokensByUser(encryptionDecryptionUtil.decryptObject(userBeforeUpdate, "UserSelf", User.class, requestInfo));
+            log.info("Revoked access tokens of user {} after a change to their access", userBeforeUpdate.getUuid());
+        } catch (Exception e) {
+            log.error("Could not revoke access tokens of user {}", userBeforeUpdate.getUuid(), e);
+        }
     }
 
     public void removeTokensByUser(User user) {
@@ -488,6 +570,7 @@ public class UserService {
         validateExistingPassword(user, updatePasswordRequest.getExistingPassword());
         validatePassword(updatePasswordRequest.getNewPassword());
         user.updatePassword(encryptPwd(updatePasswordRequest.getNewPassword()));
+        user.setPasswordExpiryDate(passwordChangedExpiryDate());
         userRepository.update(user, user, user.getId() , user.getUuid());
     }
 
@@ -518,7 +601,14 @@ public class UserService {
         /* encrypt here */
         /* encrypted value is stored in DB*/
         user = encryptionDecryptionUtil.encryptObject(user, "User", User.class);
+        // Set after encryption so the copy encryptObject returns cannot drop it.
+        user.setPasswordExpiryDate(passwordChangedExpiryDate());
         userRepository.update(user, user,user.getId() , user.getUuid());
+    }
+
+    /** The expiry for a password the user has just chosen themselves. */
+    private Date passwordChangedExpiryDate() {
+        return DateUtils.addYears(new Date(), passwordChangeExpiryInYears);
     }
 
 

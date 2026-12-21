@@ -38,9 +38,35 @@ public class OrganisationUserQueryBuilder {
         this.config = config;
     }
 
+    /**
+     * The user uuids this search would match, with no paging applied.
+     *
+     * Used to ask HRMS which of an organisation's users fall inside the caller's jurisdictions
+     * before the real search runs. The answer goes back in as a `userIds` filter, so paging and
+     * the count still happen in SQL over the already-narrowed set.
+     */
+    public String getOrganisationUserIdsQuery(OrgUserSearchRequest orgSearchRequest, URLParams urlParams, List<Object> preparedStmtList) {
+        StringBuilder queryBuilder = new StringBuilder("SELECT DISTINCT ou.userid FROM eg_org_user ou");
+        appendFilters(orgSearchRequest, urlParams, preparedStmtList, queryBuilder);
+        return queryBuilder.toString();
+    }
+
     public String getOrganisationUserSearchQuery(OrgUserSearchRequest orgSearchRequest, URLParams urlParams, List<Object> preparedStmtList, Boolean isCountQuery) {
         String query = Boolean.TRUE.equals(isCountQuery) ? ORGANISATIONS_USERS_COUNT_QUERY : FETCH_ORGANISATION_USER_QUERY;
         StringBuilder queryBuilder = new StringBuilder(query);
+
+        appendFilters(orgSearchRequest, urlParams, preparedStmtList, queryBuilder);
+
+        if (Boolean.TRUE.equals(isCountQuery)) {
+            return queryBuilder.toString();
+        }
+
+        Pagination pagination = Pagination.builder().limit(Double.valueOf(urlParams.getLimit()+"")).offset(Double.valueOf(urlParams.getOffset()+"")).build();
+        addOrderByClause(queryBuilder, pagination);
+        return addPaginationWrapper(queryBuilder.toString(), preparedStmtList, pagination);
+    }
+
+    private void appendFilters(OrgUserSearchRequest orgSearchRequest, URLParams urlParams, List<Object> preparedStmtList, StringBuilder queryBuilder) {
         OrgUserSearchCriteria searchCriteria = orgSearchRequest.getCriteria();
 
         if (!CollectionUtils.isEmpty(searchCriteria.getId())) {
@@ -61,16 +87,36 @@ public class OrganisationUserQueryBuilder {
             preparedStmtList.addAll(searchCriteria.getOrganizationId());
         }
 
+        addSearchTextClause(searchCriteria, preparedStmtList, queryBuilder);
+
         //Add clause if includeDeleted is true in request parameter
         addIsDeletedCondition(preparedStmtList, queryBuilder, urlParams.getIncludeDeleted());
+    }
 
-        if (Boolean.TRUE.equals(isCountQuery)) {
-            return queryBuilder.toString();
+    /**
+     * Case-insensitive "contains" match of searchText against the user's organisation name and code.
+     *
+     * eg_org_user holds no plain-text user name, username or mobile - those are on the HRMS /
+     * egov-user record - so the organisation's name and code are the only user-visible text this
+     * service can match in SQL. EXISTS rather than a join so a user is never returned twice.
+     * Each column gets its own bound parameter; LIKE wildcards in the text are escaped.
+     */
+    private void addSearchTextClause(OrgUserSearchCriteria searchCriteria, List<Object> preparedStmtList, StringBuilder queryBuilder) {
+        String searchText = searchCriteria.getSearchText();
+        if (searchText == null || searchText.isBlank()) {
+            return;
         }
+        String pattern = "%" + escapeLikeWildcards(searchText.trim()) + "%";
+        addClauseIfRequired(preparedStmtList, queryBuilder);
+        queryBuilder.append(" EXISTS (SELECT 1 FROM eg_org org WHERE org.id = ou.organizationid")
+                .append(" AND (org.name ILIKE ? ESCAPE '\\' OR org.code ILIKE ? ESCAPE '\\'))");
+        preparedStmtList.add(pattern);
+        preparedStmtList.add(pattern);
+    }
 
-        Pagination pagination = Pagination.builder().limit(Double.valueOf(urlParams.getLimit()+"")).offset(Double.valueOf(urlParams.getOffset()+"")).build();
-        addOrderByClause(queryBuilder, pagination);
-        return addPaginationWrapper(queryBuilder.toString(), preparedStmtList, pagination);
+    /** Backslash first, so the escapes added for % and _ are not themselves escaped again. */
+    static String escapeLikeWildcards(String text) {
+        return text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_");
     }
 
     private void addIsDeletedCondition(List<Object> preparedStmtList, StringBuilder queryBuilder, Boolean includeDeleted) {

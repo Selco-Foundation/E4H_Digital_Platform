@@ -45,12 +45,14 @@ public class IncidentStatusRowMapper implements ResultSetExtractor<List<Incident
         String tenantId = rs.getString("boundarycode");
         int totalOccurrences = rs.getInt("total_occurrences");
         int totalOpenOccurrences = rs.getInt("total_open_occurrences");
+        int totalOnHoldOccurrences = rs.getInt("total_on_hold_occurrences");
         int totalCloseOccurrences = rs.getInt("total_close_occurrences");
 
         IncidentStatusAgregation statusAgregation = IncidentStatusAgregation.builder()
                 .tenantId(tenantId)
                 .totalOccurences(totalOccurrences)
                 .totalOpenOccurrences(totalOpenOccurrences)
+                .totalOnHoldOccurrences(totalOnHoldOccurrences)
                 .totalCloseOccurrences(totalCloseOccurrences)
                 .build();
 

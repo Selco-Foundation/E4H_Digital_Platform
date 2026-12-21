@@ -13,7 +13,7 @@ from openpyxl.styles import Protection, PatternFill
 from openpyxl.utils import get_column_letter
 
 from app.core.logging import AppLogger
-from app.decorators.rbac_validator import get_authorized_request_info
+from app.decorators.rbac_validator import get_authorized_request_info, get_caller_scope
 from app.ingest.facility_template_service import FacilityTemplateService
 from app.ingest.project_service import ProjectService
 from app.utils.excel_utils import write_boundary_template
@@ -34,6 +34,7 @@ from app.utils.assessment_fieldplan_handoff import (
     restrict_to_eligible_and_linked_facilities,
 )
 from app.utils.fieldplan_service_client import FieldPlanServiceClient
+from app.utils.fieldplan_facility_removal import remove_facility_from_fieldplan
 from app.utils.file_utils import create_temp_file, cleanup_temp_file
 from app.utils.mdms_client import MDMSClient
 from app.utils.assessment_questionnaire import (
@@ -206,7 +207,7 @@ async def get_facility_ingestion_template_with_data(
                     bulk_result = facility_client.bulk_search_facility_with_boundary(
                         request_info=request_info,
                         tenant_ids=["in"],
-                        boundary_codes=boundary_codes,
+                        block_codes=boundary_codes,
                         limit=max(len(boundary_codes) * 50, 50),
                         send_non_paginated_response=True,
                         # Newest centres first. facility-service otherwise sorts by `updated_at
@@ -464,7 +465,7 @@ async def get_facility_ingestion_template_with_data(
                 boundary_bulk_result = facility_client.bulk_search_facility_with_boundary(
                     request_info=request_info,
                     tenant_ids=["in"],
-                    boundary_codes=boundary_codes,
+                    block_codes=boundary_codes,
                     limit=max(len(boundary_codes) * 50, 50),
                     send_non_paginated_response=True,
                 )
@@ -530,20 +531,21 @@ async def get_facility_ingestion_template_with_data(
                 fieldPlan_facility_data = next(
                     (pf for pf in fieldplan_facilities if pf.get("facilityId") == facility_id),
                     None)
-                fieldplan_client.unlink_fieldplan_facility(
-                    request_info=request_info,
-                    fieldplan_id=fieldplan_id,
-                    facility_id=facility_id,
-                    fieldplan_facility_data=fieldPlan_facility_data
-                )
-
-                facilities_activity_response = fieldplan_activity_client.search_facility_activity(
-                    request_info, fieldplan_id, facility_id)
-                facilities_activity = facilities_activity_response.get("FacilityActivities", [])
-                facility_activity_ids = list({fa.get("activityFacility").get("id") for fa in facilities_activity if
-                                              fa.get("activityFacility").get("id")})
-                fieldplan_activity_client.delete_facility_activity(request_info=request_info,
-                                                                   facility_activity_id=facility_activity_ids)
+                # Left linked (and out of the template) once its installation has started - the
+                # same rule the upload applies; a refusal must not fail the template download.
+                try:
+                    removed, removal_status = remove_facility_from_fieldplan(
+                        request_info=request_info,
+                        fieldplan_client=fieldplan_client,
+                        fieldplan_activity_client=fieldplan_activity_client,
+                        fieldplan_id=fieldplan_id,
+                        facility_id=facility_id,
+                        fieldplan_facility_data=fieldPlan_facility_data,
+                    )
+                    if not removed:
+                        logger.warning(f"Facility {facility_id} no longer on the project but kept on installation plan {fieldplan_id}: {removal_status}")
+                except Exception as e:
+                    logger.error(f"Error unlinking facility {facility_id} from installation plan {fieldplan_id}: {e}", exc_info=True)
             elif facility_boundary_code not in valid_boundary_codes:
                 logger.info(
                     f"Skipped installation plan facility {facility_id} - boundary code {facility_boundary_code} not in current boundary list")
@@ -680,8 +682,13 @@ async def get_facility_ingestion_template(
     block under any of them. This is what the UI sends - the whole country is a few dozen codes.
     `boundary_data`: the older JSON country -> state -> district -> block tree (each node's
     `boundaryCode` is what counts). Still accepted, but a tree of every block outgrows the
-    gateway's request-size limit (HTTP 413)."""
+    gateway's request-size limit (HTTP 413).
+
+    Whatever the selection, the template holds only blocks inside the caller's jurisdiction: a
+    state-only selection is cut down to the caller's own district(s), and a block outside them is
+    never offered. The caller comes from the auth token (see app/utils/caller_scope.py)."""
     request_info = request_info_from_json(request_info)
+    caller_scope = get_caller_scope(request_info)
     selected_boundaries: Optional[List[Boundary]] = None
     selected_codes: Optional[List[str]] = None
     if boundary_codes.strip():
@@ -713,11 +720,15 @@ async def get_facility_ingestion_template(
                 template_boundaries = facility_service.get_all_boundaries(request_info)
                 if selected_codes is not None:
                     template_boundaries = select_boundaries_by_codes(template_boundaries, selected_codes)
-            vendor_data = facility_service.get_all_vendor_codes(request_info)
+            vendor_data = facility_service.get_vendor_organisations(request_info)
         except Exception as e:
             logger.error(f"Error fetching data from external services: {e}")
             cleanup_temp_file(output_file_path)
             raise HTTPException(status_code=502, detail=f"External service error: {str(e)}")
+        template_boundaries = caller_scope.filter_blocks(template_boundaries)
+        if not template_boundaries and not caller_scope.unrestricted:
+            cleanup_temp_file(output_file_path)
+            raise HTTPException(status_code=403, detail="None of the selected boundaries is within your jurisdiction")
         if not template_boundaries and selected_codes is not None:
             cleanup_temp_file(output_file_path)
             raise HTTPException(status_code=400, detail="boundary_codes match no blocks - select at least one block")
@@ -1125,7 +1136,7 @@ async def get_amc_configuration_template(
                 bulk_result = facility_client.bulk_search_facility_with_boundary(
                     request_info=request_info,
                     tenant_ids=["in"],
-                    boundary_codes=boundary_codes,
+                    block_codes=boundary_codes,
                     limit=max(len(boundary_codes) * 50, 50),
                     send_non_paginated_response=True,
                 )

@@ -2,7 +2,7 @@ import React from "react";
 import { PopUp, Button } from "@egovernments/digit-ui-react-components";
 import UserForm from "./UserForm";
 
-const UserModal = ({ t, title, onClose, onSubmit, createdUser, organizationType, organizationSubType, formToast, setFormToast }) => {
+const UserModal = ({ t, title, onClose, onSubmit, createdUser, organizationType, organizationSubType, formToast, setFormToast, allowPasswordChange }) => {
   return (
     <PopUp>
       <div
@@ -12,7 +12,9 @@ const UserModal = ({ t, title, onClose, onSubmit, createdUser, organizationType,
           top: "50%",
           left: "50%",
           transform: "translate(-50%, -50%)",
-          width: "700px",
+          // The assignments table needs five columns, and "Applies To" holds role chips.
+          // At 700px the Actions cell fell outside the card and the pencil was unreachable.
+          width: "900px",
           maxWidth: "95%",
           borderRadius: "5px",
         }}
@@ -63,6 +65,7 @@ const UserModal = ({ t, title, onClose, onSubmit, createdUser, organizationType,
           setFormToast={setFormToast}
           organizationType={organizationType}
           organizationSubType={organizationSubType}
+          allowPasswordChange={allowPasswordChange}
         />
       </div>
     </PopUp>

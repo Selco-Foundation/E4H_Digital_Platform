@@ -1,53 +1,35 @@
 import { useQuery, useQueryClient } from "react-query";
 import { FacilityService } from "../services/Facility";
+import useJurisdictions from "./useJurisdictions";
+import { buildFacilitySearchCriteria, toFacilityRow } from "../utilities/FacilityList";
 
 const fetchFacilities = async (queryFilter) => {
 
   const facilityResponse = await FacilityService.fetchFacilities(queryFilter);
 
   return {
-    facilities:
-      facilityResponse?.facilities?.map((facility) => ({
-        id: facility?.facility_id,
-        facilityName: facility?.facility_name,
-        pocName: facility?.facility_poc_name,
-        state: facility?.boundary?.state,
-        district: facility?.boundary?.district,
-        block: facility?.boundary?.block,
-      })) || [],
+    facilities: facilityResponse?.facilities?.map(toFacilityRow) || [],
     total: facilityResponse?.totalCount,
   };
 };
 
+/** The facilities this user may see, narrowed by whatever they have filtered and searched. */
 const useFacility = (filter, limit = 10, offset = 0) => {
 
-  const { facilityFilterQuery } = filter;
-
   const queryFilter = {
-    tenantId: [Digit.ULBService.getCurrentTenantId()],
+    ...buildFacilitySearchCriteria(filter, Digit.ULBService.getCurrentTenantId()),
     limit,
     offset,
   };
 
-  if (facilityFilterQuery?.state?.length) {
-    queryFilter.state = facilityFilterQuery.state;
-  }
-
-  if (facilityFilterQuery?.district?.length) {
-    queryFilter.district = facilityFilterQuery.district;
-  }
-
-  if (facilityFilterQuery?.block?.length) {
-    queryFilter.block = facilityFilterQuery.block;
-  }
-
-  if (facilityFilterQuery?.facility?.length) {
-    queryFilter.boundaryCodes = facilityFilterQuery.facility;
-  }
+  // In the query key, not in the request: the server derives the ceiling from these itself, so a
+  // grant added or removed changes the answer without changing anything we send. Without them a
+  // page load that picks up a new grant would keep serving the pre-refresh list.
+  const jurisdictions = useJurisdictions();
 
   const queryClient = useQueryClient();
   const { isLoading, isError, error, data } = useQuery(
-    ["FACILITY", queryFilter],
+    ["FACILITY", queryFilter, jurisdictions],
     () => fetchFacilities(queryFilter)
   );
 

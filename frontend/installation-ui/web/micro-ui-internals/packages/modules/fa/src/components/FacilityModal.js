@@ -2,7 +2,11 @@ import React from "react";
 import { PopUp, Button } from "@egovernments/digit-ui-react-components";
 import FacilityForm from "./FacilityForm";
 
-const FacilityModal = ({ t, title, onClose, onSubmit, createdFacility, formToast, setFormToast }) => {
+/**
+ * Add or Edit Facility. `review`, when given, takes the form's place in the same dialog (see
+ * ChangesReview). The form stays mounted underneath, only hidden, so Back finds its input intact.
+ */
+const FacilityModal = ({ t, title, onClose, onSubmit, createdFacility, formToast, setFormToast, fieldErrors, review }) => {
   return (
     <PopUp>
       <div
@@ -55,13 +59,17 @@ const FacilityModal = ({ t, title, onClose, onSubmit, createdFacility, formToast
             }}
           />
         </div>
-        <FacilityForm
-          t={t}
-          createdFacility={createdFacility}
-          onFormSubmit={onSubmit}
-          formToast={formToast}
-          setFormToast={setFormToast}
-        />
+        <div style={review ? { display: "none" } : undefined}>
+          <FacilityForm
+            t={t}
+            createdFacility={createdFacility}
+            onFormSubmit={onSubmit}
+            formToast={formToast}
+            setFormToast={setFormToast}
+            fieldErrors={fieldErrors}
+          />
+        </div>
+        {review}
       </div>
     </PopUp>
   );

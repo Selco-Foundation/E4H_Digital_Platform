@@ -4,8 +4,12 @@ import { Toast, Loader } from "@egovernments/digit-ui-react-components";
 import {VendorService} from "../../../services/Vendor";
 import {useQueryClient} from "react-query";
 import CommonUtils from "../../../utilities/CommonUtils";
+import { getOrgUserErrorMessage, getPasswordPayload, getPasswordResultToast } from "../../../utilities/orgUserPassword";
+import { getOrgUserPasswordLabel } from "./orgUserPasswordLabels";
 
-const OrganizationUserAdminActions = ({ t, organizationId, organizationType, organizationSubType }) => {
+const OrganizationUserAdminActions = ({ t, organizationId, organizationType, organizationSubType, orgStatus }) => {
+  // The API refuses new users on an INACTIVE or SUSPENDED org; one with no status counts as ACTIVE.
+  const canAddUsers = !orgStatus || orgStatus === "ACTIVE";
 
   const [toast, setToast] = useState(null);
   const [formToast, setFormToast] =  useState(null);
@@ -18,7 +22,7 @@ const OrganizationUserAdminActions = ({ t, organizationId, organizationType, org
     if (toast) {
       setTimeout(() => {
         setToast(null);
-      }, 2500);
+      }, toast.duration || 2500); // an "email failed" toast stays longer (orgUserPassword.js)
     }
   }, [toast]);
 
@@ -49,10 +53,12 @@ const OrganizationUserAdminActions = ({ t, organizationId, organizationType, org
           emailId: userFormData.email,
           tenantId: Digit.ULBService.getCurrentTenantId(),
           roles: userFormData.roles.map(role => ({...role, tenantId: Digit.ULBService.getCurrentTenantId()})),
-          jurisdiction: jurisdictions
+          jurisdiction: jurisdictions,
+          // optional - left out when blank, and the backend makes one and emails it.
+          ...getPasswordPayload(userFormData),
         }
       }
-      await VendorService.createOrganizationUser(organizationUser);
+      const response = await VendorService.createOrganizationUser(organizationUser);
 
       const delayForUserUpdateInSeconds = Math.min((jurisdictions.length / 100) + 1, 5);
       await new Promise((resolve) =>
@@ -63,7 +69,8 @@ const OrganizationUserAdminActions = ({ t, organizationId, organizationType, org
 
       setBlockUI(false);
       setShowUserModal(false);
-      setToast({
+      // says so when the backend reports the login-details email went out or failed.
+      setToast(getPasswordResultToast({ t, isCreate: true, response }) || {
         key: "success",
         label: t("ORGANIZATION_USER_CREATION_SUCCESS"),
       })
@@ -72,7 +79,8 @@ const OrganizationUserAdminActions = ({ t, organizationId, organizationType, org
       setBlockUI(false);
       setFormToast({
         key: "error",
-        label: CommonUtils.getApiErrorMessage(e) || t("ORGANIZATION_USER_CREATION_FAILED"),
+        // known error codes get their own message; anything else as before.
+        label: getOrgUserErrorMessage(t, e) || CommonUtils.getApiErrorMessage(e) || t("ORGANIZATION_USER_CREATION_FAILED"),
       });
     }
   }
@@ -98,16 +106,20 @@ const OrganizationUserAdminActions = ({ t, organizationId, organizationType, org
           <Loader />
         </div>
       )}
-      <div style={{ display: "flex", justifyContent: "space-between", margin: "0px 20px" }}>
-        <h1 style={{ fontSize: "24px", fontWeight: "bold" }}>{t("ORG_USER_LIST")}</h1>
+      {/* The card around it supplies the padding, as the details card does for its Edit button. */}
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "16px", marginBottom: "16px" }}>
+        <h1 style={{ fontSize: "24px", fontWeight: "bold", margin: 0 }}>{t("ORG_USER_LIST")}</h1>
         <button
           id={"orgAddUserBtn"}
+          disabled={!canAddUsers}
+          title={canAddUsers ? undefined : getOrgUserPasswordLabel(t, "ORG_USER_ERR_ORG_NOT_ACTIVE")}
           style={{
             backgroundColor: "white",
             border: "1px solid #d35400",
             color: "#d35400",
             padding: "8px 20px",
-            cursor: "pointer",
+            cursor: canAddUsers ? "pointer" : "not-allowed",
+            opacity: canAddUsers ? 1 : 0.5,
             fontWeight: "bold",
             fontSize: "16px",
             display: "flex",

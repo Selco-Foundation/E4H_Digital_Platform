@@ -6,6 +6,7 @@ import facility.config.Configuration;
 import facility.repository.ServiceRequestRepository;
 import facility.web.models.*;
 import lombok.extern.slf4j.Slf4j;
+import org.egov.common.contract.request.RequestInfo;
 import org.egov.tracer.model.CustomException;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
@@ -84,6 +85,61 @@ public class HRMSUtils {
             return null;
         }
         return employeeResponse.getEmployees().get(0);
+    }
+
+    /**
+     * Every employee, active or inactive and of any role, holding an active jurisdiction on exactly
+     * {@code boundaryCode}: the facility's PoC user, its vendors' resolvers, and anyone else scoped
+     * to that facility.
+     *
+     * <p>Unlike the lookups above this throws when HRMS can't be reached: a caller moving these
+     * jurisdictions must not mistake an outage for "nobody to move".
+     */
+    public List<Employee> getEmployeesByBoundaryCode(Object requestInfo, String boundaryCode) {
+        String url = config.getHrmsHost() + config.getHrmsSearchEndPoint()
+                + "?tenantId=in&boundaryCodes=" + boundaryCode + "&searchOnlyInBoundary=true";
+        Map<String, Object> searchRequest = new HashMap<>();
+        searchRequest.put(REQUEST_INFO_KEY, requestInfo);
+        Object response = serviceRequestRepository.fetchResult(new StringBuilder(url), searchRequest);
+        mapper.configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false);
+        EmployeeResponse employeeResponse = mapper.convertValue(response, EmployeeResponse.class);
+        if (employeeResponse == null || employeeResponse.getEmployees() == null) {
+            return new ArrayList<>();
+        }
+        return employeeResponse.getEmployees();
+    }
+
+    /**
+     * The active {@code COMPLAINT_RESOLVER}s among the given employee uuids, in HRMS's order (which
+     * it does not guarantee). Throws when HRMS can't be reached.
+     */
+    public List<Employee> findActiveComplaintResolvers(Object requestInfo, Collection<String> uuids) {
+        if (uuids == null || uuids.isEmpty()) {
+            return new ArrayList<>();
+        }
+        String url = config.getHrmsHost() + config.getHrmsSearchEndPoint()
+                + "?tenantId=in&uuids=" + String.join(",", uuids)
+                + "&roles=" + ROLE_COMPLAINT_RESOLVER + "&isActive=true";
+        Map<String, Object> searchRequest = new HashMap<>();
+        searchRequest.put(REQUEST_INFO_KEY, requestInfo);
+        Object response = serviceRequestRepository.fetchResult(new StringBuilder(url), searchRequest);
+        mapper.configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false);
+        EmployeeResponse employeeResponse = mapper.convertValue(response, EmployeeResponse.class);
+        if (employeeResponse == null || employeeResponse.getEmployees() == null) {
+            return new ArrayList<>();
+        }
+        // Re-checked locally rather than trusting the query filters alone, as the lookups above do.
+        return employeeResponse.getEmployees().stream()
+                .filter(Objects::nonNull)
+                .filter(employee -> !Boolean.FALSE.equals(employee.getIsActive()))
+                .filter(HRMSUtils::isComplaintResolver)
+                .collect(Collectors.toList());
+    }
+
+    private static boolean isComplaintResolver(Employee employee) {
+        return employee.getUser() != null && employee.getUser().getRoles() != null
+                && employee.getUser().getRoles().stream()
+                .anyMatch(role -> role != null && ROLE_COMPLAINT_RESOLVER.equals(role.getCode()));
     }
 
     /**
@@ -335,6 +391,60 @@ public class HRMSUtils {
                 .build();
     }
 
+    /**
+     * The caller's own active jurisdictions. Never throws.
+     *
+     * Deliberately not {@link #getUserById}: that throws {@code EMPLOYEE_NOT_FOUND} on an empty
+     * result, and {@code ServiceRequestRepository.fetchResult} throws on transport errors, so both
+     * would surface as a 500 and be indistinguishable to the caller. Scoping needs to tell them
+     * apart - one is a correct answer about a user, the other is an outage.
+     *
+     * Hits the v2 employee search, which is the version that returns the roles attached to each
+     * jurisdiction.
+     */
+    public JurisdictionGrants getActiveJurisdictionsForCaller(RequestInfo requestInfo) {
+        String uuid = requestInfo != null && requestInfo.getUserInfo() != null
+                ? requestInfo.getUserInfo().getUuid()
+                : null;
+        if (uuid == null || uuid.trim().isEmpty()) {
+            log.warn("No caller uuid on the request; cannot resolve jurisdictions");
+            return JurisdictionGrants.failed(JurisdictionGrants.Status.NO_CALLER_UUID);
+        }
 
+        try {
+            String url = config.getHrmsHost() + config.getHrmsSearchEndPoint()
+                    + "?tenantId=in&isActive=true&uuids=" + uuid;
+            Map<String, Object> body = new HashMap<>();
+            body.put("RequestInfo", requestInfo);
+            Object response = serviceRequestRepository.fetchResult(new StringBuilder(url), body);
 
+            mapper.configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false);
+            EmployeeResponse employeeResponse = mapper.convertValue(response, EmployeeResponse.class);
+            if (employeeResponse == null || employeeResponse.getEmployees() == null
+                    || employeeResponse.getEmployees().isEmpty()) {
+                log.warn("HRMS returned no employee for caller {}", uuid);
+                return JurisdictionGrants.failed(JurisdictionGrants.Status.EMPLOYEE_NOT_FOUND);
+            }
+
+            List<Jurisdiction> active = new ArrayList<>();
+            List<Jurisdiction> stored = employeeResponse.getEmployees().get(0).getJurisdictions();
+            if (stored != null) {
+                for (Jurisdiction jurisdiction : stored) {
+                    if (jurisdiction == null || jurisdiction.getBoundary() == null) {
+                        continue;
+                    }
+                    // Only an explicit FALSE deactivates. Rows written before the column existed
+                    // carry null, and those are live grants.
+                    if (Boolean.FALSE.equals(jurisdiction.getIsActive())) {
+                        continue;
+                    }
+                    active.add(jurisdiction);
+                }
+            }
+            return JurisdictionGrants.ok(active);
+        } catch (Exception e) {
+            log.error("Could not read jurisdictions from HRMS for caller {}", uuid, e);
+            return JurisdictionGrants.failed(JurisdictionGrants.Status.HRMS_UNAVAILABLE);
+        }
+    }
 }

@@ -9,6 +9,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.egov.tracer.model.CustomException;
 import org.springframework.stereotype.Component;
 
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -31,6 +32,7 @@ public class PocPhoneCipher {
 
     private static final String USER_OBJECT_KEY = "userObject";
     private static final String ENCRYPTION_TYPE = "Normal";
+    private static final int DECRYPT_BATCH_SIZE = 500;
 
     private final EncryptionDecryptionUtil encryptionDecryptionUtil;
     private final Configuration configs;
@@ -110,6 +112,56 @@ public class PocPhoneCipher {
         } catch (Exception e) {
             log.error("Could not decrypt POC mobile number, returning stored value as-is: {}", e.getMessage());
             return value;
+        }
+    }
+
+    /**
+     * {@link #decrypt} for many values in one egov-enc-service call - a page of search results asked
+     * one row at a time was a round trip per facility. Same order and same rules as {@code decrypt}:
+     * blank and plaintext values come back unchanged, and so does anything that cannot be decrypted.
+     *
+     * The service decrypts a request as a whole, so one bad ciphertext would fail the batch; when
+     * that happens the values are decrypted one by one instead, which costs only the bad page.
+     */
+    public List<String> decryptAll(List<String> values) {
+        List<String> result = new ArrayList<>(values);
+        List<Integer> encrypted = new ArrayList<>();
+        for (int i = 0; i < values.size(); i++) {
+            if (!isBlank(values.get(i)) && isEncrypted(values.get(i))) {
+                encrypted.add(i);
+            }
+        }
+        // Non-paginated searches (ingestion) can return thousands of rows; keep each request modest.
+        for (int from = 0; from < encrypted.size(); from += DECRYPT_BATCH_SIZE) {
+            decryptBatch(values, encrypted.subList(from, Math.min(from + DECRYPT_BATCH_SIZE, encrypted.size())), result);
+        }
+        return result;
+    }
+
+    private void decryptBatch(List<String> values, List<Integer> encrypted, List<String> result) {
+        try {
+            List<Object> requests = new ArrayList<>();
+            for (int i : encrypted) {
+                requests.add(wrap(values.get(i)));
+            }
+            List<Map<String, EncryptObject>> response = encryptionDecryptionUtil.decryptObject(
+                    DecryptionRequest.builder().decryptionRequests(requests).build());
+            if (response == null || response.size() != encrypted.size()) {
+                throw new IllegalStateException("expected " + encrypted.size() + " values, got "
+                        + (response == null ? "none" : response.size()));
+            }
+            for (int k = 0; k < encrypted.size(); k++) {
+                String decrypted = unwrap(List.of(response.get(k)));
+                if (!isBlank(decrypted)) {
+                    result.set(encrypted.get(k), decrypted);
+                }
+            }
+        } catch (Exception e) {
+            log.warn("Batch decrypt of {} POC mobile numbers failed, decrypting one by one: {}",
+                    encrypted.size(), e.getMessage());
+            for (int i : encrypted) {
+                result.set(i, decrypt(values.get(i)));
+            }
         }
     }
 

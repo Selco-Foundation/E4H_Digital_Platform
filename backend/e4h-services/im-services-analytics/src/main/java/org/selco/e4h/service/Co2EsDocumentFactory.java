@@ -19,10 +19,6 @@ import java.util.Map;
  * <p>Absent fields are omitted rather than written as null, matching the {@code NON_NULL}
  * serialisation of the payloads the indexer used to receive. {@code projectName} and
  * {@code rmsInstallationDate} are always written, because the payload marks them {@code ALWAYS}.
- *
- * <p>Note: the indexer mapping also mapped {@code facilityCategory}, {@code mappedVendorName} and
- * {@code mappedVendorUserName}, but {@link Co2MonthlyIndexPayload} has never carried those fields —
- * they were no-ops and are intentionally not reproduced here.
  */
 @Component
 public class Co2EsDocumentFactory {
@@ -36,6 +32,9 @@ public class Co2EsDocumentFactory {
         putIfPresent(data, "block", payload.getBlock());
         putIfPresent(data, "facilityId", payload.getFacilityId());
         putIfPresent(data, "type", payload.getFacilityType());
+        putIfPresent(data, "facilityCategory", payload.getFacilityCategory());
+        putIfPresent(data, "mappedVendorName", payload.getMappedVendorName());
+        putIfPresent(data, "mappedVendorUserName", payload.getMappedVendorUserName());
         putIfPresent(data, "tenantId_localized", payload.getFacilityName());
         data.put("projectName", payload.getProjectName() != null ? payload.getProjectName() : "");
         document.put("Data", data);

@@ -84,11 +84,6 @@ const FieldPlanTable = ({ t, projectId }) => {
         Cell: ({ row }) => GetCell(row.original["endDate"] ? formatDate(row.original["endDate"]) : ""),
       },
       {
-        id: "numberOfHealthFacilities",
-        Header: () => GetHead(t("NUMBER_OF_HEALTH_FACILITIES")),
-        Cell: ({ row }) => GetCell(row.original["healthFacilityNumber"]),
-      },
-      {
         id: "status",
         Header: () => GetHead(t("FIELD_PLAN_STATUS")),
         Cell: ({ row }) => GetCell(row.original["status"] ? t(`PM_FIELD_PLAN_STATUS_${row.original["status"].toUpperCase()}`) : ""),

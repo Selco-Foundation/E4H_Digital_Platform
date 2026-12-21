@@ -4,6 +4,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 import org.egov.activity.config.ActivityConfiguration;
+import org.egov.activity.util.SearchTextUtil;
 import org.egov.activity.web.models.ActivityFacilitySearchCriteria;
 import org.egov.activity.web.models.ActivityFacilitySearchRequest;
 import org.egov.activity.web.models.BomSearchCriteria;
@@ -35,6 +36,8 @@ public class BomQueryBuilder {
             "({})" +
             " result) result_offset " +
             "WHERE offset_ > ? AND offset_ <= ?";
+
+    private static final List<String> SEARCH_TEXT_COLUMNS = List.of("bom.name");
 
     private final ActivityConfiguration config;
 
@@ -112,6 +115,14 @@ public class BomQueryBuilder {
             addClauseIfRequired(preparedStmtList, queryBuilder);
             queryBuilder.append(" bom.assign_user =? ");
             preparedStmtList.add(criteria.getAssignUser());
+        }
+
+        // Free-text "contains" search; the count query shares this path, so totals match.
+        if (StringUtils.isNotBlank(criteria.getSearchText())) {
+            addClauseIfRequired(preparedStmtList, queryBuilder);
+            queryBuilder.append(SearchTextUtil.containsClause(SEARCH_TEXT_COLUMNS));
+            String pattern = SearchTextUtil.containsPattern(criteria.getSearchText());
+            SEARCH_TEXT_COLUMNS.forEach(column -> preparedStmtList.add(pattern));
         }
 
         if (lastChangedSince != null && lastChangedSince != 0) {

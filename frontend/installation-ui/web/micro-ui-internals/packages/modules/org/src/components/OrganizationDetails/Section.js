@@ -5,7 +5,6 @@ const Section = ({ title, children }) => (
     backgroundColor: "#FAFAFA",
     padding: "15px",
     border: "1px solid #D6D5D4",
-    marginBottom: "20px",
     borderRadius: "4px"
   }}>
     <div style={{

@@ -45,8 +45,25 @@ public class ActivityFacilitySearchCriteria {
     @JsonProperty("assignedUserId")
     private String assignedUserId = null;
 
+    /**
+     * Only facilities whose plan activity is assigned to the caller under one of these roles.
+     *
+     * A screen that works as one role sends it, so a caller who also holds other roles sees only
+     * that role's rows there. It narrows and never widens: it applies on top of the usual scope,
+     * and to project managers and facility admins too.
+     */
+    @JsonProperty("assignedRoles")
+    private @Valid List<String> assignedRoles = null;
+
     @JsonProperty("facilityName")
     private @Valid String facilityName = null;
+
+    /**
+     * Free text matched (contains, case-insensitive) against facility name, HFR ID, NIN ID and
+     * activity name. Absent or blank means no text filter.
+     */
+    @JsonProperty("searchText")
+    private String searchText = null;
 
     @JsonProperty("boundaryCodes")
     private @Valid List<String> boundaryCodes = null;

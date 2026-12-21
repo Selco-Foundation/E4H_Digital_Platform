@@ -23,6 +23,10 @@ export const inSelectionOrder = (previous = [], next = []) => {
   return [...kept, ...next.filter((boundary) => !keptCodes.has(boundary?.code))];
 };
 
+// A-Z by the name the user sees, not by code: codes like "KA_DK" do not sort the way their names do.
+export const byBoundaryName = (t) => (a, b) =>
+  t(`Boundary_${a?.code}`).localeCompare(t(`Boundary_${b?.code}`), undefined, { sensitivity: "base" });
+
 // The boundaries for these codes in the codes' own order, not the master list's.
 export const boundariesInCodeOrder = (boundaries = [], codes = []) =>
   (codes || []).map((code) => boundaries.find((boundary) => boundary.code === code)).filter(Boolean);

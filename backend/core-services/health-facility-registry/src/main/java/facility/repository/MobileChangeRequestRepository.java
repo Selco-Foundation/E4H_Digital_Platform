@@ -1,5 +1,6 @@
 package facility.repository;
 
+import facility.util.QueryBuilderUtil;
 import facility.web.models.AuditDetails;
 import facility.web.models.MobileChangeRequest;
 import facility.web.models.MobileChangeRequestSearchCriteria;
@@ -149,6 +150,23 @@ public class MobileChangeRequestRepository {
         if (!CollectionUtils.isEmpty(criteria.getStatus())) {
             where.append(" AND status IN (").append(placeholders(criteria.getStatus().size())).append(")");
             criteria.getStatus().forEach(s -> params.add(s.name()));
+        }
+        if (criteria.getBoundaryCodeCeiling() != null) {
+            // One array parameter: a state-level CRM covers thousands of facilities. An empty set
+            // renders as {} and matches nothing, which is the right answer for no jurisdiction.
+            where.append(" AND boundary_code = ANY (?::text[])");
+            params.add(QueryBuilderUtil.toPgTextArrayLiteral(criteria.getBoundaryCodeCeiling()));
+        }
+        // One search box, partial and case-insensitive, bracketed so the ORs never widen the
+        // filters (or the jurisdiction ceiling) above. Mobile numbers are encrypted, so not searched.
+        String searchText = criteria.getSearchText() == null ? "" : criteria.getSearchText().trim();
+        if (!searchText.isEmpty()) {
+            where.append(" AND (id ILIKE ? ESCAPE '\\' OR facility_name ILIKE ? ESCAPE '\\'"
+                    + " OR user_name ILIKE ? ESCAPE '\\')");
+            String pattern = "%" + QueryBuilderUtil.escapeLike(searchText) + "%";
+            params.add(pattern);
+            params.add(pattern);
+            params.add(pattern);
         }
         return where.toString();
     }

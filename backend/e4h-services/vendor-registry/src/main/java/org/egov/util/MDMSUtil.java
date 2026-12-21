@@ -137,6 +137,19 @@ public class MDMSUtil {
                 .moduleName(MDMS_TENANT_MODULE_NAME).build();
     }
 
+    /** Only `Organisation.OrgRoleGroups`: the role names the org user screens show. */
+    public Object fetchOrgRoleGroups(RequestInfo requestInfo, String tenantId) {
+        ModuleDetail organisation = ModuleDetail.builder()
+                .moduleName(MDMS_ORGANIZATION_MODULE_NAME)
+                .masterDetails(List.of(MasterDetail.builder().name(MASTER_ORG_ROLE_GROUPS).build()))
+                .build();
+        MdmsCriteriaReq request = MdmsCriteriaReq.builder()
+                .requestInfo(requestInfo)
+                .mdmsCriteria(MdmsCriteria.builder().tenantId(tenantId).moduleDetails(List.of(organisation)).build())
+                .build();
+        return serviceRequestRepository.fetchResult(getMdmsSearchUrl(), request);
+    }
+
     /**
      * Returns the url for mdms search endpoint
      *
