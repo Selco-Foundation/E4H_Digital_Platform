@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ReviewFacilitiesRouteSearch } from "../../routes";
@@ -145,7 +145,7 @@ describe("ReviewFacilityWorklist", () => {
     expect(screen.getByRole("heading", { name: "IN-INS-2027-27" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Installation Plans" })).toBeInTheDocument();
     expect(screen.getByText("11/30/2026")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "PHC af1" })).toBeInTheDocument();
+    expect(within(screen.getByRole("table")).getByRole("link", { name: "PHC af1" })).toBeInTheDocument();
     expect(useInstallationPlans).toHaveBeenCalledWith({ ids: ["a1"] });
     expect(useBoundary).toHaveBeenCalledWith(["S1"]);
   });
@@ -179,7 +179,7 @@ describe("ReviewFacilityWorklist", () => {
     const user = userEvent.setup();
     render(<ReviewFacilityWorklist />);
 
-    await user.click(screen.getByRole("checkbox", { name: "PHC af1" }));
+    await user.click(within(screen.getByRole("table")).getByRole("checkbox", { name: "PHC af1" }));
     await user.click(screen.getByRole("button", { name: "Approve Selected (1)" }));
     await user.click(screen.getByRole("button", { name: "Approve" }));
 
@@ -201,7 +201,7 @@ describe("ReviewFacilityWorklist", () => {
     mockSearchState = { search: "PHC", pageOffset: 0 };
     render(<ReviewFacilityWorklist />);
 
-    await user.click(screen.getByRole("checkbox", { name: "Select all" }));
+    await user.click(within(screen.getByRole("table")).getByRole("checkbox", { name: "Select all" }));
     await user.click(screen.getByRole("button", { name: "Approve Selected (All)" }));
     await user.click(screen.getByRole("button", { name: "Approve" }));
 
@@ -212,11 +212,28 @@ describe("ReviewFacilityWorklist", () => {
     expect(toast.warning).toHaveBeenCalledWith(expect.stringContaining("(2 failed)"));
   });
 
+  it("shows each installation as a card on phones, ticked into the same selection as the table", async () => {
+    const user = userEvent.setup();
+    render(<ReviewFacilityWorklist />);
+
+    const table = screen.getByRole("table");
+    const cardLink = screen.getAllByRole("link", { name: "PHC af1" }).find((link) => !table.contains(link))!;
+    expect(cardLink).toHaveAttribute("href", "/sem-ui/employee/ir/installation-plans/a1/activities/af1/review");
+    const card = within(cardLink.closest("li")!);
+
+    await user.click(card.getByRole("checkbox", { name: "PHC af1" }));
+
+    expect(within(screen.getByRole("table")).getByRole("checkbox", { name: "PHC af1" })).toBeChecked();
+    await user.click(screen.getByRole("button", { name: "Approve Selected (1)" }));
+    await user.click(screen.getByRole("button", { name: "Approve" }));
+    expect(approveMutate.mock.lastCall![0]).toEqual(expect.objectContaining({ activityFacilityIds: ["af1"] }));
+  });
+
   it("shows the API's message when approving fails", async () => {
     const user = userEvent.setup();
     render(<ReviewFacilityWorklist />);
 
-    await user.click(screen.getByRole("checkbox", { name: "PHC af1" }));
+    await user.click(within(screen.getByRole("table")).getByRole("checkbox", { name: "PHC af1" }));
     await user.click(screen.getByRole("button", { name: "Approve Selected (1)" }));
     await user.click(screen.getByRole("button", { name: "Approve" }));
     approveMutate.mock.lastCall![1].onError(new Error("boom"));
