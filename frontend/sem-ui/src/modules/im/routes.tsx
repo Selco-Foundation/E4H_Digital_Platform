@@ -159,7 +159,7 @@ export function createImRoutes(rootRoute: AnyRoute, employeeLayoutRoute: AnyRout
       },
       {
         id: "im-mobile-change-requests",
-        label: "Mobile Number Change Requests",
+        label: "Requests",
         labelKey: "MOBILE_CHANGE_CRM_LINK",
         to: mobileChangeRequestsPath,
         icon: PhoneIcon,

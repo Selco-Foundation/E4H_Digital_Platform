@@ -69,7 +69,7 @@ describe("AssessedIssueField", () => {
     await user.click(screen.getByRole("option", { name: "Battery" }));
     await user.click(screen.getByRole("combobox", { name: "Issue Sub-Type" }));
 
-    expect(screen.getAllByRole("option").map((option) => option.textContent)).toEqual(["Burnt", "Not charging"]);
+    expect(screen.getAllByRole("option").map((option) => option.textContent)).toEqual(["Select issue sub-type", "Burnt", "Not charging"]);
   });
 
   it("clears the sub-type when the type changes", async () => {
@@ -95,7 +95,7 @@ describe("AssessedIssueField", () => {
     expect(type).toHaveTextContent("RMS Device");
 
     await user.click(screen.getByRole("combobox", { name: "Issue Sub-Type" }));
-    expect(screen.getAllByRole("option").map((option) => option.textContent)).toEqual(["No data"]);
+    expect(screen.getAllByRole("option").map((option) => option.textContent)).toEqual(["Select issue sub-type", "No data"]);
     await user.click(screen.getByRole("option", { name: "No data" }));
 
     expect(onChange).toHaveBeenLastCalledWith({ type: "RMS Device", subType: "NoData" });
@@ -115,14 +115,16 @@ describe("AssessedIssueField", () => {
     expect(subType).toHaveTextContent("Solar System");
   });
 
-  it("clears back to blank, and offers Clear only when something is picked", async () => {
+  it("goes back to blank through the filler option", async () => {
     const user = userEvent.setup();
     const onChange = vi.fn();
     render(<Harness rule={EDITABLE} initial={{ type: "Battery", subType: "" }} onChange={onChange} />);
 
-    await user.click(screen.getByRole("button", { name: "Clear" }));
+    expect(screen.queryByRole("button", { name: "Clear" })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("combobox", { name: "Issue Type" }));
+    await user.click(screen.getByRole("option", { name: "Select issue type" }));
 
     expect(onChange).toHaveBeenLastCalledWith({ type: "", subType: "" });
-    expect(screen.queryByRole("button", { name: "Clear" })).not.toBeInTheDocument();
+    expect(screen.getByRole("combobox", { name: "Issue Type" })).toHaveTextContent("Select issue type");
   });
 });
