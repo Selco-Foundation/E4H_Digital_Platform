@@ -18,14 +18,13 @@ export function FormSectionCard({
   divider,
   children,
 }: FormSectionCardProps) {
-  const alignmentClass = description ? "items-start" : "items-center";
-
   return (
     <section className="sem-card p-6">
-      <div className={divider ? `flex ${alignmentClass} gap-3` : `mb-6 flex ${alignmentClass} gap-3`}>
-        <div className="flex size-11 shrink-0 items-center justify-center rounded-lg bg-accent text-primary">
-          <Icon className="size-5" aria-hidden="true" />
-        </div>
+      <div className={divider ? "flex items-center gap-3" : "mb-6 flex items-center gap-3"}>
+        {/* Round 40px icon badge (Primary_50 fill, Primary_100 border), centred on the title block. */}
+        <span className="flex size-10 shrink-0 items-center justify-center rounded-full border border-primary-100 bg-primary-50 text-primary-600">
+          <Icon strokeWidth={1.5} aria-hidden="true" />
+        </span>
         <div>
           <h2 className={titleClassName ?? "text-body-5 text-foreground"}>{title}</h2>
           {description ? (

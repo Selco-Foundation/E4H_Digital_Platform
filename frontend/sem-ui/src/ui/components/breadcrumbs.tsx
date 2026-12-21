@@ -18,16 +18,23 @@ interface BreadcrumbsProps {
   items: BreadcrumbEntry[];
 }
 
-/** Module-agnostic breadcrumb trail — every module renders its own trail through this. */
+/**
+ * Module-agnostic breadcrumb trail — every module renders its own trail through this. The design's
+ * look: earlier steps in Neutral_500, a "/" between steps, the current page in Neutral_950.
+ */
 export function Breadcrumbs({ items }: BreadcrumbsProps) {
   return (
     <Breadcrumb>
-      <BreadcrumbList>
+      <BreadcrumbList className="gap-2 text-neutral-500 sm:gap-2">
         {items.flatMap((item, index) => {
           const nodes = [];
 
           if (index > 0) {
-            nodes.push(<BreadcrumbSeparator key={`sep-${index}`} />);
+            nodes.push(
+              <BreadcrumbSeparator key={`sep-${index}`} className="text-lg leading-none">
+                /
+              </BreadcrumbSeparator>,
+            );
           }
 
           nodes.push(
@@ -39,7 +46,7 @@ export function Breadcrumbs({ items }: BreadcrumbsProps) {
                   </Link>
                 </BreadcrumbLink>
               ) : (
-                <BreadcrumbPage>{item.label}</BreadcrumbPage>
+                <BreadcrumbPage className="text-neutral-950">{item.label}</BreadcrumbPage>
               )}
             </BreadcrumbItem>,
           );
