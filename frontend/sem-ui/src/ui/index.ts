@@ -172,7 +172,7 @@ export { LanguageSwitcher } from "./components/language-switcher";
 export { SplitButton, splitButtonClasses } from "./components/split-button";
 export type { SplitButtonProps } from "./components/split-button";
 export { PasswordField } from "./components/password-field";
-export { Pagination } from "./components/pagination";
+export { PAGE_SIZE_OPTIONS, Pagination } from "./components/pagination";
 export type { PaginationProps } from "./components/pagination";
 export { SearchableSelect } from "./components/searchable-select";
 export type { SearchableSelectOption, SearchableSelectProps } from "./components/searchable-select";

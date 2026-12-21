@@ -13,7 +13,10 @@ export interface StatTileProps {
 
 export function StatTile({ icon, iconClassName, label, value, link }: StatTileProps) {
   const card = (
-    <Card className="sem-card min-w-0 flex-1 flex-col items-center gap-2 border-border px-3 py-4 text-center shadow-sm lg:max-w-xs lg:min-w-64 lg:flex-none lg:flex-row lg:items-center lg:gap-3 lg:px-4 lg:py-5 lg:text-left">
+    // Home design: 12px corners, 0.5px Neutral_200 border, and the design's own "shadow-xs"
+    // (0 1px 2px rgb(10 13 18 / 5%)). That shadow is not one of the style guide's three, so it is
+    // written out here rather than as a token.
+    <Card className="sem-card min-w-0 flex-1 flex-col items-center gap-2 rounded-[12px] border-[0.5px] border-border px-3 py-4 text-center shadow-[0_1px_2px_0_rgb(10_13_18/0.05)] lg:max-w-xs lg:min-w-64 lg:flex-none lg:flex-row lg:items-center lg:gap-3 lg:px-4 lg:py-5 lg:text-left">
       <div
         className={cn(
           "flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary lg:h-12 lg:w-12",
