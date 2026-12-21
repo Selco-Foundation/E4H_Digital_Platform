@@ -60,6 +60,13 @@ function isNavItemActive(item: NavItem, pathname: string, homePath: string): boo
     : matchAgainst.some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`));
 }
 
+// Navigation bar design: a 1px white rule under the logo, a 1px Neutral_400 rule above "Log out".
+const NAV_LOGO_RULE_CLASS = "mx-0 h-px w-full bg-white";
+const NAV_FOOTER_RULE_CLASS = "mx-0 h-px w-full bg-neutral-400";
+// "Log out": a white outline button on the blue bar (40px, 8px corners, 16px Semi Bold, 20px icon).
+const NAV_LOGOUT_BUTTON_CLASS =
+  "w-full border border-white text-white hover:bg-white/10 hover:text-white active:bg-white/20";
+
 export function AppShell() {
   const basePath = `/${contextPath()}`;
   const navigate = useNavigate();
@@ -106,19 +113,18 @@ export function AppShell() {
         className="hidden w-(--sidebar-width-icon) items-center md:w-(--sidebar-width) md:items-stretch lg:flex"
       >
         <SidebarHeader className="items-center gap-6 px-2 pt-12 pb-5 md:px-7">
-          <div className="flex h-10 w-10 items-center justify-center rounded-[3px] p-1 md:h-[80px] md:w-[80px]">
-            <img
-              src={getConfigString("LOGO_WHITE")}
-              alt={translateOr(t, "CORE_LOGO_ALT", "SEM Logo")}
-              className="h-full w-full object-contain"
-            />
-          </div>
-          <SidebarSeparator className="mx-0 h-[5px] w-full bg-white/60" />
+          {/* Design: the logo is 44px tall, centred, 48px from the top. */}
+          <img
+            src={getConfigString("LOGO_WHITE")}
+            alt={translateOr(t, "CORE_LOGO_ALT", "SEM Logo")}
+            className="h-10 w-10 object-contain md:h-11 md:w-auto md:max-w-full"
+          />
+          <SidebarSeparator className={NAV_LOGO_RULE_CLASS} />
         </SidebarHeader>
         <SidebarContent className="px-2 md:px-7">
           <SidebarGroup className="p-0">
             <SidebarGroupContent>
-              <SidebarMenu>
+              <SidebarMenu className="gap-4">
                 {allNavItems.map((item) => {
                   const Icon = item.icon;
                   const isActive = isNavItemActive(item, pathname, homePath);
@@ -131,9 +137,10 @@ export function AppShell() {
                       <SidebarMenuButton
                         asChild
                         isActive={isActive}
-                        // Long labels wrap instead of truncating: h-auto with a 32px minimum keeps
-                        // one-line items at their usual height and lets a two-line one grow.
-                        className="h-auto min-h-8 justify-center rounded-lg py-1 hover:bg-transparent hover:text-sidebar-foreground hover:underline active:bg-transparent active:text-sidebar-foreground md:justify-start"
+                        // Design: 36px items, 12px side padding, 20px icons (1.5 stroke), 14px Medium
+                        // labels, Semi Bold when active. Long labels wrap instead of truncating: h-auto
+                        // with a 36px minimum lets a two-line label grow.
+                        className="h-auto min-h-9 justify-center rounded-lg px-3 py-1.5 text-body-10 hover:bg-transparent hover:text-sidebar-foreground hover:underline active:bg-transparent active:text-sidebar-foreground data-[active=true]:font-semibold md:justify-start [&>svg]:size-5 [&>svg]:stroke-[2px]"
                       >
                         <Link to={item.to} aria-label={label}>
                           {Icon ? <Icon /> : null}
@@ -148,27 +155,28 @@ export function AppShell() {
             </SidebarGroupContent>
           </SidebarGroup>
         </SidebarContent>
-        <SidebarFooter className="gap-3 px-2 pb-12 md:px-7">
+        <SidebarFooter className="gap-5 px-2 pb-12 md:px-7">
           <Link
             to={employeeProfilePath()}
-            className="flex items-center justify-center gap-2 rounded-lg transition-opacity hover:opacity-80 md:justify-start"
+            className="flex items-center justify-center gap-2 rounded-lg transition-opacity hover:opacity-80 md:justify-start md:px-3"
           >
-            <Avatar className="h-11 w-11 border-[1.5px] border-ink-300">
+            {/* Design: a 44px avatar with a 1.5px Neutral_300 ring drawn outside it. */}
+            <Avatar className="h-11 w-11 ring-[1.5px] ring-neutral-300">
               <AvatarFallback className="bg-white/15 text-sidebar-foreground">
                 {initials}
               </AvatarFallback>
             </Avatar>
             <div className="hidden min-w-0 flex-1 md:block">
-              <p className="truncate text-sm font-medium">
+              <p className="truncate text-body-10">
                 {user?.name ?? user?.userName ?? translateOr(t, "CORE_COMMON_USER_FALLBACK", "User")}
               </p>
             </div>
           </Link>
-          <SidebarSeparator className="mx-0 h-[5px] w-full bg-white/60" />
+          <SidebarSeparator className={NAV_FOOTER_RULE_CLASS} />
           <Button
-            variant="outline"
-            size="sm"
-            className="w-full justify-center md:justify-start"
+            variant="ghost"
+            size="lg"
+            className={NAV_LOGOUT_BUTTON_CLASS}
             onClick={() => setConfirmOpen(true)}
           >
             <LogOutIcon />
@@ -212,7 +220,7 @@ export function AppShell() {
                         alt={translateOr(t, "CORE_LOGO_ALT", "SEM Logo")}
                         className="h-15 w-15 object-contain"
                       />
-                      <div className="h-px w-full bg-white/60" />
+                      <div className={NAV_LOGO_RULE_CLASS} />
                     </div>
                     <nav className="flex flex-col gap-4">
                       {allNavItems.map((item) => {
@@ -234,7 +242,7 @@ export function AppShell() {
                                 : "font-medium text-white",
                             )}
                           >
-                            {Icon ? <Icon className="size-5" /> : null}
+                            {Icon ? <Icon className="size-5 stroke-[1.5]" /> : null}
                             {label}
                           </Link>
                         );
@@ -257,11 +265,11 @@ export function AppShell() {
                         {user?.name ?? user?.userName ?? translateOr(t, "CORE_COMMON_USER_FALLBACK", "User")}
                       </span>
                     </Link>
-                    <div className="h-px w-full bg-white/40" />
+                    <div className={NAV_FOOTER_RULE_CLASS} />
                     <Button
-                      variant="outline"
-                      size="sm"
-                      className="w-full justify-center"
+                      variant="ghost"
+                      size="lg"
+                      className={NAV_LOGOUT_BUTTON_CLASS}
                       onClick={() => {
                         setMobileNavOpen(false);
                         setConfirmOpen(true);

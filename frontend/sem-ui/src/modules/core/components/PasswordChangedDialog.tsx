@@ -11,7 +11,7 @@ export function PasswordChangedDialog({ onConfirm }: PasswordChangedDialogProps)
 
   return createPortal(
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/20 p-4 backdrop-blur-sm">
-      <div className="w-full max-w-md rounded-3xl border border-border bg-card p-8 text-center shadow-lg">
+      <div className="w-full max-w-md rounded-3xl border border-border bg-card p-8 text-center shadow-floating">
         <div className="mx-auto mb-4 flex size-16 items-center justify-center rounded-full bg-accent text-primary">
           <CheckCircle2Icon className="size-8" />
         </div>

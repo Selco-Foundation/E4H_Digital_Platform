@@ -1,5 +1,6 @@
 import { translateOr, useTranslate } from "@/shared";
 import {
+  cn,
   FormControl,
   FormField,
   FormItem,
@@ -22,6 +23,10 @@ interface PasswordFormFieldProps<TFieldValues extends FieldValues> {
   readonly disabled?: boolean;
   /** Keep a one-line slot for the error under the field, so showing it doesn't move the fields below. */
   readonly reserveMessageSpace?: boolean;
+  /** Extra classes for the field wrapper (FormItem), e.g. a tighter label-to-input gap. */
+  readonly className?: string;
+  /** Extra classes for the label, e.g. a tighter label-to-asterisk gap. */
+  readonly labelClassName?: string;
 }
 
 export function PasswordFormField<TFieldValues extends FieldValues>({
@@ -33,6 +38,8 @@ export function PasswordFormField<TFieldValues extends FieldValues>({
   headerExtra,
   disabled,
   reserveMessageSpace,
+  className,
+  labelClassName,
 }: PasswordFormFieldProps<TFieldValues>) {
   const { t } = useTranslate();
   const [showPassword, setShowPassword] = useState(false);
@@ -42,9 +49,9 @@ export function PasswordFormField<TFieldValues extends FieldValues>({
       control={control}
       name={name}
       render={({ field }) => (
-        <FormItem>
+        <FormItem className={className}>
           <div className={headerExtra ? "flex items-baseline justify-between" : undefined}>
-            <FormLabel className="text-sm leading-[21px] font-medium text-foreground">
+            <FormLabel className={cn("text-sm leading-[21px] font-medium text-foreground", labelClassName)}>
               {label} <span className="text-destructive">*</span>
             </FormLabel>
             {headerExtra}

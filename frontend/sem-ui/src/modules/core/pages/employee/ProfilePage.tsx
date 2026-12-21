@@ -23,7 +23,7 @@ import {
   Input,
   TopBar,
   toast,
-  UserIcon,
+  UserSectionIcon,
 } from "@/ui";
 import { useEffect, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
@@ -253,18 +253,16 @@ export function ProfilePage() {
   return (
     <div className="space-y-6">
       <TopBar
-        title={translateOr(t, "CORE_PROFILE_TITLE", "Profile")}
+        title={translateOr(t, "CORE_PROFILE_TITLE", "Profile Settings")}
         breadcrumbs={[
-          { label: translateOr(t, "CORE_COMMON_OVERVIEW", "Overview"), to: employeeHomePath() },
-          { label: translateOr(t, "CORE_PROFILE_TITLE", "Profile") },
+          { label: translateOr(t, "CORE_COMMON_HOME", "Home"), to: employeeHomePath() },
+          { label: translateOr(t, "CORE_PROFILE_TITLE", "Profile Settings") },
         ]}
       />
 
-      <section className="sem-card space-y-6 p-6">
-        <h2 className="flex items-center gap-3 text-base font-semibold text-ink-950">
-          <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-accent text-primary">
-            <UserIcon className="size-5" aria-hidden="true" />
-          </span>
+      <section className="sem-card space-y-4 px-4 py-6">
+        <h2 className="flex items-center gap-2 border-b border-neutral-200 pb-3 text-base font-semibold text-ink-950">
+          <UserSectionIcon className="size-10 shrink-0" />
           {translateOr(t, "CORE_PROFILE_PERSONAL_DETAILS", "Personal Details")}
         </h2>
         <Form {...form}>
