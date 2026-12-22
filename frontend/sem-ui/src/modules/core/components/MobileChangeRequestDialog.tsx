@@ -10,7 +10,7 @@ import {
 } from "@/shared";
 import {
   Button,
-  CheckCircle2Icon,
+  cn,
   Dialog,
   DialogContent,
   DialogDescription,
@@ -23,6 +23,7 @@ import {
   FormLabel,
   FormMessage,
   Input,
+  ResolvedStatIcon,
   toast,
 } from "@/ui";
 import { Link } from "@tanstack/react-router";
@@ -116,22 +117,26 @@ export function MobileChangeRequestDialog({
     >
       <DialogContent
         showCloseButton={false}
-        className="gap-4 rounded-xl border-0 bg-card p-6 shadow-floating sm:max-w-md"
+        className={cn(
+          "gap-4 rounded-xl border-0 bg-card p-6 shadow-floating sm:max-w-md",
+          // The Request Sent frame: 409px wide, 24px corners, a neutral border and 20px padding.
+          submittedNumber && "rounded-[24px] border border-neutral-200 p-5 sm:max-w-[409px]",
+        )}
       >
         {submittedNumber ? (
-          <div className="flex flex-col items-center gap-4 text-center">
-            <span className="flex size-10 items-center justify-center rounded-full bg-success text-success-foreground">
-              <CheckCircle2Icon aria-hidden="true" />
-            </span>
-            <div className="flex flex-col gap-2">
-              <DialogTitle className="text-base leading-6 font-semibold text-foreground">
+          // The frame's spacing: 16px under the icon, 4px between the title and each line, 28px above the button.
+          <div className="flex flex-col items-center gap-7 text-center">
+            <div className="flex flex-col items-center gap-1">
+              {/* The same check as the Resolved card on IM Overview, drawn at 60px. */}
+              <ResolvedStatIcon className="mb-3 size-[60px]" />
+              <DialogTitle className="text-h7 text-neutral-950">
                 {translateOr(t, "MOBILE_CHANGE_SUBMITTED_TITLE", "Request Submitted")}
               </DialogTitle>
-              <p className="text-sm leading-[21px] text-foreground">
+              <p className="text-body-9 text-neutral-600">
                 {translateOr(t, "MOBILE_CHANGE_SUBMITTED_NUMBER_LABEL", "Mobile number")} +91{" "}
                 {formatMobileNumber(submittedNumber)}
               </p>
-              <DialogDescription className="text-sm leading-[21px] text-foreground">
+              <DialogDescription className="text-body-9 text-neutral-600">
                 {translateOr(
                   t,
                   "MOBILE_CHANGE_SUBMITTED_DESC",
@@ -139,7 +144,7 @@ export function MobileChangeRequestDialog({
                 )}
               </DialogDescription>
             </div>
-            <Button asChild size="sm">
+            <Button asChild size="lg">
               <Link to={employeeHomePath()} onClick={close}>
                 {translateOr(t, "CORE_COMMON_GO_TO_HOME", "Go to home")}
               </Link>

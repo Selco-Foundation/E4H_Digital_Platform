@@ -283,6 +283,7 @@ export function TicketActionDialog({ action, incident, context, isSubmitting, on
                   maxLength={100}
                   minLength={5}
                   onChange={(value) => setSpc({ ...spc, sparePartToReplace: value })}
+                  placeholder={translateOr(t, "IM_SPARE_PART_TO_REPLACE_PROMPT", "Which spare part/s have to be replaced?")}
                   className="h-[72px]"
                 />
               </Field>

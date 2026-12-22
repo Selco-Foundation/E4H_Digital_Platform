@@ -300,6 +300,7 @@ export function ProfilePage() {
                     <FormControl>
                       <Input
                         className="h-9 rounded border-ink-300 px-3 py-2 text-sm leading-[21px] text-ink-950"
+                        placeholder={translateOr(t, "CORE_PROFILE_NAME_PLACEHOLDER", "Enter name")}
                         {...field}
                         onChange={(event) => {
                           const value = event.target.value;
@@ -346,6 +347,7 @@ export function ProfilePage() {
                       <Input
                         type="email"
                         className="h-9 rounded border-ink-300 px-3 py-2 text-sm leading-[21px] text-ink-950"
+                        placeholder={translateOr(t, "CORE_PROFILE_EMAIL_PLACEHOLDER", "Enter email")}
                         {...field}
                         onChange={(event) => {
                           const value = event.target.value;
