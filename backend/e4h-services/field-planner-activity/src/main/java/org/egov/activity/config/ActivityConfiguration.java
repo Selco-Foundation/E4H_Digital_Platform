@@ -254,4 +254,56 @@ public class ActivityConfiguration {
      */
     @Value("${activity.kafka.user.analytics.topic:user-analytics-event}")
     private String userAnalyticsTopic;
+
+    // Activity facility OTP (sent to the facility POC). Same egov-otp / SMS flow as amc-scheduler-service.
+    @Value("${egov.otp.host}")
+    private String otpServiceHost;
+
+    @Value("${egov.otp.create.url:/otp/v1/_create}")
+    private String otpServiceCreateUrl;
+
+    @Value("${egov.otp.validate.url:/otp/v1/_validate}")
+    private String otpServiceValidateUrl;
+
+    /**
+     * Default OTP mode (testing / environments without SMS): when on, no code is requested from
+     * egov-otp and no SMS is sent; the only accepted code is activity.otp.default.value (4 digits).
+     */
+    @Value("${activity.otp.default.enabled:false}")
+    private boolean defaultOtpEnabled;
+
+    @Value("${activity.otp.default.value:1234}")
+    private String defaultOtp;
+
+    /** Lifetime of a generated OTP. Keep it at or below egov-otp's own expiry. */
+    @Value("${activity.otp.expiry.seconds:300}")
+    private long otpExpirySeconds;
+
+    /** Minimum wait between two sends (generate or resend) for one activity facility. */
+    @Value("${activity.otp.resend.after.seconds:30}")
+    private long otpResendAfterSeconds;
+
+    /** Most sends allowed for one activity facility within activity.otp.send.window.seconds. */
+    @Value("${activity.otp.max.sends:5}")
+    private int otpMaxSends;
+
+    @Value("${activity.otp.send.window.seconds:3600}")
+    private long otpSendWindowSeconds;
+
+    /** Wrong tries allowed on one OTP before it is locked. */
+    @Value("${activity.otp.max.attempts:5}")
+    private int otpMaxAttempts;
+
+    @Value("${notification.sms.enabled:true}")
+    private boolean smsEnabled;
+
+    @Value("${kafka.topics.notification.sms:egov.core.notification.sms}")
+    private String smsNotificationTopic;
+
+    @Value("${activity.otp.sms.message.template:Your verification code is {otp}. It is valid for {minutes} minutes. - SELCO Foundation}")
+    private String otpSmsTemplate;
+
+    /** Most reports one installation-report/_download call lists; the rest are reported as truncated. */
+    @Value("${installation.report.download.max:500}")
+    private int installationReportDownloadMax;
 }
