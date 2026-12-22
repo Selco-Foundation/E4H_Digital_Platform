@@ -1,9 +1,8 @@
 import { translateOr, useTranslate } from "@/shared";
-import { Checkbox, Popover, PopoverContent, PopoverTrigger, SearchInput, Sheet, SheetTrigger, cn } from "@/ui";
+import { Checkbox, FilterPanel, Popover, PopoverTrigger, SearchInput, Sheet, SheetTrigger, cn } from "@/ui";
 import { ChevronDown, Filter } from "lucide-react";
 import { useId, useState } from "react";
 import { useInboxFilterOptions } from "../../hooks/use-inbox-filter-options";
-import { CHECKBOX_CLASS } from "../common/control-styles";
 import { OptionText, optionTitle } from "../common/OptionText";
 import { FilterSheetContent, SHEET_CHECKBOX_CLASS, SHEET_OPTION_ROW } from "./FilterSheetContent";
 import { splitCodes, type FilterOption, type InboxFilterKey } from "../../utils/inbox-filter-options";
@@ -144,9 +143,9 @@ export function InboxFilterPopover({
     .sort((a, b) => Number(active.selected.includes(b.value)) - Number(active.selected.includes(a.value)));
 
   // Phones: the sheet has a fixed height, so the list takes the space left and scrolls; rows are one
-  // line each. Desktop: a fixed 240px box.
-  const optionList = (phone: boolean) => (
-    <div className={phone ? "flex h-full flex-col gap-3 px-4 pt-4" : "space-y-3"}>
+  // line each. Desktop uses the shared FilterPanel instead.
+  const phoneOptionList = (
+    <div className="flex h-full flex-col gap-3 px-4 pt-4">
       <SearchInput
         type="search"
         value={query}
@@ -155,13 +154,7 @@ export function InboxFilterPopover({
         aria-label={`${translateOr(t, "IM_SEARCH", "Search")} ${active.label}`}
         wrapperClassName="shrink-0"
       />
-      {/* A fixed height, so the box is the same size for every category, short list or long. */}
-      <div
-        className={cn(
-          "overflow-y-auto pr-1 [scrollbar-color:var(--color-neutral-300)_transparent] [scrollbar-width:thin]",
-          phone ? "min-h-0 flex-1" : "h-60",
-        )}
-      >
+      <div className="min-h-0 flex-1 overflow-y-auto pr-1 [scrollbar-color:var(--color-neutral-300)_transparent] [scrollbar-width:thin]">
         {visible.length ? (
           <ul className="space-y-1">
             {visible.map((option) => (
@@ -170,7 +163,7 @@ export function InboxFilterPopover({
                   title={optionTitle(option.label, option.count)}
                   className={cn(
                     "rounded-md px-2",
-                    phone ? SHEET_OPTION_ROW : "flex items-center gap-2 py-1.5 text-body-9 text-neutral-950",
+                    SHEET_OPTION_ROW,
                     active.locked ? "cursor-default" : "cursor-pointer hover:bg-primary-50",
                   )}
                 >
@@ -179,7 +172,7 @@ export function InboxFilterPopover({
                     // checkbox did, so a level can be unpicked without clearing every filter.
                     <input
                       type="radio"
-                      name={`${radioName}-${phone ? "sheet" : "popover"}-${active.key}`}
+                      name={`${radioName}-sheet-${active.key}`}
                       value={option.value}
                       checked={active.selected.includes(option.value)}
                       onChange={() => toggle(active, option.value, true)}
@@ -194,7 +187,7 @@ export function InboxFilterPopover({
                       checked={active.selected.includes(option.value)}
                       onCheckedChange={(checked) => toggle(active, option.value, checked === true)}
                       disabled={active.locked}
-                      className={phone ? SHEET_CHECKBOX_CLASS : CHECKBOX_CLASS}
+                      className={SHEET_CHECKBOX_CLASS}
                     />
                   )}
                   <OptionText label={option.label} count={option.count} />
@@ -264,7 +257,7 @@ export function InboxFilterPopover({
             }}
             onApply={() => setMobileOpen(false)}
           >
-            {optionList(true)}
+            {phoneOptionList}
           </FilterSheetContent>
         </Sheet>
       </div>
@@ -284,34 +277,34 @@ export function InboxFilterPopover({
           </PopoverTrigger>
           {/* Opens below the filter card like the Status dropdown (the card's 16px plus a 12px
               gap). Right-aligned: it is wider than the space left of the button's right edge. */}
-          <PopoverContent align="end" sideOffset={28} className="w-auto rounded-lg p-0 shadow-floating">
-            <div className="flex">
-              <nav className="w-52 shrink-0 border-r border-neutral-200 py-2" aria-label={buttonLabel}>
-                {categories.map((category) => (
-                  <button
-                    key={category.key}
-                    type="button"
-                    aria-current={category.key === active.key ? "true" : undefined}
-                    onClick={() => openCategory(category.key)}
-                    className={cn(
-                      "flex w-full cursor-pointer items-center justify-between gap-2 border-l-2 px-4 py-2 text-left text-body-9",
-                      category.key === active.key
-                        ? "border-primary-500 bg-primary-50 text-primary-500"
-                        : "border-transparent text-neutral-700 hover:text-neutral-950",
-                    )}
-                  >
-                    <span>{category.label}</span>
-                    {category.selected.length && !category.locked ? (
-                      <span className="rounded-full bg-primary-500 px-1.5 text-body-12 text-neutral-25">
-                        {category.selected.length}
-                      </span>
-                    ) : null}
-                  </button>
-                ))}
-              </nav>
-              <div className="w-72 shrink-0 p-3">{optionList(false)}</div>
-            </div>
-          </PopoverContent>
+          <FilterPanel
+            label={buttonLabel}
+            categories={categories.map((category) => ({
+              key: category.key,
+              label: category.label,
+              selectedCount: category.locked ? 0 : category.selected.length,
+            }))}
+            activeKey={active.key}
+            onActiveChange={(key) => openCategory(key as InboxFilterKey)}
+            query={query}
+            onQueryChange={setQuery}
+            searchPlaceholder={translateOr(t, "IM_SEARCH", "Search")}
+            searchLabel={`${translateOr(t, "IM_SEARCH", "Search")} ${active.label}`}
+            options={visible.map((option) => ({
+              value: option.value,
+              label: <OptionText label={option.label} count={option.count} />,
+              title: optionTitle(option.label, option.count),
+            }))}
+            selected={active.selected}
+            onToggle={(value, checked) => toggle(active, value, checked)}
+            locked={active.locked}
+            single={active.single}
+            emptyText={
+              (!search && active.emptyHint) || translateOr(t, "IM_FILTER_NO_OPTIONS", "No options found")
+            }
+            align="end"
+            sideOffset={28}
+          />
         </Popover>
       </div>
     </>

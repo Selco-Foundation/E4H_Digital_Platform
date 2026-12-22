@@ -50,7 +50,7 @@ import {
   MenuIcon,
 } from "@/ui";
 import { Link, Outlet, useNavigate, useRouterState } from "@tanstack/react-router";
-import { useState } from "react";
+import { useState, type CSSProperties } from "react";
 import { CORE_ROUTES } from "../constants/routes";
 
 function isNavItemActive(item: NavItem, pathname: string, homePath: string): boolean {
@@ -106,7 +106,11 @@ export function AppShell() {
   ];
 
   return (
-    <SidebarProvider className="h-svh overflow-hidden bg-sidebar">
+    // 15rem, not the default 14rem: at 14rem "Installation Plans" ran a couple of pixels over and wrapped.
+    <SidebarProvider
+      className="h-svh overflow-hidden bg-sidebar"
+      style={{ "--sidebar-width": "15rem" } as CSSProperties}
+    >
       <Sidebar
         collapsible="none"
         style={{ borderRight: "none" }}

@@ -22,7 +22,8 @@ export function LabeledValueGroup({ title, items = [], children }: LabeledValueG
   }
 
   return (
-    <div className="space-y-3 rounded-lg border border-neutral-200 bg-neutral-50 p-4">
+    // 8px between the blue title and the rows under it, as in the design.
+    <div className="space-y-2 rounded-lg border border-neutral-200 bg-neutral-50 p-4">
       <p className="text-body-10 text-primary-600">{title}</p>
       {items.length ? (
         <dl className="space-y-2">

@@ -31,15 +31,17 @@ export function PlanInfoCard({ plan }: PlanInfoCardProps) {
   ];
 
   return (
-    <div className="grid gap-6 rounded-xl border border-neutral-200 bg-neutral-25 px-6 py-5 shadow-default sm:grid-cols-3 lg:grid-cols-5">
+    // Same card as the filter card below it: style guide shadow-xs and a 0.5px Neutral_200 border.
+    <div className="grid gap-6 rounded-xl border-[0.5px] border-neutral-200 bg-neutral-25 px-6 py-5 shadow-xs sm:grid-cols-3 lg:grid-cols-5">
       {items.map((item) => (
         <div key={item.key}>
-          <p className="text-body-9 text-neutral-500">{item.label}</p>
-          <p className="text-body-8 text-neutral-950">{item.value}</p>
+          {/* As the ticket summary's details: Neutral_700 label, 14px medium Neutral_950 value. */}
+          <p className="text-body-9 text-neutral-700">{item.label}</p>
+          <p className="text-body-10 text-neutral-950">{item.value}</p>
         </div>
       ))}
       <div>
-        <p className="text-body-9 text-neutral-500">
+        <p className="text-body-9 text-neutral-700">
           {translateOr(t, "FIELD_PLAN_COMPLETION_RATE", "Completion Rate")}
         </p>
         <div className="flex h-6 items-center gap-2">
@@ -53,7 +55,7 @@ export function PlanInfoCard({ plan }: PlanInfoCardProps) {
           >
             <div className="h-full rounded-full bg-primary-500" style={{ width: `${completionRate}%` }} />
           </div>
-          <span className="text-body-8 text-neutral-950">{completionRate}%</span>
+          <span className="text-body-10 text-neutral-950">{completionRate}%</span>
         </div>
       </div>
     </div>

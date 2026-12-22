@@ -143,6 +143,8 @@ describe("ReviewFacilityWorklist", () => {
     render(<ReviewFacilityWorklist />);
 
     expect(screen.getByRole("heading", { name: "IN-INS-2027-27" })).toBeInTheDocument();
+    // No activity type under the plan's name.
+    expect(screen.queryByText("Installation")).not.toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Installation Plans" })).toBeInTheDocument();
     expect(screen.getByText("11/30/2026")).toBeInTheDocument();
     expect(within(screen.getByRole("table")).getByRole("link", { name: "PHC af1" })).toBeInTheDocument();
