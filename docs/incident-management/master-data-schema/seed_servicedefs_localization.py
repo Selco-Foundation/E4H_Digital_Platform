@@ -3,7 +3,12 @@ Upsert the localization messages of the facility user Incident.ServiceDefs entri
 Reporting): one message per entry of ServiceDefs.HF.data.json, with
     code    = SERVICEDEFS.<serviceCode>
     message = name
-plus the issue types they introduce (NEW_ISSUE_TYPES), e.g. SERVICEDEFS.CALL BACK.
+plus the issue types they introduce (NEW_ISSUE_TYPES), e.g. SERVICEDEFS.CALL BACK, and one message per
+entry of Component.data.json, with
+    code    = INCIDENT_COMPONENT_<code>
+    message = name
+which sem-ui's Raise a Ticket shows facility users (the issue types SERVICEDEFS.<MENUPATH> are shared with
+CRM, so a facility user label goes on the component instead).
 
 Usage:
     LOCALIZATION_URL=http://localhost:8088 AUTH_TOKEN=<token> USER_UUID=<uuid> [USER_ID=<id>] \
@@ -53,6 +58,9 @@ def build_messages():
         service_defs = json.load(f)
     messages = [message(f"SERVICEDEFS.{entry['serviceCode'].upper()}", entry["name"].strip()) for entry in service_defs]
     messages += [message(f"SERVICEDEFS.{menu_path.upper()}", text) for menu_path, text in NEW_ISSUE_TYPES.items()]
+    with open(os.path.join(HERE, "Component.data.json")) as f:
+        components = json.load(f)
+    messages += [message(f"INCIDENT_COMPONENT_{entry['code'].upper()}", entry["name"].strip()) for entry in components]
     return messages
 
 
