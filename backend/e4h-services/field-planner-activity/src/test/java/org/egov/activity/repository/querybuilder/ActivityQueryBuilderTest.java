@@ -304,6 +304,34 @@ class ActivityQueryBuilderTest {
         assertFalse(sql.contains("fa.completed_at <= ?"));
     }
 
+    @Test
+    @DisplayName("the assignment window filters on created_time, within the caller's scope")
+    void assignmentWindowFiltersOnCreatedTime() {
+        ActivityFacilitySearchRequest request = request(UUID, "EMPLOYEE");
+        request.getCriteria().setAssignedFrom(1_000L);
+        request.getCriteria().setAssignedTo(2_000L);
+        List<Object> binds = new ArrayList<>();
+
+        String sql = query(request, binds);
+
+        assertTrue(sql.contains("fa.created_time >= ?"));
+        assertTrue(sql.contains("fa.created_time <= ?"));
+        assertTrue(binds.indexOf(1_000L) >= 0 && binds.indexOf(1_000L) + 1 == binds.indexOf(2_000L));
+        assertTrue(sql.contains(SCOPE_CLAUSE));
+    }
+
+    @Test
+    @DisplayName("assignedFrom alone (last 7 days, last 3 months) leaves the end open")
+    void openEndedAssignmentWindow() {
+        ActivityFacilitySearchRequest request = request(UUID, "EMPLOYEE");
+        request.getCriteria().setAssignedFrom(1_000L);
+
+        String sql = query(request, new ArrayList<>());
+
+        assertTrue(sql.contains("fa.created_time >= ?"));
+        assertFalse(sql.contains("fa.created_time <= ?"));
+    }
+
     /* ----------------------------------------------------------------------------------------
      * Sorting (sort_by / sort_direction).
      *

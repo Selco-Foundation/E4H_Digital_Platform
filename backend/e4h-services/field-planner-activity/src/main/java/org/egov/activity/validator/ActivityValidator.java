@@ -710,12 +710,17 @@ public class ActivityValidator {
                 && (activityFacility.getBoundaryCodes()==null || activityFacility.getBoundaryCodes().isEmpty())
                 && (activityFacility.getProjectIds()==null || activityFacility.getProjectIds().isEmpty())
                 && (activityFacility.getSystemTypes()==null || activityFacility.getSystemTypes().isEmpty())
+                && activityFacility.getAssignedFrom()==null && activityFacility.getAssignedTo()==null
                 && (activityFacility.getFacilityId()==null || activityFacility.getFacilityId().isEmpty())
                 && (activityFacility.getActivityCodes()==null || activityFacility.getActivityCodes().isEmpty())
                 && StringUtils.isBlank(activityFacility.getFacilityName()))
         {
             log.error("Any one Activity search field is required for Installation Plan Search");
             throw new CustomException("ACTIVITY_SEARCH_FIELDS", "Any one activity search field is required");
+        }
+        if (activityFacility.getAssignedFrom() != null && activityFacility.getAssignedTo() != null
+                && activityFacility.getAssignedFrom() > activityFacility.getAssignedTo()) {
+            throw new CustomException("INVALID_DATE_RANGE", "assignedFrom must not be after assignedTo");
         }
 
         if (!activityFacility.getTenantId().equals(tenantId)) {

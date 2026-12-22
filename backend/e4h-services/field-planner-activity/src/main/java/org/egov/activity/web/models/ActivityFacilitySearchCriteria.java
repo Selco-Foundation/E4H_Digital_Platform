@@ -81,6 +81,17 @@ public class ActivityFacilitySearchCriteria {
     private Long completedTo = null;
 
     /**
+     * Window on the assignment date (epoch ms, both ends inclusive), e.g. the last 7 days or 3
+     * months. The assignment date is the activity facility's own created_time, the
+     * auditDetails.createdTime returned by /_search.
+     */
+    @JsonProperty("assignedFrom")
+    private Long assignedFrom = null;
+
+    @JsonProperty("assignedTo")
+    private Long assignedTo = null;
+
+    /**
      * Projects of the Filter sheet. Resolved to their installation plans (field-planner) by the
      * /_search controller and applied as a fieldPlanId filter; never read by the query builder.
      */
