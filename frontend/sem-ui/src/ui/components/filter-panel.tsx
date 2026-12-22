@@ -1,4 +1,4 @@
-import type { ComponentProps, ReactNode } from "react";
+import { useId, type ComponentProps, type ReactNode } from "react";
 
 import { cn } from "@/ui/lib/utils";
 import { SearchInput } from "./search-input";
@@ -36,6 +36,11 @@ interface FilterPanelProps {
   onToggle: (value: string, checked: boolean) => void;
   /** A lone choice picked for the user: shown ticked, can't be changed. */
   locked?: boolean;
+  /**
+   * One pick at a time (e.g. a boundary level): radios instead of checkboxes. Clicking the picked one
+   * again clears it, so a level can be unpicked without clearing every filter.
+   */
+  single?: boolean;
   /** Shown when `options` is empty. */
   emptyText: string;
   align?: ComponentProps<typeof PopoverContent>["align"];
@@ -62,10 +67,13 @@ export function FilterPanel({
   selected,
   onToggle,
   locked = false,
+  single = false,
   emptyText,
   align = "end",
   sideOffset,
 }: FilterPanelProps) {
+  const radioName = useId();
+
   return (
     <PopoverContent
       align={align}
@@ -118,12 +126,27 @@ export function FilterPanel({
                         locked ? "cursor-default" : "cursor-pointer",
                       )}
                     >
-                      <Checkbox
-                        checked={selected.includes(option.value)}
-                        onCheckedChange={(checked) => onToggle(option.value, checked === true)}
-                        disabled={locked}
-                        className="size-4 rounded-[4px] border-[1.5px] border-primary-600 data-[state=checked]:border-primary-600 data-[state=checked]:bg-primary-600 [&_svg]:size-3"
-                      />
+                      {single ? (
+                        <input
+                          type="radio"
+                          name={`${radioName}-${activeKey}`}
+                          value={option.value}
+                          checked={selected.includes(option.value)}
+                          onChange={() => onToggle(option.value, true)}
+                          onClick={() => {
+                            if (selected.includes(option.value)) onToggle(option.value, false);
+                          }}
+                          disabled={locked}
+                          className="sem-radio shrink-0"
+                        />
+                      ) : (
+                        <Checkbox
+                          checked={selected.includes(option.value)}
+                          onCheckedChange={(checked) => onToggle(option.value, checked === true)}
+                          disabled={locked}
+                          className="size-4 rounded-[4px] border-[1.5px] border-primary-600 data-[state=checked]:border-primary-600 data-[state=checked]:bg-primary-600 [&_svg]:size-3"
+                        />
+                      )}
                       {typeof option.label === "string" ? (
                         <span className="min-w-0 truncate">{option.label}</span>
                       ) : (
