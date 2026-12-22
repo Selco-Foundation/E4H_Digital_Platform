@@ -14,6 +14,7 @@ import org.egov.tracer.model.CustomException;
 import org.springframework.stereotype.Component;
 import org.springframework.util.CollectionUtils;
 
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 import java.util.stream.Collectors;
@@ -53,6 +54,20 @@ public class ScheduledVisitQueryBuilder {
             " " +
             "FROM scheduled_visits sv LEFT JOIN amc_configuration ac ON sv.amc_configuration_id = ac.id LEFT JOIN facility f ON sv.facility_id = f.id LEFT JOIN scheduled_visit_assignments sva ON sv.id = sva.scheduled_visit_id " +
             "LEFT JOIN scheduled_visits sv_next ON sv_next.amc_configuration_id = sv.amc_configuration_id AND sv_next.visit_number = sv.visit_number + 1 ";
+    /**
+     * A visit is delayed when it is still open (not EXPIRED, not APPROVED), its scheduled date has
+     * passed, and the next visit of the same configuration is not due yet. Binds: now, now. Shared
+     * by the search's delayed=true filter and the summary's delayed count.
+     */
+    static final String DELAYED_PREDICATE = " ( sv.status NOT IN ('EXPIRED','APPROVED') " +
+            " AND sv.scheduled_date < ? " +
+            " AND (sv_next.scheduled_date IS NULL OR sv_next.scheduled_date > ?) ) ";
+
+    private static final String SCHEDULED_VISIT_STATUS_SUMMARY_QUERY = "SELECT sv.status AS status, COUNT(DISTINCT sv.id) AS occurrences, " +
+            "COUNT(DISTINCT sv.id) FILTER (WHERE" + DELAYED_PREDICATE + ") AS delayed " +
+            "FROM scheduled_visits sv LEFT JOIN amc_configuration ac ON sv.amc_configuration_id = ac.id LEFT JOIN facility f ON sv.facility_id = f.id LEFT JOIN scheduled_visit_assignments sva ON sv.id = sva.scheduled_visit_id " +
+            "LEFT JOIN scheduled_visits sv_next ON sv_next.amc_configuration_id = sv.amc_configuration_id AND sv_next.visit_number = sv.visit_number + 1 ";
+
     private static final String SCHEDULED_VISIT_COUNT_QUERY = "SELECT COUNT(DISTINCT sv.id) FROM scheduled_visits sv LEFT JOIN amc_configuration ac ON sv.amc_configuration_id = ac.id LEFT JOIN facility f ON sv.facility_id = f.id LEFT JOIN scheduled_visit_assignments sva ON sv.id = sva.scheduled_visit_id " +
             "LEFT JOIN scheduled_visits sv_next ON sv_next.amc_configuration_id = sv.amc_configuration_id AND sv_next.visit_number = sv.visit_number + 1 ";
 
@@ -125,31 +140,7 @@ public class ScheduledVisitQueryBuilder {
         log.trace("Entering getScheduledVisitSearchQuery method, isCountQuery: {}", criteria.isCountQuery());
         //This uses a ternary operator to choose between SCHEDULED_VISIT_COUNT_QUERY or FETCH_FIELDPLAN_QUERY based on the value of isCountQuery.
         String query = criteria.isCountQuery() ? SCHEDULED_VISIT_COUNT_QUERY : FETCH_SCHEDULED_VISIT_QUERY;
-        StringBuilder queryBuilder = new StringBuilder(query);
-        log.debug("Building scheduled visit search query, tenantId: {}", criteria.getTenantId());
-
-        // Get user info
-        var userInfo = request.getRequestInfo().getUserInfo();
-        String userUuid = userInfo.getUuid();
-        boolean isProjectManager = false;
-        if (userInfo.getRoles() != null) {
-            isProjectManager = userInfo.getRoles().stream().anyMatch(role -> PROJECT_MANAGER.equalsIgnoreCase(role.getCode()));
-        }
-        boolean isSystemCaller = isSystemCaller(userInfo);
-
-//        if (!isProjectManager) {
-//            queryBuilder.append("JOIN project_staff ps ON ps.projectid = prj.id ");
-//        }
-
-        addClause(criteria.getTenantId(), preparedStmtList, queryBuilder);
-        long nowMillis = System.currentTimeMillis();
-        extracted(urlParams.getLastChangedSince(), preparedStmtList, criteria, queryBuilder, nowMillis, userUuid, isProjectManager, isSystemCaller);
-
-        // Visits of a soft-deleted configuration must disappear with it - otherwise a field agent
-        // would keep seeing visits to carry out for a contract that no longer exists. The rows stay in
-        // the database (that is the point of the soft delete); they are simply filtered out here.
-        // ac.id IS NULL keeps pre-existing visits whose configuration link was lost from vanishing.
-        addIsActiveConfigurationCondition(queryBuilder, preparedStmtList, urlParams.getIncludeDeleted());
+        StringBuilder queryBuilder = buildFilteredQuery(query, request, urlParams, preparedStmtList, System.currentTimeMillis());
 
         if (criteria.isCountQuery()) {
             return queryBuilder.toString();
@@ -172,6 +163,55 @@ public class ScheduledVisitQueryBuilder {
 
         //Wrap constructed SQL query with where criteria in pagination query
         return addPaginationWrapper(queryBuilder.toString(), preparedStmtList, urlParams.getLimit(), urlParams.getOffset(), criteria.getSortDirection());
+    }
+
+    /**
+     * Visit counts per status over exactly the visits /_search returns to the caller (same filters,
+     * same scope, deleted ones excluded), plus how many of them are delayed - see DELAYED_PREDICATE.
+     * COUNT(DISTINCT) because the assignment join can repeat a visit.
+     *
+     * @param nowMillis the instant "delayed" is judged at
+     */
+    public String getScheduledVisitStatusSummaryQuery(ScheduledVisitSearchRequest request, URLParams urlParams, List<Object> preparedStmtList, long nowMillis) {
+        List<Object> whereBinds = new ArrayList<>();
+        StringBuilder queryBuilder = buildFilteredQuery(SCHEDULED_VISIT_STATUS_SUMMARY_QUERY, request, urlParams, whereBinds, nowMillis);
+        queryBuilder.append(" GROUP BY sv.status");
+        // The FILTER's two binds come first in the statement, before every WHERE bind. They cannot
+        // go in the same list up front: addClauseIfRequired reads an empty list as "no WHERE yet".
+        preparedStmtList.add(nowMillis);
+        preparedStmtList.add(nowMillis);
+        preparedStmtList.addAll(whereBinds);
+        return queryBuilder.toString();
+    }
+
+    private StringBuilder buildFilteredQuery(String query, ScheduledVisitSearchRequest request, URLParams urlParams, List<Object> preparedStmtList, long nowMillis) {
+        ScheduledVisitSearchCriteria criteria = request.getSearchCriteria();
+        StringBuilder queryBuilder = new StringBuilder(query);
+        log.debug("Building scheduled visit search query, tenantId: {}", criteria.getTenantId());
+
+        // Get user info
+        var userInfo = request.getRequestInfo().getUserInfo();
+        String userUuid = userInfo.getUuid();
+        boolean isProjectManager = false;
+        if (userInfo.getRoles() != null) {
+            isProjectManager = userInfo.getRoles().stream().anyMatch(role -> PROJECT_MANAGER.equalsIgnoreCase(role.getCode()));
+        }
+        boolean isSystemCaller = isSystemCaller(userInfo);
+
+//        if (!isProjectManager) {
+//            queryBuilder.append("JOIN project_staff ps ON ps.projectid = prj.id ");
+//        }
+
+        addClause(criteria.getTenantId(), preparedStmtList, queryBuilder);
+        extracted(urlParams.getLastChangedSince(), preparedStmtList, criteria, queryBuilder, nowMillis, userUuid, isProjectManager, isSystemCaller);
+
+        // Visits of a soft-deleted configuration must disappear with it - otherwise a field agent
+        // would keep seeing visits to carry out for a contract that no longer exists. The rows stay in
+        // the database (that is the point of the soft delete); they are simply filtered out here.
+        // ac.id IS NULL keeps pre-existing visits whose configuration link was lost from vanishing.
+        addIsActiveConfigurationCondition(queryBuilder, preparedStmtList, urlParams.getIncludeDeleted());
+
+        return queryBuilder;
     }
 
     private void extracted(Long lastChangedSince, List<Object> preparedStmtList, ScheduledVisitSearchCriteria criteria, StringBuilder queryBuilder, long nowMillis, String userUuid, boolean isProjectManager, boolean isSystemCaller) {
@@ -299,9 +339,7 @@ public class ScheduledVisitQueryBuilder {
             if (Boolean.TRUE.equals(criteria.getDelayed())) {
                 // Terminal statuses confirmed as EXPIRED (rejected) and APPROVED (completed) only -
                 // every other status (e.g. DRAFT, in-review) remains eligible for "Delayed".
-                queryBuilder.append(" ( sv.status NOT IN ('EXPIRED','APPROVED') ")
-                        .append(" AND sv.scheduled_date < ? ")
-                        .append(" AND (sv_next.scheduled_date IS NULL OR sv_next.scheduled_date > ?) ) ");
+                queryBuilder.append(DELAYED_PREDICATE);
                 preparedStmtList.add(nowMillis);
                 preparedStmtList.add(nowMillis);
                 firstBranch = false;
