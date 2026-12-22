@@ -75,6 +75,18 @@ describe("FilterPanel", () => {
     expect(screen.getByRole("checkbox", { name: "District One" })).toBeDisabled();
   });
 
+  it("uses radios for a one-pick category, and clears the picked one when clicked again", async () => {
+    const user = userEvent.setup();
+    const { onToggle } = renderPanel({ single: true });
+
+    expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
+    await user.click(screen.getByRole("radio", { name: "District Two" }));
+    expect(onToggle).toHaveBeenCalledWith("d2", true);
+
+    await user.click(screen.getByRole("radio", { name: "District One" }));
+    expect(onToggle).toHaveBeenCalledWith("d1", false);
+  });
+
   it("shows the empty text when there are no options", () => {
     renderPanel({ options: [] });
 
