@@ -23,7 +23,7 @@ import {
   Input,
   TopBar,
   toast,
-  UserIcon,
+  UserSectionIcon,
 } from "@/ui";
 import { useEffect, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
@@ -253,18 +253,16 @@ export function ProfilePage() {
   return (
     <div className="space-y-6">
       <TopBar
-        title={translateOr(t, "CORE_PROFILE_TITLE", "Profile")}
+        title={translateOr(t, "CORE_PROFILE_TITLE", "Profile Settings")}
         breadcrumbs={[
-          { label: translateOr(t, "CORE_COMMON_OVERVIEW", "Overview"), to: employeeHomePath() },
-          { label: translateOr(t, "CORE_PROFILE_TITLE", "Profile") },
+          { label: translateOr(t, "CORE_COMMON_HOME", "Home"), to: employeeHomePath() },
+          { label: translateOr(t, "CORE_PROFILE_TITLE", "Profile Settings") },
         ]}
       />
 
-      <section className="sem-card space-y-6 p-6">
-        <h2 className="flex items-center gap-3 text-base font-semibold text-ink-950">
-          <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-accent text-primary">
-            <UserIcon className="size-5" aria-hidden="true" />
-          </span>
+      <section className="sem-card space-y-4 px-4 py-6">
+        <h2 className="flex items-center gap-2 border-b border-neutral-200 pb-3 text-base font-semibold text-ink-950">
+          <UserSectionIcon className="size-10 shrink-0" />
           {translateOr(t, "CORE_PROFILE_PERSONAL_DETAILS", "Personal Details")}
         </h2>
         <Form {...form}>
@@ -302,6 +300,7 @@ export function ProfilePage() {
                     <FormControl>
                       <Input
                         className="h-9 rounded border-ink-300 px-3 py-2 text-sm leading-[21px] text-ink-950"
+                        placeholder={translateOr(t, "CORE_PROFILE_NAME_PLACEHOLDER", "Enter name")}
                         {...field}
                         onChange={(event) => {
                           const value = event.target.value;
@@ -320,17 +319,18 @@ export function ProfilePage() {
               />
 
               <div className="flex flex-col gap-2">
-                <label className="text-sm leading-[21px] font-medium text-ink-950">
+                {/* The field is always disabled: style guide greys its label and text to Neutral_400. */}
+                <label className="text-sm leading-[21px] font-medium text-neutral-400">
                   {translateOr(t, "CORE_PROFILE_MOBILE_LABEL", "Mobile No.")}
                 </label>
                 <div className="relative">
-                  <span className="absolute inset-y-0 left-3 flex items-center text-sm text-ink-600">
+                  <span className="absolute inset-y-0 left-3 flex items-center text-sm text-neutral-400">
                     +91
                   </span>
                   <Input
                     value={profile?.mobileNumber ?? ""}
                     disabled
-                    className="h-9 rounded border-ink-300 bg-muted px-3 py-2 pl-10 text-sm leading-[21px] text-ink-950"
+                    className="h-9 rounded border-ink-300 px-3 py-2 pl-10 text-sm leading-[21px]"
                   />
                 </div>
               </div>
@@ -347,6 +347,7 @@ export function ProfilePage() {
                       <Input
                         type="email"
                         className="h-9 rounded border-ink-300 px-3 py-2 text-sm leading-[21px] text-ink-950"
+                        placeholder={translateOr(t, "CORE_PROFILE_EMAIL_PLACEHOLDER", "Enter email")}
                         {...field}
                         onChange={(event) => {
                           const value = event.target.value;
@@ -408,6 +409,7 @@ export function ProfilePage() {
                 type="submit"
                 size="sm"
                 disabled={isSubmitting || !hasProfileChanges}
+                loading={isSubmitting}
                 className="w-fit"
               >
                 {isSubmitting

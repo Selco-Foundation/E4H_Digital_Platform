@@ -26,11 +26,11 @@ export function AuthLayout({ title, subtitle, children, footer }: AuthLayoutProp
             alt={logoAlt}
             className="h-10 w-auto object-contain"
           />
-          <LanguageSwitcher />
+          <LanguageSwitcher split />
         </div>
 
         <div className="absolute top-4 right-4 lg:hidden">
-          <LanguageSwitcher />
+          <LanguageSwitcher split />
         </div>
 
         <div className="mt-20 flex w-full max-w-[360px] flex-col gap-4 lg:mt-0">

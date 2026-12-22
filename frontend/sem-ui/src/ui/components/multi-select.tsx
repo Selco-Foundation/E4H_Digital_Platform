@@ -1,9 +1,9 @@
 import { useId, useMemo, useState } from "react";
-import { ChevronDownIcon, InfoIcon, LockIcon, SearchIcon, XIcon } from "./icons";
+import { ChevronDownIcon, InfoIcon, LockIcon, XIcon } from "./icons";
 import { translateOr, useTranslate } from "@/shared";
 import { cn } from "../lib/utils";
+import { SearchInput } from "./search-input";
 import { Checkbox } from "./ui/checkbox";
-import { Input } from "./ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "./ui/popover";
 import { Tooltip, TooltipContent, TooltipTrigger } from "./ui/tooltip";
 
@@ -215,16 +215,13 @@ export function MultiSelect<TOption extends MultiSelectOption>({
           className="w-(--radix-popover-trigger-width) p-2"
           onOpenAutoFocus={(event) => event.preventDefault()}
         >
-          <div className="relative mb-2">
-            <SearchIcon className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground" />
-            <Input
-              autoFocus
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-              placeholder={resolvedSearchPlaceholder}
-              className="h-8 pl-8 text-sm"
-            />
-          </div>
+          <SearchInput
+            autoFocus
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            placeholder={resolvedSearchPlaceholder}
+            wrapperClassName="mb-2"
+          />
 
           {sortedOptions.length > 0 && !single ? (
             // A real <button>, not a styled div with a role: it gets Enter/Space activation and

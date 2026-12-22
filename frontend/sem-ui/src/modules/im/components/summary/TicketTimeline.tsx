@@ -1,6 +1,6 @@
 import { translateOr, useTranslate } from "@/shared";
-import { cn } from "@/ui";
-import { Check, ChevronDown, ChevronRight, CircleDot, Download, File, Loader2Icon } from "lucide-react";
+import { cn, TimelineCurrentStepIcon, TimelineDoneStepIcon } from "@/ui";
+import { ChevronDown, ChevronRight, Download, File, Loader2Icon } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import type { TimelineDocument, TimelineEntry } from "../../utils/ticket-summary";
 import { downloadFile, getUrlExtension } from "../../utils/download";
@@ -9,7 +9,7 @@ import { fieldValue } from "./TicketDetailsGrid";
 /**
  * The timeline: steps on the left (newest first, first one picked), the picked step's details on the right.
  * Below lg the details open inline under the tapped step instead, as the mobile frame. The list is
- * 380px wide with steps 84px apart, joined by a dotted blue line (Figma).
+ * 380px wide with 80px steps 4px apart, each joined to the next by a fading dotted line (Figma).
  */
 export function TicketTimeline({ entries }: { entries: TimelineEntry[] }) {
   const { t } = useTranslate();
@@ -23,18 +23,22 @@ export function TicketTimeline({ entries }: { entries: TimelineEntry[] }) {
 
   return (
     <div className="grid gap-6 lg:grid-cols-[380px_minmax(0,1fr)]">
-      <ol className="relative space-y-[5px]">
-        {entries.length > 1 ? (
-          <span
-            aria-hidden="true"
-            className="absolute top-10 bottom-10 left-7 border-l-2 border-dotted border-primary-500"
-          />
-        ) : null}
-        {entries.map((entry) => {
+      {/* self-start: the list must not stretch to the details column's height. */}
+      <ol className="space-y-1 self-start">
+        {entries.map((entry, index) => {
           const isPicked = entry.id === picked.id;
           const isOpen = entry.id === openId;
+          const isLast = index === entries.length - 1;
           return (
-            <li key={entry.id} className={cn("rounded-lg", isOpen && "max-lg:bg-primary-50")}>
+            <li key={entry.id} className={cn("relative rounded-lg", isOpen && "max-lg:bg-primary-50")}>
+              {/* The dotted line to the next step: 6px under this step's icon, down to the next icon,
+                  fading out (Figma). The oldest step has none, so the line never runs past it. */}
+              {isLast ? null : (
+                <span
+                  aria-hidden="true"
+                  className="absolute top-[58px] -bottom-8 left-[30px] w-px bg-[linear-gradient(to_bottom,#036297_33%,var(--color-gradient-sky))] [mask-image:repeating-linear-gradient(to_bottom,#000_0_3px,transparent_3px_6px)]"
+                />
+              )}
               <button
                 type="button"
                 aria-current={isPicked ? "step" : undefined}
@@ -44,27 +48,20 @@ export function TicketTimeline({ entries }: { entries: TimelineEntry[] }) {
                   setOpenId(isOpen ? undefined : entry.id);
                 }}
                 className={cn(
-                  "flex w-full cursor-pointer items-center gap-4 rounded-lg px-4 py-5 text-left transition-colors",
+                  "flex h-20 w-full cursor-pointer items-center gap-[22px] rounded-lg pr-3 pl-[18px] text-left transition-colors",
                   isPicked ? "lg:bg-primary-50" : "lg:hover:bg-neutral-50",
                 )}
               >
-                <span
-                  className={cn(
-                    "relative z-10 flex size-6 shrink-0 items-center justify-center rounded-full",
-                    isPicked ? "bg-neutral-25 text-primary-500" : "bg-primary-50 text-primary-500",
-                  )}
-                >
-                  {isPicked ? (
-                    <CircleDot className="size-6" aria-hidden="true" />
-                  ) : (
-                    <Check className="size-3.5" aria-hidden="true" />
-                  )}
-                </span>
+                {isPicked ? (
+                  <TimelineCurrentStepIcon className="relative z-10 size-6 shrink-0" />
+                ) : (
+                  <TimelineDoneStepIcon className="relative z-10 size-6 shrink-0" />
+                )}
                 <span className="min-w-0 flex-1">
                   <span
                     className={cn(
                       "block text-body-10 wrap-anywhere",
-                      isPicked ? "text-primary-500" : "text-neutral-950",
+                      isPicked ? "text-primary-600" : "text-neutral-950",
                     )}
                   >
                     {translateOr(t, entry.titleKey, entry.title)}
@@ -72,7 +69,11 @@ export function TicketTimeline({ entries }: { entries: TimelineEntry[] }) {
                   <span className="block text-body-12 text-neutral-500">{entry.date}</span>
                 </span>
                 {isPicked ? (
-                  <ChevronRight className="hidden size-4 shrink-0 text-primary-500 lg:block" aria-hidden="true" />
+                  <ChevronRight
+                    className="hidden size-5 shrink-0 text-primary-600 lg:block"
+                    strokeWidth={2.4}
+                    aria-hidden="true"
+                  />
                 ) : null}
                 <ChevronDown
                   className={cn("size-4 shrink-0 text-primary-500 transition-transform lg:hidden", isOpen && "rotate-180")}

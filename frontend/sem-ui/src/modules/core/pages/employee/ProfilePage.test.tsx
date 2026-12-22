@@ -128,11 +128,11 @@ describe("ProfilePage", () => {
 
     await vi.waitFor(() => expect(screen.queryByText("Loading...")).not.toBeInTheDocument());
 
-    expect(screen.getByRole("link", { name: "Overview" })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "Home" })).toHaveAttribute(
       "href",
       "/sem-ui/employee",
     );
-    expect(screen.getByRole("navigation", { name: "breadcrumb" })).toHaveTextContent("Profile");
+    expect(screen.getByRole("navigation", { name: "breadcrumb" })).toHaveTextContent("Profile Settings");
   });
 
   it("renders the loaded profile's name, mobile number and email", async () => {

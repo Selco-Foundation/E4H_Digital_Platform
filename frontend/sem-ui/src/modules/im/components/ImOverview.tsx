@@ -9,11 +9,11 @@ import {
 import {
   Button,
   StatTile,
-  CheckCircle2Icon,
-  ClockIcon,
-  FileTextIcon,
   ImageIcon,
+  NearingSlaStatIcon,
   PlusIcon,
+  ResolvedStatIcon,
+  TotalStatIcon,
 } from "@/ui";
 import { Link } from "@tanstack/react-router";
 import { useEffect } from "react";
@@ -43,22 +43,22 @@ export function ImKpis() {
   return (
     <>
       <StatTile
-        icon={<FileTextIcon className="h-6 w-6" />}
-        iconClassName="bg-info text-info-foreground"
+        icon={<TotalStatIcon className="size-full" />}
+        iconClassName="bg-transparent"
         label={translateOr(t, "TOTAL_IM", "Total")}
         value={isLoading ? "-" : (data?.totalCount ?? "-")}
         link={`${basePath}/inbox`}
       />
       <StatTile
-        icon={<ClockIcon className="h-6 w-6" />}
-        iconClassName="bg-warning text-warning-foreground"
+        icon={<NearingSlaStatIcon className="size-full" />}
+        iconClassName="bg-transparent"
         label={translateOr(t, "TOTAL_NEARING_SLA", "Nearing SLA")}
         value={isLoading ? "-" : (data?.nearingSlaCount ?? "-")}
         link={`${basePath}/inbox?nearing=1`}
       />
       <StatTile
-        icon={<CheckCircle2Icon className="h-6 w-6" />}
-        iconClassName="bg-success text-success-foreground"
+        icon={<ResolvedStatIcon className="size-full" />}
+        iconClassName="bg-transparent"
         label={translateOr(t, "CS_COMMON_RESOLVED", "Resolved")}
         value={isLoading ? "-" : (data?.resolvedCount ?? "-")}
         link={`${basePath}/inbox?filter=${RESOLVED_FILTER}`}
@@ -81,7 +81,7 @@ export function ImOverviewActions() {
     // The TopBar's small size, the same as the language switcher beside it.
     <Button asChild size="sm">
       <Link to={`${basePath}/incident/create`}>
-        <PlusIcon className="size-4" aria-hidden="true" />
+        <PlusIcon aria-hidden="true" />
         {translateOr(t, "IM_RAISE_TICKET", "Raise Ticket")}
       </Link>
     </Button>
@@ -104,7 +104,9 @@ export function ImOverviewBanner() {
     // Mobile (as in the design): one column, the image pinned to the bottom-right corner under the
     // text, so the description can run the full width on one line.
     // md+: text and button on the left, image spanning both rows on the right.
-    <section className="relative isolate grid grid-cols-1 gap-y-3 overflow-hidden rounded-lg bg-gradient-banner px-3 pt-3 pb-4 text-primary-foreground shadow-default md:grid-cols-[1fr_auto] md:items-center md:gap-x-6 md:p-6">
+    // Home design: no shadow, 12px corners, a 1px #D8E7F3 border (the design's "Saura / Primary / 100",
+    // a local swatch slightly off the palette's Primary_100 #D4E7F7).
+    <section className="relative isolate grid grid-cols-1 gap-y-3 overflow-hidden rounded-[12px] border border-[#d8e7f3] bg-gradient-banner px-3 pt-3 pb-4 text-primary-foreground md:grid-cols-[1fr_auto] md:items-center md:gap-x-6 md:p-6">
       {/* Design: faint circle behind the illustration. Its centre sits near the bottom-right corner
           (just outside on mobile, 40px inside on md+), so only an arc shows. Mobile sizes it from the
           banner height (192%, as in the design) so the arc keeps its shape when the text wraps. */}
@@ -122,16 +124,15 @@ export function ImOverviewBanner() {
           {translateOr(t, "ES_IM_RAISE_TICKET_BANNER_DESC", "Raise a ticket and our support team will resolve it.")}
         </p>
       </div>
-      {/* Design: white button with a Primary_600 semibold label and 20px icon; 32px with a 14px
-          label on mobile, 40px with a 16px label on md+. */}
+      {/* Secondary button: Small on mobile, Medium (40px, 8px corners, 16px label) on md+. */}
       <Button
         asChild
         size="sm"
         variant="outline"
-        className="col-start-1 gap-2 justify-self-start leading-[21px] text-primary-600 has-[>svg]:px-3 md:h-10 md:rounded-lg md:text-base md:leading-6 md:has-[>svg]:px-4"
+        className="col-start-1 justify-self-start md:h-10 md:rounded-lg md:px-4 md:py-2 md:text-base"
       >
         <Link to={`${basePath}/incident/create`}>
-          <PlusIcon className="size-5" aria-hidden="true" />
+          <PlusIcon aria-hidden="true" />
           <span>{translateOr(t, "ES_IM_RAISE_TICKET_SHORT", "Raise Ticket")}</span>
         </Link>
       </Button>

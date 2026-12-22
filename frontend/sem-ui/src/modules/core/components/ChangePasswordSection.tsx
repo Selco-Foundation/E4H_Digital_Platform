@@ -6,7 +6,7 @@ import {
   useJurisdictionStore,
   useTranslate,
 } from "@/shared";
-import { Button, Form, toast, LockIcon } from "@/ui";
+import { Button, Form, toast, LockSectionIcon } from "@/ui";
 import { useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
@@ -135,11 +135,9 @@ export function ChangePasswordSection() {
   };
 
   return (
-    <section className="sem-card w-full space-y-6 p-6">
-      <h2 className="flex items-center gap-3 text-base font-semibold text-ink-950">
-        <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-accent text-primary">
-          <LockIcon className="size-5" aria-hidden="true" />
-        </span>
+    <section className="sem-card w-full space-y-4 px-4 py-6">
+      <h2 className="flex items-center gap-2 border-b border-neutral-200 pb-3 text-base font-semibold text-ink-950">
+        <LockSectionIcon className="size-10 shrink-0" />
         {translateOr(t, "CORE_PROFILE_PASSWORD_SECTION_TITLE", "Password")}
       </h2>
 
@@ -182,14 +180,14 @@ export function ChangePasswordSection() {
           <div className="flex justify-end gap-4">
             <Button
               type="button"
-              size="sm"
+              size="lg"
               variant="outline"
               disabled={isSubmitting || !hasInput}
               onClick={() => form.reset(EMPTY_VALUES)}
             >
               {translateOr(t, "CORE_COMMON_CANCEL", "Cancel")}
             </Button>
-            <Button type="submit" size="sm" disabled={isSubmitting || !canSave} className="w-fit">
+            <Button type="submit" size="lg" disabled={isSubmitting || !canSave} loading={isSubmitting} className="w-fit">
               {isSubmitting
                 ? translateOr(t, "CORE_CHANGE_PASSWORD_BUTTON_LOADING", "Changing password...")
                 : translateOr(t, "CORE_CHANGE_PASSWORD_BUTTON", "Change Password")}

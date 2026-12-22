@@ -1,6 +1,5 @@
 import { translateOr, useDebouncedValue, useTranslate } from "@/shared";
-import { Input, cn } from "@/ui";
-import { Search } from "lucide-react";
+import { SearchInput, cn } from "@/ui";
 import { useEffect, useState, type ReactNode } from "react";
 import { CheckboxDropdown, type CheckboxDropdownOption } from "../common/CheckboxDropdown";
 import { StatusFilterSheet } from "./StatusFilterSheet";
@@ -51,20 +50,14 @@ export function InboxToolbar({
   return (
     // Phones: search and a funnel button on the page (mobile frames); desktop: the filter card.
     <div className="flex items-center gap-3 md:justify-between md:rounded-xl md:border md:border-neutral-200 md:bg-neutral-25 md:px-4 md:py-[15px] md:shadow-default">
-      <div className="relative w-full md:max-w-[360px]">
-        <Search
-          className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-neutral-400"
-          aria-hidden="true"
-        />
-        <Input
-          type="search"
-          value={draft}
-          onChange={(event) => setDraft(event.target.value)}
-          placeholder={translateOr(t, "IM_SEARCH_BY_TICKET_NUMBER", "Search by ticket number")}
-          aria-label={translateOr(t, "IM_SEARCH_BY_TICKET_NUMBER", "Search by ticket number")}
-          className="h-8 rounded-md border-neutral-300 bg-neutral-25 pl-8 text-body-9 placeholder:text-neutral-400"
-        />
-      </div>
+      <SearchInput
+        type="search"
+        value={draft}
+        onChange={(event) => setDraft(event.target.value)}
+        placeholder={translateOr(t, "IM_SEARCH_BY_TICKET_NUMBER", "Search by ticket number")}
+        aria-label={translateOr(t, "IM_SEARCH_BY_TICKET_NUMBER", "Search by ticket number")}
+        wrapperClassName="w-full md:max-w-[360px]"
+      />
 
       {filters ? null : (
         <div className="md:hidden">

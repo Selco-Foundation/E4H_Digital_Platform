@@ -49,7 +49,7 @@ export function useTicketColumns(): TicketColumn[] {
       key: "sla",
       width: "22%",
       header: translateOr(t, "IM_INBOX_HEADER_DAYS_PENDING", "Days Pending for Resolution"),
-      center: true,
+      // Left, under the header's first letter, as the design (no longer centered in the column).
       render: (row) => <SlaBadge value={row.sla} />,
     },
   ];

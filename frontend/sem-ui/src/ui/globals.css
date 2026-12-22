@@ -237,15 +237,14 @@
   --success-foreground: #079455;
   --chip-success: color-mix(in srgb, #079455 10%, white);
   --chip-success-foreground: #079455;
-  /* Sidebar / navigation bar — brand blue shell.
-     ASSUMPTION: the spec's Navigation bar section doesn't state a fill color;
-     confirm with design before relying on it. */
-  --sidebar: #047bbd;
+  /* Sidebar / navigation bar — taken from the Navigation Bar design: Primary_600 fill,
+     white text, and the active item is a white pill with Primary_600 text. */
+  --sidebar: #02669e; /* Primary_600 */
   --sidebar-foreground: #ffffff;
   --sidebar-primary: #ffffff;
   --sidebar-primary-foreground: #047bbd;
   --sidebar-accent: #ffffff;
-  --sidebar-accent-foreground: #047bbd;
+  --sidebar-accent-foreground: #02669e; /* Primary_600 */
   --sidebar-border: rgb(255 255 255 / 0.15);
   --sidebar-ring: #ffffff;
 }
@@ -348,20 +347,21 @@
   }
 
   .sem-card {
-    @apply rounded-lg border border-border bg-card shadow-default;
+    @apply rounded-xl bg-card shadow-[0_1px_3px_0_rgb(0_0_0/0.2)];
   }
 
   .sem-filter-select {
     @apply h-10 w-full cursor-pointer appearance-none rounded-lg border border-input bg-card px-3 pr-9 text-body-9 text-foreground;
   }
 
+  /* The design's radio: a 16px white circle with a 1.5px Primary_500 ring that thickens to 4px
+     when picked (white centre, no dot). Disabled is the same in Neutral_300. */
   .sem-radio {
-    @apply size-4 appearance-none rounded-full border-2 border-input bg-card;
+    @apply size-4 shrink-0 cursor-pointer appearance-none rounded-full border-[1.5px] border-primary-500 bg-neutral-25 outline-none focus-visible:ring-2 focus-visible:ring-primary-100 disabled:cursor-not-allowed disabled:border-neutral-300;
   }
 
   .sem-radio:checked {
-    @apply border-primary;
-    background-image: radial-gradient(circle, var(--primary) 40%, transparent 45%);
+    @apply border-4;
   }
 
   .sem-sla-badge {

@@ -7,7 +7,7 @@ import {
   DialogHeader,
   DialogTitle,
   DialogTrigger,
-  Input,
+  SearchInput,
   Label,
   Loader2Icon,
   PhoneIcon,
@@ -45,7 +45,7 @@ export function LoginTollFreeHelp() {
   return (
     // DialogTrigger lets Radix return focus to the link when the dialog closes.
     <Dialog>
-      <p className="text-body-9 text-foreground">
+      <p className="text-body-10 text-foreground">
         {prompt ? `${prompt} ` : null}
         <DialogTrigger asChild>
           {/* Tertiary button, sized to sit inline in the sentence (24px target, Body Text 10). */}
@@ -58,7 +58,7 @@ export function LoginTollFreeHelp() {
         </DialogTrigger>
       </p>
 
-      <DialogContent className="flex max-h-[calc(100vh-48px)] flex-col gap-0 rounded-xl border-0 bg-card p-0 shadow-(--shadow-floating) sm:max-w-[520px]">
+      <DialogContent className="flex max-h-[calc(100vh-48px)] flex-col gap-0 rounded-xl border-0 bg-card p-0 shadow-floating sm:max-w-[520px]">
         <DialogHeader className="border-b border-border px-6 pt-6 pb-4 text-left">
           <DialogTitle className="pr-6 text-xl leading-[30px] font-semibold text-foreground">
             {translateOr(t, "CORE_LOGIN_TOLL_FREE_HEADER", "CRM Toll-free Numbers")}
@@ -134,14 +134,13 @@ function TollFreeContactsBody() {
           <Label htmlFor={searchId} className="text-sm leading-[21px] font-medium text-foreground">
             {searchLabel}
           </Label>
-          <Input
+          <SearchInput
             id={searchId}
             type="search"
             value={query}
             onChange={(event) => setQuery(event.target.value)}
             placeholder={searchLabel}
             autoComplete="off"
-            className="text-sm leading-[21px] text-foreground placeholder:text-neutral-400"
           />
         </div>
       ) : null}

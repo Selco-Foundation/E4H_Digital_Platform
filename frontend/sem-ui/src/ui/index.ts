@@ -2,6 +2,7 @@ export { cn } from "./lib/utils";
 
 export { Button, buttonVariants } from "./components/ui/button";
 export { Input } from "./components/ui/input";
+export { SearchInput } from "./components/search-input";
 export { Label } from "./components/ui/label";
 export {
   Card,
@@ -168,10 +169,10 @@ export type { BreadcrumbEntry } from "./components/breadcrumbs";
 export { FormSectionCard } from "./components/form-section-card";
 export { TopBar } from "./components/top-bar";
 export { LanguageSwitcher } from "./components/language-switcher";
-export { SplitButton } from "./components/split-button";
+export { SplitButton, splitButtonClasses } from "./components/split-button";
 export type { SplitButtonProps } from "./components/split-button";
 export { PasswordField } from "./components/password-field";
-export { Pagination } from "./components/pagination";
+export { PAGE_SIZE_OPTIONS, Pagination } from "./components/pagination";
 export type { PaginationProps } from "./components/pagination";
 export { SearchableSelect } from "./components/searchable-select";
 export type { SearchableSelectOption, SearchableSelectProps } from "./components/searchable-select";

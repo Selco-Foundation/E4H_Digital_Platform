@@ -289,16 +289,32 @@ describe("InboxPage", () => {
     expect(lastNavigatedSearch({ pageOffset: 0, pageSize: 10 })).toMatchObject({ pageOffset: 10 });
   });
 
-  it("lists 10 tickets a page, with no page-size control, whatever the link asks for", () => {
-    mockSearchState = { pageOffset: 0, pageSize: 50 };
+  it("lists as many tickets a page as the link's page size", () => {
+    mockSearchState = { pageOffset: 0, pageSize: 20 };
     mockInbox({ total: 25 });
     render(<InboxPage />);
 
-    expect(useImInboxData).toHaveBeenLastCalledWith(expect.objectContaining({ limit: 10, offset: 0 }));
-    // label → its group → the shared Pagination → the page's wrapper that hides the group.
-    expect(screen.getByText("Items per Page").parentElement?.parentElement?.parentElement).toHaveClass(
-      "[&_div:has(>label[for=pagination-page-size])]:hidden",
-    );
+    expect(useImInboxData).toHaveBeenLastCalledWith(expect.objectContaining({ limit: 20, offset: 0 }));
+    expect(screen.getByLabelText("Items per Page")).toHaveValue("20");
+  });
+
+  it("falls back to 10 a page when the link's page size isn't one the picker offers", () => {
+    mockSearchState = { pageOffset: 0, pageSize: 7 };
+    mockInbox({ total: 25 });
+    render(<InboxPage />);
+
+    expect(useImInboxData).toHaveBeenLastCalledWith(expect.objectContaining({ limit: 10 }));
+    expect(screen.getByLabelText("Items per Page")).toHaveValue("10");
+  });
+
+  it("changes the page size from the first page when Items per Page is changed", async () => {
+    const user = userEvent.setup();
+    mockInbox({ total: 25 });
+    render(<InboxPage />);
+
+    await user.selectOptions(screen.getByLabelText("Items per Page"), "50");
+
+    expect(lastNavigatedSearch({ pageOffset: 10, pageSize: 10 })).toMatchObject({ pageSize: 50, pageOffset: 0 });
   });
 
   it("opens a ticket's details when its row is clicked", async () => {

@@ -178,7 +178,7 @@ export function ChangePasswordPage() {
                       "CORE_CHANGE_PASSWORD_USERNAME_PLACEHOLDER",
                       "Enter your username",
                     )}
-                    className="h-9 rounded border-ink-300 px-3 py-2 text-sm leading-[21px] text-ink-950 placeholder:text-ink-400"
+                    className="h-9 rounded border-ink-300 px-3 py-2 text-sm leading-[21px] text-ink-950"
                     {...field}
                   />
                 </FormControl>
@@ -211,7 +211,7 @@ export function ChangePasswordPage() {
             autoComplete="new-password"
           />
 
-          <Button type="submit" size="lg" disabled={isSubmitting} className="w-full">
+          <Button type="submit" size="lg" loading={isSubmitting} className="w-full">
             {isSubmitting
               ? translateOr(t, "CORE_CHANGE_PASSWORD_BUTTON_LOADING", "Changing password...")
               : translateOr(t, "CORE_CHANGE_PASSWORD_BUTTON", "Change Password")}

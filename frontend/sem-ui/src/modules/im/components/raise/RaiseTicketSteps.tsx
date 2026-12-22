@@ -1,18 +1,13 @@
 import { translateOr, useTranslate } from "@/shared";
-import { Checkbox, Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/ui";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/ui";
 import { useEffect, useId, useState, type ReactNode } from "react";
 import { MAX_COMMENT_LENGTH } from "../../constants/create-ticket";
 import type { useRaiseTicket } from "../../hooks/use-raise-ticket";
 import type { ChoiceOption } from "../../utils/raise-ticket";
-import { CHECKBOX_CLASS } from "../common/control-styles";
 import { Field } from "./StepCard";
 import { UploadField } from "./UploadField";
 
 type Ticket = ReturnType<typeof useRaiseTicket>;
-
-/** The style guide's radio: a 14.5px blue ring, filled with a blue dot when picked. */
-const RADIO_CLASS =
-  "size-[14.5px] shrink-0 cursor-pointer appearance-none rounded-full border-[1.5px] border-primary-500 bg-neutral-25 outline-none checked:bg-primary-500 checked:shadow-[inset_0_0_0_2.5px_var(--color-neutral-25)] focus-visible:ring-2 focus-visible:ring-primary-100 disabled:cursor-not-allowed disabled:opacity-50";
 
 const labelOf = (options: ChoiceOption[], value: string | undefined) =>
   options.find((option) => option.value === value)?.label ?? value ?? "-";
@@ -33,7 +28,7 @@ export function SelectField({ label, options, value, onChange, disabled }: Selec
       <Select value={value ?? ""} onValueChange={onChange} disabled={disabled}>
         <SelectTrigger
           id={id}
-          className="h-[35px] w-full rounded-md border-neutral-300 bg-neutral-25 text-body-9 text-neutral-950 data-[size=default]:h-[35px] md:max-w-[479px]"
+          className="w-full md:max-w-[479px]"
         >
           <SelectValue placeholder={translateOr(t, "IM_SELECT", "Select")} />
         </SelectTrigger>
@@ -94,7 +89,7 @@ export function ComponentStep({ ticket }: { ticket: Ticket }) {
       <fieldset className="space-y-2" disabled={ticket.answersLocked}>
         <legend className="text-body-10 text-neutral-950">
           {translateOr(t, "IM_SYSTEM_WORKING_QUESTION", "Is your solar system working right now?")}
-          <span className="ml-[3px] text-failure-100">*</span>
+          <span className="ml-1 text-failure-100">*</span>
         </legend>
         <div className="flex flex-wrap gap-6">
           {options.workingOptions.map((option) => (
@@ -105,7 +100,7 @@ export function ComponentStep({ ticket }: { ticket: Ticket }) {
                 value={option.value}
                 checked={values.working === option.value}
                 onChange={() => set.working(option.value)}
-                className={RADIO_CLASS}
+                className="sem-radio"
               />
               {option.label}
             </label>
@@ -116,26 +111,24 @@ export function ComponentStep({ ticket }: { ticket: Ticket }) {
   );
 }
 
-/**
- * Step 2: the component's observations. Checkbox look per Figma (rows 37px apart), but one pick
- * (one sub type per ticket).
- */
+/** Step 2: the component's observations, one pick (one sub type per ticket), so radios. */
 export function ObservationStep({ ticket }: { ticket: Ticket }) {
   const { t } = useTranslate();
   const { values, options, set } = ticket;
+  const observationName = useId();
 
   return (
-    <fieldset className="space-y-4">
+    <fieldset className="space-y-4" disabled={ticket.answersLocked}>
       <legend className="mb-3 text-body-10 text-neutral-950">{translateOr(t, "IM_SELECT", "Select")}</legend>
       {options.observations.map((option) => (
         <label key={option.value} className="flex w-fit cursor-pointer items-center gap-2 text-body-9 text-neutral-950">
-          <Checkbox
+          <input
+            type="radio"
+            name={observationName}
+            value={option.value}
             checked={values.observation === option.value}
-            onCheckedChange={(checked) => {
-              if (checked === true) set.observation(option.value);
-            }}
-            disabled={ticket.answersLocked}
-            className={CHECKBOX_CLASS}
+            onChange={() => set.observation(option.value)}
+            className="sem-radio"
           />
           {option.label}
         </label>

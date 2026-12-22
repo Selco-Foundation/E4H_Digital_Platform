@@ -284,13 +284,22 @@ States: **Default, Selected (focused), Filled, Disabled, Error**, for both input
   `*` (`<span className="text-destructive">*</span>`).
 - **Error text sits right below its field** (`FormMessage`), in `text-destructive`, and the field gets
   `aria-invalid` (react-hook-form's `FormControl` does this).
-- **Visible focus indicator**, and every field reachable by keyboard. `Input` ships
-  `focus-visible:ring-[3px] ring-ring/50`.
+- **Visible focus indicator**, and every field reachable by keyboard. `Input` shows focus by turning
+  its border Primary_500 (`focus-visible:border-ring`), with no outer ring.
 - **Input assistance:** set `autoComplete` (`tel-national`, `email`, `current-password`…) and validate
   in real time.
-- **Placeholder is supplementary only**: put nothing in it the user needs once they start typing. Use
-  `placeholder:text-neutral-400`.
-- Border: `border-input` (Neutral_300). Focus ring: `ring` (Primary_500). Error: `destructive`.
+- **Placeholder is supplementary only**: put nothing in it the user needs once they start typing.
+  `Input` colours it Neutral_300 (the spec's input field); search bars use Neutral_400
+  (`placeholder:text-neutral-400`). Don't override the placeholder colour on form fields.
+- States, all built into `Input` (don't restyle them per screen):
+
+  | Spec state | Look |
+  |---|---|
+  | Default | white (`bg-neutral-25`), 1px `border-input` (Neutral_300), 4px radius, placeholder Neutral_300 |
+  | Selected | 1px Primary_500 border (`border-ring`), no outer ring |
+  | Filled | text Neutral_950 (`text-neutral-950`), also when the browser autofills it |
+  | Disabled | still white with a Neutral_300 border; text, placeholder and the `FormLabel` go Neutral_400 (the red `*` stays red). No opacity fade. |
+  | Error | 2px Failure_100 border (`border-2 border-destructive`); the `FormLabel` stays Neutral_950 |
 - Fields: `Input` (or `PasswordFormField` for passwords) inside `Form` / `FormField`. Prefixes such as
   `+91` sit inside the field at `left-3`, with the input padded to `pl-11`.
 

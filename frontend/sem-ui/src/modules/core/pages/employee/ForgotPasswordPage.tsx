@@ -111,7 +111,7 @@ export function ForgotPasswordPage() {
                         "CORE_FORGOT_PASSWORD_MOBILE_PLACEHOLDER",
                         "Enter your mobile number",
                       )}
-                      className="h-9 rounded border-input py-2 pr-3 pl-11 text-sm leading-[21px] text-foreground placeholder:text-neutral-400"
+                      className="h-9 rounded border-input py-2 pr-3 pl-11 text-sm leading-[21px] text-foreground"
                       {...field}
                     />
                   </FormControl>
@@ -121,7 +121,7 @@ export function ForgotPasswordPage() {
             )}
           />
 
-          <Button type="submit" size="lg" disabled={isSubmitting} className="w-full">
+          <Button type="submit" size="lg" loading={isSubmitting} className="w-full">
             {isSubmitting
               ? translateOr(t, "CORE_FORGOT_PASSWORD_BUTTON_LOADING", "Sending OTP...")
               : translateOr(t, "CORE_FORGOT_PASSWORD_BUTTON", "Send OTP")}
