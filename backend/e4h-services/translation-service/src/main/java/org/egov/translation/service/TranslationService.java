@@ -165,7 +165,7 @@ public class TranslationService {
             int start = original.indexOf(stripped);
             String before = original.substring(0, start);
             String after = original.substring(start + stripped.length());
-            return PlaceholderUtil.restore(result.strip(), hidden.tokens()).map(text -> before + text + after);
+            return PlaceholderUtil.restore(result.strip(), hidden).map(text -> before + text + after);
         }
     }
 }

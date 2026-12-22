@@ -3,6 +3,7 @@ package org.egov.translation.provider;
 import com.fasterxml.jackson.databind.JsonNode;
 import lombok.extern.slf4j.Slf4j;
 import org.egov.translation.config.TranslationConfiguration;
+import org.egov.translation.util.BoundedCall;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
@@ -21,6 +22,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 @Component
@@ -90,7 +92,9 @@ public class BhashiniProvider implements TranslationProvider {
         String problem = "time limit reached";
         for (int attempt = 1; attempt <= MAX_ATTEMPTS && !clock.instant().isAfter(deadline); attempt++) {
             try {
-                return restTemplate.postForObject(config.getBhashiniUrl(), request, JsonNode.class);
+                return BoundedCall.call(
+                        () -> restTemplate.postForObject(config.getBhashiniUrl(), request, JsonNode.class),
+                        callLimit(deadline));
             } catch (HttpStatusCodeException e) {
                 int status = e.getStatusCode().value();
                 problem = "HTTP " + status;
@@ -106,6 +110,12 @@ public class BhashiniProvider implements TranslationProvider {
             log.warn("Bhashini call failed: language={} attempt={} problem={}", targetLanguage, attempt, problem);
         }
         throw new TranslationProviderException("Bhashini: " + problem);
+    }
+
+    /** The read timeout for the whole call (headers and body), but not past the deadline (at least 1 s). */
+    private Duration callLimit(Instant deadline) {
+        long left = Duration.between(clock.instant(), deadline).toMillis();
+        return Duration.ofMillis(Math.min(config.getReadTimeoutMs(), Math.max(1000, left)));
     }
 
     private static Map<String, Object> requestBody(List<String> lines, String targetLanguage) {
@@ -129,11 +139,24 @@ public class BhashiniProvider implements TranslationProvider {
         return targets;
     }
 
-    /** Bhashini writes a colon at the end of a word as a visarga: "Date:" becomes "तारीखः". */
-    private static String restoreColon(String english, String translated) {
-        if (english.contains(":") && !translated.contains(":")) {
-            return FINAL_VISARGA.matcher(translated).replaceAll(":");
+    /**
+     * Bhashini writes every colon of the English as a visarga at the end of the word: "Date:" becomes "तारीखः". Only as
+     * many word-final visargas as the English has colons are changed back, the first ones first, so a real visarga
+     * later in the text (प्रायः) is kept.
+     */
+    static String restoreColon(String english, String translated) {
+        long colons = english.chars().filter(c -> c == ':').count();
+        if (colons == 0 || translated.contains(":")) {
+            return translated;
         }
-        return translated;
+        Matcher matcher = FINAL_VISARGA.matcher(translated);
+        StringBuilder result = new StringBuilder();
+        long changed = 0;
+        while (changed < colons && matcher.find()) {
+            matcher.appendReplacement(result, ":");
+            changed++;
+        }
+        matcher.appendTail(result);
+        return result.toString();
     }
 }

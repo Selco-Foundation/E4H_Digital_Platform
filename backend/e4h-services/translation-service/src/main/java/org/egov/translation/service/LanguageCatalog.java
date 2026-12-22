@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import lombok.extern.slf4j.Slf4j;
 import org.egov.tracer.model.CustomException;
 import org.egov.translation.config.TranslationConfiguration;
+import org.egov.translation.util.BoundedCall;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.stereotype.Component;
@@ -17,6 +18,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -43,6 +45,8 @@ public class LanguageCatalog {
     private final Function<String, List<Language>> loader;
     private final Clock clock;
     private final Map<String, Loaded> byTenant = new ConcurrentHashMap<>();
+    private final Set<String> reloading = ConcurrentHashMap.newKeySet();
+    private final Map<String, Object> firstLoadLocks = new ConcurrentHashMap<>();
 
     @Autowired
     public LanguageCatalog(TranslationConfiguration config) {
@@ -62,34 +66,50 @@ public class LanguageCatalog {
     }
 
     private Map<String, Language> languages(String tenant) {
-        Instant now = clock.instant();
         Loaded loaded = byTenant.get(tenant);
-        if (loaded != null && now.isBefore(loaded.nextLoad())) {
+        if (loaded != null && clock.instant().isBefore(loaded.nextLoad())) {
             return loaded.languages();
         }
-        synchronized (this) {
-            loaded = byTenant.get(tenant);
-            if (loaded != null && now.isBefore(loaded.nextLoad())) {
+        if (loaded != null) {
+            // an old list exists: one request reloads it, the others keep using the old list meanwhile
+            if (!reloading.add(tenant)) {
                 return loaded.languages();
             }
             try {
-                Map<String, Language> languages = loader.apply(tenant).stream()
-                        .filter(language -> hasText(language.code()) && hasText(language.engineCode()))
-                        .collect(Collectors.toMap(Language::code, language -> language, (first, second) -> first));
-                byTenant.put(tenant, new Loaded(languages, now.plusSeconds(config.getLanguagesCacheSeconds())));
-                log.info("Translation languages of {}: {}", tenant, languages.keySet());
-                return languages;
-            } catch (RuntimeException e) {
-                if (loaded == null) {
-                    log.error("Translation languages of {} could not be read from MDMS: {}", tenant, e.getMessage());
-                    throw new CustomException(LANGUAGES_UNAVAILABLE, "The list of languages could not be loaded");
-                }
-                // keep the last list, and try again a little later instead of on every request
-                log.warn("Translation languages of {} could not be read from MDMS, the last list is kept: {}",
-                        tenant, e.getMessage());
-                byTenant.put(tenant, new Loaded(loaded.languages(), now.plusSeconds(config.getLanguagesRetrySeconds())));
+                return load(tenant, loaded);
+            } finally {
+                reloading.remove(tenant);
+            }
+        }
+        // no list yet: the first request loads it, the others for this tenant wait for it (the load is time-bounded)
+        synchronized (firstLoadLocks.computeIfAbsent(tenant, key -> new Object())) {
+            loaded = byTenant.get(tenant);
+            if (loaded != null) {
                 return loaded.languages();
             }
+            return load(tenant, null);
+        }
+    }
+
+    private Map<String, Language> load(String tenant, Loaded previous) {
+        Instant now = clock.instant();
+        try {
+            Map<String, Language> languages = loader.apply(tenant).stream()
+                    .filter(language -> hasText(language.code()) && hasText(language.engineCode()))
+                    .collect(Collectors.toMap(Language::code, language -> language, (first, second) -> first));
+            byTenant.put(tenant, new Loaded(languages, now.plusSeconds(config.getLanguagesCacheSeconds())));
+            log.info("Translation languages of {}: {}", tenant, languages.keySet());
+            return languages;
+        } catch (RuntimeException e) {
+            if (previous == null) {
+                log.error("Translation languages of {} could not be read from MDMS: {}", tenant, e.getMessage());
+                throw new CustomException(LANGUAGES_UNAVAILABLE, "The list of languages could not be loaded");
+            }
+            // keep the last list, and try again a little later instead of on every request
+            log.warn("Translation languages of {} could not be read from MDMS, the last list is kept: {}",
+                    tenant, e.getMessage());
+            byTenant.put(tenant, new Loaded(previous.languages(), now.plusSeconds(config.getLanguagesRetrySeconds())));
+            return previous.languages();
         }
     }
 
@@ -136,8 +156,10 @@ public class LanguageCatalog {
                         "RequestInfo", Map.of("apiId", "translation-service"),
                         "MdmsCriteria", Map.of("tenantId", tenant, "schemaCode", config.getLanguagesSchema(),
                                 "isActive", true, "limit", PAGE_SIZE, "offset", offset));
-                JsonNode response = restTemplate.postForObject(
-                        config.getMdmsHost() + config.getMdmsSearchEndpoint(), body, JsonNode.class);
+                // bounded as a whole: the read timeout alone does not stop a body that stalls after the headers
+                JsonNode response = BoundedCall.call(() -> restTemplate.postForObject(
+                        config.getMdmsHost() + config.getMdmsSearchEndpoint(), body, JsonNode.class),
+                        Duration.ofMillis(config.getReadTimeoutMs()));
                 JsonNode records = response == null ? null : response.get("mdms");
                 if (records == null || !records.isArray()) {
                     throw new IllegalStateException("MDMS answered without mdms");

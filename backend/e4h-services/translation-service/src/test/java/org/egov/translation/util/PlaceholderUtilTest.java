@@ -46,6 +46,32 @@ class PlaceholderUtilTest {
     }
 
     @Test
+    void percentPlaceholderFollowedByLettersIsProtected() {
+        Hidden hidden = PlaceholderUtil.hide("Hello %sname", 9001);
+
+        assertEquals("Hello 9001name", hidden.text());
+        assertEquals(Optional.of("नमस्ते %sname"), PlaceholderUtil.restore("नमस्ते 9001name", hidden));
+        assertTrue(PlaceholderUtil.restore("नमस्ते name", hidden).isEmpty());
+    }
+
+    @Test
+    void placeholdersNextToEachOtherOrToDigitsAreKeptApart() {
+        Hidden joined = PlaceholderUtil.hide("Hello {a}{b}", 9001);
+        assertEquals("Hello 9001 9002", joined.text());
+        assertEquals(Optional.of("नमस्ते {a}{b}"), PlaceholderUtil.restore("नमस्ते 9001 9002", joined));
+
+        Hidden digit = PlaceholderUtil.hide("Hello {a}2 and 3{b}", 9001);
+        assertEquals("Hello 9001 2 and 3 9002", digit.text());
+        assertEquals(Optional.of("नमस्ते {a}2 और 3{b}"), PlaceholderUtil.restore("नमस्ते 9001 2 और 3 9002", digit));
+    }
+
+    @Test
+    void separatedPlaceholdersAreRestoredWhenTheEngineMovesThem() {
+        Hidden joined = PlaceholderUtil.hide("{a}{b} done", 9001);
+        assertEquals(Optional.of("हो गया {b} {a}"), PlaceholderUtil.restore("हो गया 9002 9001", joined));
+    }
+
+    @Test
     void numberNextToLettersIsAccepted() {
         assertEquals(Optional.of("{a}ರಲ್ಲಿ"), PlaceholderUtil.restore("9001ರಲ್ಲಿ", Map.of(9001, "{a}")));
     }

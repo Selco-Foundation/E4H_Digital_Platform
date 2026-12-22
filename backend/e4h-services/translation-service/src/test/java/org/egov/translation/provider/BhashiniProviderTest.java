@@ -155,6 +155,44 @@ class BhashiniProviderTest {
         assertFalse(new BhashiniProvider(config(URL, null)).isConfigured());
     }
 
+    @Test
+    void onlyAsManyVisargasAsColonsAreChanged() {
+        assertEquals("नोट: प्रायः ठीक", BhashiniProvider.restoreColon("Note: usually fine", "नोटः प्रायः ठीक"));
+        assertEquals("प्रायः ठीक", BhashiniProvider.restoreColon("Usually fine", "प्रायः ठीक"));
+    }
+
+    /** A server that sends the headers and then stalls the body is given up after the time limit. */
+    @Test
+    void stalledBodyIsGivenUp() throws IOException {
+        HttpServer http = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);
+        http.setExecutor(java.util.concurrent.Executors.newCachedThreadPool());
+        http.createContext("/stall", exchange -> {
+            exchange.getResponseHeaders().add("Content-Type", "application/json");
+            exchange.sendResponseHeaders(200, 1000);
+            exchange.getResponseBody().write("{\"pipelineResponse\":".getBytes());
+            exchange.getResponseBody().flush();
+            try {
+                Thread.sleep(10_000);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+            exchange.close();
+        });
+        http.start();
+        try {
+            String url = "http://localhost:" + http.getAddress().getPort() + "/stall";
+            TranslationConfiguration slow = TranslationConfiguration.builder()
+                    .bhashiniUrl(url).bhashiniKey(KEY).connectTimeoutMs(500).readTimeoutMs(1200).build();
+            long start = System.nanoTime();
+            assertThrows(TranslationProviderException.class, () ->
+                    new BhashiniProvider(slow).translate(List.of("A"), "hi", Instant.now().plusSeconds(30)));
+            long seconds = (System.nanoTime() - start) / 1_000_000_000L;
+            assertTrue(seconds < 6, "gave up after " + seconds + " s");
+        } finally {
+            http.stop(0);
+        }
+    }
+
     /** With the real HTTP client: a slow server is given up after the read timeout, twice, and 401 is not retried. */
     @Test
     void realClientHonoursTheTimeoutAndReads401() throws IOException {

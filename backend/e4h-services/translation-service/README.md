@@ -1,7 +1,9 @@
 # Translation Service
 
 Suggests translations of English localization messages. The workbench shows the suggestions to an admin, who reviews
-them and saves them through `egov-localization`. This service saves nothing: it has no database, Kafka or MDMS calls.
+them and saves them through `egov-localization`. This service saves nothing: it has no database or Kafka. It reads
+the languages it can translate to from MDMS (`common-masters.TranslationLanguages`, cached); if MDMS can't be read and
+no list was loaded before, translation answers `TRANSLATION_LANGUAGES_UNAVAILABLE`.
 
 ## API
 

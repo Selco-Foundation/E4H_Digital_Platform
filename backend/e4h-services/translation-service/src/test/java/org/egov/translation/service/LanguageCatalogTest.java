@@ -186,4 +186,70 @@ class LanguageCatalogTest {
         LanguageCatalog.MdmsLoader loader = new LanguageCatalog.MdmsLoader(config, restTemplate);
         assertThrows(IllegalStateException.class, () -> loader.apply("livelihood"));
     }
+
+    /** While one request reloads an expired list, the others answer from the old list instead of waiting. */
+    @Test
+    void othersUseTheOldListWhileOneRequestReloads() throws Exception {
+        java.util.concurrent.CountDownLatch reloadStarted = new java.util.concurrent.CountDownLatch(1);
+        java.util.concurrent.CountDownLatch finishReload = new java.util.concurrent.CountDownLatch(1);
+        java.util.concurrent.atomic.AtomicInteger calls = new java.util.concurrent.atomic.AtomicInteger();
+        LanguageCatalog slowCatalog = new LanguageCatalog(config, tenant -> {
+            if (calls.incrementAndGet() > 1) {
+                reloadStarted.countDown();
+                try {
+                    finishReload.await();
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                }
+                return List.of(new Language("hi_IN", "hi", null, false));
+            }
+            return List.of(new Language("ka_IN", "kn", null, false));
+        }, clock);
+        slowCatalog.find("livelihood", "ka_IN");
+        clock.advanceSeconds(300);
+
+        Thread reloader = new Thread(() -> slowCatalog.find("livelihood", "hi_IN"));
+        reloader.start();
+        assertTrue(reloadStarted.await(5, java.util.concurrent.TimeUnit.SECONDS));
+        assertTrue(slowCatalog.find("livelihood", "ka_IN").isPresent(), "old list while the reload runs");
+        assertEquals(2, calls.get(), "no second reload at the same time");
+
+        finishReload.countDown();
+        reloader.join(5000);
+        assertTrue(slowCatalog.find("livelihood", "hi_IN").isPresent());
+    }
+
+    /** MDMS that sends the headers and then stalls the body is given up after the read timeout. */
+    @Test
+    void stalledMdmsBodyIsGivenUp() throws Exception {
+        com.sun.net.httpserver.HttpServer http = com.sun.net.httpserver.HttpServer.create(
+                new java.net.InetSocketAddress(java.net.InetAddress.getLoopbackAddress(), 0), 0);
+        http.setExecutor(java.util.concurrent.Executors.newCachedThreadPool());
+        http.createContext("/egov-mdms-service/v2/_search", exchange -> {
+            exchange.getResponseHeaders().add("Content-Type", "application/json");
+            exchange.sendResponseHeaders(200, 1000);
+            exchange.getResponseBody().write("{\"mdms\":[".getBytes());
+            exchange.getResponseBody().flush();
+            try {
+                Thread.sleep(10_000);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+            exchange.close();
+        });
+        http.start();
+        try {
+            TranslationConfiguration slow = TranslationConfiguration.builder()
+                    .mdmsHost("http://localhost:" + http.getAddress().getPort())
+                    .mdmsSearchEndpoint("/egov-mdms-service/v2/_search")
+                    .languagesSchema("common-masters.TranslationLanguages")
+                    .connectTimeoutMs(500).readTimeoutMs(1000).build();
+            long start = System.nanoTime();
+            assertThrows(RuntimeException.class, () -> new LanguageCatalog.MdmsLoader(slow).apply("livelihood"));
+            long seconds = (System.nanoTime() - start) / 1_000_000_000L;
+            assertTrue(seconds < 5, "gave up after " + seconds + " s");
+        } finally {
+            http.stop(0);
+        }
+    }
 }
