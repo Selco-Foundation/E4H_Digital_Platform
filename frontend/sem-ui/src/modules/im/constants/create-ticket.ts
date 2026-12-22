@@ -51,8 +51,12 @@ export const INSTALLATION_COMPONENTS: Record<string, { observation: string; syst
 
 export const REINSTALL_COMPONENT = "Reinstall";
 
-/** The facility users' Additional Support component (HF ServiceDefs menuPath): no duplicate check. */
-export const HF_SUPPORT_COMPONENT = "ADDITIONAL SUPPORT";
+/**
+ * The facility users' Additional Support component (Incident.Component code, the HF ServiceDefs'
+ * componentCode): no duplicate check. Its sub-types sit under several menuPaths (Shifting, Uninstall,
+ * Reinstall, Call Back).
+ */
+export const HF_SUPPORT_COMPONENT = "ADDITIONAL_SUPPORT";
 
 /** Facility user observations whose "is it working" answer is fixed, as the backend requires it. */
 export const HF_INSTALLATION_OBSERVATIONS: Record<string, string> = {

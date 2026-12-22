@@ -54,12 +54,25 @@ beforeEach(() => {
     user: { uuid: "u1", tenantId: "ka", roles: [{ code: "COMPLAINANT" }] },
   });
   vi.mocked(fetchMdmsMasters).mockResolvedValue({
-    // The signed-in complainant is a facility user, who gets the HF issues; CRM gets the others.
+    // The signed-in complainant is a facility user, who gets the HF issues; CRM gets the others. HF
+    // issues sit under the CRM issue types (menuPath) and belong to an Incident.Component, as in MDMS.
     ServiceDefs: [
-      { menuPath: "Battery", serviceCode: "NotCharging", channel: "HF" },
-      { menuPath: "Theft", serviceCode: "Stolen", channel: "HF" },
-      { menuPath: "ADDITIONAL SUPPORT", serviceCode: "ADDITIONAL_SUPPORT_UNINSTALLATION_REQUIRED", channel: "HF" },
-      { menuPath: "ADDITIONAL SUPPORT", serviceCode: "ADDITIONAL_SUPPORT_REINSTALLATION_REQUIRED", channel: "HF" },
+      { menuPath: "Battery", serviceCode: "NotCharging", channel: "HF", componentCode: "BATTERY", order: 1 },
+      { menuPath: "Theft", serviceCode: "Stolen", channel: "HF", componentCode: "THEFT", order: 1 },
+      {
+        menuPath: "Uninstall",
+        serviceCode: "ADDITIONAL_SUPPORT_UNINSTALLATION_REQUIRED",
+        channel: "HF",
+        componentCode: "ADDITIONAL_SUPPORT",
+        order: 2,
+      },
+      {
+        menuPath: "Reinstall",
+        serviceCode: "ADDITIONAL_SUPPORT_REINSTALLATION_REQUIRED",
+        channel: "HF",
+        componentCode: "ADDITIONAL_SUPPORT",
+        order: 3,
+      },
       { menuPath: "Battery", serviceCode: "BatteryDead", channel: "CRM" },
       { menuPath: "Reinstall", serviceCode: "ReinstallSolarSystem", channel: "CRM" },
       { menuPath: "Battery", serviceCode: "BatteryDisconnected", channel: "RMS" },
@@ -68,6 +81,12 @@ beforeEach(() => {
     SystemFunctionality: [
       { code: "FUNCTIONAL", name: "Yes", active: true },
       { code: "NON_FUNCTIONAL", name: "No", active: true },
+    ],
+    Component: [
+      { code: "ADDITIONAL_SUPPORT", name: "Additional Support", order: 3, active: true },
+      { code: "BATTERY", name: "Battery", order: 1, active: true },
+      { code: "THEFT", name: "Theft", order: 2, active: true },
+      { code: "INVERTER", name: "Inverter", order: 0, active: true },
     ],
   });
   vi.mocked(useBoundary).mockReturnValue({ data: BOUNDARIES } as never);
@@ -86,12 +105,21 @@ afterEach(() => {
 });
 
 describe("useRaiseTicket", () => {
-  it("offers a facility user only the HF issue types and sub types", async () => {
+  it("offers a facility user the components that have HF issues, then the component's HF issues", async () => {
     const { result } = await renderReady();
 
-    expect(result.current.options.components.map((option) => option.value)).toEqual(["ADDITIONAL SUPPORT", "Battery", "Theft"]);
-    act(() => result.current.set.component("Battery"));
+    expect(result.current.options.components.map((option) => option.value)).toEqual([
+      "BATTERY",
+      "THEFT",
+      "ADDITIONAL_SUPPORT",
+    ]);
+    act(() => result.current.set.component("BATTERY"));
     expect(result.current.options.observations.map((option) => option.value)).toEqual(["NotCharging"]);
+    act(() => result.current.set.component("ADDITIONAL_SUPPORT"));
+    expect(result.current.options.observations.map((option) => option.value)).toEqual([
+      "ADDITIONAL_SUPPORT_UNINSTALLATION_REQUIRED",
+      "ADDITIONAL_SUPPORT_REINSTALLATION_REQUIRED",
+    ]);
   });
 
   it("offers CRM only the issue types and sub types that aren't HF or RMS", async () => {
@@ -124,7 +152,7 @@ describe("useRaiseTicket", () => {
     const { result } = await renderReady();
     await waitFor(() => expect(result.current.values.facility).toBe("FAC_1"));
 
-    act(() => result.current.set.component("Battery"));
+    act(() => result.current.set.component("BATTERY"));
     expect(result.current.canContinue).toBe(false);
     act(() => result.current.set.working("NON_FUNCTIONAL"));
     expect(result.current.canContinue).toBe(true);
@@ -137,19 +165,19 @@ describe("useRaiseTicket", () => {
     facilities({ boundaryCode: "FAC_1", facility_status: "UNINSTALLED" });
     const { result } = await renderReady();
 
-    await waitFor(() => expect(result.current.values.component).toBe("ADDITIONAL SUPPORT"));
+    await waitFor(() => expect(result.current.values.component).toBe("ADDITIONAL_SUPPORT"));
     expect(result.current.componentLocked).toBe(true);
     expect(result.current.answersLocked).toBe(false);
     expect(result.current.options.observations.map((option) => option.value)).toEqual([
-      "ADDITIONAL_SUPPORT_REINSTALLATION_REQUIRED",
       "ADDITIONAL_SUPPORT_UNINSTALLATION_REQUIRED",
+      "ADDITIONAL_SUPPORT_REINSTALLATION_REQUIRED",
     ]);
   });
 
   it("fixes the working answer of a facility user's uninstall and reinstall requests", async () => {
     const { result } = await renderReady();
     act(() => {
-      result.current.set.component("ADDITIONAL SUPPORT");
+      result.current.set.component("ADDITIONAL_SUPPORT");
       result.current.set.working("FUNCTIONAL");
       result.current.set.observation("ADDITIONAL_SUPPORT_REINSTALLATION_REQUIRED");
     });
@@ -184,7 +212,7 @@ describe("useRaiseTicket", () => {
     const { result } = await renderReady();
     await waitFor(() => expect(result.current.values.facility).toBe("FAC_1"));
     act(() => {
-      result.current.set.component("Battery");
+      result.current.set.component("BATTERY");
       result.current.set.working("NON_FUNCTIONAL");
     });
     act(() => result.current.next());
@@ -236,11 +264,11 @@ describe("useRaiseTicket", () => {
     expect(result.current.existingTickets).toEqual([]);
   });
 
-  it("raises a facility user's Additional Support request without looking for open tickets", async () => {
+  it("raises a facility user's Additional Support request under its issue type, without looking for open tickets", async () => {
     const { result } = await renderReady("form");
     await waitFor(() => expect(result.current.values.facility).toBe("FAC_1"));
     act(() => {
-      result.current.set.component("ADDITIONAL SUPPORT");
+      result.current.set.component("ADDITIONAL_SUPPORT");
       result.current.set.observation("ADDITIONAL_SUPPORT_REINSTALLATION_REQUIRED");
     });
 
@@ -248,13 +276,20 @@ describe("useRaiseTicket", () => {
 
     await waitFor(() => expect(result.current.submittedTicketId).toBe("KA-9"));
     expect(searchInbox).not.toHaveBeenCalled();
+    const [payload] = vi.mocked(submitIncident).mock.calls[0];
+    expect(payload.incident).toMatchObject({
+      incidentType: "Reinstall",
+      incidentSubType: "ADDITIONAL_SUPPORT_REINSTALLATION_REQUIRED",
+      systemFunctional: "NON_FUNCTIONAL",
+    });
+    expect(payload.incident).not.toHaveProperty("component");
   });
 
   it("as one form, needs every answer before Submit, then checks for an open ticket and submits", async () => {
     const { result } = await renderReady("form");
     await waitFor(() => expect(result.current.values.facility).toBe("FAC_1"));
     act(() => {
-      result.current.set.component("Battery");
+      result.current.set.component("BATTERY");
       result.current.set.working("NON_FUNCTIONAL");
     });
     expect(result.current.canContinue).toBe(false);
@@ -294,7 +329,7 @@ describe("useRaiseTicket", () => {
     const { result } = await renderReady();
     await waitFor(() => expect(result.current.values.facility).toBe("FAC_1"));
     act(() => {
-      result.current.set.component("Battery");
+      result.current.set.component("BATTERY");
       result.current.set.working("NON_FUNCTIONAL");
     });
     act(() => result.current.next());
@@ -328,7 +363,7 @@ describe("useRaiseTicket", () => {
     const { result } = await renderReady();
     await waitFor(() => expect(result.current.values.facility).toBe("FAC_1"));
     act(() => {
-      result.current.set.component("Theft");
+      result.current.set.component("THEFT");
       result.current.set.working("NON_FUNCTIONAL");
     });
     act(() => result.current.next());
