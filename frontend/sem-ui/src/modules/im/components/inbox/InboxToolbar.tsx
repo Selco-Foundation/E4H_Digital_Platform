@@ -1,5 +1,5 @@
 import { translateOr, useDebouncedValue, useTranslate } from "@/shared";
-import { SearchInput, cn } from "@/ui";
+import { Button, SearchInput, cn } from "@/ui";
 import { useEffect, useState, type ReactNode } from "react";
 import { CheckboxDropdown, type CheckboxDropdownOption } from "../common/CheckboxDropdown";
 import { StatusFilterSheet } from "./StatusFilterSheet";
@@ -49,7 +49,7 @@ export function InboxToolbar({
 
   return (
     // Phones: search and a funnel button on the page (mobile frames); desktop: the filter card.
-    <div className="flex items-center gap-3 md:justify-between md:rounded-xl md:border md:border-neutral-200 md:bg-neutral-25 md:px-4 md:py-[15px] md:shadow-default">
+    <div className="flex items-center gap-3 md:justify-between md:rounded-xl md:border-[0.5px] md:border-neutral-200 md:bg-neutral-25 md:p-4 md:shadow-xs">
       <SearchInput
         type="search"
         value={draft}
@@ -66,7 +66,7 @@ export function InboxToolbar({
       )}
 
       {/* Rendered once: a `filters` control splits itself between phone and desktop. */}
-      <div className={cn("items-center justify-between gap-6", filters ? "flex" : "hidden md:flex")}>
+      <div className={cn("items-center justify-between gap-3", filters ? "flex" : "hidden md:flex")}>
         {filters ?? (
           <CheckboxDropdown
             label={translateOr(t, "IM_FILTER_STATUS", "Status")}
@@ -75,17 +75,17 @@ export function InboxToolbar({
             onChange={onStatusChange}
           />
         )}
-        <button
+        {/* Small Tertiary button; the filter card's disabled label is Neutral_400 (the screen design). */}
+        <Button
           type="button"
+          variant="link"
+          size="sm"
           onClick={onClearAll}
           disabled={!canClear}
-          className={cn(
-            "hidden cursor-pointer text-body-11 whitespace-nowrap md:block",
-            canClear ? "text-primary-500 hover:underline" : "cursor-default text-neutral-400",
-          )}
+          className="hidden disabled:text-neutral-400 md:inline-flex"
         >
           {translateOr(t, "IM_CLEAR_ALL_FILTERS", "clear all filters")}
-        </button>
+        </Button>
       </div>
     </div>
   );
