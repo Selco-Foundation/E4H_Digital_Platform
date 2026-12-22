@@ -169,6 +169,8 @@ export type { BreadcrumbEntry } from "./components/breadcrumbs";
 export { FormSectionCard } from "./components/form-section-card";
 export { TopBar } from "./components/top-bar";
 export { LanguageSwitcher } from "./components/language-switcher";
+export { FilterPanel } from "./components/filter-panel";
+export type { FilterPanelCategory, FilterPanelOption } from "./components/filter-panel";
 export { SplitButton, splitButtonClasses } from "./components/split-button";
 export type { SplitButtonProps } from "./components/split-button";
 export { PasswordField } from "./components/password-field";

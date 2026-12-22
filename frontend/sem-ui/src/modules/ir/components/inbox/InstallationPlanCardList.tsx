@@ -35,9 +35,9 @@ export function InstallationPlanCardList({ plans }: InstallationPlanCardListProp
     {
       key: "pending",
       label: translateOr(t, "QC_PENDING_REVIEW", "Pending Review"),
-      // Same colours as the table's pending badge; the chip's size and shape follow the mobile design.
+      // Same colours as the table's pending chip; the chip's size and shape follow the mobile design.
       value: (
-        <span className="inline-flex h-5 min-w-8 items-center justify-center rounded-full bg-primary-100 px-2 py-0.5 text-body-13 text-primary-700">
+        <span className="inline-flex h-5 min-w-8 items-center justify-center rounded-full bg-failure-50 px-2 py-0.5 text-body-13 text-failure-100">
           {plan.pendingReviewCount}
         </span>
       ),

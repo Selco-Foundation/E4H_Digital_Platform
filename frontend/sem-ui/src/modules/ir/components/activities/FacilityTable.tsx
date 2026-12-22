@@ -49,7 +49,8 @@ export function FacilityTable({
   ];
 
   return (
-    <div className="overflow-x-auto rounded-xl bg-neutral-25 px-4 py-6 shadow-default">
+    // The white card around it (and the approve button under it) belongs to the worklist page.
+    <div className="w-full overflow-x-auto">
       <table className="w-full min-w-[880px] table-fixed border-collapse">
         <colgroup>
           <col style={{ width: "48px" }} />

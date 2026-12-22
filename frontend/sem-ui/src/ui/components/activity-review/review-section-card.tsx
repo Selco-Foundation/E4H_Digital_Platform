@@ -46,7 +46,7 @@ export function ReviewSectionCard({
         <AccordionPrimitive.Header className="flex items-center justify-between gap-3 py-4">
           <AccordionPrimitive.Trigger className="flex min-w-0 flex-1 cursor-pointer items-center gap-2 text-left text-body-8 text-neutral-950 outline-none focus-visible:ring-2 focus-visible:ring-primary-100 [&[data-state=open]>svg]:rotate-180">
             <span className="min-w-0 wrap-anywhere">{title}</span>
-            <ChevronDown className="size-5 shrink-0 text-primary-500 transition-transform" aria-hidden="true" />
+            <ChevronDown className="size-5 shrink-0 text-neutral-300 transition-transform" aria-hidden="true" />
           </AccordionPrimitive.Trigger>
           {headerAction}
         </AccordionPrimitive.Header>

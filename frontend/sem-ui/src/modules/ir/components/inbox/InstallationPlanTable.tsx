@@ -80,8 +80,8 @@ export function InstallationPlanTable({ plans }: InstallationPlanTableProps) {
                 <td className={BODY_CELL}>{plan.startDate}</td>
                 <td className={BODY_CELL}>{plan.endDate}</td>
                 <td className={BODY_CELL}>
-                  {/* One step darker than the tinted rows (Primary_50), so it shows on both. */}
-                  <span className="inline-flex h-5 min-w-8 items-center justify-center rounded-full bg-primary-100 px-2 text-body-13 text-primary-700">
+                  {/* The design's chip: 40x24, 2px 8px padding, 16px corners, failure text on #FFEDED. */}
+                  <span className="inline-flex h-6 min-w-10 items-center justify-center rounded-2xl bg-failure-50 px-2 py-0.5 text-body-13 text-failure-100">
                     {plan.pendingReviewCount}
                   </span>
                 </td>

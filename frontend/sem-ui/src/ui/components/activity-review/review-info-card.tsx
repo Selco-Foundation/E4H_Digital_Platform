@@ -27,8 +27,9 @@ export function ReviewInfoCard({ items, badge, highlighted = false }: ReviewInfo
       <dl className={cn("grid gap-x-6 gap-y-5 sm:grid-cols-2 lg:grid-cols-4", badge && "pr-28")}>
         {items.map((item) => (
           <div key={item.label} className="min-w-0 space-y-1">
-            <dt className="text-body-9 text-neutral-500">{item.label}</dt>
-            <dd className="text-body-8 text-neutral-950 wrap-anywhere">{item.value}</dd>
+            {/* As the ticket summary's details: Neutral_700 label, 14px medium Neutral_950 value. */}
+            <dt className="text-body-9 text-neutral-700">{item.label}</dt>
+            <dd className="text-body-10 text-neutral-950 wrap-anywhere">{item.value}</dd>
           </div>
         ))}
       </dl>

@@ -29,37 +29,39 @@ export function InstallationPlanSearch({ search, onSearchChange }: InstallationP
     // Only a settled draft should search; `search` catching up must not re-trigger it.
   }, [debouncedDraft]);
 
+  // Nothing to clear until something has been typed (or searched for, via the URL).
+  const canClear = draft.trim() !== "" || search !== "";
+
   return (
-    <div className="flex flex-col gap-3 rounded-xl border border-neutral-200 bg-neutral-25 px-4 py-[15px] shadow-default md:flex-row md:items-center md:justify-between md:gap-6">
-      <label htmlFor="ir-installation-plan-search" className="shrink-0 text-body-10 text-neutral-950">
-        {label}
-      </label>
-      <div className="flex min-w-0 items-center gap-4">
-        <SearchInput
-          id="ir-installation-plan-search"
-          type="search"
-          value={draft}
-          onChange={(event) => setDraft(event.target.value)}
-          onKeyDown={(event) => {
-            if (event.key === "Enter") {
-              onSearchChange(draft.trim());
-            }
-          }}
-          wrapperClassName="w-full md:w-[520px]"
-        />
-        <Button
-          type="button"
-          variant="link"
-          size="sm"
-          className="px-0"
-          onClick={() => {
-            setDraft("");
-            onSearchChange("");
-          }}
-        >
-          {translateOr(t, "CORE_COMMON_CLEAR_SEARCH", "Clear Search")}
-        </Button>
-      </div>
+    // The filter card: style guide shadow-xs, a 0.5px Neutral_200 border, 12px corners, 16px padding.
+    <div className="flex items-center justify-between gap-4 rounded-xl border-[0.5px] border-neutral-200 bg-neutral-25 p-4 shadow-xs">
+      <SearchInput
+        type="search"
+        value={draft}
+        onChange={(event) => setDraft(event.target.value)}
+        onKeyDown={(event) => {
+          if (event.key === "Enter") {
+            onSearchChange(draft.trim());
+          }
+        }}
+        placeholder={label}
+        aria-label={label}
+        wrapperClassName="w-full md:w-[360px]"
+      />
+      <Button
+        type="button"
+        variant="link"
+        size="sm"
+        disabled={!canClear}
+        // The filter card's disabled label is Neutral_400 (the screen design), not the Tertiary's Neutral_300.
+        className="disabled:text-neutral-400"
+        onClick={() => {
+          setDraft("");
+          onSearchChange("");
+        }}
+      >
+        {translateOr(t, "CORE_COMMON_CLEAR_SEARCH", "Clear Search")}
+      </Button>
     </div>
   );
 }

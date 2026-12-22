@@ -1,8 +1,7 @@
 import { translateOr, useTranslate } from "@/shared";
-import { Checkbox, Popover, PopoverContent, PopoverTrigger, SearchInput, cn } from "@/ui";
+import { FilterPanel, Popover, PopoverTrigger, cn } from "@/ui";
 import { ChevronDown, Filter } from "lucide-react";
 import { useState } from "react";
-import { CHECKBOX_CLASS } from "./control-styles";
 
 export interface FacilityFilterOption {
   code: string;
@@ -93,71 +92,30 @@ export function FacilityFilterPopover({
           <ChevronDown className={cn("size-4 transition-transform", open && "rotate-180")} aria-hidden="true" />
         </button>
       </PopoverTrigger>
-      {/* Opens below the toolbar card: the card's 15px padding plus a 12px gap. */}
-      <PopoverContent align="start" sideOffset={27} className="w-auto rounded-lg p-0 shadow-floating">
-        <div className="flex">
-          <nav className="w-52 shrink-0 border-r border-neutral-200 py-2" aria-label={buttonLabel}>
-            {categories.map((category) => (
-              <button
-                key={category.key}
-                type="button"
-                aria-current={category.key === active.key ? "true" : undefined}
-                onClick={() => {
-                  setActiveKey(category.key);
-                  setQuery("");
-                }}
-                className={cn(
-                  "flex w-full cursor-pointer items-center justify-between gap-2 border-l-2 px-4 py-2 text-left text-body-9",
-                  category.key === active.key
-                    ? "border-primary-500 bg-primary-50 text-primary-500"
-                    : "border-transparent text-neutral-700 hover:text-neutral-950",
-                )}
-              >
-                <span>{category.label}</span>
-                {filters[category.key].length ? (
-                  <span className="rounded-full bg-primary-500 px-1.5 text-body-12 text-neutral-25">
-                    {filters[category.key].length}
-                  </span>
-                ) : null}
-              </button>
-            ))}
-          </nav>
-          <div className="w-72 shrink-0 space-y-3 p-3">
-            <SearchInput
-              type="search"
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-              placeholder={searchLabel}
-              aria-label={`${searchLabel} ${active.label}`}
-            />
-            {/* A fixed height, so the box is the same size for every category. */}
-            <div className="h-60 overflow-y-auto pr-1 [scrollbar-color:var(--color-neutral-300)_transparent] [scrollbar-width:thin]">
-              {visible.length ? (
-                <ul className="space-y-1">
-                  {visible.map((option) => (
-                    <li key={option.code}>
-                      <label className="flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-body-9 text-neutral-950 hover:bg-primary-50">
-                        <Checkbox
-                          checked={selected.includes(option.code)}
-                          onCheckedChange={(checked) => toggle(option.code, checked === true)}
-                          className={CHECKBOX_CLASS}
-                        />
-                        <span className="min-w-0 truncate" title={option.label}>
-                          {option.label}
-                        </span>
-                      </label>
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <p className="px-2 py-1.5 text-body-9 text-neutral-500">
-                  {(!search && active.emptyHint) || translateOr(t, "QC_FILTER_NO_OPTIONS", "No options found")}
-                </p>
-              )}
-            </div>
-          </div>
-        </div>
-      </PopoverContent>
+      {/* Opens below the toolbar card (its 16px padding plus a 12px gap), lined up with its right side. */}
+      <FilterPanel
+        label={buttonLabel}
+        categories={categories.map((category) => ({
+          key: category.key,
+          label: category.label,
+          selectedCount: filters[category.key].length,
+        }))}
+        activeKey={active.key}
+        onActiveChange={(key) => {
+          setActiveKey(key as FacilityFilterKey);
+          setQuery("");
+        }}
+        query={query}
+        onQueryChange={setQuery}
+        searchPlaceholder={searchLabel}
+        searchLabel={`${searchLabel} ${active.label}`}
+        options={visible.map((option) => ({ value: option.code, label: option.label, title: option.label }))}
+        selected={selected}
+        onToggle={toggle}
+        emptyText={(!search && active.emptyHint) || translateOr(t, "QC_FILTER_NO_OPTIONS", "No options found")}
+        align="end"
+        sideOffset={28}
+      />
     </Popover>
   );
 }

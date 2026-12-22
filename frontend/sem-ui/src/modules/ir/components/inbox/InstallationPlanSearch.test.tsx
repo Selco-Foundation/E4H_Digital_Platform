@@ -48,6 +48,23 @@ describe("InstallationPlanSearch", () => {
     expect(onSearchChange).toHaveBeenCalledWith("");
   });
 
+  it("shows the label as the box's placeholder", () => {
+    render(<InstallationPlanSearch search="" onSearchChange={vi.fn()} />);
+
+    expect(screen.getByPlaceholderText("Search Installation Plan")).toBeInTheDocument();
+  });
+
+  it("keeps Clear Search disabled until something is typed", () => {
+    render(<InstallationPlanSearch search="" onSearchChange={vi.fn()} />);
+    const clear = screen.getByRole("button", { name: "Clear Search" });
+
+    expect(clear).toBeDisabled();
+
+    fireEvent.change(screen.getByLabelText("Search Installation Plan"), { target: { value: "I" } });
+
+    expect(clear).toBeEnabled();
+  });
+
   it("does not search again for the term the list already shows", () => {
     const onSearchChange = vi.fn();
     render(<InstallationPlanSearch search="INS" onSearchChange={onSearchChange} />);

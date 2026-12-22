@@ -134,6 +134,8 @@
   --color-success-100: #079455;
   --color-warning-100: #f79009;
   --color-failure-100: #d92d20;
+  /* Failure chip fill (e.g. the pending review count). */
+  --color-failure-50: #ffeded;
 
   /* Gradient stops */
   --color-gradient-sky: #edf5fb;
@@ -144,6 +146,8 @@
 
   /* ---------- Shadows ---------- */
   --shadow-default: 0 1px 3px 0 rgb(0 0 0 / 0.2);
+  /* Style guide "Shadows/shadow-xs" (the filter card above lists); replaces Tailwind's own xs. */
+  --shadow-xs: 0px 1px 2px rgba(10, 13, 18, 0.05);
   --shadow-active: 0 3px 3px 0 rgb(0 0 0 / 0.2);
   --shadow-floating: 0 4px 20px 0 rgb(0 0 0 / 0.1);
 }
@@ -379,4 +383,11 @@
   .sem-sla-badge-muted {
     @apply inline-flex min-w-[2rem] items-center justify-center rounded-full bg-muted px-2.5 py-0.5 text-body-9 text-muted-foreground;
   }
+}
+
+/* Toasts: sonner sets its own system font stack in unlayered CSS, which beats Tailwind's layers;
+   this keeps them in Poppins like the rest of the app. `html` outranks sonner's selector, whose
+   style tag is added after this file. */
+html [data-sonner-toaster] {
+  font-family: var(--font-sans);
 }

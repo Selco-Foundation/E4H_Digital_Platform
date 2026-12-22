@@ -254,16 +254,36 @@ export function ReviewFacilityWorklist() {
         });
       },
     };
+    const hasSelection = current.all || current.ids.length > 0;
+    let countSuffix = "";
+    if (current.all) {
+      countSuffix = ` (${translateOr(t, "CORE_COMMON_ALL", "All")})`;
+    } else if (current.ids.length > 0) {
+      countSuffix = ` (${current.ids.length})`;
+    }
     // Phones get one card per installation instead of the wide table; both share one selection.
+    // The design's table card: 24px 16px padding, the approve button (Medium) under the table on
+    // the right, 9px below it. Phones keep the cards on the page and the button under them.
     list = (
-      <>
-        <div className="hidden md:block">
+      <div className="flex flex-col items-end gap-[9px] md:rounded-xl md:bg-neutral-25 md:px-4 md:py-6 md:shadow-default">
+        <div className="hidden w-full md:block">
           <FacilityTable {...selectionProps} />
         </div>
-        <div className="md:hidden">
+        <div className="w-full md:hidden">
           <FacilityCardList {...selectionProps} />
         </div>
-      </>
+        <Button
+          type="button"
+          size="lg"
+          disabled={!hasSelection}
+          loading={bulkApprove.isPending}
+          onClick={() => setConfirmOpen(true)}
+          className="tabular-nums"
+        >
+          {translateOr(t, "QC_APPROVE_SELECTED", "Approve Selected")}
+          {countSuffix}
+        </Button>
+      </div>
     );
   }
 
@@ -273,7 +293,6 @@ export function ReviewFacilityWorklist() {
     <div className="space-y-6">
       <TopBar
         title={plan?.name ?? (planQuery.isLoading ? "" : "-")}
-        description={plan?.activityType}
         breadcrumbs={[
           { label: translateOr(t, "CORE_COMMON_OVERVIEW", "Overview"), to: employeeHomePath() },
           { label: plansTitle, to: irInstallationPlansPath() },
@@ -310,10 +329,6 @@ export function ReviewFacilityWorklist() {
         }
         search={searchText}
         onSearchChange={(value) => updateSearch({ search: value || undefined, pageOffset: 0 })}
-        selectedCount={current.ids.length}
-        allSelected={current.all}
-        onApprove={() => setConfirmOpen(true)}
-        isApproving={bulkApprove.isPending}
         canClear={canClear}
         onClearAll={() => updateSearch({ district: undefined, block: undefined, status: undefined, pageOffset: 0 })}
       />

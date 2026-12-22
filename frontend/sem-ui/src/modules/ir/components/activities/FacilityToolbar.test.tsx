@@ -4,14 +4,11 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { FacilityToolbar } from "./FacilityToolbar";
 
 function renderToolbar(props: Partial<Parameters<typeof FacilityToolbar>[0]> = {}) {
-  const handlers = { onSearchChange: vi.fn(), onApprove: vi.fn(), onClearAll: vi.fn() };
+  const handlers = { onSearchChange: vi.fn(), onClearAll: vi.fn() };
   render(
     <FacilityToolbar
       filters={<button type="button">Filters</button>}
       search=""
-      selectedCount={0}
-      allSelected={false}
-      isApproving={false}
       canClear={false}
       {...handlers}
       {...props}
@@ -25,26 +22,6 @@ afterEach(() => {
 });
 
 describe("FacilityToolbar", () => {
-  it("disables Approve Selected until something is ticked", () => {
-    renderToolbar();
-
-    expect(screen.getByRole("button", { name: "Approve Selected" })).toBeDisabled();
-  });
-
-  it("shows the ticked count, or All for the header checkbox", async () => {
-    const user = userEvent.setup();
-    const { onApprove } = renderToolbar({ selectedCount: 3 });
-
-    await user.click(screen.getByRole("button", { name: "Approve Selected (3)" }));
-    expect(onApprove).toHaveBeenCalled();
-  });
-
-  it("shows All when the header checkbox is ticked", () => {
-    renderToolbar({ allSelected: true });
-
-    expect(screen.getByRole("button", { name: "Approve Selected (All)" })).toBeEnabled();
-  });
-
   it("searches once typing settles", () => {
     vi.useFakeTimers();
     const { onSearchChange } = renderToolbar();
@@ -74,5 +51,19 @@ describe("FacilityToolbar", () => {
 
     await user.click(screen.getByRole("button", { name: "clear all filters" }));
     expect(onClearAll).toHaveBeenCalled();
+  });
+
+  it("keeps clear all filters disabled with no filters set", () => {
+    renderToolbar();
+
+    expect(screen.getByRole("button", { name: "clear all filters" })).toBeDisabled();
+  });
+
+  it("puts the search before the filters", () => {
+    renderToolbar();
+
+    const search = screen.getByLabelText("Search Facilities");
+    const filters = screen.getByRole("button", { name: "Filters" });
+    expect(search.compareDocumentPosition(filters) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 });
