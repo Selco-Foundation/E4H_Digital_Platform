@@ -7,11 +7,11 @@ import org.egov.common.contract.request.RequestInfo;
 import org.egov.tracer.model.CustomException;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.cache.annotation.Cacheable;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestTemplate;
 
 import java.io.IOException;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -29,8 +29,34 @@ public class BoundaryUtil {
     @Autowired
     private ObjectMapper objectMapper;
 
-//    @Cacheable(value="boundaryConfiguration")
+    /**
+     * How long the block -> {state, district} map is reused before boundary-service is read again.
+     * The whole tree is fetched each time, and every /_search and /_filter-options needs it.
+     * 0 turns the cache off.
+     */
+    @Value("${egov.boundary.cache.ttl.seconds:300}")
+    private long cacheTtlSeconds;
+
+    private volatile Map<String, Boundary> cachedBlocks;
+    private volatile long cachedAtMillis;
+
+    /**
+     * Block code -> {state, district}, from a cache refreshed every egov.boundary.cache.ttl.seconds.
+     * Read-only: the map is shared between requests.
+     */
     public Map<String, Boundary> getBoundaryByCode() {
+        Map<String, Boundary> blocks = cachedBlocks;
+        long now = System.currentTimeMillis();
+        if (blocks != null && cacheTtlSeconds > 0 && now - cachedAtMillis < cacheTtlSeconds * 1000) {
+            return blocks;
+        }
+        blocks = Collections.unmodifiableMap(fetchBoundaryByCode());
+        cachedBlocks = blocks;
+        cachedAtMillis = now;
+        return blocks;
+    }
+
+    private Map<String, Boundary> fetchBoundaryByCode() {
         Map<String, Boundary> listBlock = null;
         String params = "?boundaryType=State&includeChildren=true&tenantId=in&hierarchyType=SELCO";
         StringBuilder uri = new StringBuilder();
