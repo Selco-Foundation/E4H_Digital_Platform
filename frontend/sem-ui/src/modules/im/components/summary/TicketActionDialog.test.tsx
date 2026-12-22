@@ -216,6 +216,32 @@ describe("TicketActionDialog", () => {
     expect(screen.getByLabelText(/Total cost/)).toHaveValue("888");
   });
 
+  it("stops a cost at 15 digits, so a long amount is never marked invalid", async () => {
+    const user = userEvent.setup();
+    render(<TicketActionDialog action="OUT_OF_WARRANTY" incident={incident} context={context} isSubmitting={false} onClose={vi.fn()} onSubmit={vi.fn()} />);
+    const component = screen.getByLabelText(/Component cost/);
+
+    await user.type(component, "12345678901234567");
+
+    expect(component).toHaveValue(123456789012345);
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("says in red under the total when the two costs come to more than 1 crore", async () => {
+    const user = userEvent.setup();
+    render(<TicketActionDialog action="OUT_OF_WARRANTY" incident={incident} context={context} isSubmitting={false} onClose={vi.fn()} onSubmit={vi.fn()} />);
+    const transport = screen.getByLabelText(/Transport cost/);
+
+    await user.type(screen.getByLabelText(/Component cost/), "9999000");
+    await user.type(transport, "1001");
+    expect(screen.getByRole("alert")).toHaveTextContent("The total cost can't be more than ₹1,00,00,000");
+    expect(screen.getByLabelText(/Total cost/)).toHaveAttribute("aria-invalid", "true");
+
+    await user.clear(transport);
+    await user.type(transport, "1000");
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
   it("says how many videos the action takes under the video box", () => {
     const { unmount } = render(
       <TicketActionDialog action="REOPEN" incident={incident} context={context} isSubmitting={false} onClose={vi.fn()} onSubmit={vi.fn()} />,
