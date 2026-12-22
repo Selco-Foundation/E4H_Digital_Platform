@@ -11,7 +11,7 @@ public final class EscalationTicketUtil {
     // Workflow status codes have no underscore in "CLOSEDAFTER..." - use the shared constants, never literals.
     public static final List<String> CLOSED_STATUSES = List.of(
             IMConstants.RESOLVED, IMConstants.CLOSED_AFTER_RESOLUTION,
-            IMConstants.CLOSED_AFTER_REJECTION, IMConstants.REJECTED);
+            IMConstants.CLOSED_AFTER_REJECTION, IMConstants.REJECTED, IMConstants.RMS_DEVICE_REJECTED);
 
     private EscalationTicketUtil() {
     }
