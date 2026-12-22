@@ -6,6 +6,7 @@ import org.egov.amc.repository.rowmapper.ScheduledVisitMapper;
 import org.egov.amc.web.models.ScheduledVisit;
 import org.egov.amc.web.models.ScheduledVisitSearchCriteria;
 import org.egov.amc.web.models.ScheduledVisitSearchRequest;
+import org.egov.amc.web.models.summary.VisitStatusCount;
 import org.egov.common.data.query.builder.SelectQueryBuilder;
 import org.egov.common.data.repository.GenericRepository;
 import org.egov.common.models.core.URLParams;
@@ -62,6 +63,18 @@ public class ScheduledVisitRepository extends GenericRepository<ScheduledVisit> 
 
         log.info("Fetched {} scheduled visit(s) based on search criteria", scheduledVisitList.size());
         return scheduledVisitList;
+    }
+
+    /**
+     * Visit counts per status, with the delayed ones, over the caller's /_search scope.
+     * See ScheduledVisitQueryBuilder#getScheduledVisitStatusSummaryQuery.
+     */
+    public List<VisitStatusCount> getScheduledVisitStatusSummary(ScheduledVisitSearchRequest request, long nowMillis) {
+        List<Object> preparedStmtList = new ArrayList<>();
+        URLParams urlParams = URLParams.builder().includeDeleted(false).build();
+        String query = queryBuilder.getScheduledVisitStatusSummaryQuery(request, urlParams, preparedStmtList, nowMillis);
+        return jdbcTemplate.query(query, (rs, rowNum) -> new VisitStatusCount(
+                rs.getString("status"), rs.getLong("occurrences"), rs.getLong("delayed")), preparedStmtList.toArray());
     }
 
     public Integer getScheduledVisitCount(ScheduledVisitSearchRequest request, String tenantId, Long lastChangedSince, Boolean includeDeleted) {

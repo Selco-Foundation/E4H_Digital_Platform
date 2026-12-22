@@ -41,6 +41,11 @@ import static org.egov.activity.util.ActivityConstants.INSTALLATION_IMAGE_DOCUME
 public class BomPdfService {
 
     private static final String SYSTEM_TYPE_KEY = "systemType";
+    /**
+     * Manufacturer invoice number: the key on activityFacility.additionalDetails (set by the
+     * workflow update) and the variable the BOM report templates print in their header.
+     */
+    public static final String INVOICE_NUMBER_KEY = "invoiceNumber";
     private static final DateTimeFormatter PROJECT_DATE_FORMATTER = DateTimeFormatter.ofPattern("yyyy-MM-dd");
 
     /**
@@ -209,6 +214,8 @@ public class BomPdfService {
         data.put("project_date", resolveProjectDate(requestInfo, activityFacility).format(PROJECT_DATE_FORMATTER));
         data.put("po_wo_number", activityFacility.getFieldPlan() != null
                 ? activityFacility.getFieldPlan().getPocNumber() : null);
+        data.put(INVOICE_NUMBER_KEY, activityFacility.getAdditionalDetails() != null
+                ? activityFacility.getAdditionalDetails().get(INVOICE_NUMBER_KEY) : null);
         data.put("report_title", buildReportTitle((String) data.get("health_facility_name"), projectName));
         for (String timeKey : RECORDING_TIME_KEYS) {
             if (data.containsKey(timeKey)) {
