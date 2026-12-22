@@ -51,7 +51,7 @@ public class ActivityFacilitySearchCriteria {
      *
      * A screen that works as one role sends it, so a caller who also holds other roles sees only
      * that role's rows there. It narrows and never widens: it applies on top of the usual scope,
-     * and to project managers and facility admins too.
+     * and to project managers and facility admins too. test
      */
     @JsonProperty("assignedRoles")
     private @Valid List<String> assignedRoles = null;
