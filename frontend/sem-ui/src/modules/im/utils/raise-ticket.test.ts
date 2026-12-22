@@ -4,11 +4,14 @@ import {
   buildRaiseTicketPayload,
   hfInstallationWorking,
   installationPreset,
+  issueTypeOf,
   needsFirUpload,
   serviceDefsForReporter,
   toComponentOptions,
   toExistingTickets,
   toFacilityChoices,
+  toFacilityComponentOptions,
+  toFacilityObservationOptions,
   toLocationOptions,
   toObservationOptions,
   toWorkingOptions,
@@ -81,6 +84,66 @@ describe("toObservationOptions", () => {
       { value: "Others", label: "t:SERVICEDEFS.OTHERS" },
     ]);
     expect(toObservationOptions(SERVICE_DEFS, undefined, tr)).toEqual([]);
+  });
+});
+
+// Facility user issues as MDMS has them: under the CRM issue types, each with its Incident.Component.
+const HF_DEFS = [
+  { menuPath: "PANEL", serviceCode: "SOLAR_PANEL_LOOSE", componentCode: "SOLAR_PANEL", channel: "HF", order: 2 },
+  { menuPath: "PANEL", serviceCode: "SOLAR_PANEL_BROKEN", componentCode: "SOLAR_PANEL", channel: "HF", order: 1 },
+  { menuPath: "PANEL", serviceCode: "SOLAR_PANEL_OLD", componentCode: "SOLAR_PANEL", channel: "HF", deprecated: true },
+  {
+    menuPath: "Shifting",
+    serviceCode: "ADDITIONAL_SUPPORT_SHIFTING_REQUIRED",
+    componentCode: "ADDITIONAL_SUPPORT",
+    channel: "HF",
+    order: 1,
+  },
+  {
+    menuPath: "Reinstall",
+    serviceCode: "ADDITIONAL_SUPPORT_REINSTALLATION_REQUIRED",
+    componentCode: "ADDITIONAL_SUPPORT",
+    channel: "HF",
+    order: 3,
+  },
+];
+
+const COMPONENTS = [
+  { code: "ADDITIONAL_SUPPORT", name: "Additional Support", order: 7, active: true },
+  { code: "SOLAR_PANEL", name: "Solar Panel", order: 4, active: true },
+  { code: "INVERTER", name: "Inverter", order: 1, active: true },
+  { code: "CABLE", name: "Cable", order: 6, active: false },
+];
+
+describe("facility user components and observations", () => {
+  it("lists the active components that have an issue, in the master's order, by their key", () => {
+    expect(toFacilityComponentOptions(COMPONENTS, HF_DEFS, tr)).toEqual([
+      { value: "SOLAR_PANEL", label: "t:INCIDENT_COMPONENT_SOLAR_PANEL" },
+      { value: "ADDITIONAL_SUPPORT", label: "t:INCIDENT_COMPONENT_ADDITIONAL_SUPPORT" },
+    ]);
+  });
+
+  it("labels a component by its name until its key is seeded", () => {
+    const echo = (key: string) => key;
+    expect(toFacilityComponentOptions(COMPONENTS, HF_DEFS, echo)[0].label).toBe("Solar Panel");
+  });
+
+  it("lists the component's active issues in their order, whatever their issue type", () => {
+    expect(toFacilityObservationOptions(HF_DEFS, "SOLAR_PANEL", tr).map((option) => option.value)).toEqual([
+      "SOLAR_PANEL_BROKEN",
+      "SOLAR_PANEL_LOOSE",
+    ]);
+    expect(toFacilityObservationOptions(HF_DEFS, "ADDITIONAL_SUPPORT", tr).map((option) => option.value)).toEqual([
+      "ADDITIONAL_SUPPORT_SHIFTING_REQUIRED",
+      "ADDITIONAL_SUPPORT_REINSTALLATION_REQUIRED",
+    ]);
+    expect(toFacilityObservationOptions(HF_DEFS, undefined, tr)).toEqual([]);
+  });
+
+  it("raises an issue under its ServiceDef's menuPath", () => {
+    expect(issueTypeOf(HF_DEFS, "ADDITIONAL_SUPPORT_REINSTALLATION_REQUIRED")).toBe("Reinstall");
+    expect(issueTypeOf(HF_DEFS, "SOLAR_PANEL_BROKEN")).toBe("PANEL");
+    expect(issueTypeOf(HF_DEFS, undefined)).toBeUndefined();
   });
 });
 
@@ -204,11 +267,11 @@ describe("duplicate check", () => {
     expect(filters).not.toHaveProperty("incidentSubType");
   });
 
-  it("skips the search for a facility user's Additional Support request", () => {
+  it("skips the search for a facility user's Additional Support request, whatever its issue type", () => {
     expect(
-      buildDuplicateCheckFilters("FAC_1", "ADDITIONAL SUPPORT", "ADDITIONAL_SUPPORT_SHIFTING_REQUIRED", true),
+      buildDuplicateCheckFilters("FAC_1", "Shifting", "ADDITIONAL_SUPPORT_SHIFTING_REQUIRED", true, "ADDITIONAL_SUPPORT"),
     ).toBeUndefined();
-    expect(buildDuplicateCheckFilters("FAC_1", "ADDITIONAL SUPPORT", "Other")).toBeDefined();
+    expect(buildDuplicateCheckFilters("FAC_1", "Shifting", "BatteryShifting", false, "ADDITIONAL_SUPPORT")).toBeDefined();
   });
 
   it("lists every ticket the search found", () => {

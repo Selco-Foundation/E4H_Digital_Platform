@@ -38,10 +38,19 @@ interface ServiceDef {
   channel?: string;
   /** Display order of an HF issue under its component. */
   order?: number;
+  /** The Incident.Component an HF issue belongs to; its menuPath is the issue type shared with CRM. */
+  componentCode?: string;
+}
+
+interface ComponentRow {
+  code?: string;
+  name?: string;
+  order?: number;
+  active?: boolean;
 }
 
 /**
- * The ServiceDefs meant for whoever is raising the ticket: facility users get the HF ones (menuPath =
+ * The ServiceDefs meant for whoever is raising the ticket: facility users get the HF ones (componentCode =
  * component, serviceCode = observation), everyone else the CRM ones, so neither sees the other's copy
  * of an issue ("Damaged" twice). Codes only rms-service raises (channel RMS) are in neither list.
  */
@@ -98,6 +107,48 @@ export function toObservationOptions(
     return [...defs].sort((a, b) => a.order! - b.order!).map(toOption);
   }
   return sortWithLast(defs.map(toOption), "Other");
+}
+
+/**
+ * Facility users' components: the active Incident.Component rows with at least one HF observation,
+ * in the master's order, labelled INCIDENT_COMPONENT_<CODE> (their own keys, apart from the
+ * SERVICEDEFS.<MENUPATH> issue types CRM shares), or the row's name until that key is seeded.
+ */
+export function toFacilityComponentOptions(
+  rows: unknown[] | undefined,
+  serviceDefs: ServiceDef[],
+  t: Translate,
+): ChoiceOption[] {
+  const offered = new Set(
+    serviceDefs.flatMap((def) => (!def.deprecated && def.componentCode && def.serviceCode ? [def.componentCode] : [])),
+  );
+  return ((rows ?? []) as ComponentRow[])
+    .filter((row) => row.active && row.code && offered.has(row.code))
+    .sort((a, b) => (a.order ?? 0) - (b.order ?? 0))
+    .map((row) => ({
+      value: row.code!,
+      label: translateOr(t, `INCIDENT_COMPONENT_${row.code!.toUpperCase()}`, row.name || row.code!),
+    }));
+}
+
+/** Facility users' observations: the active HF ServiceDefs of the component, in their order. */
+export function toFacilityObservationOptions(
+  serviceDefs: ServiceDef[],
+  component: string | undefined,
+  t: Translate,
+): ChoiceOption[] {
+  if (!component) {
+    return [];
+  }
+  return serviceDefs
+    .filter((def) => !def.deprecated && def.componentCode === component && def.serviceCode)
+    .sort((a, b) => (a.order ?? 0) - (b.order ?? 0))
+    .map((def) => ({ value: def.serviceCode!, label: serviceDefLabel(def.serviceCode!, t) }));
+}
+
+/** The issue type a facility user's observation is raised under: its ServiceDef's menuPath. */
+export function issueTypeOf(serviceDefs: ServiceDef[], observation: string | undefined): string | undefined {
+  return observation ? serviceDefs.find((def) => def.serviceCode === observation)?.menuPath : undefined;
 }
 
 /** "Is your solar system working right now?": the active SystemFunctionality rows. */
@@ -208,17 +259,19 @@ export function toLocationOptions(
 }
 
 /**
- * The open tickets that make this one a duplicate: for CRM, the same facility, component and
- * observation; for a facility user, the same facility and component whatever the observation (the
- * backend refuses those), and none for Additional Support. Undefined when nothing is to be checked.
+ * The open tickets that make this one a duplicate: for CRM, the same facility, issue type and
+ * observation; for a facility user, the same facility and issue type whatever the observation (the
+ * backend refuses those), and none for Additional Support (`facilityComponent`, the Incident.Component
+ * they picked). Undefined when nothing is to be checked.
  */
 export function buildDuplicateCheckFilters(
   facility: string,
-  component: string,
+  issueType: string,
   observation: string,
   facilityUser = false,
+  facilityComponent?: string,
 ): IncidentFilterInput | undefined {
-  if (facilityUser && component === HF_SUPPORT_COMPONENT) {
+  if (facilityUser && facilityComponent === HF_SUPPORT_COMPONENT) {
     return undefined;
   }
   return {
@@ -227,7 +280,7 @@ export function buildDuplicateCheckFilters(
     services: [INCIDENT_BUSINESS_SERVICE],
     sortOrder: "DESC",
     facility,
-    incidentType: component,
+    incidentType: issueType,
     ...(facilityUser ? {} : { incidentSubType: observation }),
     applicationStatus: OPEN_TICKET_STATUSES.join(","),
   };
@@ -252,6 +305,7 @@ export interface RaiseTicketInput {
   districtName: string;
   blockName: string;
   facility: string;
+  /** The issue type (ServiceDefs menuPath); for a facility user, their observation's. */
   component: string;
   observation: string;
   working: string;
