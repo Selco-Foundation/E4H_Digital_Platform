@@ -1,49 +1,6 @@
-import { apiClient, type AuthUser } from "@/shared";
+import { apiClient, type AuthUser, type WorkflowDocument } from "@/shared";
 import { createRequestInfo } from "@/shared/api/request-info";
-import type {
-  ActivityFacilitySearchResponse,
-  BulkWorkflowUpdateResponse,
-  WorkflowDocument,
-} from "../types/activity-facility";
-
-/** The `ActivityFacility` criteria of `/activity/v1/activities/_search`. */
-export interface ActivityFacilitySearchCriteria {
-  tenantId: string;
-  /** Only installations the user reviews, not ones they see through another role. */
-  assignedRoles?: string[];
-  ids?: string[];
-  fieldPlanIds?: string[];
-  activityCodes?: string[];
-  /** Block codes. */
-  boundaryCodes?: string[];
-  statuses?: string[];
-  /** Partial, case-insensitive match on the facility name. */
-  searchText?: string;
-}
-
-export async function searchActivityFacilities(
-  criteria: ActivityFacilitySearchCriteria,
-  options: { limit?: number; offset?: number },
-  accessToken: string,
-  user?: AuthUser | null,
-): Promise<ActivityFacilitySearchResponse> {
-  const { data } = await apiClient.post<ActivityFacilitySearchResponse>(
-    "/activity/v1/activities/_search",
-    {
-      RequestInfo: createRequestInfo(accessToken, user),
-      ActivityFacility: criteria,
-    },
-    {
-      params: {
-        tenantId: criteria.tenantId,
-        offset: options.offset ?? 0,
-        limit: options.limit ?? 10,
-      },
-    },
-  );
-
-  return data;
-}
+import type { BulkWorkflowUpdateResponse } from "../types/bulk-workflow";
 
 /**
  * The body of `/activity/v1/activities/bulk/workflow/update`. With `isAllSelected` the server

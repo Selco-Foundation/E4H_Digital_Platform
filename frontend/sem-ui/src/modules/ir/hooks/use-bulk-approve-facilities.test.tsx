@@ -94,7 +94,7 @@ describe("useBulkApproveFacilities", () => {
       "token-1",
       reviewer,
     );
-    await waitFor(() => expect(invalidate).toHaveBeenCalledWith({ queryKey: ["ir-review-facilities"] }));
+    await waitFor(() => expect(invalidate).toHaveBeenCalledWith({ queryKey: ["activity-facilities"] }));
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ["ir-installation-plans"] });
   });
 });

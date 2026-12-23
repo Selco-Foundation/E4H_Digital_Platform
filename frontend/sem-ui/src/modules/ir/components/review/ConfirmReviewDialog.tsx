@@ -1,4 +1,4 @@
-import { translateOr, useTranslate } from "@/shared";
+import { fillPlaceholders, translateOr, useTranslate } from "@/shared";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -10,7 +10,6 @@ import {
   AlertDialogTitle,
 } from "@/ui";
 import type { ReviewDecision } from "../../hooks/use-submit-review";
-import { fillPlaceholders } from "../../utils/rejection-reasons";
 
 interface ConfirmReviewDialogProps {
   decision: ReviewDecision | null;

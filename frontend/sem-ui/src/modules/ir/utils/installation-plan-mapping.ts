@@ -1,5 +1,5 @@
 import type { ActivityAssignment, InstallationPlan } from "../types/installation-plan";
-import { formatEpochMmDdYyyy } from "./date-format";
+import { formatEpochMmDdYyyy } from "@/shared";
 
 const STATUS_APPROVED = "APPROVED_BY_QC_SPOC";
 const STATUS_PENDING_REVIEW = "SUBMITTED_BY_SUPERVISOR";

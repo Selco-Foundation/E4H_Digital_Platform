@@ -33,20 +33,19 @@ vi.mock("../../hooks/use-download-installation-reports", async (importOriginal) 
   ...(await importOriginal<typeof import("../../hooks/use-download-installation-reports")>()),
   useDownloadInstallationReports: vi.fn(),
 }));
-vi.mock("../../utils/installation-report-zip", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../../utils/installation-report-zip")>()),
+vi.mock("@/shared/utils/installation-report-zip", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/shared/utils/installation-report-zip")>()),
   saveFile: vi.fn(),
 }));
 
-import { useAuthStore, useBoundary } from "@/shared";
+import { useAuthStore, useBoundary, type ReviewFacility } from "@/shared";
 import { toast } from "@/ui";
 import { useBulkApproveFacilities } from "../../hooks/use-bulk-approve-facilities";
 import { useDownloadInstallationReports } from "../../hooks/use-download-installation-reports";
 import { useInstallationPlans } from "../../hooks/use-installation-plans";
 import { useReviewFacilities } from "../../hooks/use-review-facilities";
-import type { ReviewFacility } from "../../types/activity-facility";
 import { IR_REVIEWER_ROLE } from "../../utils/access";
-import { saveFile } from "../../utils/installation-report-zip";
+import { saveFile } from "@/shared/utils/installation-report-zip";
 import { ReviewFacilityWorklist } from "./ReviewFacilityWorklist";
 
 const initialAuth = useAuthStore.getState();

@@ -1,4 +1,4 @@
-import type { RejectionReasonOption, SectionRejectionReasons } from "../types/facility-review";
+import type { RejectionReasonOption, SectionRejectionReasons } from "../types/rejection-reason";
 
 /** "Other" needs a comment to say what the other reason is. */
 export function isOtherReason(value: { code?: string; name?: string } | string | undefined): boolean {
@@ -47,9 +47,4 @@ export function toRejectionComments(
       assetType: section.toUpperCase(),
     })),
   );
-}
-
-/** Fills `{{name}}` placeholders in a translated message. */
-export function fillPlaceholders(template: string, values: Record<string, string>): string {
-  return template.replace(/{{\s*(\w+)\s*}}/g, (match, name: string) => values[name] ?? match);
 }

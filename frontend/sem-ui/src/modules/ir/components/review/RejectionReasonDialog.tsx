@@ -15,7 +15,7 @@ import {
   SelectValue,
 } from "@/ui";
 import { useId, useState } from "react";
-import type { RejectionReasonOption } from "../../types/facility-review";
+import type { RejectionReasonOption } from "../../types/rejection-reason";
 import { isOtherReason } from "../../utils/rejection-reasons";
 import { DIALOG_FOOTER_BUTTON, SELECT_TRIGGER, TEXTAREA_CLASS } from "./control-styles";
 

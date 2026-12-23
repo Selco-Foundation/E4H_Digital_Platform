@@ -3,14 +3,11 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { renderHook, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useAuthStore } from "@/shared";
-import { searchActivityFacilities } from "../services/activity-facility";
+import { searchActivityFacilities } from "@/shared/api/activity-facility";
 import { IR_REVIEWER_ROLE } from "../utils/access";
 import { useReviewFacilities } from "./use-review-facilities";
 
-vi.mock("../services/activity-facility", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../services/activity-facility")>()),
-  searchActivityFacilities: vi.fn(),
-}));
+vi.mock("@/shared/api/activity-facility", () => ({ searchActivityFacilities: vi.fn() }));
 
 const initialAuth = useAuthStore.getState();
 const reviewer = { uuid: "u1", roles: [{ code: IR_REVIEWER_ROLE }] };

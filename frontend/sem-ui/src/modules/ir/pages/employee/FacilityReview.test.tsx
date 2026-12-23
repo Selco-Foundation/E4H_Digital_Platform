@@ -8,6 +8,10 @@ const mockNavigate = vi.fn((_opts: unknown) => Promise.resolve());
 vi.mock("@/shared", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/shared")>()),
   useLanguages: () => [{ code: "en_IN", label: "English", nativeLabel: "English" }],
+  useFacilityAssets: vi.fn(),
+  useInstallationImageCriteria: vi.fn(),
+  useSectionDocuments: vi.fn(() => ({})),
+  useDownloadInstallationReport: vi.fn(),
 }));
 vi.mock("@/ui", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/ui")>()),
@@ -24,25 +28,22 @@ vi.mock("@tanstack/react-router", () => ({
 }));
 vi.mock("../../hooks/use-installation-plans", () => ({ useInstallationPlans: vi.fn() }));
 vi.mock("../../hooks/use-facility-review", () => ({ useFacilityReview: vi.fn() }));
-vi.mock("../../hooks/use-facility-assets", () => ({ useFacilityAssets: vi.fn() }));
-vi.mock("../../hooks/use-review-masters", () => ({
-  useInstallationImageCriteria: vi.fn(),
-  useRejectionReasonOptions: vi.fn(),
-}));
-vi.mock("../../hooks/use-section-documents", () => ({ useSectionDocuments: vi.fn(() => ({})) }));
+vi.mock("../../hooks/use-review-masters", () => ({ useRejectionReasonOptions: vi.fn() }));
 vi.mock("../../hooks/use-submit-review", () => ({ useSubmitReview: vi.fn() }));
-vi.mock("../../hooks/use-download-review-report", () => ({ useDownloadReviewReport: vi.fn() }));
 
-import { useAuthStore } from "@/shared";
+import {
+  useAuthStore,
+  useDownloadInstallationReport,
+  useFacilityAssets,
+  useInstallationImageCriteria,
+  useSectionDocuments,
+  type FacilityReviewDetail,
+} from "@/shared";
 import { toast } from "@/ui";
-import { useDownloadReviewReport } from "../../hooks/use-download-review-report";
-import { useFacilityAssets } from "../../hooks/use-facility-assets";
 import { useFacilityReview } from "../../hooks/use-facility-review";
 import { useInstallationPlans } from "../../hooks/use-installation-plans";
-import { useInstallationImageCriteria, useRejectionReasonOptions } from "../../hooks/use-review-masters";
-import { useSectionDocuments } from "../../hooks/use-section-documents";
+import { useRejectionReasonOptions } from "../../hooks/use-review-masters";
 import { useSubmitReview } from "../../hooks/use-submit-review";
-import type { FacilityReviewDetail } from "../../types/facility-review";
 import { IR_REVIEWER_ROLE } from "../../utils/access";
 import { FacilityReview } from "./FacilityReview";
 
@@ -98,10 +99,10 @@ beforeEach(() => {
     mutate: submitMutate,
     isPending: false,
   } as unknown as ReturnType<typeof useSubmitReview>);
-  vi.mocked(useDownloadReviewReport).mockReturnValue({
+  vi.mocked(useDownloadInstallationReport).mockReturnValue({
     mutate: vi.fn(),
     isPending: false,
-  } as unknown as ReturnType<typeof useDownloadReviewReport>);
+  } as unknown as ReturnType<typeof useDownloadInstallationReport>);
   Element.prototype.hasPointerCapture = Element.prototype.hasPointerCapture ?? (() => false);
   Element.prototype.setPointerCapture = Element.prototype.setPointerCapture ?? (() => {});
   Element.prototype.releasePointerCapture = Element.prototype.releasePointerCapture ?? (() => {});

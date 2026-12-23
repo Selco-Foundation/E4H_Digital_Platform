@@ -1,24 +1,31 @@
-import { employeeHomePath, extractApiErrorMessage, translateOr, useAuthStore, useTranslate } from "@/shared";
-import { Skeleton, TopBar, toast } from "@/ui";
+import {
+  buildReviewSections,
+  employeeHomePath,
+  extractApiErrorMessage,
+  installationReportFilename,
+  translateOr,
+  useAuthStore,
+  useDownloadInstallationReport,
+  useFacilityAssets,
+  useInstallationImageCriteria,
+  useSectionDocuments,
+  useTranslate,
+  type ReviewFile,
+} from "@/shared";
+import { FacilityAuditTrail, FacilityReviewInfoCard, Skeleton, TopBar, reviewSectionTitle, toast } from "@/ui";
 import { useNavigate, useParams } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { ConfirmReviewDialog } from "../../components/review/ConfirmReviewDialog";
-import { FacilityAuditTrail, FacilityReviewInfoCard } from "../../components/review/FacilityReviewHeader";
-import { FacilityReviewSections, reviewSectionTitle } from "../../components/review/FacilityReviewSections";
+import { FacilityReviewSections } from "../../components/review/FacilityReviewSections";
 import type { RejectionReasonDraft } from "../../components/review/RejectionReasonDialog";
 import { ReviewActionBar } from "../../components/review/ReviewActionBar";
-import { useDownloadReviewReport } from "../../hooks/use-download-review-report";
-import { useFacilityAssets } from "../../hooks/use-facility-assets";
 import { useFacilityReview } from "../../hooks/use-facility-review";
 import { useInstallationPlans } from "../../hooks/use-installation-plans";
-import { useInstallationImageCriteria, useRejectionReasonOptions } from "../../hooks/use-review-masters";
-import { useSectionDocuments } from "../../hooks/use-section-documents";
+import { useRejectionReasonOptions } from "../../hooks/use-review-masters";
 import { useSubmitReview, type ReviewDecision } from "../../hooks/use-submit-review";
-import type { ReviewFile, SectionRejectionReasons } from "../../types/facility-review";
+import type { SectionRejectionReasons } from "../../types/rejection-reason";
 import { hasIrAccess } from "../../utils/access";
-import { installationReportFilename } from "../../utils/installation-report-zip";
 import { hasAnyRejectionReason } from "../../utils/rejection-reasons";
-import { buildReviewSections } from "../../utils/review-sections";
 import { irActivitiesPath, irInstallationPlansPath } from "../../utils/paths";
 
 /** Only a report the field supervisor submitted, and assigned to this reviewer, can be decided. */
@@ -37,7 +44,7 @@ export function FacilityReview() {
   const plan = planQuery.data?.plans.find((item) => item.id === planId);
   const reviewQuery = useFacilityReview(activityId);
   const detail = reviewQuery.data;
-  const assetsQuery = useFacilityAssets(activityId);
+  const assetsQuery = useFacilityAssets(activityId, { enabled: hasIrAccess(user?.roles) });
   const criteriaQuery = useInstallationImageCriteria(detail?.facility.systemType);
   const reasonOptionsQuery = useRejectionReasonOptions();
 
@@ -48,7 +55,7 @@ export function FacilityReview() {
   const [reasons, setReasons] = useState<SectionRejectionReasons>({});
   const [decision, setDecision] = useState<ReviewDecision | null>(null);
   const submitReview = useSubmitReview();
-  const downloadReport = useDownloadReviewReport();
+  const downloadReport = useDownloadInstallationReport();
 
   const sections = useMemo(
     () => buildReviewSections(assetsQuery.data ?? [], detail?.workflowDocuments ?? [], criteriaQuery.data ?? []),

@@ -1,8 +1,7 @@
-import { useAuthStore } from "@/shared";
+import { useAuthStore, type WorkflowDocument } from "@/shared";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { updateActivityFacilityWorkflow, type WorkflowUpdateBody } from "../services/activity-facility";
-import type { WorkflowDocument } from "../types/activity-facility";
-import type { SectionRejectionReasons } from "../types/facility-review";
+import type { SectionRejectionReasons } from "../types/rejection-reason";
 import { toRejectionComments } from "../utils/rejection-reasons";
 import { FACILITY_REVIEW_QUERY_KEY } from "./use-facility-review";
 import { REVIEW_FACILITIES_QUERY_KEY } from "./use-review-facilities";

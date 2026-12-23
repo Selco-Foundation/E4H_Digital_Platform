@@ -1,7 +1,6 @@
-import { useAuthStore } from "@/shared";
+import { STATUS_PENDING_QC_REVIEW, useAuthStore } from "@/shared";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { bulkUpdateActivityFacilitiesWorkflow, type BulkWorkflowUpdateBody } from "../services/activity-facility";
-import { STATUS_PENDING_QC_REVIEW } from "../utils/facility-filters";
 import { REVIEW_FACILITIES_QUERY_KEY } from "./use-review-facilities";
 
 export interface BulkApproveInput {
