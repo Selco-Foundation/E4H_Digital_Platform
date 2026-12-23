@@ -2,7 +2,8 @@ export const Config = {
   label: "WBH_LOCALISATION_SEARCH_HEADER",
   type: "search",
   actionLabel: "WBH_ADD_LOCALISATION",
-  actionRole: "LOC_ADMIN",
+  // Selco: MDMS_ADMIN (the workbench admin) also gets the Add Localisation button
+  actionRoles: ["LOC_ADMIN", "MDMS_ADMIN"],
   actionLink: "workbench/localisation-add",
   apiDetails: {
     serviceName: "/localization/messages/v1/_search",
@@ -20,42 +21,26 @@ export const Config = {
   sections: {
     search: {
       uiConfig: {
+        // Selco: Search and Clear search sit in the fields' row, at its right end (row-reverse: the library renders
+        // Clear search first, so it ends up rightmost)
+        searchWrapperClassName: "wbh-loc-search-buttons",
         searchWrapperStyles:{
-          flexDirection:"column-reverse",
-          marginTop:"2rem",
+          flexDirection:"row-reverse",
           alignItems:"center",
-          justifyContent:"end",
-          gridColumn:"4"
+          justifyContent:"flex-start",
+          gridColumn:"3 / span 2"
         },
         headerStyle: null,
         formClassName: "", //"custom-both-clear-search",
         primaryLabel: "ES_COMMON_SEARCH",
         secondaryLabel: "ES_COMMON_CLEAR_SEARCH",
         minReqFields: 1,
+        // Selco: no language filter; every language is shown as its own result column (see LocalisationSearch.js)
         defaultValues: {
-          locale: "",
           module: "",
           codes: ""
         },
         fields: [
-          {
-            label: "WBH_LOC_LANG",
-            type: "dropdown",
-            isMandatory: false,
-            disable: false,
-            populators: {
-              name: "locale",
-              optionsKey: "label",
-              optionsCustomStyle: { top: "2.3rem" },
-              mdmsConfig: {
-                masterName: "StateInfo",
-                moduleName: "common-masters",
-                // localePrefix: "WBH_LOCALE_",
-                select:
-                    "(data)=>{ return data['common-masters'].StateInfo?.[0]?.languages }"
-                } 
-            },
-          },
           {
             label: "WBH_LOC_MODULE",
             type: "dropdown",
@@ -66,11 +51,11 @@ export const Config = {
               optionsKey: "label",
               optionsCustomStyle: { top: "2.3rem" },
               mdmsConfig: {
-                masterName: "StateInfo",
+                masterName: "LocalizationModules",
                 moduleName: "common-masters",
-                // localePrefix: "WBH_LOCALE_",
+                // Selco: StateInfo in the Selco tenants has no localizationModules; use the LocalizationModules master
                 select:
-                    "(data)=>{ return data['common-masters'].StateInfo?.[0]?.localizationModules }"
+                    "(data)=>{ return data['common-masters'].LocalizationModules }"
                 } 
             },
           },
@@ -102,31 +87,27 @@ export const Config = {
       label: "",
       uiConfig: {
         tableClassName:"table-fixed-last-column table",
+        resultsWrapperClassName:"localization-search-table",
+        // Selco: LocalisationSearch.js inserts one column per language (common-masters.Languages) after the keycode.
+        // No module column: every row is of the module searched. The edit column is drawn by
+        // UICustomizations.SearchLocalisationConfig (a labelled button instead of a bare icon).
         columns: [
           {
             label: "WBH_LOC_HEADER_CODE",
             jsonPath: "code",
-          },
-          {
-            label: "WBH_LOC_HEADER_DEFAULT",
-            jsonPath: "message",
-          },
-          {
-            label: "WBH_LOC_HEADER_MESSAGE",
-            jsonPath: "defaultMessage",
-          },
-          {
-            label: "WBH_LOC_HEADER_MODULENAME",
-            jsonPath: "module",
+            additionalCustomization: true,
+            wbhKeycode: true,
           },
           {
             label: "CS_COMMON_ACTION",
-            // jsonPath: "message",
-            // type:"action",
-            svg:"EditIcon",
+            // any field other than "code" (the table needs one id per column); the button only uses the row
+            jsonPath: "module",
+            additionalCustomization: true,
+            disableSortBy: true,
+            wbhEdit: true,
           },
         ],
-        enableGlobalSearch: false,
+        enableGlobalSearch: true,
         enableColumnSort: true,
         resultsJsonPath: "messages",
         manualPagination:false
