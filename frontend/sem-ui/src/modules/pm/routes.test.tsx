@@ -1,0 +1,159 @@
+import { createRootRoute, isNotFound } from "@tanstack/react-router";
+import { afterEach, describe, expect, it } from "vitest";
+import { PmKpis, PmOverviewActions } from "./components/PmOverview";
+import { PM_ROUTES } from "./constants/routes";
+import {
+  createPmModule,
+  createPmRoutes,
+  type FieldPlanFacilitiesRouteSearch,
+  type FieldPlansRouteSearch,
+  type ProjectsRouteSearch,
+} from "./routes";
+import { PM_ROLES } from "./utils/access";
+import { employeeHomePath, useAuthStore } from "@/shared";
+
+const initialAuth = useAuthStore.getState();
+const rootRoute = createRootRoute();
+const { routes, navItems } = createPmRoutes(rootRoute);
+const [
+  pmParentRoute,
+  pmIndexRoute,
+  projectsRoute,
+  projectRoute,
+  projectDetailsRoute,
+  fieldPlansRoute,
+  fieldPlanFacilitiesRoute,
+  facilityActivityDetailsRoute,
+] = routes;
+
+const pmRootPath = `/sem-ui${PM_ROUTES.pmRoot}`;
+const projectsPath = `/sem-ui${PM_ROUTES.projects}`;
+const fieldPlansPath = `/sem-ui${PM_ROUTES.fieldPlans}`;
+
+type BeforeLoad = (ctx: { location: { pathname: string } }) => void;
+type ValidateSearch = (search: Record<string, unknown>) => ProjectsRouteSearch;
+
+function captureThrown(fn: () => unknown): unknown {
+  try {
+    fn();
+  } catch (thrown) {
+    return thrown;
+  }
+  throw new Error("expected the call to throw");
+}
+
+afterEach(() => {
+  useAuthStore.setState(initialAuth, true);
+});
+
+describe("createPmRoutes", () => {
+  it("builds the list, project and project details paths", () => {
+    expect((projectsRoute.options as { path?: string }).path).toBe(projectsPath);
+    expect((projectRoute.options as { path?: string }).path).toBe(`/sem-ui${PM_ROUTES.project}/$projectId/field-plans`);
+    expect((projectDetailsRoute.options as { path?: string }).path).toBe(`/sem-ui${PM_ROUTES.project}/$projectId/details`);
+  });
+
+  it("builds the field plans, a plan's facilities and an installation's paths", () => {
+    expect((fieldPlansRoute.options as { path?: string }).path).toBe(fieldPlansPath);
+    expect((fieldPlanFacilitiesRoute.options as { path?: string }).path).toBe(`${fieldPlansPath}/$fieldPlanId/facilities`);
+    expect((facilityActivityDetailsRoute.options as { path?: string }).path).toBe(
+      `${fieldPlansPath}/$fieldPlanId/facilities/$facilityId/details`,
+    );
+  });
+
+  it("reads the field plans list's search and page from the URL", () => {
+    const validateSearch = fieldPlansRoute.options.validateSearch as (
+      search: Record<string, unknown>,
+    ) => FieldPlansRouteSearch;
+
+    expect(validateSearch({ search: "Bihar", pageOffset: "10" })).toEqual({ search: "Bihar", pageOffset: 10 });
+    expect(validateSearch({ pageOffset: "-1" })).toEqual({ search: undefined, pageOffset: 0 });
+  });
+
+  it("reads a field plan's facility filters from the URL, dropping empty ones", () => {
+    const validateSearch = fieldPlanFacilitiesRoute.options.validateSearch as (
+      search: Record<string, unknown>,
+    ) => FieldPlanFacilitiesRouteSearch;
+
+    expect(
+      validateSearch({ search: "PHC", pageOffset: "20", district: ["D1"], block: [], status: ["SCHEDULED", ""] }),
+    ).toEqual({ search: "PHC", pageOffset: 20, district: ["D1"], block: undefined, status: ["SCHEDULED"] });
+  });
+
+  it("gates the subtree: redirects a user without the project manager role to Overview", () => {
+    useAuthStore.setState({ user: { roles: [{ code: "CRM" }] } });
+
+    const thrown = captureThrown(() => (pmParentRoute.options.beforeLoad as () => void)()) as {
+      options?: { to?: string };
+    };
+
+    expect(thrown.options?.to).toBe(employeeHomePath());
+  });
+
+  it("lets the project manager through", () => {
+    useAuthStore.setState({ user: { roles: [{ code: PM_ROLES[0] }] } });
+
+    expect(() => (pmParentRoute.options.beforeLoad as () => void)()).not.toThrow();
+  });
+
+  it("redirects the exact pm root to My Projects, and only that path", () => {
+    const beforeLoad = pmIndexRoute.options.beforeLoad as BeforeLoad;
+
+    const redirected = captureThrown(() => beforeLoad({ location: { pathname: pmRootPath } })) as {
+      options?: { to?: string };
+    };
+    expect(redirected.options?.to).toBe(projectsPath);
+    expect(isNotFound(captureThrown(() => beforeLoad({ location: { pathname: `${pmRootPath}/unknown` } })))).toBe(
+      true,
+    );
+  });
+
+  it("reads the list's search, page and sort from the URL", () => {
+    const validateSearch = projectsRoute.options.validateSearch as ValidateSearch;
+
+    expect(validateSearch({ search: 2026, pageOffset: "20", sortBy: "endDate", sortDir: "ASC" })).toEqual({
+      search: "2026",
+      pageOffset: 20,
+      sortBy: "endDate",
+      sortDir: "ASC",
+    });
+  });
+
+  it("falls back to the first page, unsorted, for missing or bad values", () => {
+    const validateSearch = projectsRoute.options.validateSearch as ValidateSearch;
+
+    expect(validateSearch({ pageOffset: "-5", pageSize: "50", sortBy: "name", sortDir: "sideways" })).toEqual({
+      search: undefined,
+      pageOffset: 0,
+      sortBy: undefined,
+      sortDir: "DESC",
+    });
+  });
+
+  it("shows My Projects and Field Plans in the sidebar for the project manager, each kept active on its pages", () => {
+    expect(navItems).toEqual([
+      expect.objectContaining({
+        id: "pm-my-projects",
+        to: projectsPath,
+        roles: [...PM_ROLES],
+        matchPrefixes: [`/sem-ui${PM_ROUTES.project}`],
+      }),
+      expect.objectContaining({
+        id: "pm-field-plans",
+        labelKey: "ES_PM_FIELD_PLANS",
+        to: fieldPlansPath,
+        roles: [...PM_ROLES],
+        matchPrefixes: [fieldPlansPath],
+      }),
+    ]);
+  });
+});
+
+describe("createPmModule", () => {
+  it("puts Total Projects and New Project on the home page", () => {
+    const module = createPmModule(rootRoute, rootRoute);
+
+    expect(module.id).toBe("pm");
+    expect(module.overview).toEqual({ kpis: PmKpis, actions: PmOverviewActions });
+  });
+});

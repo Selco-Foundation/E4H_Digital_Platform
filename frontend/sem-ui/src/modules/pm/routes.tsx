@@ -1,0 +1,214 @@
+import { contextPath, employeeHomePath, translateOr, useAuthStore, useModuleI18n, useTranslate } from "@/shared";
+import type { AnyRoute } from "@tanstack/react-router";
+import { createRoute, notFound, Outlet, redirect } from "@tanstack/react-router";
+import { ClipboardList, FolderKanban } from "lucide-react";
+import { PmKpis, PmOverviewActions } from "./components/PmOverview";
+import { PM_ROUTES } from "./constants/routes";
+import { FacilityActivityDetailsPage } from "./pages/employee/FacilityActivityDetailsPage";
+import { FieldPlanFacilitiesPage } from "./pages/employee/FieldPlanFacilitiesPage";
+import { FieldPlansPage } from "./pages/employee/FieldPlansPage";
+import { MyProjectsPage } from "./pages/employee/MyProjectsPage";
+import { ProjectDetailsPage } from "./pages/employee/ProjectDetailsPage";
+import { ProjectPage } from "./pages/employee/ProjectPage";
+import type { ProjectSortField, SortDirection } from "./types/project";
+import { hasPmAccess, PM_ROLES } from "./utils/access";
+
+export interface ProjectsRouteSearch {
+  /** Text typed into the search box: a project's name, type or state. The page size is fixed at 10,
+   *  so it isn't in the URL. */
+  search?: string;
+  pageOffset: number;
+  sortBy?: ProjectSortField;
+  sortDir: SortDirection;
+}
+
+export interface FieldPlansRouteSearch {
+  /** Text typed into the search box: a field plan's name. */
+  search?: string;
+  pageOffset: number;
+}
+
+export interface FieldPlanFacilitiesRouteSearch {
+  /** Facility name typed into the search box. */
+  search?: string;
+  pageOffset: number;
+  /** District codes. */
+  district?: string[];
+  /** Block codes. */
+  block?: string[];
+  /** Status filter codes (`FACILITY_STATUS_FILTER_CODES`). */
+  status?: string[];
+}
+
+const SORT_FIELDS: ProjectSortField[] = ["startDate", "endDate"];
+
+function toOptionalString(value: unknown): string | undefined {
+  // The router JSON-parses search values, so a purely numeric text arrives as a number.
+  return value === undefined || value === null || value === "" ? undefined : String(value);
+}
+
+function toCodeList(value: unknown): string[] | undefined {
+  const codes = Array.isArray(value) ? value.filter((code) => code !== null && code !== "").map(String) : [];
+  return codes.length ? codes : undefined;
+}
+
+function toFiniteNumber(value: unknown, fallback: number): number {
+  const parsed = Number(value);
+  return Number.isFinite(parsed) ? parsed : fallback;
+}
+
+/**
+ * Parent route component for all PM pages. Blocks rendering until the PM translations load: the
+ * screens reuse installation-ui's PM keys, which live in rainmaker-pm.
+ */
+export function PmModuleWrapper() {
+  const { isLoading } = useModuleI18n("pm");
+  const { t } = useTranslate();
+
+  if (isLoading) {
+    return (
+      <div className="flex min-h-[200px] items-center justify-center text-sm text-muted-foreground">
+        {translateOr(t, "CORE_COMMON_LOADING", "Loading...")}
+      </div>
+    );
+  }
+
+  return <Outlet />;
+}
+
+export function createPmRoutes(employeeLayoutRoute: AnyRoute) {
+  const basePath = contextPath();
+  const pmRootPath = `/${basePath}${PM_ROUTES.pmRoot}`;
+  const projectsPath = `/${basePath}${PM_ROUTES.projects}`;
+  const projectPrefix = `/${basePath}${PM_ROUTES.project}`;
+  const fieldPlansPath = `/${basePath}${PM_ROUTES.fieldPlans}`;
+
+  // Gates the whole PM subtree behind the project manager role before any PM page renders, so a
+  // user without it lands back on Overview instead of a blank page.
+  const pmParentRoute = createRoute({
+    getParentRoute: () => employeeLayoutRoute,
+    id: "pm-module",
+    component: PmModuleWrapper,
+    beforeLoad: () => {
+      const user = useAuthStore.getState().user;
+      if (!hasPmAccess(user?.roles)) {
+        throw redirect({ to: employeeHomePath() });
+      }
+    },
+  });
+
+  const pmIndexRoute = createRoute({
+    getParentRoute: () => pmParentRoute,
+    path: pmRootPath,
+    // Fuzzy matching runs this for unmatched paths under pmRootPath too; only the exact path
+    // redirects, the rest fall through to the app's not-found handling.
+    beforeLoad: ({ location }) => {
+      if (location.pathname !== pmRootPath) {
+        throw notFound();
+      }
+      throw redirect({ to: projectsPath });
+    },
+  });
+
+  const projectsRoute = createRoute({
+    getParentRoute: () => pmParentRoute,
+    path: projectsPath,
+    validateSearch: (search: Record<string, unknown>): ProjectsRouteSearch => ({
+      search: toOptionalString(search.search),
+      pageOffset: Math.max(0, toFiniteNumber(search.pageOffset, 0)),
+      sortBy: SORT_FIELDS.find((field) => field === search.sortBy),
+      sortDir: search.sortDir === "ASC" ? "ASC" : "DESC",
+    }),
+    component: MyProjectsPage,
+  });
+
+  // `$projectId` is the project's id: its plans' page, as installation-ui opens a project.
+  const projectRoute = createRoute({
+    getParentRoute: () => pmParentRoute,
+    path: `${projectPrefix}/$projectId/field-plans`,
+    component: ProjectPage,
+  });
+
+  const projectDetailsRoute = createRoute({
+    getParentRoute: () => pmParentRoute,
+    path: `${projectPrefix}/$projectId/details`,
+    component: ProjectDetailsPage,
+  });
+
+  const fieldPlansRoute = createRoute({
+    getParentRoute: () => pmParentRoute,
+    path: fieldPlansPath,
+    validateSearch: (search: Record<string, unknown>): FieldPlansRouteSearch => ({
+      search: toOptionalString(search.search),
+      pageOffset: Math.max(0, toFiniteNumber(search.pageOffset, 0)),
+    }),
+    component: FieldPlansPage,
+  });
+
+  const fieldPlanFacilitiesRoute = createRoute({
+    getParentRoute: () => pmParentRoute,
+    path: `${fieldPlansPath}/$fieldPlanId/facilities`,
+    validateSearch: (search: Record<string, unknown>): FieldPlanFacilitiesRouteSearch => ({
+      search: toOptionalString(search.search),
+      pageOffset: Math.max(0, toFiniteNumber(search.pageOffset, 0)),
+      district: toCodeList(search.district),
+      block: toCodeList(search.block),
+      status: toCodeList(search.status),
+    }),
+    component: FieldPlanFacilitiesPage,
+  });
+
+  // `$facilityId` is the activity facility's id: one installation of the field plan.
+  const facilityActivityDetailsRoute = createRoute({
+    getParentRoute: () => pmParentRoute,
+    path: `${fieldPlansPath}/$fieldPlanId/facilities/$facilityId/details`,
+    component: FacilityActivityDetailsPage,
+  });
+
+  return {
+    routes: [
+      pmParentRoute,
+      pmIndexRoute,
+      projectsRoute,
+      projectRoute,
+      projectDetailsRoute,
+      fieldPlansRoute,
+      fieldPlanFacilitiesRoute,
+      facilityActivityDetailsRoute,
+    ],
+    navItems: [
+      {
+        id: "pm-my-projects",
+        label: "My Projects",
+        labelKey: "PM_LABEL_MY_PROJECTS",
+        to: projectsPath,
+        icon: FolderKanban,
+        roles: [...PM_ROLES],
+        // A project's own pages keep My Projects highlighted.
+        matchPrefixes: [projectPrefix],
+      },
+      {
+        id: "pm-field-plans",
+        label: "Field Plans",
+        labelKey: "ES_PM_FIELD_PLANS",
+        to: fieldPlansPath,
+        icon: ClipboardList,
+        roles: [...PM_ROLES],
+        // A field plan's facilities and installations keep Field Plans highlighted.
+        matchPrefixes: [fieldPlansPath],
+      },
+    ],
+  };
+}
+
+export function createPmModule(_rootRoute: AnyRoute, employeeLayoutRoute: AnyRoute) {
+  const { routes, navItems } = createPmRoutes(employeeLayoutRoute);
+
+  return {
+    id: "pm",
+    order: 3,
+    routes,
+    navItems,
+    overview: { kpis: PmKpis, actions: PmOverviewActions },
+  };
+}
