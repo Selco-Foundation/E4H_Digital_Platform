@@ -62,7 +62,38 @@ SELECT DISTINCT ON (activity_facility_id)
 `documentuid` is shaped `BOM-<activityFacilityId>-<epochMillis>`. Do **not** filter on `active`:
 it is `NULL` on these rows.
 
-Export the `documentuid` column, one per line, to `document_uids.txt`.
+To regenerate **every** report, export the `documentuid` column, one per line, to
+`document_uids.txt`. To regenerate only some facilities, go through step 1a.
+
+## 1a. Keep only the wanted facilities
+
+Skip this if every report is being regenerated.
+
+[extract_document_uids.py](migration_docs_test_prod/extract_document_uids.py) looks up the
+`documentuid` of each requested facility in the export of step 1. Put both inputs next to the
+script, in `docs/migration_docs_test_prod/`:
+
+| File | Content |
+|---|---|
+| `dba-export.csv` | the full result of the step 1 query, with its header row |
+| `facility_ids.txt` | the activity facility ids to regenerate, one per line, quoted or not |
+
+```bash
+python3 docs/migration_docs_test_prod/extract_document_uids.py
+```
+
+It writes `document_uids.txt` in the same directory, overwriting the previous one, and prints the
+counts:
+
+```
+95 facility id(s) -> 95 documentUid(s) dans document_uids.txt
+```
+
+The two numbers must match. Ids with no report in the export are listed under `ATTENTION` and left
+out of `document_uids.txt`: check them before going on. They are activity facility ids
+(`facility_activities.id`, a UUID), not facility codes such as `FAC/2026/16839`.
+
+In steps 2 and 3, pass the path of this file to `--uids`.
 
 ## 1b. Attach the warranty card images
 
