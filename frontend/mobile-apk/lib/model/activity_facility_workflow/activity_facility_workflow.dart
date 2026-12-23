@@ -50,6 +50,10 @@ class ActivityFacilityConverter
       completedAt: (m['completedAt'] is int)
           ? DateTime.fromMillisecondsSinceEpoch(m['completedAt'] as int)
           : null,
+      assignedAt: switch (m['auditDetails']) {
+        {'createdTime': final num t} when t > 0 => DateTime.fromMillisecondsSinceEpoch(t.toInt()),
+        _ => null,
+      },
       assignedUser: m['assignedUser']?.toString(),
       assignedEmployeeUser: m['assignedEmployeeUser']?.toString(),
     );

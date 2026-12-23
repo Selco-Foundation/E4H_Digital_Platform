@@ -36,7 +36,6 @@ class RejectionBloc extends Bloc<RejectionEvent, RejectionState> {
     _SubmitRejection event,
     Emitter<RejectionState> emit,
   ) async {
-    add(RejectionEvent.watch(event.activityFacilityId));
     if (!event.isRetry) {
       await _progressRepo.clearOperationCheckpoints(
         activityFacilityId: event.activityFacilityId,
@@ -66,6 +65,11 @@ class RejectionBloc extends Bloc<RejectionEvent, RejectionState> {
       totalSteps: rejectionStages.length,
       incrementRetry: event.isRetry,
     );
+    // Watch only after the new job is written: the watch fires at once with
+    // the job already saved, and a facility whose last try failed (offline,
+    // or a server error) would show "not sent" straight away while this send
+    // went on and succeeded.
+    add(RejectionEvent.watch(event.activityFacilityId));
 
     emit(
       RejectionState.inProgress(

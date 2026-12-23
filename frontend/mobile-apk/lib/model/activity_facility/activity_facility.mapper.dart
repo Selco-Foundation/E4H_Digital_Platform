@@ -194,6 +194,20 @@ class ActivityFacilitySearchModelMapper
   static String? _$tenantId(ActivityFacilitySearchModel v) => v.tenantId;
   static const Field<ActivityFacilitySearchModel, String> _f$tenantId =
       Field('tenantId', _$tenantId, opt: true);
+  static String? _$sortBy(ActivityFacilitySearchModel v) => v.sortBy;
+  static const Field<ActivityFacilitySearchModel, String> _f$sortBy =
+      Field('sortBy', _$sortBy, key: 'sort_by', opt: true);
+  static List<String>? _$boundaryCodes(ActivityFacilitySearchModel v) =>
+      v.boundaryCodes;
+  static const Field<ActivityFacilitySearchModel, List<String>>
+      _f$boundaryCodes = Field('boundaryCodes', _$boundaryCodes, opt: true);
+  static List<String>? _$projectIds(ActivityFacilitySearchModel v) =>
+      v.projectIds;
+  static const Field<ActivityFacilitySearchModel, List<String>> _f$projectIds =
+      Field('projectIds', _$projectIds, opt: true);
+  static int? _$assignedFrom(ActivityFacilitySearchModel v) => v.assignedFrom;
+  static const Field<ActivityFacilitySearchModel, int> _f$assignedFrom =
+      Field('assignedFrom', _$assignedFrom, opt: true);
   static int? _$startDate(ActivityFacilitySearchModel v) => v.startDate;
   static const Field<ActivityFacilitySearchModel, int> _f$startDate =
       Field('startDate', _$startDate, opt: true);
@@ -220,6 +234,10 @@ class ActivityFacilitySearchModelMapper
     #department: _f$department,
     #referenceId: _f$referenceId,
     #tenantId: _f$tenantId,
+    #sortBy: _f$sortBy,
+    #boundaryCodes: _f$boundaryCodes,
+    #projectIds: _f$projectIds,
+    #assignedFrom: _f$assignedFrom,
     #startDate: _f$startDate,
     #endDate: _f$endDate,
     #startDateTime: _f$startDateTime,
@@ -239,6 +257,10 @@ class ActivityFacilitySearchModelMapper
         department: data.dec(_f$department),
         referenceId: data.dec(_f$referenceId),
         tenantId: data.dec(_f$tenantId),
+        sortBy: data.dec(_f$sortBy),
+        boundaryCodes: data.dec(_f$boundaryCodes),
+        projectIds: data.dec(_f$projectIds),
+        assignedFrom: data.dec(_f$assignedFrom),
         startDate: data.dec(_f$startDate),
         endDate: data.dec(_f$endDate));
   }
@@ -302,6 +324,9 @@ abstract class ActivityFacilitySearchModelCopyWith<
     $R,
     $In extends ActivityFacilitySearchModel,
     $Out> implements ClassCopyWith<$R, $In, $Out> {
+  ListCopyWith<$R, String, ObjectCopyWith<$R, String, String>>?
+      get boundaryCodes;
+  ListCopyWith<$R, String, ObjectCopyWith<$R, String, String>>? get projectIds;
   $R call(
       {String? id,
       String? facilityName,
@@ -312,6 +337,10 @@ abstract class ActivityFacilitySearchModelCopyWith<
       String? department,
       String? referenceId,
       String? tenantId,
+      String? sortBy,
+      List<String>? boundaryCodes,
+      List<String>? projectIds,
+      int? assignedFrom,
       int? startDate,
       int? endDate});
   ActivityFacilitySearchModelCopyWith<$R2, $In, $Out2> $chain<$R2, $Out2>(
@@ -330,6 +359,22 @@ class _ActivityFacilitySearchModelCopyWithImpl<$R, $Out>
   late final ClassMapperBase<ActivityFacilitySearchModel> $mapper =
       ActivityFacilitySearchModelMapper.ensureInitialized();
   @override
+  ListCopyWith<$R, String, ObjectCopyWith<$R, String, String>>?
+      get boundaryCodes => $value.boundaryCodes != null
+          ? ListCopyWith(
+              $value.boundaryCodes!,
+              (v, t) => ObjectCopyWith(v, $identity, t),
+              (v) => call(boundaryCodes: v))
+          : null;
+  @override
+  ListCopyWith<$R, String, ObjectCopyWith<$R, String, String>>?
+      get projectIds => $value.projectIds != null
+          ? ListCopyWith(
+              $value.projectIds!,
+              (v, t) => ObjectCopyWith(v, $identity, t),
+              (v) => call(projectIds: v))
+          : null;
+  @override
   $R call(
           {Object? id = $none,
           Object? facilityName = $none,
@@ -340,6 +385,10 @@ class _ActivityFacilitySearchModelCopyWithImpl<$R, $Out>
           Object? department = $none,
           Object? referenceId = $none,
           Object? tenantId = $none,
+          Object? sortBy = $none,
+          Object? boundaryCodes = $none,
+          Object? projectIds = $none,
+          Object? assignedFrom = $none,
           Object? startDate = $none,
           Object? endDate = $none}) =>
       $apply(FieldCopyWithData({
@@ -352,6 +401,10 @@ class _ActivityFacilitySearchModelCopyWithImpl<$R, $Out>
         if (department != $none) #department: department,
         if (referenceId != $none) #referenceId: referenceId,
         if (tenantId != $none) #tenantId: tenantId,
+        if (sortBy != $none) #sortBy: sortBy,
+        if (boundaryCodes != $none) #boundaryCodes: boundaryCodes,
+        if (projectIds != $none) #projectIds: projectIds,
+        if (assignedFrom != $none) #assignedFrom: assignedFrom,
         if (startDate != $none) #startDate: startDate,
         if (endDate != $none) #endDate: endDate
       }));
@@ -367,6 +420,10 @@ class _ActivityFacilitySearchModelCopyWithImpl<$R, $Out>
           department: data.get(#department, or: $value.department),
           referenceId: data.get(#referenceId, or: $value.referenceId),
           tenantId: data.get(#tenantId, or: $value.tenantId),
+          sortBy: data.get(#sortBy, or: $value.sortBy),
+          boundaryCodes: data.get(#boundaryCodes, or: $value.boundaryCodes),
+          projectIds: data.get(#projectIds, or: $value.projectIds),
+          assignedFrom: data.get(#assignedFrom, or: $value.assignedFrom),
           startDate: data.get(#startDate, or: $value.startDate),
           endDate: data.get(#endDate, or: $value.endDate));
 
@@ -420,6 +477,9 @@ class ActivityFacilityMapper extends ClassMapperBase<ActivityFacility> {
   static DateTime? _$completedAt(ActivityFacility v) => v.completedAt;
   static const Field<ActivityFacility, DateTime> _f$completedAt =
       Field('completedAt', _$completedAt, opt: true);
+  static DateTime? _$assignedAt(ActivityFacility v) => v.assignedAt;
+  static const Field<ActivityFacility, DateTime> _f$assignedAt =
+      Field('assignedAt', _$assignedAt, opt: true);
   static String? _$assignedUser(ActivityFacility v) => v.assignedUser;
   static const Field<ActivityFacility, String> _f$assignedUser =
       Field('assignedUser', _$assignedUser, opt: true);
@@ -456,6 +516,7 @@ class ActivityFacilityMapper extends ClassMapperBase<ActivityFacility> {
     #scheduledAt: _f$scheduledAt,
     #activatedAt: _f$activatedAt,
     #completedAt: _f$completedAt,
+    #assignedAt: _f$assignedAt,
     #assignedUser: _f$assignedUser,
     #assignedEmployeeUser: _f$assignedEmployeeUser,
     #address: _f$address,
@@ -479,6 +540,7 @@ class ActivityFacilityMapper extends ClassMapperBase<ActivityFacility> {
         scheduledAt: data.dec(_f$scheduledAt),
         activatedAt: data.dec(_f$activatedAt),
         completedAt: data.dec(_f$completedAt),
+        assignedAt: data.dec(_f$assignedAt),
         assignedUser: data.dec(_f$assignedUser),
         assignedEmployeeUser: data.dec(_f$assignedEmployeeUser),
         address: data.dec(_f$address),
@@ -558,6 +620,7 @@ abstract class ActivityFacilityCopyWith<$R, $In extends ActivityFacility, $Out>
       DateTime? scheduledAt,
       DateTime? activatedAt,
       DateTime? completedAt,
+      DateTime? assignedAt,
       String? assignedUser,
       String? assignedEmployeeUser,
       AddressModel? address,
@@ -602,6 +665,7 @@ class _ActivityFacilityCopyWithImpl<$R, $Out>
           Object? scheduledAt = $none,
           Object? activatedAt = $none,
           Object? completedAt = $none,
+          Object? assignedAt = $none,
           Object? assignedUser = $none,
           Object? assignedEmployeeUser = $none,
           Object? address = $none,
@@ -620,6 +684,7 @@ class _ActivityFacilityCopyWithImpl<$R, $Out>
         if (scheduledAt != $none) #scheduledAt: scheduledAt,
         if (activatedAt != $none) #activatedAt: activatedAt,
         if (completedAt != $none) #completedAt: completedAt,
+        if (assignedAt != $none) #assignedAt: assignedAt,
         if (assignedUser != $none) #assignedUser: assignedUser,
         if (assignedEmployeeUser != $none)
           #assignedEmployeeUser: assignedEmployeeUser,
@@ -641,6 +706,7 @@ class _ActivityFacilityCopyWithImpl<$R, $Out>
       scheduledAt: data.get(#scheduledAt, or: $value.scheduledAt),
       activatedAt: data.get(#activatedAt, or: $value.activatedAt),
       completedAt: data.get(#completedAt, or: $value.completedAt),
+      assignedAt: data.get(#assignedAt, or: $value.assignedAt),
       assignedUser: data.get(#assignedUser, or: $value.assignedUser),
       assignedEmployeeUser:
           data.get(#assignedEmployeeUser, or: $value.assignedEmployeeUser),
@@ -977,6 +1043,19 @@ class AdditionalDetailsMapper extends ClassMapperBase<AdditionalDetails> {
   static String? _$systemCode(AdditionalDetails v) => v.systemCode;
   static const Field<AdditionalDetails, String> _f$systemCode =
       Field('systemCode', _$systemCode, mode: FieldMode.member);
+  static String? _$systemType(AdditionalDetails v) => v.systemType;
+  static const Field<AdditionalDetails, String> _f$systemType =
+      Field('systemType', _$systemType, mode: FieldMode.member);
+  static String? _$totalSystemCapacity(AdditionalDetails v) =>
+      v.totalSystemCapacity;
+  static const Field<AdditionalDetails, String> _f$totalSystemCapacity = Field(
+      'totalSystemCapacity', _$totalSystemCapacity,
+      mode: FieldMode.member);
+  static String? _$customTotalSystemCapacity(AdditionalDetails v) =>
+      v.customTotalSystemCapacity;
+  static const Field<AdditionalDetails, String> _f$customTotalSystemCapacity =
+      Field('customTotalSystemCapacity', _$customTotalSystemCapacity,
+          mode: FieldMode.member);
   static AssetTypeAdditionalDetails? _$battery(AdditionalDetails v) =>
       v.battery;
   static const Field<AdditionalDetails, AssetTypeAdditionalDetails> _f$battery =
@@ -1000,6 +1079,9 @@ class AdditionalDetailsMapper extends ClassMapperBase<AdditionalDetails> {
     #status: _f$status,
     #facility: _f$facility,
     #systemCode: _f$systemCode,
+    #systemType: _f$systemType,
+    #totalSystemCapacity: _f$totalSystemCapacity,
+    #customTotalSystemCapacity: _f$customTotalSystemCapacity,
     #battery: _f$battery,
     #inverter: _f$inverter,
     #panel: _f$panel,

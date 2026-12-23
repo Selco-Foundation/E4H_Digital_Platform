@@ -8,6 +8,7 @@ import '../../blocs/activity_facility/activity_facility.dart';
 import '../../blocs/app_init/app_init.dart';
 import '../../blocs/asset_submission/asset_submission.dart';
 import '../../blocs/auth/authbloc.dart';
+import '../../repositories/activity_facility_repo.dart';
 import '../../router/app_router.dart';
 import '../../utils/utils.dart';
 import '../shell/field_mdms_gate.dart';
@@ -34,7 +35,11 @@ InstallationBookmarks installationBookmarksFor(BuildContext context, USER_TYPES 
 
 /// Shows a toast for a bookmark result; returns nothing.
 void toastBookmark(BuildContext context, BookmarkResult r) {
-  if (r == BookmarkResult.offline) {
+  if (r == BookmarkResult.added) {
+    showFieldToast(context, title: context.ui(InstallationsText.bookmarkAdded), tone: FieldTone.success);
+  } else if (r == BookmarkResult.removed) {
+    showFieldToast(context, title: context.ui(InstallationsText.bookmarkRemoved));
+  } else if (r == BookmarkResult.offline) {
     showFieldToast(context, title: context.ui(InstallationsText.bookmarkOnline), tone: FieldTone.warning);
   } else if (r == BookmarkResult.failed) {
     showFieldToast(context, title: context.ui(InstallationsText.bookmarkFailed), tone: FieldTone.error);
@@ -65,7 +70,11 @@ class _FieldInstallationsPageState extends State<FieldInstallationsPage>
   };
   late final InstallationBookmarks _bookmarks = installationBookmarksFor(context, _type);
   final _search = TextEditingController();
-  InstallationQuery _q = const InstallationQuery();
+  /// The chosen sort is kept for this app session, so it survives leaving
+  /// and reopening the list.
+  static InstallationSort _lastSort = InstallationSort.newest;
+
+  InstallationQuery _q = InstallationQuery(sort: _lastSort);
   Timer? _debounce;
   String? _expanded;
   String? _submitting;
@@ -137,7 +146,11 @@ class _FieldInstallationsPageState extends State<FieldInstallationsPage>
   }
 
   void _setQuery(InstallationQuery q, {bool reload = true}) {
-    final serverChanged = q.text.trim() != _q.text.trim() || q.serverDirection != _q.serverDirection;
+    final serverChanged = q.text.trim() != _q.text.trim() ||
+        q.serverSortBy != _q.serverSortBy ||
+        q.serverDirection != _q.serverDirection ||
+        q.serverFilterKey != _q.serverFilterKey;
+    _lastSort = q.sort;
     setState(() => _q = q);
     if (reload && serverChanged) _reloadAll();
   }
@@ -170,10 +183,36 @@ class _FieldInstallationsPageState extends State<FieldInstallationsPage>
     if (s != null && mounted) _setQuery(_q.copyWith(sort: s));
   }
 
+  /// Filter choices from activities/_filter-options, kept for the page.
+  InstallationFilterOptions? _serverOptions;
+
+  /// Server choices online; the loaded (offline: saved) cards' choices when
+  /// offline or when the server can't be reached.
+  Future<InstallationFilterOptions?> _filterOptions(InstallationsTabData d) async {
+    if (d.fromCache) return null;
+    if (_serverOptions != null) return _serverOptions;
+    try {
+      final o = await ActivityFacilityRemoteRepository().filterOptions(locale: currentLanguage(context));
+      return _serverOptions = o;
+    } catch (_) {
+      return null;
+    }
+  }
+
   Future<void> _pickFilters() async {
     final d = _data[_tab]!;
-    List<FieldOption<String>> opts(String key) =>
-        (d.optionValues(key).toList()..sort()).map((v) => FieldOption(v, v)).toList();
+    final server = await _filterOptions(d);
+    if (!mounted) return;
+    List<FieldOption<String>> opts(String key) {
+      final list = switch (key) {
+        InstallationFilter.project when server != null => server.projects,
+        InstallationFilter.district when server != null => server.districts,
+        InstallationFilter.block when server != null => server.blocks,
+        _ => d.localOptions(key),
+      };
+      final sorted = [...list]..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+      return [for (final c in sorted) FieldOption(c.code, c.name)];
+    }
     final f = await showFieldFilterSheet(
       context,
       categories: [
@@ -193,6 +232,7 @@ class _FieldInstallationsPageState extends State<FieldInstallationsPage>
           label: context.ui(InstallationsText.fBlock),
           options: opts('block'),
         ),
+        // When the installation was assigned (assignedFrom).
         FieldFilterCategory(
           key: InstallationFilter.date,
           label: context.ui(InstallationsText.fDate),
@@ -213,7 +253,7 @@ class _FieldInstallationsPageState extends State<FieldInstallationsPage>
         noMatches: context.ui(InstallationsText.filterNoMatch),
       ),
     );
-    if (f != null && mounted) _setQuery(_q.copyWith(filters: f), reload: false);
+    if (f != null && mounted) _setQuery(_q.copyWith(filters: f));
   }
 
   Future<void> _open(InstallationFacts f, InstallationStatus s) async {
@@ -262,11 +302,20 @@ class _FieldInstallationsPageState extends State<FieldInstallationsPage>
   String _countText(int n) =>
       n == 1 ? context.ui(InstallationsText.countOne) : context.uiArgs(InstallationsText.count, {'n': n});
 
+  /// Tab number: the server's total, or offline with filters on, the
+  /// filtered count of every saved card (the whole saved copy is loaded).
+  int? _tabCount(InstallationsTabData d) {
+    if (d.fromCache && !d.needsLoad && _q.filterCount > 0) return d.visible(_q).length;
+    // Online the server count already holds Project, District and Block.
+    return d.total;
+  }
+
   Widget _pane(BuildContext context, InstallationTab tab) {
     final d = _data[tab]!;
     final items = d.visible(_q);
     // The server total holds only while nothing is filtered on the phone.
-    final n = _q.filterCount == 0 && d.total != null ? d.total! : items.length;
+    // Offline the whole saved copy is loaded, so the filtered list is complete.
+    final n = (!d.fromCache || _q.filterCount == 0) && d.total != null ? d.total! : items.length;
     // A tab whose list is not loaded yet (only its count) shows the spinner,
     // not "no installations", while it is swiped into view.
     final waiting = (d.loading || d.needsLoad) && items.isEmpty;
@@ -278,7 +327,7 @@ class _FieldInstallationsPageState extends State<FieldInstallationsPage>
       onRefresh: () => d.reload(_q),
       countText: waiting ? null : _countText(n),
       trailing:
-          tab == InstallationTab.approved && items.isNotEmpty
+          kNewUiDownloadReports && tab == InstallationTab.approved && items.isNotEmpty
               ? FieldButton.tertiary(
                 label: context.ui(InstallationsText.download),
                 iconLeft: FieldIcons.download,
@@ -389,7 +438,7 @@ class _FieldInstallationsPageState extends State<FieldInstallationsPage>
               onPressed: _pickFilters,
             ),
           ],
-          tabs: [for (final t in _tabs) FieldTabItem(value: t, label: context.ui(tabLabel(t)), count: _data[t]!.total)],
+          tabs: [for (final t in _tabs) FieldTabItem(value: t, label: context.ui(tabLabel(t)), count: _tabCount(_data[t]!))],
           value: _tab,
           onTabChanged: _selectTab,
           paneBuilder: _pane,

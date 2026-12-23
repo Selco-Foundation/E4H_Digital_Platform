@@ -4,6 +4,7 @@ import 'package:dio/dio.dart';
 import 'package:field_ui/field_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../data/secure_storage/secureStore.dart';
 import '../../utils/envConfig.dart';
 
 /// Privacy Policy and Terms of Use: the same MDMS masters the web portal
@@ -109,21 +110,38 @@ List<FieldPolicySection> policySections(PolicyDocKeys doc, String? Function(Stri
 /// Loads the record (server first, the phone's copy when offline) and the
 /// English texts used when the chosen language has none.
 class PolicyDocumentStore {
-  PolicyDocumentStore({Dio? dio, Future<SharedPreferences> Function()? prefs})
+  PolicyDocumentStore({Dio? dio, Future<SharedPreferences> Function()? prefs, Future<String?> Function()? token})
     : _dio = dio ?? Dio(BaseOptions(connectTimeout: _timeout, receiveTimeout: _timeout, sendTimeout: _timeout)),
-      _prefs = prefs ?? SharedPreferences.getInstance;
+      _prefs = prefs ?? SharedPreferences.getInstance,
+      _token = token ?? _savedToken;
 
   static const _timeout = Duration(seconds: 20);
   static const fallbackLocale = 'en_IN';
 
   final Dio _dio;
   final Future<SharedPreferences> Function() _prefs;
+  final Future<String?> Function() _token;
+
+  static Future<String?> _savedToken() async {
+    try {
+      return await SecureStore().getAccessToken();
+    } catch (_) {
+      return null;
+    }
+  }
 
   String get _base => envConfig.variables.baseUrl;
   String _docCacheKey(PolicyKind kind) => 'new_ui_policy_doc_${kind.name}';
 
-  Map<String, dynamic> get _requestInfo => {
-    'RequestInfo': {'apiId': 'Rainmaker', 'msgId': '${DateTime.now().millisecondsSinceEpoch}|$fallbackLocale'},
+  /// Sends the login token when there is one: UAT refuses an MDMS search
+  /// without it ("You are not authorized"), dev does not. Before login there
+  /// is none, so the page then shows the copy saved on the phone, if any.
+  Map<String, dynamic> _requestInfo(String? authToken) => {
+    'RequestInfo': {
+      'apiId': 'Rainmaker',
+      'msgId': '${DateTime.now().millisecondsSinceEpoch}|$fallbackLocale',
+      if (authToken != null && authToken.isNotEmpty) 'authToken': authToken,
+    },
   };
 
   /// Null when there is no record on the server and none on the phone.
@@ -134,7 +152,7 @@ class PolicyDocumentStore {
       final resp = await _dio.post(
         '${_base}egov-mdms-service/v2/_search',
         data: {
-          ..._requestInfo,
+          ..._requestInfo(await _token()),
           'MdmsCriteria': {'tenantId': envConfig.variables.tenantId, 'schemaCode': policySchemaCode(kind), 'limit': 10},
         },
       );

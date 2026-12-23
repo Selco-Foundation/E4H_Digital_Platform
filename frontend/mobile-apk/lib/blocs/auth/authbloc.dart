@@ -64,7 +64,9 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
             userRequest: _userRequest)),
       ]);
 
-      await authRepository.reportLogin(_userRequest);
+      // Audit call only: never hold the login spinner on it (it can take the
+      // full network timeout on a weak field connection).
+      unawaited(authRepository.reportLogin(_userRequest));
 
       emit(AuthState.authenticated(
           accesstoken: _accesstoken,

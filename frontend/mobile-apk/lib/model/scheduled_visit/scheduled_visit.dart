@@ -87,6 +87,8 @@ class ScheduledVisit with _$ScheduledVisit {
     int? visitNumber,
     @EpochDateTimeConverter() DateTime? scheduledDate,
     @EpochDateTimeConverter() DateTime? actualVisitDate,
+    /// The previous visit's date ("Last Service").
+    @EpochDateTimeConverter() DateTime? lastVisitDate,
     String? status,
     ScheduledVisitReport? visitReport,
     @WorkflowFlexConverter() Workflow? workflow,
@@ -149,6 +151,12 @@ class ScheduledVisitSearchCriteria with _$ScheduledVisitSearchCriteria {
     @EpochDateTimeConverter() DateTime? scheduledFrom,
     @EpochDateTimeConverter() DateTime? scheduledTo,
     String? sortDirection,
+    /// Overdue and still open (server rule: due before now, next visit not
+    /// yet due).
+    bool? delayed,
+    /// Boundary codes ("India_<State>_<District>[_<Block>]").
+    List<String>? districts,
+    List<String>? blocks,
   }) = _ScheduledVisitSearchCriteria;
 
   const ScheduledVisitSearchCriteria._();
@@ -160,8 +168,12 @@ class ScheduledVisitSearchCriteria with _$ScheduledVisitSearchCriteria {
   static const String AMC_CONFIGURATION_ID = 'amcConfigurationId';
   static const String STATUSES = 'statuses';
   static const String VISIT_NUMBER = 'visitNumber';
-  static const String SCHEDULED_FROM = 'scheduledFrom';
-  static const String SCHEDULED_TO = 'scheduledTo';
+  // Server names (asset-amc ScheduledVisitSearchCriteria).
+  static const String SCHEDULED_FROM = 'scheduledDateFrom';
+  static const String SCHEDULED_TO = 'scheduledDateTo';
+  static const String DELAYED = 'delayed';
+  static const String DISTRICTS = 'districts';
+  static const String BLOCKS = 'blocks';
   static const String SORT_DIRECTION = 'sort_direction';
 
   Map<String, dynamic> toApiMap() {
@@ -188,6 +200,9 @@ class ScheduledVisitSearchCriteria with _$ScheduledVisitSearchCriteria {
     if (sortDirection != null && sortDirection!.trim().isNotEmpty) {
       out[SORT_DIRECTION] = sortDirection!.trim();
     }
+    if (delayed == true) out[DELAYED] = true;
+    if (districts != null && districts!.isNotEmpty) out[DISTRICTS] = districts;
+    if (blocks != null && blocks!.isNotEmpty) out[BLOCKS] = blocks;
     return out;
   }
 }

@@ -7,7 +7,7 @@ library;
 import 'package:digit_forms_engine/utils/utils.dart' show evaluateVisibilityExpression;
 import 'package:intl/intl.dart';
 
-enum FormFieldKind { text, number, phone, dropdown, multiSelect, date, time }
+enum FormFieldKind { text, number, phone, dropdown, multiSelect, date, time, checkbox }
 
 /// A field rule from the form's `validations` (old engine: minLength,
 /// maxLength, min, max, pattern), with the message key the form gives.
@@ -44,7 +44,12 @@ class FormFieldDef {
     this.otherFor,
     this.rules = const [],
     this.integer = false,
+    this.allowFuture = false,
   });
+
+  /// A date that may be after today (next service, expiry…). Recording
+  /// dates and the like can't be.
+  final bool allowFuture;
 
   /// Shown but not editable (assessment facility details).
   final bool readOnly;
@@ -122,7 +127,9 @@ class FormSchemaDef {
         final key = _str(p['fieldName']);
         if (key.isEmpty || p['deleteFlag'] == true) continue;
         final section = _str(p['section']);
-        if (current == null || section.isNotEmpty) {
+        // A field repeating its group's section stays in that group (forms
+        // list "Orientation Checklist" on every question of the section).
+        if (current == null || (section.isNotEmpty && section != current.title)) {
           current = FormGroupDef(
             title: section.isNotEmpty ? section : _str(page['label']),
             description: _blank(section.isNotEmpty ? p['sectionDescription'] : page['description']),
@@ -157,6 +164,7 @@ class FormSchemaDef {
           visibleWhen: when.isEmpty ? null : when.map((e) => '($e)').join(' && '),
           key: key,
           kind: _kind(p),
+          allowFuture: _allowsFuture(key, label),
           label: label,
           help: _blank(p['helpText']) ?? _blank(p['tooltip']),
           placeholder: _blank(p['innerLabel']),
@@ -168,6 +176,10 @@ class FormSchemaDef {
               if (e is Map && _str(e['code']).isNotEmpty) FormOptionDef(_str(e['code']), _str(e['name'] ?? e['code'])),
           ],
         );
+        if (field.kind == FormFieldKind.number && field.unit == null) {
+          final m = RegExp(r'\(([^()]{1,12})\)\s*$').firstMatch(label);
+          if (m != null) field.unit = m[1]!.trim();
+        }
         current.fields.add(field);
         if (field.visible) lastVisible = field;
       }
@@ -177,6 +189,8 @@ class FormSchemaDef {
 
   static FormFieldKind _kind(Map p) {
     final format = _str(p['format']).toLowerCase();
+    // A yes/no question (AMC checklist: type boolean, format checkbox).
+    if (_str(p['type']).toLowerCase() == 'boolean' || format == 'checkbox') return FormFieldKind.checkbox;
     if (p['isMultiSelect'] == true && (p['enums'] as List?)?.isNotEmpty == true) return FormFieldKind.multiSelect;
     if ((p['enums'] as List?)?.isNotEmpty == true || format == 'dropdown' || format == 'select' || format == 'radio') {
       return FormFieldKind.dropdown;
@@ -191,10 +205,25 @@ class FormSchemaDef {
       case 'mobilenumber':
         return FormFieldKind.phone;
     }
+    final key = _str(p['fieldName']).toLowerCase();
+    final label = _str(p['label']).toLowerCase();
+    // Contact numbers come as plain text in some forms ("Service person
+    // contact no"). Only a name that IS a number counts: "mobile" inside a
+    // name (BOM "Mobile Charging with USB port", mobile_charging_qty) is not
+    // a phone number, and checking it as one blocked Save.
+    if (RegExp(r'(^|_)(mobile|phone)(_?(no|num|number))?$|contact_?(no|num|number)$').hasMatch(key) ||
+        RegExp(r'\b(mobile|phone|contact) ?(no|number)\b|\b(mobile|phone)$').hasMatch(label)) {
+      return FormFieldKind.phone;
+    }
     final type = _str(p['type']).toLowerCase();
     if (type == 'integer' || format == 'numeric') return FormFieldKind.number;
+    // Quantities are whole numbers even where the form types them as text.
+    if (key.endsWith('_qty') || key.endsWith('_quantity') || label.startsWith('quantity')) return FormFieldKind.number;
     return FormFieldKind.text;
   }
+
+  static bool _allowsFuture(String key, String label) =>
+      RegExp(r'(next|due|expiry|expire|valid|schedul|planned)').hasMatch('${key.toLowerCase()} ${label.toLowerCase()}');
 
   static String? _expression(Object? node) {
     final e = node is Map ? node['expression'] : node;
@@ -249,6 +278,8 @@ dynamic formValueToStore(FormFieldDef f, Object? value) {
       return '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
     case FormFieldKind.time:
       return parseFormTime(value) ?? value;
+    case FormFieldKind.checkbox:
+      return isFormChecked(value);
     default:
       return value is String ? value.trim() : value;
   }
@@ -263,6 +294,9 @@ String? parseFormTime(Object? value) {
   if (h > 23 || min > 59) return null;
   return '${h.toString().padLeft(2, '0')}:${min.toString().padLeft(2, '0')}';
 }
+
+/// A checkbox value as a bool (saved as true / false, or "true").
+bool isFormChecked(Object? v) => v == true || v?.toString().trim().toLowerCase() == 'true';
 
 /// Whether a field counts as filled for "required".
 bool isFormValueFilled(Object? v) => v != null && v.toString().trim().isNotEmpty;
@@ -292,6 +326,7 @@ bool formFieldShown(FormFieldDef f, Map<String, dynamic> context) {
 
 /// A saved value as read-only text: dropdowns show the option's name, dates
 /// and times are formatted, a unit follows the value, empty shows a dash.
+/// (A checkbox is shown as a greyed-out tick box, see FormValuesView.)
 String formValueText(FormFieldDef f, Map<String, dynamic> values, String Function(String) translate) {
   final v = initialFormValue(f, values);
   if (!isFormValueFilled(v)) return '—';
@@ -351,4 +386,24 @@ bool _patternBroken(Object? rule, String text) {
   } catch (_) {
     return false;
   }
+}
+
+/// A 10-digit Indian mobile number (starts 6–9).
+bool isValidMobile(String text) => RegExp(r'^[6-9]\d{9}$').hasMatch(text.trim());
+
+/// Form titles as MDMS writes them, tidied for display: spaces collapsed,
+/// "DC -DC" joined, a dangling " -" dropped.
+String tidyFormTitle(String text) {
+  var t = text.replaceAll(RegExp(r'\s+'), ' ').trim();
+  t = t.replaceAllMapped(RegExp(r'(\w) -(\w)'), (m) => '${m[1]}-${m[2]}');
+  t = t.replaceAll(RegExp(r'[\s\-–:]+$'), '');
+  return t;
+}
+
+/// "Checklist during scheduled service visit: 1. Solar Panels" -> the heading
+/// and the item, so the card title is the item and the heading its line above.
+(String? heading, String title) splitNumberedTitle(String text) {
+  final m = RegExp(r'^(.+?):\s*(\d+\.\s*.+)$').firstMatch(text);
+  if (m == null) return (null, text);
+  return (m[1]!.trim(), m[2]!.trim());
 }

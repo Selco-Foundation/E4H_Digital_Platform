@@ -15,6 +15,7 @@ import '../i18n/shell_text.dart';
 import '../i18n/ui_text.dart';
 import '../report/form_schema.dart';
 import '../report/form_store.dart';
+import '../report/form_values_view.dart';
 import '../report/file_viewer_page.dart';
 import '../shell/app_languages.dart';
 import '../shell/bottom_nav.dart';
@@ -99,9 +100,7 @@ class _AmcSummaryPageState extends State<AmcSummaryPage> {
             title: _t(e.$1.title) ?? context.ui(AmcText.formTitle),
             collapsible: true,
             initiallyOpen: i == 0,
-            child: FieldKeyValues([
-              for (final f in e.$2) (_t(f.label) ?? f.key, formValueText(f, form.values, context.translate)),
-            ]),
+            child: FormValuesView(fields: e.$2, values: form.values),
           ),
         ],
       ],

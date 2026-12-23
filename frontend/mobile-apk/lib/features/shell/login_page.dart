@@ -60,6 +60,8 @@ class _FieldLoginPageState extends State<FieldLoginPage> {
   }
 
   Future<void> _onAuth(AuthState state) async {
+    // A logout that is still being processed must not block the next login.
+    if (state.maybeWhen(authenticated: (_, __, ___) => false, orElse: () => true)) _navigating = false;
     await state.whenOrNull(
       error: (message) async {
         _persistConsent = false;
@@ -76,6 +78,10 @@ class _FieldLoginPageState extends State<FieldLoginPage> {
           }
         }
         if (!mounted) return;
+        if (context.read<AuthBloc>().state != state) {
+          _navigating = false;
+          return;
+        }
         goHomeAfterLogin(context, user);
       },
     );
@@ -167,7 +173,12 @@ class _ConsentState extends State<_Consent> {
       children: [
         Padding(
           padding: const EdgeInsets.only(top: 2),
-          child: FieldCheckbox(value: widget.value, onChanged: widget.onChanged, dense: true),
+          child: FieldCheckbox(
+            value: widget.value,
+            onChanged: widget.onChanged,
+            dense: true,
+            semanticLabel: context.ui(ShellText.consentLabel),
+          ),
         ),
         const SizedBox(width: FieldSpace.s2),
         Expanded(
@@ -178,7 +189,7 @@ class _ConsentState extends State<_Consent> {
                 TextSpan(text: '${context.translate(i18.login.consentPrefix)} '),
                 TextSpan(text: context.translate(i18.login.privacyPolicy), style: link, recognizer: _privacy),
                 TextSpan(text: ' ${context.translate(i18.login.consentConnector)} '),
-                TextSpan(text: context.translate(i18.login.termsAndConditions), style: link, recognizer: _terms),
+                TextSpan(text: context.ui(ShellText.terms), style: link, recognizer: _terms),
               ],
             ),
           ),

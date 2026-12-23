@@ -5,6 +5,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:intl/intl.dart';
 
 import '../../blocs/activity_facility/activity_facility.dart';
+import '../../repositories/dynamic_form_repo.dart';
 import '../../router/app_router.dart';
 import '../../utils/extensions.dart';
 import '../i18n/report_text.dart';
@@ -66,6 +67,9 @@ class _FormStepPageState extends State<FormStepPage> {
   bool _loading = true;
   bool _saving = false;
   final Map<String, dynamic> _values = {};
+
+  /// Saved before this visit: Save then returns to the hub (final prototype).
+  bool _wasDone = false;
   final Map<String, TextEditingController> _text = {};
   String? _error;
 
@@ -96,8 +100,15 @@ class _FormStepPageState extends State<FormStepPage> {
           activityFacilityId: widget.activityFacilityId,
           userType: widget.userType,
         );
+    final wasDone = backend == null &&
+        await BomRepository().hasBomForSchema(
+          isar: context.read<ActivityFacilityBloc>().isar,
+          projectId: widget.activityFacilityId,
+          schemaKey: widget.form.schemaName,
+        );
     if (!mounted) return;
     setState(() {
+      _wasDone = wasDone;
       _form = form;
       _values
         ..clear()
@@ -115,8 +126,25 @@ class _FormStepPageState extends State<FormStepPage> {
 
   bool _shown(FormFieldDef f, Map<String, dynamic> ctx) => formFieldShown(f, ctx);
 
-  /// The rule [f]'s value breaks, as a message key (null: none).
-  String? _ruleError(FormFieldDef f) => _rules && !f.readOnly ? formRuleError(f, _values[f.key]) : null;
+  /// The rule [f]'s value breaks, as a message key (null: none). A mobile
+  /// number is always checked, whatever the form's rules say.
+  String? _ruleError(FormFieldDef f) {
+    if (f.readOnly) return null;
+    final v = _values[f.key]?.toString() ?? '';
+    if (f.kind == FormFieldKind.phone && v.trim().isNotEmpty && !isValidMobile(v)) return _invalidMobile;
+    // A reading with a unit (V, kW, …) must be a number (final prototype).
+    if (f.kind == FormFieldKind.text && f.unit != null && v.trim().isNotEmpty && double.tryParse(v.trim()) == null) {
+      return _invalidNumber;
+    }
+    return _rules ? formRuleError(f, _values[f.key]) : null;
+  }
+
+  static const _invalidMobile = '\u0000mobile';
+  static const _invalidNumber = '\u0000number';
+
+  /// A required checkbox must be ticked; other fields must not be blank.
+  bool _answered(FormFieldDef f) =>
+      f.kind == FormFieldKind.checkbox ? isFormChecked(_values[f.key]) : isFormValueFilled(_values[f.key]);
 
   /// Fields still to fill or to correct. A read-only form has none.
   int _missing(Iterable<FormFieldDef> fields) {
@@ -126,7 +154,7 @@ class _FormStepPageState extends State<FormStepPage> {
         .where(
           (f) =>
               _shown(f, ctx) &&
-              ((f.required && !f.readOnly && !isFormValueFilled(_values[f.key])) || _ruleError(f) != null),
+              ((f.required && !f.readOnly && !_answered(f)) || _ruleError(f) != null),
         )
         .length;
   }
@@ -170,7 +198,10 @@ class _FormStepPageState extends State<FormStepPage> {
         values: _valuesToSave(form),
       );
       if (!mounted) return;
-      if (widget.next.isNotEmpty) {
+      if (_wasDone) {
+        showFieldToast(context, title: context.uiArgs(ReportText.pageSaved, {'page': widget.form.title}), tone: FieldTone.success);
+        await context.router.maybePop(true);
+      } else if (widget.next.isNotEmpty) {
         final n = widget.next.first;
         await context.router.replace(
           FieldFormStepRoute(
@@ -193,13 +224,23 @@ class _FormStepPageState extends State<FormStepPage> {
 
   // ---- Fields ----
 
-  String? _t(String? key) => key == null || key.isEmpty ? null : context.translate(key);
+  String? _t(String? key) => key == null || key.isEmpty ? null : tidyFormTitle(context.translate(key));
 
   Widget _field(FormFieldDef f) {
     final label = _t(f.label);
     final help = _t(f.help);
     final ruleKey = _ruleError(f);
-    final error = ruleKey == null ? null : context.translate(ruleKey);
+    final error = ruleKey == null
+        ? null
+        : ruleKey == _invalidMobile
+        ? context.ui(ReportText.invalidMobile)
+        : ruleKey == _invalidNumber
+        ? context.ui(ReportText.enterANumber)
+        : context.translate(ruleKey);
+    if ((_readOnly || f.readOnly) && f.kind == FormFieldKind.checkbox) {
+      // Old engine: a read-only tick box, ticked or not.
+      return FieldCheckbox(label: label ?? f.key, value: isFormChecked(_values[f.key]), onChanged: null);
+    }
     if (_readOnly || f.readOnly) {
       return FieldInput(
         key: ValueKey('ro-${f.key}'),
@@ -210,6 +251,21 @@ class _FormStepPageState extends State<FormStepPage> {
       );
     }
     switch (f.kind) {
+      case FormFieldKind.checkbox:
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            FieldCheckbox(
+              label: label ?? f.key,
+              value: isFormChecked(_values[f.key]),
+              onChanged: (v) => setState(() => _values[f.key] = v),
+            ),
+            if (help != null || error != null) ...[
+              const SizedBox(height: FieldSpace.s1),
+              FieldHelperText(helper: help, error: error),
+            ],
+          ],
+        );
       case FormFieldKind.multiSelect:
         final picked = formChoices(_values[f.key]);
         return Column(
@@ -241,6 +297,34 @@ class _FormStepPageState extends State<FormStepPage> {
         if (value != null && value.isNotEmpty && !options.any((o) => o.value == value)) {
           options.add(FieldOption(value, context.translate(value)));
         }
+        // Final prototype: a two-choice question (Yes / No, Enabled /
+        // Disabled) is a row of radio buttons; longer lists stay a dropdown.
+        if (options.length == 2) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (label != null) ...[FieldLabel(label, required: f.required), const SizedBox(height: FieldSpace.s1)],
+              Wrap(
+                spacing: FieldSpace.s8,
+                runSpacing: FieldSpace.s2,
+                children: [
+                  for (final o in options)
+                    FieldRadio<String>(
+                      dense: true,
+                      value: o.value,
+                      groupValue: value,
+                      label: o.label,
+                      onChanged: (v) => setState(() => _values[f.key] = v),
+                    ),
+                ],
+              ),
+              if (help != null || error != null) ...[
+                const SizedBox(height: FieldSpace.s1),
+                FieldHelperText(helper: help, error: error),
+              ],
+            ],
+          );
+        }
         return FieldDropdown<String>(
           label: label,
           required: f.required,
@@ -263,7 +347,8 @@ class _FormStepPageState extends State<FormStepPage> {
               context,
               initial: d,
               firstDate: DateTime(2000),
-              lastDate: DateTime(2100),
+              // Recording dates can't be in the future.
+              lastDate: f.allowFuture ? DateTime(2100) : DateUtils.dateOnly(DateTime.now()),
               title: context.ui(ReportText.pickDate),
               cancelLabel: context.ui(ReportText.cancel),
               selectLabel: context.ui(ReportText.pickSelect),
@@ -305,7 +390,12 @@ class _FormStepPageState extends State<FormStepPage> {
           label: label,
           required: f.required,
           helper: help,
-          placeholder: _t(f.placeholder),
+          placeholder: _t(f.placeholder) ??
+              context.ui(switch (f.kind) {
+                FormFieldKind.phone => ReportText.enterMobile,
+                FormFieldKind.number => ReportText.enterNumber,
+                _ => ReportText.enterValue,
+              }),
           suffix: f.unit,
           controller: _controller(f),
           keyboardType: switch (f.kind) {
@@ -325,10 +415,12 @@ class _FormStepPageState extends State<FormStepPage> {
     final missing = _missing(g.fields);
     final ctx = _ctx;
     final fields = g.visibleFields.where((f) => _shown(f, ctx)).toList();
+    final (heading, title) = splitNumberedTitle(tidyFormTitle(context.translate(g.title)));
+    final description = [heading, _t(g.description)].whereType<String>().join('\n');
     return FieldSectionCard(
       icon: FieldIcons.clipboardList,
-      title: context.translate(g.title),
-      description: _t(g.description),
+      title: title,
+      description: description.isEmpty ? null : description,
       collapsible: true,
       initiallyOpen: first,
       trailing: missing > 0
@@ -363,13 +455,17 @@ class _FormStepPageState extends State<FormStepPage> {
         const <FormGroupDef>[];
     final required = form?.schema.fields.where((f) => f.required && !f.readOnly && _shown(f, ctx)).length ?? 0;
     final missing = form == null ? 0 : _missing(form.schema.fields);
-    // With no required field, progress follows how many fields are filled.
-    final visible = form?.schema.fields.where((f) => _shown(f, ctx)).toList() ?? const <FormFieldDef>[];
-    final progress = required > 0
+    // Progress is how much of the form is filled: the required fields when
+    // they are most of the form, else every field. A long form whose only
+    // required field has a default (AMC "faults observed") no longer opens
+    // at 100% with everything blank.
+    final visible =
+        form?.schema.fields.where((f) => _shown(f, ctx) && !f.readOnly).toList() ?? const <FormFieldDef>[];
+    final filledShare =
+        visible.isEmpty ? 0.0 : visible.where((f) => isFormValueFilled(_values[f.key])).length / visible.length;
+    final progress = required > 0 && required * 2 >= visible.length
         ? (required - missing) / required
-        : visible.isEmpty
-        ? 0.0
-        : visible.where((f) => isFormValueFilled(_values[f.key])).length / visible.length;
+        : filledShare;
 
     return FieldPageScaffold(
       header: header,
@@ -403,7 +499,7 @@ class _FormStepPageState extends State<FormStepPage> {
             FieldButton(
               label: widget.backend?.saveLabel != null
                   ? context.translate(widget.backend!.saveLabel!)
-                  : context.ui(widget.next.isEmpty || widget.backend != null ? ReportText.save : ReportText.saveNext),
+                  : context.ui(_wasDone || widget.next.isEmpty || widget.backend != null ? ReportText.save : ReportText.saveNext),
               size: FieldButtonSize.md,
               fullWidth: true,
               processing: _saving,

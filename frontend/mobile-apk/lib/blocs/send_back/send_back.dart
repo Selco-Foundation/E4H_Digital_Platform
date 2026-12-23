@@ -36,7 +36,27 @@ class SendBackBloc extends Bloc<SendBackEvent, SendBackState> {
     _Submit event,
     Emitter<SendBackState> emit,
   ) async {
-    add(SendBackEvent.watch(event.activityFacilityId));
+    // Drop the last try's result now: a failed earlier try (offline) must not
+    // be what the sending screen shows for this one.
+    _activeWatchId = null;
+    await _jobSub?.cancel();
+    _jobSub = null;
+    emit(
+      SendBackState.inProgress(
+        OperationProgressModel(
+          activityFacilityId: event.activityFacilityId,
+          operationType: OperationTypes.sendBack,
+          status: OperationStatuses.queued,
+          stageKey: 'preparing_send_back',
+          stageLabel: stageForKey(OperationTypes.sendBack, 'preparing_send_back').label,
+          completedSteps: 1,
+          totalSteps: sendBackStages.length,
+          progressPercent: progressPercent(completedSteps: 1, totalSteps: sendBackStages.length),
+          retryCount: 0,
+          isBlocking: true,
+        ),
+      ),
+    );
     await _progressRepo.upsertJob(
       activityFacilityId: event.activityFacilityId,
       operationType: OperationTypes.sendBack,
@@ -46,6 +66,12 @@ class SendBackBloc extends Bloc<SendBackEvent, SendBackState> {
       totalSteps: sendBackStages.length,
       incrementRetry: event.isRetry,
     );
+    // Watch only after the new job is written: the watch fires at once with
+    // the job already saved, and a facility whose last try failed (offline,
+    // or a server error) would show "not sent" straight away while this send
+    // went on and succeeded.
+    add(SendBackEvent.watch(event.activityFacilityId));
+
 
     await BackgroundServiceController.I.enqueueSendBack(
       activityFacilityId: event.activityFacilityId,

@@ -37,7 +37,7 @@ void main() {
     var done = false;
     await tester.pumpWidget(_app(FieldSplashScreen(onFinished: () => done = true)));
     expect(find.textContaining('ACME', findRichText: true), findsOneWidget);
-    await tester.pump(const Duration(milliseconds: 3100));
+    await tester.pump(const Duration(milliseconds: 4400));
     expect(done, isTrue);
   });
 
@@ -66,13 +66,18 @@ void main() {
       ]),
     )));
     final login = find.widgetWithText(FieldButton, 'Log in');
-    expect(tester.widget<FieldButton>(login).onPressed, isNull);
-
-    await tester.enterText(find.byType(TextField).at(1), 'secret');
-    await tester.pump();
     expect(tester.widget<FieldButton>(login).onPressed, isNull, reason: 'consent not ticked');
 
     await tester.tap(find.text('I agree'));
+    await tester.pump();
+    // Enabled with an empty password: the tap shows what is missing.
+    await tester.ensureVisible(login);
+    await tester.tap(login);
+    await tester.pump();
+    expect(sent, isNull);
+    expect(find.text(_strings.passwordRequired), findsOneWidget);
+
+    await tester.enterText(find.byType(TextField).at(1), 'secret');
     await tester.pump();
     await tester.tap(login);
     await tester.pump();
@@ -83,9 +88,15 @@ void main() {
     await tester.tap(find.text('Visit the Help Section'));
     expect(help, 1);
 
+    // A blank user ID is not sent; its error shows instead.
+    sent = null;
     await tester.enterText(find.byType(TextField).first, '  ');
     await tester.pump();
-    expect(tester.widget<FieldButton>(login).onPressed, isNull);
+    await tester.ensureVisible(login);
+    await tester.tap(login);
+    await tester.pump();
+    expect(sent, isNull);
+    expect(find.text(_strings.userIdRequired), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 

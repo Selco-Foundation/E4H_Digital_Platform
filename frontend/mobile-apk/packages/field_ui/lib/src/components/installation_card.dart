@@ -31,7 +31,9 @@ class FieldInstallationCard extends StatelessWidget {
     this.progress,
     this.progressCaption,
     this.alert,
+    this.alertWarning = false,
     this.titleIcon,
+    this.titleIconLabel,
     this.actions = const [],
   });
 
@@ -63,9 +65,16 @@ class FieldInstallationCard extends StatelessWidget {
   /// Red line under the place (e.g. the rejection reason).
   final String? alert;
 
+  /// Amber line with an info icon (e.g. AMC "get the code") instead of the
+  /// red rejection line.
+  final bool alertWarning;
+
   /// Icon left of the name, in the name's size and colour (e.g. a wrench
   /// for rectification sites), drawn mirrored left-right as designed.
   final String? titleIcon;
+
+  /// What [titleIcon] means, read by screen readers (e.g. "Rectification").
+  final String? titleIconLabel;
 
   /// Buttons at the bottom when expanded: one full-width or two side by side.
   final List<Widget> actions;
@@ -91,7 +100,12 @@ class FieldInstallationCard extends StatelessWidget {
                         // Mirrored left-right, as the design team asked.
                         Transform.flip(
                           flipX: true,
-                          child: FieldIcon(titleIcon!, size: FieldSize.iconSm, color: FieldColors.textPrimary),
+                          child: FieldIcon(
+                            titleIcon!,
+                            size: FieldSize.iconSm,
+                            color: FieldColors.textPrimary,
+                            semanticLabel: titleIconLabel,
+                          ),
                         ),
                         const SizedBox(width: FieldSpace.s1),
                         Expanded(child: Text(title, style: FieldText.body10)),
@@ -140,12 +154,22 @@ class FieldInstallationCard extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.only(top: 6),
             child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              const Padding(
-                padding: EdgeInsets.only(top: 2),
-                child: FieldIcon(FieldIcons.alert, size: 14, color: FieldColors.error),
+              // Final prototype `.rejline`: circle "!" icon, 14px, 4px gap.
+              Padding(
+                padding: const EdgeInsets.only(top: 2),
+                child: FieldIcon(
+                  alertWarning ? FieldIcons.info : FieldIcons.alertCircle,
+                  size: 14,
+                  color: alertWarning ? FieldColors.warning : FieldColors.error,
+                ),
               ),
-              const SizedBox(width: 6),
-              Expanded(child: Text(alert!, style: FieldText.caption.copyWith(color: FieldColors.error))),
+              const SizedBox(width: FieldSpace.s1),
+              Expanded(
+                child: Text(
+                  alert!,
+                  style: FieldText.caption.copyWith(color: alertWarning ? FieldColors.warning : FieldColors.error),
+                ),
+              ),
             ]),
           ),
         if (expanded) ...[

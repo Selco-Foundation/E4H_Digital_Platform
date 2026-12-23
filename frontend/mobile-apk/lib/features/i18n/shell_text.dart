@@ -8,28 +8,29 @@ abstract final class ShellText {
   static const loginTitle = UiText('NEW_UI_LOGIN_TITLE', 'Welcome');
   static const loginSubtitle = UiText('NEW_UI_LOGIN_SUBTITLE', 'Please enter your details to login.');
   static const userIdLabel = UiText.direct('User ID');
-  static const userIdPlaceholder = UiText('USER_ID_PLACEHOLDER', 'Enter user ID');
-  static const userIdRequired = UiText('USER_ID_PLACEHOLDER_IS_REQUIRED', 'Enter your user ID');
+  static const userIdPlaceholder = UiText('NEW_UI_LOGIN_USER_ID_PLACEHOLDER', 'Enter user ID');
+  static const userIdRequired = UiText('NEW_UI_LOGIN_USER_ID_REQUIRED', 'Enter your user ID');
   static const passwordLabel = UiText.direct('Password');
-  static const passwordPlaceholder = UiText('PASSWORD_PLACEHOLDER', 'Enter password');
-  static const passwordRequired = UiText('PASSWORD_PLACEHOLDER_IS_REQUIRED', 'Enter your password');
+  static const passwordPlaceholder = UiText('NEW_UI_LOGIN_PASSWORD_PLACEHOLDER', 'Enter password');
+  static const passwordRequired = UiText('NEW_UI_LOGIN_PASSWORD_REQUIRED', 'Enter your password');
   static const showPassword = UiText('NEW_UI_LOGIN_SHOW_PASSWORD', 'Show password');
   static const hidePassword = UiText('NEW_UI_LOGIN_HIDE_PASSWORD', 'Hide password');
-  static const login = UiText('CORE_COMMON_LOGIN', 'Log in');
-  static const loggingIn = UiText('CORE_COMMON_LOADING', 'Logging in');
-  static const wrongCredentials = UiText('LOGIN_ERROR_INVALID_CREDENTIALS', 'Wrong user ID or password');
+  static const login = UiText('NEW_UI_LOGIN_BUTTON', 'Log in');
+  static const loggingIn = UiText('NEW_UI_LOGGING_IN', 'Logging in');
+  static const wrongCredentials = UiText('NEW_UI_LOGIN_WRONG_CREDENTIALS', 'Wrong user ID or password');
   static const forgotPassword = UiText.direct('Forgot Password');
   static const helpPrefix = UiText('NEW_UI_LOGIN_HELP_PREFIX', 'Trouble logging in?');
   static const helpLink = UiText('NEW_UI_LOGIN_HELP_LINK', 'Visit the Help Section');
+  static const consentLabel = UiText('NEW_UI_LOGIN_CONSENT_LABEL', 'I agree to the Privacy Policy and Terms of use');
   static const changeLanguage = UiText('NEW_UI_CHANGE_LANGUAGE', 'Change language');
 
   static const menu = UiText('NEW_UI_MENU', 'Menu');
   static const back = UiText('CORE_COMMON_BACK', 'Back');
   static const help = UiText('NEW_UI_MENU_HELP', 'Help Section');
   static const privacy = UiText('LOGIN_PRIVACY_POLICY', 'Privacy Policy');
-  static const terms = UiText('LOGIN_TERMS_AND_CONDITIONS', 'Terms of use');
+  static const terms = UiText('NEW_UI_TERMS_OF_USE', 'Terms of use');
   static const assessment = UiText('NEW_UI_MENU_ASSESSMENT', 'Assessment');
-  static const logout = UiText('CORE_COMMON_LOGOUT', 'Log out');
+  static const logout = UiText('NEW_UI_LOGOUT', 'Log out');
   static const logoutTitle = UiText('NEW_UI_LOGOUT_TITLE', 'Log out?');
   static const logoutBody = UiText(
     'NEW_UI_LOGOUT_BODY',
@@ -44,6 +45,7 @@ abstract final class ShellText {
 abstract final class HomeText {
   static const resumeTitle = UiText('NEW_UI_HOME_RESUME_TITLE', 'Continue where you left');
   static const resumeBody = UiText('NEW_UI_HOME_RESUME_BODY', 'You were filling a report for {name}');
+  static const resumeAmcBody = UiText('NEW_UI_HOME_RESUME_AMC_BODY', 'You were filling an AMC visit report for {name}');
   static const resumeStep = UiText('NEW_UI_HOME_RESUME_STEP', 'Step {n} of {total}');
 
   static const welcomeBack = UiText('NEW_UI_HOME_WELCOME_BACK', 'Welcome back');
@@ -65,10 +67,9 @@ abstract final class HomeText {
   static const amcAssigned = UiText('AMC_REPORT_HOME_NEW_AMC_REPORT', 'New AMC Report');
   static const amcPendingApproval = UiText('AMC_DRAFT_PENDING_APPROVAL', 'Pending Approval');
   static const delayed = UiText('NEW_UI_STATUS_DELAYED', 'Delayed');
-  static const pendingCode = UiText('NEW_UI_STATUS_PENDING_CODE', 'Pending code');
   static const navHome = UiText('CORE_COMMON_HOME', 'Home');
   static const navInstallations = UiText('NEW_UI_NAV_INSTALLATIONS', 'Installations');
-  static const navAmc = UiText('NEW_UI_NAV_AMC', 'AMC');
+  static const navAmc = UiText('NEW_UI_NAV_AMC_VISITS', 'AMC visits');
   static const unsentTitle = UiText('NEW_UI_HOME_UNSENT_TITLE', 'Reports not sent');
   static const unsentBody = UiText(
     'NEW_UI_HOME_UNSENT_BODY',

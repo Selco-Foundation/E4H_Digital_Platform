@@ -20,13 +20,15 @@ const _quality = 60;
 /// the old image uploader did (same camera page, size and compression) and
 /// copies it into the app's folder. Returns the saved paths; empty when the
 /// user cancels. [multiple] lets the gallery pick several photos; [max] (when
-/// over 1) caps the gallery at that many and keeps the camera open for that
-/// many shots ("Photo 1 of 3"), stopping early when it is closed.
+/// over 1) caps the gallery at that many (files still allowed). The camera
+/// takes one photo, or [shots] in a row ("Photo 1 of 3", photos still
+/// required), stopping early when it is closed; it never asks for [max].
 Future<List<String>> pickReportPhotos(
   BuildContext context, {
   required String title,
   bool multiple = false,
   int? max,
+  int shots = 1,
 }) async {
   final source = await showFieldPhotoSourceSheet(
     context,
@@ -37,17 +39,18 @@ Future<List<String>> pickReportPhotos(
     galleryHint: context.ui(ReportText.uploadPhotoSub),
   );
   if (source == null || !context.mounted) return const [];
-  return takeReportPhotos(context, source, multiple: multiple, max: max);
+  return takeReportPhotos(context, source, multiple: multiple, max: max, shots: shots);
 }
 
 /// Takes ([FieldPhotoSource.camera]) or picks ([FieldPhotoSource.gallery])
 /// photos once the source is chosen; same camera, size and compression as
-/// [pickReportPhotos], same [multiple] / [max] rules.
+/// [pickReportPhotos], same [multiple] / [max] / [shots] rules.
 Future<List<String>> takeReportPhotos(
   BuildContext context,
   FieldPhotoSource source, {
   bool multiple = false,
   int? max,
+  int shots = 1,
 }) async {
   final cap = max != null && max > 1 ? max : null;
   final many = multiple || cap != null;
@@ -60,10 +63,11 @@ Future<List<String>> takeReportPhotos(
       if (context.mounted) showFieldToast(context, title: context.ui(ReportText.cameraPermission), tone: FieldTone.error);
       return const [];
     }
-    final shots = cap ?? 1;
-    for (var n = 1; n <= shots; n++) {
+    // Required photos left, never the files allowed; at most the allowed.
+    final count = (cap != null && shots > cap ? cap : shots).clamp(1, 99);
+    for (var n = 1; n <= count; n++) {
       if (!context.mounted) break;
-      final caption = shots > 1 ? context.uiArgs(ReportText.photoOfMax, {'n': n, 'total': shots}) : null;
+      final caption = count > 1 ? context.uiArgs(ReportText.photoOfMax, {'n': n, 'total': count}) : null;
       final shot = Platform.isAndroid
           ? await navigator.push<XFile>(
               MaterialPageRoute<XFile>(

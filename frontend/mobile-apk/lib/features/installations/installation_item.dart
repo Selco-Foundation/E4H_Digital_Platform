@@ -90,12 +90,38 @@ class InstallationFacts {
   String get state => _or(locality.state, wf.activityFacility.facility?.address?.state);
   String get place => [district, block].where((e) => e.isNotEmpty).join(', ');
   String get project => wf.activityFacility.fieldPlan?.project?.name ?? wf.activityFacility.fieldPlan?.name ?? '';
+  String get projectId => wf.activityFacility.fieldPlan?.project?.id ?? '';
+
+  /// Boundary codes of the facility's district and block
+  /// ("India_<State>_<District>[_<Block>]"), as the server's filters take them.
+  String get districtCode => _codeUpTo(3);
+  String get blockCode => _codeUpTo(4);
+
+  String _codeUpTo(int n) {
+    final parts = (wf.activityFacility.facility?.boundaryCode ?? '').trim().split('_');
+    if (parts.length <= n) return '';
+    final code = parts.take(n).join('_');
+    return code.contains('/') ? '' : code;
+  }
   String get system {
     final d = wf.activityFacility.facility?.facilityDetails;
     return d?.solar_solution_design_type ?? d?.systemType ?? '';
   }
 
+  /// System type set when the plan was scheduled (activity details, else
+  /// the facility's copy of it).
+  String get systemType {
+    final a = wf.activityFacility.additionalDetails?.systemType?.trim() ?? '';
+    return a.isNotEmpty ? a : (wf.activityFacility.facility?.facilityDetails?.systemType?.trim() ?? '');
+  }
+
+  /// Total system capacity of the plan ("3.5"), the custom one when CUSTOM.
+  String get capacity => wf.activityFacility.additionalDetails?.systemCapacity ?? '';
+
   DateTime? get start => wf.activityFacility.scheduledAt ?? wf.activityFacility.activatedAt;
+
+  /// When the installation was assigned: the Date filter's date.
+  DateTime? get assigned => wf.activityFacility.assignedAt;
 
   static String _or(String a, String? b) => a.isNotEmpty ? a : (b ?? '');
 }

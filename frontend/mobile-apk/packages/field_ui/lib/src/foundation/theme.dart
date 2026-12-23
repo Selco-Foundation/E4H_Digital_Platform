@@ -16,6 +16,7 @@ class FieldBrand {
     this.splashLogo,
     this.loginLogo,
     this.loginHero,
+    this.splashParts,
   });
 
   final String appName;
@@ -41,6 +42,39 @@ class FieldBrand {
 
   /// Photo at the top of the login screen (with its own bottom wave).
   final Widget? loginHero;
+
+  /// Layers of the animated splash logo; without them the splash fades in
+  /// [splashLogo].
+  final FieldSplashParts? splashParts;
+}
+
+/// The splash logo in three layers drawn on the same canvas of
+/// [width] × [height] (logical px): solar panels, the "+" and the wordmark.
+/// [markWidth] is the width of the panels and "+" (the part centred first).
+class FieldSplashParts {
+  const FieldSplashParts({
+    required this.panels,
+    required this.plus,
+    required this.text,
+    required this.width,
+    required this.height,
+    required this.markWidth,
+    this.plusOrigin = const Alignment(-0.712, 0),
+    this.textStart = 0.295,
+  });
+
+  final Widget panels;
+  final Widget plus;
+  final Widget text;
+  final double width;
+  final double height;
+  final double markWidth;
+
+  /// Where the "+" pops from.
+  final Alignment plusOrigin;
+
+  /// Fraction of [width] where the wordmark starts.
+  final double textStart;
 }
 
 class FieldBrandScope extends InheritedWidget {

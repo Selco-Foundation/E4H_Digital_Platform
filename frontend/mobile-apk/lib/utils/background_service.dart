@@ -129,6 +129,11 @@ Future<void> setupBackgroundService() async {
       onStart: onStart,
       isForegroundMode: true,
       autoStart: false,
+      // Never start on phone boot. The plugin's default (true) starts this
+      // dataSync foreground service from BOOT_COMPLETED, which Android 15
+      // forbids: the app crashed ("keeps stopping") after every restart.
+      // Queued reports still send when the app opens or the network returns.
+      autoStartOnBoot: false,
       notificationChannelId: _svcChannelId,
       initialNotificationTitle: 'Submitting assets',
       initialNotificationContent: 'Preparing…',

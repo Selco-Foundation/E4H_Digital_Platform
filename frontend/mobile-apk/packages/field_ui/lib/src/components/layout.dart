@@ -417,6 +417,7 @@ class FieldSectionCard extends StatefulWidget {
     this.trailing,
     this.expandLabel,
     this.divider = true,
+    this.error = false,
   });
 
   /// Round icon before the title; null leaves it out (design photo cards).
@@ -424,6 +425,9 @@ class FieldSectionCard extends StatefulWidget {
 
   /// Line between the header and the body.
   final bool divider;
+
+  /// Red border, as a report step marked Needs fix.
+  final bool error;
   final String title;
   final String? description;
   final Widget? child;
@@ -482,7 +486,7 @@ class _FieldSectionCardState extends State<FieldSectionCard> {
       padding: const EdgeInsets.symmetric(horizontal: FieldSpace.s3, vertical: FieldSpace.s4),
       decoration: BoxDecoration(
         color: FieldColors.surface,
-        border: Border.all(color: FieldColors.borderAccent, width: 0.5),
+        border: Border.all(color: widget.error ? FieldColors.errorSoftBorder : FieldColors.borderAccent, width: 0.5),
         borderRadius: BorderRadius.circular(FieldRadius.xl),
       ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [

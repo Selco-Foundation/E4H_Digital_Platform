@@ -120,7 +120,7 @@ class FieldReportHubScreen extends StatelessWidget {
             if (i > 0) const SizedBox(height: FieldSpace.s3),
             _StepRow(number: i + 1, step: steps[i], onLockedTap: onLockedTap),
           ],
-        if (footer != null) ...[const SizedBox(height: FieldSpace.s5), footer!],
+        if (footer != null) ...[const SizedBox(height: FieldSpace.s6), footer!],
       ]),
     );
   }

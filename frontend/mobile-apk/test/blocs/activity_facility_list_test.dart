@@ -27,6 +27,7 @@ class ListRepository extends ActivityFacilityRepository {
     int limit = ActivityFacilityRepository.defaultPageSize,
     int offset = 0,
     String sortDirection = 'DESC',
+    bool cacheOnly = false,
   }) {
     offsets.add(offset);
     return pending.future;

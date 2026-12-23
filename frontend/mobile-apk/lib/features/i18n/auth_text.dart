@@ -1,3 +1,4 @@
+import '../new_ui_flags.dart';
 import 'ui_text.dart';
 
 /// Forgot password texts (L2). Not in the design; written in its voice.
@@ -53,7 +54,7 @@ abstract final class HelpText {
   static const videosTitle = UiText('NEW_UI_HELP_VIDEOS_TITLE', 'Walkthrough Video Library');
   static const videosBody = UiText(
     'NEW_UI_HELP_VIDEOS_BODY',
-    'Short videos on finding, sending and downloading your installation reports.',
+    'Short videos on finding and sending your installation reports.',
   );
   static const videosSoon = UiText('NEW_UI_HELP_VIDEOS_SOON', 'Walkthrough videos are coming soon.');
   static const faqTitle = UiText('NEW_UI_HELP_FAQ_TITLE', 'FAQs');
@@ -94,6 +95,7 @@ abstract final class HelpText {
             'Fix only the steps marked Needs fix, then tap Resubmit for approval.',
       ),
     ),
+    if (kNewUiDownloadReports)
     (
       UiText('NEW_UI_HELP_FAQ_5_Q', 'How do I download approved reports?'),
       UiText(

@@ -1,3 +1,5 @@
+import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:collection/collection.dart';
@@ -27,7 +29,9 @@ import '../shell/side_menu.dart';
 import 'report_photo.dart';
 import 'scan_serial_page.dart';
 import 'rejection.dart';
+import 'report_labels.dart';
 import 'reviewer_notes.dart';
+import 'unit_draft_store.dart';
 import 'unit_store.dart';
 
 String _fileName(String path) => path.split(Platform.pathSeparator).last;
@@ -57,6 +61,8 @@ class _UnitStepPageState extends State<UnitStepPage> {
   ActivityFacilityWorkflow? _wf;
   late final String _userType;
   late final UnitStore _store;
+  final _drafts = UnitDraftStore();
+  Timer? _draftTimer;
 
   bool _loading = true;
   bool _saving = false;
@@ -80,6 +86,9 @@ class _UnitStepPageState extends State<UnitStepPage> {
   final List<TextEditingController> _serials = [];
   final _sharedCapacity = TextEditingController();
   String? _warranty;
+
+  /// Saved before this visit: Save then returns to the hub (final prototype).
+  bool _wasDone = false;
   String? _brand;
   String? _brandName;
   String? _batteryType;
@@ -113,8 +122,49 @@ class _UnitStepPageState extends State<UnitStepPage> {
     _load();
   }
 
+  /// Every change after loading is kept as a draft (written shortly after
+  /// the last change, and when the page closes).
+  @override
+  void setState(VoidCallback fn) {
+    super.setState(fn);
+    if (!_loading && !_saving && _wf != null) {
+      _draftTimer?.cancel();
+      _draftTimer = Timer(const Duration(milliseconds: 400), _writeDraft);
+    }
+  }
+
+  bool _saved = false;
+
+  /// The page as it opened; nothing is written while it is unchanged, so
+  /// just opening a step does not mark it In progress.
+  String? _baseline;
+
+  UnitPageDraft _currentDraft() => UnitPageDraft(
+    count: _count,
+    units: _units,
+    warranty: _warranty,
+    brand: _brand,
+    brandName: _brandName,
+    batteryType: _batteryType,
+    sharedCapacity: _sharedCapacity.text,
+    photos: _photos,
+    videos: _videos,
+  );
+
+  Future<void> _writeDraft() async {
+    final wf = _wf;
+    if (wf == null || _loading || _saved) return;
+    final draft = _currentDraft();
+    if (jsonEncode(draft.toJson()) == _baseline) return;
+    await _drafts.save(wf.activityFacility.id, widget.code, draft);
+  }
+
   @override
   void dispose() {
+    if (_draftTimer?.isActive ?? false) {
+      _draftTimer!.cancel();
+      unawaited(_writeDraft());
+    }
     for (final c in _serials) {
       c.dispose();
     }
@@ -190,6 +240,7 @@ class _UnitStepPageState extends State<UnitStepPage> {
     final wf = _wf;
     if (wf == null) return;
     final data = await _store.load(wf.activityFacility.id, widget.code);
+    final draft = await _drafts.load(wf.activityFacility.id, widget.code);
     if (!mounted) return;
 
     final cap = _prefilledCapacity;
@@ -202,7 +253,7 @@ class _UnitStepPageState extends State<UnitStepPage> {
     final name = (code == brandCode ? brandName : null) ?? _brands.firstWhereOrNull((b) => b.code == code)?.name ?? code;
 
     setState(() {
-      _warranty = _warranties.any((w) => w.duration == data.warranty) ? data.warranty : null;
+      _warranty = _matchWarranty(data.warranty);
       _brand = code;
       _brandName = name;
       _batteryType = data.batteryType;
@@ -217,10 +268,48 @@ class _UnitStepPageState extends State<UnitStepPage> {
         if (cap.isNotEmpty && !(_rectification && u.capacity.trim().isNotEmpty)) u.capacity = cap;
       }
       _count = (data.count > 0 ? data.count : (_units.isNotEmpty ? _units.length : _min)).clamp(_min, _max);
+      _wasDone = data.count > 0;
       _sharedCapacity.text = _units.firstOrNull?.capacity.trim().isNotEmpty == true ? _units.first.capacity : cap;
+      if (draft != null) _applyDraft(draft, cap);
       _syncUnits();
       _loading = false;
     });
+    _draftTimer?.cancel();
+    _baseline = jsonEncode(_currentDraft().toJson());
+  }
+
+  /// The MDMS option for a saved warranty. The server returns whole years
+  /// ("5") while MDMS options are ISO periods ("P5Y"), so after a rejection
+  /// an exact match fails; compare by years as the old page displayed them.
+  String? _matchWarranty(String? saved) {
+    final v = saved?.trim() ?? '';
+    if (v.isEmpty) return null;
+    final exact = _warranties.firstWhereOrNull((w) => w.duration == v);
+    if (exact != null) return exact.duration;
+    final years = parseWarrantyYears(v);
+    if (years <= 0) return null;
+    return _warranties.firstWhereOrNull((w) => parseWarrantyYears(w.duration) == years)?.duration;
+  }
+
+  /// What the user typed last time and did not save wins over the saved
+  /// data; values fixed from the installation stay fixed.
+  void _applyDraft(UnitPageDraft d, String cap) {
+    _warranty = _matchWarranty(d.warranty) ?? _warranty;
+    if (_rectification && d.brand != null) {
+      _brand = d.brand;
+      _brandName = d.brandName ?? d.brand;
+    }
+    if (d.batteryType != null) _batteryType = d.batteryType;
+    _photos = [...d.photos];
+    _videos = [...d.videos];
+    _units
+      ..clear()
+      ..addAll(d.units);
+    for (final u in _units) {
+      if (cap.isNotEmpty && !_rectification) u.capacity = cap;
+    }
+    if (d.count > 0) _count = d.count.clamp(_min, _max);
+    if (!(cap.isNotEmpty && !_rectification) && d.sharedCapacity != null) _sharedCapacity.text = d.sharedCapacity!;
   }
 
   /// Keeps exactly [_count] units and serial fields; extra saved units are
@@ -249,22 +338,31 @@ class _UnitStepPageState extends State<UnitStepPage> {
       if (ok) filled++;
     }
 
+    // Only what the user enters counts: values filled from the installation
+    // (make, capacity) are not progress, so a new page opens at 0% as the
+    // hub's Not started says.
     req(_warranty != null);
-    req((_brand ?? '').isNotEmpty);
+    if (_makeEditable) req((_brand ?? '').isNotEmpty);
     if (_battery) req(_batteryType != null);
-    if (!_perUnitCapacity) req(_capacityOk);
+    if (!_perUnitCapacity && _capacityEditable) req(_capacityOk);
     req(_photos.isNotEmpty);
     for (final u in _visible) {
       req(u.serial.trim().isNotEmpty);
       req(u.hasPhoto);
-      if (_perUnitCapacity) req(u.capacity.trim().isNotEmpty);
+      if (_perUnitCapacity && _capacityEditable) req(u.capacity.trim().isNotEmpty);
     }
     return (filled, total);
   }
 
+  bool get _makeEditable => _rectification && _brands.isNotEmpty;
+  bool get _capacityEditable => _rectification || _prefilledCapacity.isEmpty;
+
   bool get _complete {
     final (f, t) = _progress;
-    return f == t;
+    if (f != t) return false;
+    // Filled-for-you values must still be there to save.
+    if ((_brand ?? '').isEmpty || !_capacityOk) return false;
+    return !_perUnitCapacity || _visible.every((u) => u.capacity.trim().isNotEmpty);
   }
 
   // ---- Actions ----
@@ -372,11 +470,17 @@ class _UnitStepPageState extends State<UnitStepPage> {
         photos: _photos,
         videos: _videos,
       );
+      _saved = true;
+      _draftTimer?.cancel();
+      await _drafts.clear(wf.activityFacility.id, widget.code);
       if (!mounted) return;
       // Same specification snapshot the old detail page saved.
       saveCacheSpecification(context, activityFacilityId: wf.activityFacility.id, project: wf, selectedAssetType: _type);
       final next = unitStepOrder.indexOf(widget.code) + 1;
       if (widget.fixNotes != null) {
+        await context.router.maybePop(true);
+      } else if (_wasDone) {
+        showFieldToast(context, title: context.uiArgs(ReportText.pageSaved, {'page': context.ui(_title)}), tone: FieldTone.success);
         await context.router.maybePop(true);
       } else if (next < unitStepOrder.length) {
         await context.router.replace(
@@ -443,7 +547,7 @@ class _UnitStepPageState extends State<UnitStepPage> {
     final value = unit?.capacity ?? _sharedCapacity.text;
     final label = context.ui(ReportText.capacity);
     final suffix = _capacityUnit.isEmpty ? null : _capacityUnit;
-    if (!_rectification && _prefilledCapacity.isNotEmpty) {
+    if (!_capacityEditable) {
       return FieldInput(
         key: ValueKey('cap-${unit.hashCode}-$value'),
         label: label,
@@ -468,7 +572,7 @@ class _UnitStepPageState extends State<UnitStepPage> {
 
   Widget _makeField() {
     final label = context.ui(ReportText.make);
-    if (_rectification && _brands.isNotEmpty) {
+    if (_makeEditable) {
       return FieldDropdown<String>(
         label: label,
         required: true,
@@ -516,7 +620,7 @@ class _UnitStepPageState extends State<UnitStepPage> {
             label: context.ui(ReportText.warranty),
             required: true,
             placeholder: context.ui(ReportText.select),
-            options: [for (final w in _warranties) FieldOption(w.duration, '${parseWarrantyYears(w.duration)}')],
+            options: [for (final w in _warranties) FieldOption(w.duration, warrantyYearsText(context, w.duration))],
             value: _warranty,
             onChanged: (v) => setState(() => _warranty = v),
           ),
@@ -543,7 +647,10 @@ class _UnitStepPageState extends State<UnitStepPage> {
           gap,
           FieldPhotoField(
             label: context.ui(_groupPhotosText),
-            photos: [for (final ph in _photos) _photoItem(ph.path, ph.name)],
+            photos: [
+              for (final (i, ph) in _photos.indexed)
+                _photoItem(ph.path, context.uiArgs(ReportText.photoN, {'n': i + 1})),
+            ],
             onAdd: _pickingPhoto ? null : _addGroupPhotos,
             onRemove: (i) => setState(() => _photos = [..._photos]..removeAt(i)),
             addText: context.ui(ReportText.addPhoto),
@@ -556,7 +663,10 @@ class _UnitStepPageState extends State<UnitStepPage> {
           FieldPhotoField(
             label: '${context.ui(_videosText)} ${context.ui(ReportText.optional)}',
             required: false,
-            photos: [for (final v in _videos) FieldPhotoItem.file(name: v.name)],
+            photos: [
+              for (var i = 0; i < _videos.length; i++)
+                FieldPhotoItem.file(name: '${context.ui(_videosText)} ${i + 1}'),
+            ],
             onAdd: _pickingPhoto ? null : _addVideo,
             onRemove: (i) => setState(() => _videos = [..._videos]..removeAt(i)),
             addText: context.ui(ReportText.addVideo),
@@ -598,7 +708,10 @@ class _UnitStepPageState extends State<UnitStepPage> {
           gap,
           FieldPhotoField(
             label: context.ui(_photoOfText),
-            photos: [if (u.photoPath != null && u.photoPath!.isNotEmpty) _photoItem(u.photoPath!, _fileName(u.photoPath!))],
+            photos: [
+              if (u.photoPath != null && u.photoPath!.isNotEmpty)
+                _photoItem(u.photoPath!, context.uiArgs(_unitN, {'n': i + 1})),
+            ],
             onAdd: _pickingPhoto ? null : () => _addUnitPhoto(i),
             onRemove: (_) => setState(() {
               u
@@ -654,7 +767,7 @@ class _UnitStepPageState extends State<UnitStepPage> {
             for (var i = 0; i < _count; i++) ...[const SizedBox(height: FieldSpace.s3), _unitCard(i)],
             const SizedBox(height: FieldSpace.s6),
             FieldButton(
-              label: context.ui(widget.fixNotes != null ? ReportText.save : ReportText.saveNext),
+              label: context.ui(widget.fixNotes != null || _wasDone ? ReportText.save : ReportText.saveNext),
               size: FieldButtonSize.md,
               fullWidth: true,
               processing: _saving,

@@ -22,7 +22,8 @@ class DelayedPendingRepository extends UnsubmittedActivityFacilityRepository {
       required ActivityFacilitySearchModel body,
       int offset = 0,
       String sortDirection = 'DESC',
-      bool? cacheOnly}) {
+      bool? cacheOnly,
+      int? limit}) {
     return (requests[body.facilityName!] = Completer<PendingReportsPage>())
         .future;
   }

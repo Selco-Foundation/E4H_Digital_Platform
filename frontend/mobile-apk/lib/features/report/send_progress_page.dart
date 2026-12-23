@@ -14,6 +14,7 @@ import '../i18n/installations_text.dart';
 import '../i18n/report_text.dart';
 import '../i18n/shell_text.dart';
 import '../i18n/ui_text.dart';
+import '../installations/installation_card_view.dart';
 import '../installations/installation_item.dart';
 import '../shell/app_languages.dart';
 import '../shell/bottom_nav.dart';
@@ -119,7 +120,8 @@ class _SendProgressPageState extends State<SendProgressPage> {
       name: f.name,
       place: f.place,
       details: [
-        if (f.system.isNotEmpty) (context.ui(InstallationsText.solarSystem), f.system),
+        if (f.system.isNotEmpty || f.systemType.isNotEmpty)
+          (context.ui(InstallationsText.solarSystem), solarSystemText(context, f)),
         if (f.state.isNotEmpty) (context.ui(InstallationsText.state), f.state),
         if (start != null) (context.ui(InstallationsText.startDate), fieldDateText(start)),
       ],

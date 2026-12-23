@@ -13,6 +13,13 @@ abstract final class ReportText {
   static const locked = UiText('NEW_UI_REPORT_STEP_LOCKED', 'Locked');
   static const needsFix = UiText('NEW_UI_REPORT_STEP_NEEDS_FIX', 'Needs fix');
 
+  /// Under the reviewer's "Installation Completion Report" checkbox while it
+  /// can't be ticked yet.
+  static const tickAfterSave = UiText(
+    'NEW_UI_REJ_TICK_AFTER_SAVE',
+    'Save a section marked Needs fix first, then tick this.',
+  );
+
   // Unit steps (titles reuse the old ASSET_COUNT_* keys).
   static const batteries = UiText('ASSET_COUNT_BATTERIES', 'Batteries');
   static const inverters = UiText('ASSET_COUNT_INVERTERS', 'Inverter/ PCU');
@@ -20,6 +27,16 @@ abstract final class ReportText {
   static const batteryCount = UiText('NEW_UI_REPORT_BATTERY_COUNT', '{n} batteries');
   static const inverterCount = UiText('NEW_UI_REPORT_INVERTER_COUNT', '{n} units');
   static const panelCount = UiText('NEW_UI_REPORT_PANEL_COUNT', '{n} panels');
+  static const loadingReport = UiText('NEW_UI_REPORT_LOADING', 'Loading the report…');
+  static const invalidMobile = UiText('NEW_UI_FORM_INVALID_MOBILE', 'Enter a valid 10-digit mobile number');
+  static const enterMobile = UiText('NEW_UI_FORM_ENTER_MOBILE', 'Enter 10-digit mobile number');
+  static const enterNumber = UiText('NEW_UI_FORM_ENTER_NUMBER', 'Enter number');
+  static const enterValue = UiText('NEW_UI_FORM_ENTER_VALUE', 'Enter value');
+  static const batteryCountOne = UiText('NEW_UI_REPORT_BATTERY_COUNT_ONE', '1 battery');
+  static const inverterCountOne = UiText('NEW_UI_REPORT_INVERTER_COUNT_ONE', '1 unit');
+  static const panelCountOne = UiText('NEW_UI_REPORT_PANEL_COUNT_ONE', '1 panel');
+  static const years = UiText('NEW_UI_REPORT_YEARS', '{n} years');
+  static const yearOne = UiText('NEW_UI_REPORT_YEAR_ONE', '1 year');
 
   // MDMS form steps (titles come from the form config).
   static const checkList = UiText('NEW_UI_REPORT_CHECK_LIST', 'Check the list');
@@ -68,6 +85,9 @@ abstract final class ReportText {
   static const select = UiText('NEW_UI_UNIT_SELECT', 'Select');
   static const completed = UiText('NEW_UI_UNIT_COMPLETED', 'Completed');
   static const saveNext = UiText('NEW_UI_UNIT_SAVE_NEXT', 'Save and next');
+  /// Re-saving a step that was already done: back to the hub with this.
+  static const pageSaved = UiText('NEW_UI_PAGE_SAVED', '{page} saved.');
+  static const enterANumber = UiText('NEW_UI_FORM_ENTER_A_NUMBER', 'Enter a number');
   static const fewer = UiText('NEW_UI_UNIT_FEWER', 'Fewer');
   static const more = UiText('NEW_UI_UNIT_MORE', 'More');
   static const addPhoto = UiText('NEW_UI_UNIT_ADD_PHOTO', 'Add photo');
@@ -103,6 +123,7 @@ abstract final class ReportText {
   static const videosOfInverters = UiText('NEW_UI_UNIT_VIDEOS_OF_INVERTERS', 'Videos of all inverters');
   static const videosOfPanels = UiText('NEW_UI_UNIT_VIDEOS_OF_PANELS', 'Videos of all panels');
   static const optional = UiText('CORE_COMMON_OPTIONAL', '(Optional)');
+  static const optionalChip = UiText('NEW_UI_OPTIONAL', 'Optional');
   static const addVideo = UiText('NEW_UI_UNIT_ADD_VIDEO', 'Add video');
   static const removeVideo = UiText('NEW_UI_UNIT_REMOVE_VIDEO', 'Remove video');
   static const recordVideo = UiText('NEW_UI_UNIT_RECORD_VIDEO', 'Record video');
@@ -181,6 +202,8 @@ abstract final class ReportText {
   static const invoiceNumber = UiText('NEW_UI_SEND_INVOICE_NUMBER', 'Manufacturer invoice number');
   static const invoiceNumberHint = UiText('NEW_UI_SEND_INVOICE_NUMBER_HINT', 'e.g. INV-30981');
   static const otherDocs = UiText('NEW_UI_SEND_OTHER_DOCS', 'Other documents');
+  /// The old summary's section for extra uploads (direct text there).
+  static const otherDocsStep = UiText.direct('Installation Completion Report');
   static const otherDocsHint = UiText('NEW_UI_SEND_OTHER_DOCS_HINT', 'Any other installation papers');
   static const attention = UiText('NEW_UI_SEND_ATTENTION', 'Attention');
   static const finishFirst = UiText('NEW_UI_SEND_FINISH_FIRST', 'Finish the other steps first');
@@ -226,6 +249,18 @@ abstract final class ReportText {
   static const resubmit = UiText.direct('Re-Submit for Approval');
   static const fixMoreOne = UiText('NEW_UI_REJ_FIX_MORE_ONE', 'Fix 1 more step to resubmit');
   static const fixMore = UiText('NEW_UI_REJ_FIX_MORE', 'Fix {n} more steps to resubmit');
+
+  // Hub "Submit Report" (final prototype): replaces the Invoice and Send step.
+  // The old summary's button was CORE_COMMON_SUBMIT ("Submit").
+  static const submitReport = UiText('NEW_UI_REPORT_SUBMIT', 'Submit Report');
+  static const rectificationLabel = UiText('NEW_UI_RECTIFICATION', 'Rectification');
+  static const finishMoreOne = UiText('NEW_UI_REPORT_FINISH_MORE_ONE', 'Finish 1 more step to submit');
+  static const finishMore = UiText('NEW_UI_REPORT_FINISH_MORE', 'Finish {n} more steps to submit');
+  static const submitAnyway = UiText('NEW_UI_REPORT_SUBMIT_ANYWAY', 'Submit anyway?');
+  static const notDoneOne = UiText('NEW_UI_REPORT_NOT_DONE_ONE', '1 step is not done');
+  static const notDone = UiText('NEW_UI_REPORT_NOT_DONE', '{n} steps are not done');
+  static const goBack = UiText('NEW_UI_GO_BACK', 'Go Back');
+  static const submit = UiText('CORE_COMMON_SUBMIT', 'Submit');
   static const reviewer = UiText('NEW_UI_REJ_REVIEWER', 'Reviewer:');
   static const reviewerNotes = UiText('SUBMIT_FOR_APPROVAL_REJECTION_REASONS', 'Rejection Reasons');
   static const fixNotesHint = UiText('NEW_UI_REJ_NOTES_HINT', 'Fix what the reviewer asked for below, then tap Save.');

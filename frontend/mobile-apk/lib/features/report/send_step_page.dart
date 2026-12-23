@@ -3,7 +3,6 @@ import 'dart:io';
 
 import 'package:digit_ui_components/services/location_bloc.dart';
 import 'package:field_ui/field_ui.dart';
-import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -13,7 +12,6 @@ import '../../blocs/selected_activity_facility/selected_activity_facility.dart';
 import '../../model/activity_facility_workflow/activity_facility_workflow.dart';
 import '../../router/app_router.dart';
 import '../../utils/app_logger.dart';
-import '../../utils/document_upload_validation.dart';
 import '../../utils/extensions.dart';
 import '../../utils/utils.dart';
 import '../i18n/report_text.dart';
@@ -24,11 +22,12 @@ import '../shell/bottom_nav.dart';
 import '../shell/side_menu.dart';
 import 'document_store.dart';
 import 'file_viewer_page.dart';
-import 'report_photo.dart';
+import 'other_docs_card.dart';
 import 'send_store.dart';
 import '../home/resume_store.dart';
 import 'rejection.dart';
 import 'reviewer_notes.dart';
+import '../new_ui_flags.dart';
 
 /// A unit step as the hub shows it, for the "Still open" list.
 class SendUnitStep {
@@ -89,7 +88,7 @@ class _SendStepPageState extends State<SendStepPage> {
   /// 'invoice' or 'others' while a file is being prepared.
   String? _picking;
 
-  bool get _invoiceRequired => !widget.rectification && widget.fixNotes == null;
+  bool get _invoiceRequired => kNewUiInvoiceStep && !widget.rectification && widget.fixNotes == null;
 
   bool get _invoiceDone => _invoice != null && _number.text.trim().isNotEmpty;
 
@@ -142,48 +141,12 @@ class _SendStepPageState extends State<SendStepPage> {
 
   // ---- Files ----
 
-  /// Take photo / Upload from phone / Upload PDF; returns up to [max] files.
-  Future<List<StoredDocument>> _pickFiles(String title, int max) async {
-    final source = await showFieldPhotoSourceSheet(
-      context,
-      title: title,
-      cameraText: context.ui(ReportText.takePhoto),
-      cameraHint: context.ui(ReportText.takePhotoSub),
-      galleryText: context.ui(ReportText.uploadPhoto),
-      galleryHint: context.ui(ReportText.uploadPhotoSub),
-      fileText: context.ui(ReportText.docUploadPdf),
-      fileHint: context.ui(ReportText.docUploadPdfSub),
-    );
-    if (source == null || !mounted) return const [];
-    final List<StoredDocument> picked;
-    if (source == FieldPhotoSource.file) {
-      final result = await FilePicker.platform.pickFiles(
-        type: FileType.custom,
-        allowedExtensions: const ['pdf'],
-        allowMultiple: max > 1,
-      );
-      picked = [];
-      for (final f in result?.files ?? const <PlatformFile>[]) {
-        final path = f.path;
-        if (path == null || path.isEmpty) continue;
-        if (extensionOfFileName(f.name) != 'pdf' && extensionOfFileName(path) != 'pdf') continue;
-        picked.add(StoredDocument(path: await copyFileToLocalDir(File(path)), name: f.name, pdf: true));
-      }
-    } else {
-      final paths = await takeReportPhotos(context, source, max: max);
-      picked = [for (final p in paths) StoredDocument(path: p, name: p.split('/').last, pdf: false)];
-    }
-    final ok = <StoredDocument>[];
-    var tooBig = false;
-    for (final f in picked.take(max)) {
-      if (await File(f.path).length() > documentUploadMaxFileSizeBytes) {
-        tooBig = true;
-        continue;
-      }
+  /// Shared picker (other_docs_card.dart); keeps image previews.
+  Future<List<StoredDocument>> _pickFiles(String title, int? max) async {
+    final ok = await pickReportFiles(context, title, max);
+    for (final f in ok) {
       if (!f.pdf) _local[f.path] = File(f.path);
-      ok.add(f);
     }
-    if (tooBig && mounted) showFieldToast(context, title: context.ui(ReportText.docMaxSize), tone: FieldTone.error);
     return ok;
   }
 
@@ -203,7 +166,8 @@ class _SendStepPageState extends State<SendStepPage> {
   Future<void> _addOther() async {
     setState(() => _picking = 'others');
     try {
-      final files = await _pickFiles(context.ui(ReportText.otherDocs), 10);
+      // No limit on other documents.
+      final files = await _pickFiles(context.ui(ReportText.otherDocs), null);
       if (mounted && files.isNotEmpty) setState(() => _others = [..._others, ...files]);
     } catch (e) {
       AppLogger.instance.info('other docs pick failed: $e');
@@ -406,7 +370,7 @@ class _SendStepPageState extends State<SendStepPage> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 FieldPageTitle(
-                  context.ui(ReportText.invoiceSend),
+                  context.ui(kNewUiInvoiceStep ? ReportText.invoiceSend : ReportText.otherDocsStep),
                   onBack: busy ? null : _back,
                   backLabel: context.ui(ShellText.back),
                 ),
@@ -427,6 +391,7 @@ class _SendStepPageState extends State<SendStepPage> {
                     ),
                     const SizedBox(height: FieldSpace.s4),
                   ],
+                  if (kNewUiInvoiceStep) ...[
                   FieldSectionCard(
                     icon: FieldIcons.file,
                     title: context.ui(ReportText.invoice),
@@ -459,12 +424,13 @@ class _SendStepPageState extends State<SendStepPage> {
                     ),
                   ),
                   const SizedBox(height: FieldSpace.s4),
+                  ],
                   FieldSectionCard(
                     icon: FieldIcons.fileText,
                     title: '${context.ui(ReportText.otherDocs)} ${context.ui(ReportText.optional)}',
                     description: context.ui(ReportText.otherDocsHint),
-                    collapsible: true,
-                    initiallyOpen: _others.isNotEmpty,
+                    collapsible: kNewUiInvoiceStep,
+                    initiallyOpen: !kNewUiInvoiceStep || _others.isNotEmpty,
                     child: FieldPhotoField(
                       label: context.ui(ReportText.docFiles),
                       required: false,
@@ -479,7 +445,9 @@ class _SendStepPageState extends State<SendStepPage> {
                     ),
                   ),
                   const SizedBox(height: FieldSpace.s6),
-                  if (widget.fixNotes != null)
+                  // Without the invoice step this page only saves; the hub's
+                  // Submit Report sends.
+                  if (widget.fixNotes != null || !kNewUiInvoiceStep)
                     FieldButton(
                       label: context.ui(ReportText.save),
                       size: FieldButtonSize.md,

@@ -8,6 +8,7 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_crashlytics/firebase_crashlytics.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:field_ui/field_ui.dart';
@@ -71,6 +72,8 @@ late Dio _dio;
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  // M17: the app is portrait only; turning the phone does not rotate it.
+  await SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
 
   final imagePickerImplementation = ImagePickerPlatform.instance;
   if (imagePickerImplementation is ImagePickerAndroid) {
@@ -84,7 +87,8 @@ void main() async {
   _isar = await Constants().isar;
 
   await setupBackgroundService();
-  await ensureAndroidNotificationPermission();
+  // Notification permission is asked after login (goHomeAfterLogin), not
+  // over the splash/login screens.
 
   await AppSharedPreferences().init();
 

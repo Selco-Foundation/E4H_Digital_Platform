@@ -93,6 +93,7 @@ abstract class _$AppRouter extends RootStackRouter {
           userType: args.userType,
           store: args.store,
           after: args.after,
+          fixNotes: args.fixNotes,
         ),
       );
     },
@@ -129,9 +130,14 @@ abstract class _$AppRouter extends RootStackRouter {
       );
     },
     FieldBookmarkedRoute.name: (routeData) {
+      final args = routeData.argsAs<FieldBookmarkedRouteArgs>(
+          orElse: () => const FieldBookmarkedRouteArgs());
       return AutoRoutePage<dynamic>(
         routeData: routeData,
-        child: const FieldBookmarkedPage(),
+        child: FieldBookmarkedPage(
+          key: args.key,
+          amc: args.amc,
+        ),
       );
     },
     FieldForgotPasswordRoute.name: (routeData) {
@@ -535,6 +541,7 @@ class FieldDocumentStepRoute extends PageRouteInfo<FieldDocumentStepRouteArgs> {
     required String userType,
     DocumentStore? store,
     PageRouteInfo<dynamic>? after,
+    List<ReviewerNote>? fixNotes,
     List<PageRouteInfo>? children,
   }) : super(
           FieldDocumentStepRoute.name,
@@ -545,6 +552,7 @@ class FieldDocumentStepRoute extends PageRouteInfo<FieldDocumentStepRouteArgs> {
             userType: userType,
             store: store,
             after: after,
+            fixNotes: fixNotes,
           ),
           initialChildren: children,
         );
@@ -563,6 +571,7 @@ class FieldDocumentStepRouteArgs {
     required this.userType,
     this.store,
     this.after,
+    this.fixNotes,
   });
 
   final Key? key;
@@ -577,9 +586,11 @@ class FieldDocumentStepRouteArgs {
 
   final PageRouteInfo<dynamic>? after;
 
+  final List<ReviewerNote>? fixNotes;
+
   @override
   String toString() {
-    return 'FieldDocumentStepRouteArgs{key: $key, kind: $kind, activityFacilityId: $activityFacilityId, userType: $userType, store: $store, after: $after}';
+    return 'FieldDocumentStepRouteArgs{key: $key, kind: $kind, activityFacilityId: $activityFacilityId, userType: $userType, store: $store, after: $after, fixNotes: $fixNotes}';
   }
 }
 
@@ -677,16 +688,40 @@ class FieldAssessmentRouteArgs {
 
 /// generated route for
 /// [FieldBookmarkedPage]
-class FieldBookmarkedRoute extends PageRouteInfo<void> {
-  const FieldBookmarkedRoute({List<PageRouteInfo>? children})
-      : super(
+class FieldBookmarkedRoute extends PageRouteInfo<FieldBookmarkedRouteArgs> {
+  FieldBookmarkedRoute({
+    Key? key,
+    bool amc = false,
+    List<PageRouteInfo>? children,
+  }) : super(
           FieldBookmarkedRoute.name,
+          args: FieldBookmarkedRouteArgs(
+            key: key,
+            amc: amc,
+          ),
           initialChildren: children,
         );
 
   static const String name = 'FieldBookmarkedRoute';
 
-  static const PageInfo<void> page = PageInfo<void>(name);
+  static const PageInfo<FieldBookmarkedRouteArgs> page =
+      PageInfo<FieldBookmarkedRouteArgs>(name);
+}
+
+class FieldBookmarkedRouteArgs {
+  const FieldBookmarkedRouteArgs({
+    this.key,
+    this.amc = false,
+  });
+
+  final Key? key;
+
+  final bool amc;
+
+  @override
+  String toString() {
+    return 'FieldBookmarkedRouteArgs{key: $key, amc: $amc}';
+  }
 }
 
 /// generated route for

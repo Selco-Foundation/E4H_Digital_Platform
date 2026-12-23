@@ -1235,6 +1235,10 @@ mixin _$ScheduledVisit {
   DateTime? get scheduledDate => throw _privateConstructorUsedError;
   @EpochDateTimeConverter()
   DateTime? get actualVisitDate => throw _privateConstructorUsedError;
+
+  /// The previous visit's date ("Last Service").
+  @EpochDateTimeConverter()
+  DateTime? get lastVisitDate => throw _privateConstructorUsedError;
   String? get status => throw _privateConstructorUsedError;
   ScheduledVisitReport? get visitReport => throw _privateConstructorUsedError;
   @WorkflowFlexConverter()
@@ -1269,6 +1273,7 @@ abstract class $ScheduledVisitCopyWith<$Res> {
       int? visitNumber,
       @EpochDateTimeConverter() DateTime? scheduledDate,
       @EpochDateTimeConverter() DateTime? actualVisitDate,
+      @EpochDateTimeConverter() DateTime? lastVisitDate,
       String? status,
       ScheduledVisitReport? visitReport,
       @WorkflowFlexConverter() Workflow? workflow,
@@ -1305,6 +1310,7 @@ class _$ScheduledVisitCopyWithImpl<$Res, $Val extends ScheduledVisit>
     Object? visitNumber = freezed,
     Object? scheduledDate = freezed,
     Object? actualVisitDate = freezed,
+    Object? lastVisitDate = freezed,
     Object? status = freezed,
     Object? visitReport = freezed,
     Object? workflow = freezed,
@@ -1350,6 +1356,10 @@ class _$ScheduledVisitCopyWithImpl<$Res, $Val extends ScheduledVisit>
       actualVisitDate: freezed == actualVisitDate
           ? _value.actualVisitDate
           : actualVisitDate // ignore: cast_nullable_to_non_nullable
+              as DateTime?,
+      lastVisitDate: freezed == lastVisitDate
+          ? _value.lastVisitDate
+          : lastVisitDate // ignore: cast_nullable_to_non_nullable
               as DateTime?,
       status: freezed == status
           ? _value.status
@@ -1441,6 +1451,7 @@ abstract class _$$ScheduledVisitImplCopyWith<$Res>
       int? visitNumber,
       @EpochDateTimeConverter() DateTime? scheduledDate,
       @EpochDateTimeConverter() DateTime? actualVisitDate,
+      @EpochDateTimeConverter() DateTime? lastVisitDate,
       String? status,
       ScheduledVisitReport? visitReport,
       @WorkflowFlexConverter() Workflow? workflow,
@@ -1478,6 +1489,7 @@ class __$$ScheduledVisitImplCopyWithImpl<$Res>
     Object? visitNumber = freezed,
     Object? scheduledDate = freezed,
     Object? actualVisitDate = freezed,
+    Object? lastVisitDate = freezed,
     Object? status = freezed,
     Object? visitReport = freezed,
     Object? workflow = freezed,
@@ -1523,6 +1535,10 @@ class __$$ScheduledVisitImplCopyWithImpl<$Res>
       actualVisitDate: freezed == actualVisitDate
           ? _value.actualVisitDate
           : actualVisitDate // ignore: cast_nullable_to_non_nullable
+              as DateTime?,
+      lastVisitDate: freezed == lastVisitDate
+          ? _value.lastVisitDate
+          : lastVisitDate // ignore: cast_nullable_to_non_nullable
               as DateTime?,
       status: freezed == status
           ? _value.status
@@ -1573,6 +1589,7 @@ class _$ScheduledVisitImpl implements _ScheduledVisit {
       this.visitNumber,
       @EpochDateTimeConverter() this.scheduledDate,
       @EpochDateTimeConverter() this.actualVisitDate,
+      @EpochDateTimeConverter() this.lastVisitDate,
       this.status,
       this.visitReport,
       @WorkflowFlexConverter() this.workflow,
@@ -1611,6 +1628,11 @@ class _$ScheduledVisitImpl implements _ScheduledVisit {
   @override
   @EpochDateTimeConverter()
   final DateTime? actualVisitDate;
+
+  /// The previous visit's date ("Last Service").
+  @override
+  @EpochDateTimeConverter()
+  final DateTime? lastVisitDate;
   @override
   final String? status;
   @override
@@ -1663,7 +1685,7 @@ class _$ScheduledVisitImpl implements _ScheduledVisit {
 
   @override
   String toString() {
-    return 'ScheduledVisit(id: $id, tenantId: $tenantId, amcConfigurationId: $amcConfigurationId, amcConfiguration: $amcConfiguration, facilityId: $facilityId, facility: $facility, visitNumber: $visitNumber, scheduledDate: $scheduledDate, actualVisitDate: $actualVisitDate, status: $status, visitReport: $visitReport, workflow: $workflow, processInstances: $processInstances, transactions: $transactions, assignments: $assignments, additionalDetails: $additionalDetails, auditDetails: $auditDetails)';
+    return 'ScheduledVisit(id: $id, tenantId: $tenantId, amcConfigurationId: $amcConfigurationId, amcConfiguration: $amcConfiguration, facilityId: $facilityId, facility: $facility, visitNumber: $visitNumber, scheduledDate: $scheduledDate, actualVisitDate: $actualVisitDate, lastVisitDate: $lastVisitDate, status: $status, visitReport: $visitReport, workflow: $workflow, processInstances: $processInstances, transactions: $transactions, assignments: $assignments, additionalDetails: $additionalDetails, auditDetails: $auditDetails)';
   }
 
   @override
@@ -1688,6 +1710,8 @@ class _$ScheduledVisitImpl implements _ScheduledVisit {
                 other.scheduledDate == scheduledDate) &&
             (identical(other.actualVisitDate, actualVisitDate) ||
                 other.actualVisitDate == actualVisitDate) &&
+            (identical(other.lastVisitDate, lastVisitDate) ||
+                other.lastVisitDate == lastVisitDate) &&
             (identical(other.status, status) || other.status == status) &&
             (identical(other.visitReport, visitReport) ||
                 other.visitReport == visitReport) &&
@@ -1718,6 +1742,7 @@ class _$ScheduledVisitImpl implements _ScheduledVisit {
       visitNumber,
       scheduledDate,
       actualVisitDate,
+      lastVisitDate,
       status,
       visitReport,
       workflow,
@@ -1753,6 +1778,7 @@ abstract class _ScheduledVisit implements ScheduledVisit {
       final int? visitNumber,
       @EpochDateTimeConverter() final DateTime? scheduledDate,
       @EpochDateTimeConverter() final DateTime? actualVisitDate,
+      @EpochDateTimeConverter() final DateTime? lastVisitDate,
       final String? status,
       final ScheduledVisitReport? visitReport,
       @WorkflowFlexConverter() final Workflow? workflow,
@@ -1786,6 +1812,11 @@ abstract class _ScheduledVisit implements ScheduledVisit {
   @override
   @EpochDateTimeConverter()
   DateTime? get actualVisitDate;
+  @override
+
+  /// The previous visit's date ("Last Service").
+  @EpochDateTimeConverter()
+  DateTime? get lastVisitDate;
   @override
   String? get status;
   @override
@@ -2488,6 +2519,14 @@ mixin _$ScheduledVisitSearchCriteria {
   DateTime? get scheduledTo => throw _privateConstructorUsedError;
   String? get sortDirection => throw _privateConstructorUsedError;
 
+  /// Overdue and still open (server rule: due before now, next visit not
+  /// yet due).
+  bool? get delayed => throw _privateConstructorUsedError;
+
+  /// Boundary codes ("India_<State>_<District>[_<Block>]").
+  List<String>? get districts => throw _privateConstructorUsedError;
+  List<String>? get blocks => throw _privateConstructorUsedError;
+
   @JsonKey(ignore: true)
   $ScheduledVisitSearchCriteriaCopyWith<ScheduledVisitSearchCriteria>
       get copyWith => throw _privateConstructorUsedError;
@@ -2511,7 +2550,10 @@ abstract class $ScheduledVisitSearchCriteriaCopyWith<$Res> {
       int? visitNumber,
       @EpochDateTimeConverter() DateTime? scheduledFrom,
       @EpochDateTimeConverter() DateTime? scheduledTo,
-      String? sortDirection});
+      String? sortDirection,
+      bool? delayed,
+      List<String>? districts,
+      List<String>? blocks});
 }
 
 /// @nodoc
@@ -2538,6 +2580,9 @@ class _$ScheduledVisitSearchCriteriaCopyWithImpl<$Res,
     Object? scheduledFrom = freezed,
     Object? scheduledTo = freezed,
     Object? sortDirection = freezed,
+    Object? delayed = freezed,
+    Object? districts = freezed,
+    Object? blocks = freezed,
   }) {
     return _then(_value.copyWith(
       tenantId: freezed == tenantId
@@ -2580,6 +2625,18 @@ class _$ScheduledVisitSearchCriteriaCopyWithImpl<$Res,
           ? _value.sortDirection
           : sortDirection // ignore: cast_nullable_to_non_nullable
               as String?,
+      delayed: freezed == delayed
+          ? _value.delayed
+          : delayed // ignore: cast_nullable_to_non_nullable
+              as bool?,
+      districts: freezed == districts
+          ? _value.districts
+          : districts // ignore: cast_nullable_to_non_nullable
+              as List<String>?,
+      blocks: freezed == blocks
+          ? _value.blocks
+          : blocks // ignore: cast_nullable_to_non_nullable
+              as List<String>?,
     ) as $Val);
   }
 }
@@ -2603,7 +2660,10 @@ abstract class _$$ScheduledVisitSearchCriteriaImplCopyWith<$Res>
       int? visitNumber,
       @EpochDateTimeConverter() DateTime? scheduledFrom,
       @EpochDateTimeConverter() DateTime? scheduledTo,
-      String? sortDirection});
+      String? sortDirection,
+      bool? delayed,
+      List<String>? districts,
+      List<String>? blocks});
 }
 
 /// @nodoc
@@ -2629,6 +2689,9 @@ class __$$ScheduledVisitSearchCriteriaImplCopyWithImpl<$Res>
     Object? scheduledFrom = freezed,
     Object? scheduledTo = freezed,
     Object? sortDirection = freezed,
+    Object? delayed = freezed,
+    Object? districts = freezed,
+    Object? blocks = freezed,
   }) {
     return _then(_$ScheduledVisitSearchCriteriaImpl(
       tenantId: freezed == tenantId
@@ -2671,6 +2734,18 @@ class __$$ScheduledVisitSearchCriteriaImplCopyWithImpl<$Res>
           ? _value.sortDirection
           : sortDirection // ignore: cast_nullable_to_non_nullable
               as String?,
+      delayed: freezed == delayed
+          ? _value.delayed
+          : delayed // ignore: cast_nullable_to_non_nullable
+              as bool?,
+      districts: freezed == districts
+          ? _value._districts
+          : districts // ignore: cast_nullable_to_non_nullable
+              as List<String>?,
+      blocks: freezed == blocks
+          ? _value._blocks
+          : blocks // ignore: cast_nullable_to_non_nullable
+              as List<String>?,
     ));
   }
 }
@@ -2688,9 +2763,14 @@ class _$ScheduledVisitSearchCriteriaImpl extends _ScheduledVisitSearchCriteria {
       this.visitNumber,
       @EpochDateTimeConverter() this.scheduledFrom,
       @EpochDateTimeConverter() this.scheduledTo,
-      this.sortDirection})
+      this.sortDirection,
+      this.delayed,
+      final List<String>? districts,
+      final List<String>? blocks})
       : _assignedUsers = assignedUsers,
         _statuses = statuses,
+        _districts = districts,
+        _blocks = blocks,
         super._();
 
   @override
@@ -2731,9 +2811,37 @@ class _$ScheduledVisitSearchCriteriaImpl extends _ScheduledVisitSearchCriteria {
   @override
   final String? sortDirection;
 
+  /// Overdue and still open (server rule: due before now, next visit not
+  /// yet due).
+  @override
+  final bool? delayed;
+
+  /// Boundary codes ("India_<State>_<District>[_<Block>]").
+  final List<String>? _districts;
+
+  /// Boundary codes ("India_<State>_<District>[_<Block>]").
+  @override
+  List<String>? get districts {
+    final value = _districts;
+    if (value == null) return null;
+    if (_districts is EqualUnmodifiableListView) return _districts;
+    // ignore: implicit_dynamic_type
+    return EqualUnmodifiableListView(value);
+  }
+
+  final List<String>? _blocks;
+  @override
+  List<String>? get blocks {
+    final value = _blocks;
+    if (value == null) return null;
+    if (_blocks is EqualUnmodifiableListView) return _blocks;
+    // ignore: implicit_dynamic_type
+    return EqualUnmodifiableListView(value);
+  }
+
   @override
   String toString() {
-    return 'ScheduledVisitSearchCriteria(tenantId: $tenantId, facilityId: $facilityId, facilityName: $facilityName, assignedUsers: $assignedUsers, amcConfigurationId: $amcConfigurationId, statuses: $statuses, visitNumber: $visitNumber, scheduledFrom: $scheduledFrom, scheduledTo: $scheduledTo, sortDirection: $sortDirection)';
+    return 'ScheduledVisitSearchCriteria(tenantId: $tenantId, facilityId: $facilityId, facilityName: $facilityName, assignedUsers: $assignedUsers, amcConfigurationId: $amcConfigurationId, statuses: $statuses, visitNumber: $visitNumber, scheduledFrom: $scheduledFrom, scheduledTo: $scheduledTo, sortDirection: $sortDirection, delayed: $delayed, districts: $districts, blocks: $blocks)';
   }
 
   @override
@@ -2759,7 +2867,11 @@ class _$ScheduledVisitSearchCriteriaImpl extends _ScheduledVisitSearchCriteria {
             (identical(other.scheduledTo, scheduledTo) ||
                 other.scheduledTo == scheduledTo) &&
             (identical(other.sortDirection, sortDirection) ||
-                other.sortDirection == sortDirection));
+                other.sortDirection == sortDirection) &&
+            (identical(other.delayed, delayed) || other.delayed == delayed) &&
+            const DeepCollectionEquality()
+                .equals(other._districts, _districts) &&
+            const DeepCollectionEquality().equals(other._blocks, _blocks));
   }
 
   @override
@@ -2774,7 +2886,10 @@ class _$ScheduledVisitSearchCriteriaImpl extends _ScheduledVisitSearchCriteria {
       visitNumber,
       scheduledFrom,
       scheduledTo,
-      sortDirection);
+      sortDirection,
+      delayed,
+      const DeepCollectionEquality().hash(_districts),
+      const DeepCollectionEquality().hash(_blocks));
 
   @JsonKey(ignore: true)
   @override
@@ -2797,7 +2912,10 @@ abstract class _ScheduledVisitSearchCriteria
       final int? visitNumber,
       @EpochDateTimeConverter() final DateTime? scheduledFrom,
       @EpochDateTimeConverter() final DateTime? scheduledTo,
-      final String? sortDirection}) = _$ScheduledVisitSearchCriteriaImpl;
+      final String? sortDirection,
+      final bool? delayed,
+      final List<String>? districts,
+      final List<String>? blocks}) = _$ScheduledVisitSearchCriteriaImpl;
   const _ScheduledVisitSearchCriteria._() : super._();
 
   @override
@@ -2822,6 +2940,17 @@ abstract class _ScheduledVisitSearchCriteria
   DateTime? get scheduledTo;
   @override
   String? get sortDirection;
+  @override
+
+  /// Overdue and still open (server rule: due before now, next visit not
+  /// yet due).
+  bool? get delayed;
+  @override
+
+  /// Boundary codes ("India_<State>_<District>[_<Block>]").
+  List<String>? get districts;
+  @override
+  List<String>? get blocks;
   @override
   @JsonKey(ignore: true)
   _$$ScheduledVisitSearchCriteriaImplCopyWith<

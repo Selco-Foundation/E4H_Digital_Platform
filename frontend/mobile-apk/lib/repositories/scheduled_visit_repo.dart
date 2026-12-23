@@ -162,6 +162,11 @@ class ScheduledVisitRepository {
     String? sortDirection,
     int limit = defaultPageSize,
     int offset = 0,
+    DateTime? scheduledFrom,
+    DateTime? scheduledTo,
+    bool delayed = false,
+    List<String>? districts,
+    List<String>? blocks,
   }) async {
     final accessInfo = await SecureStore().getAccessInfo();
     final assignedUserUuid = accessInfo?.userRequest?.uuid;
@@ -171,6 +176,11 @@ class ScheduledVisitRepository {
       assignedUsers: assignedUserUuid == null ? null : [assignedUserUuid],
       statuses: statuses,
       sortDirection: sortDirection,
+      scheduledFrom: scheduledFrom,
+      scheduledTo: scheduledTo,
+      delayed: delayed ? true : null,
+      districts: districts,
+      blocks: blocks,
     );
 
     try {
@@ -225,6 +235,14 @@ class ScheduledVisitRepository {
           )
           .where((visit) =>
               matchesFacilityName(visit.facility?.facilityName, facilityName))
+          .where((visit) => matchesVisitCriteria(
+                visit,
+                scheduledFrom: scheduledFrom,
+                scheduledTo: scheduledTo,
+                delayed: delayed,
+                districts: districts,
+                blocks: blocks,
+              ))
           .toList();
       eligible.sort((a, b) {
         final order = (a.scheduledDate ?? DateTime(1970))
@@ -270,6 +288,14 @@ class ScheduledVisitRepository {
         amc: true,
         storage: _remote.bookmarkStorage,
         tenantId: _remote.bookmarkTenantId);
+  }
+
+  /// The latest copy of one visit saved on the phone, if any.
+  Future<ScheduledVisit?> readCachedVisit(String scheduledVisitId) async {
+    final rows = await _isar.cacheScheduledVisits.where().scheduledVisitIdEqualTo(scheduledVisitId).findAll();
+    if (rows.isEmpty) return null;
+    rows.sort((a, b) => b.id.compareTo(a.id));
+    return rows.first.toModel();
   }
 
   Future<List<ScheduledVisit>> _readCache({
@@ -497,3 +523,30 @@ class PrefilledScheduledVisitRepository {
     return result;
   }
 }
+
+/// Offline copy of the server's date, delayed and boundary filters
+/// (asset-amc ScheduledVisitQueryBuilder).
+bool matchesVisitCriteria(
+  ScheduledVisit v, {
+  DateTime? scheduledFrom,
+  DateTime? scheduledTo,
+  bool delayed = false,
+  List<String>? districts,
+  List<String>? blocks,
+  DateTime? now,
+}) {
+  final due = v.scheduledDate;
+  if (scheduledFrom != null && (due == null || due.isBefore(scheduledFrom))) return false;
+  // An end date of 0 is the server's "no end date" (see amcServerDates).
+  if (scheduledTo != null &&
+      scheduledTo.millisecondsSinceEpoch != 0 &&
+      (due == null || due.isAfter(scheduledTo))) {
+    return false;
+  }
+  if (delayed && (due == null || !due.isBefore(now ?? DateTime.now()))) return false;
+  final code = v.facility?.boundaryCode ?? '';
+  bool under(List<String>? codes) =>
+      codes == null || codes.isEmpty || codes.any((c) => code.startsWith('${c}_'));
+  return under(districts) && under(blocks);
+}
+

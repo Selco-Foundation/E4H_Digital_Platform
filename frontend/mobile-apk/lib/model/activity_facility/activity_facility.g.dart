@@ -35,70 +35,75 @@ const ActivityFacilitySchema = Schema(
       type: IsarType.object,
       target: r'AddressModel',
     ),
-    r'assignedEmployeeUser': PropertySchema(
+    r'assignedAt': PropertySchema(
       id: 4,
+      name: r'assignedAt',
+      type: IsarType.dateTime,
+    ),
+    r'assignedEmployeeUser': PropertySchema(
+      id: 5,
       name: r'assignedEmployeeUser',
       type: IsarType.string,
     ),
     r'assignedUser': PropertySchema(
-      id: 5,
+      id: 6,
       name: r'assignedUser',
       type: IsarType.string,
     ),
     r'completedAt': PropertySchema(
-      id: 6,
+      id: 7,
       name: r'completedAt',
       type: IsarType.dateTime,
     ),
     r'description': PropertySchema(
-      id: 7,
+      id: 8,
       name: r'description',
       type: IsarType.string,
     ),
     r'facility': PropertySchema(
-      id: 8,
+      id: 9,
       name: r'facility',
       type: IsarType.object,
       target: r'Facility',
     ),
     r'facilityId': PropertySchema(
-      id: 9,
+      id: 10,
       name: r'facilityId',
       type: IsarType.string,
     ),
     r'fieldPlan': PropertySchema(
-      id: 10,
+      id: 11,
       name: r'fieldPlan',
       type: IsarType.object,
       target: r'FieldPlan',
     ),
     r'fieldPlanId': PropertySchema(
-      id: 11,
+      id: 12,
       name: r'fieldPlanId',
       type: IsarType.string,
     ),
     r'id': PropertySchema(
-      id: 12,
+      id: 13,
       name: r'id',
       type: IsarType.string,
     ),
     r'rowVersion': PropertySchema(
-      id: 13,
+      id: 14,
       name: r'rowVersion',
       type: IsarType.long,
     ),
     r'scheduledAt': PropertySchema(
-      id: 14,
+      id: 15,
       name: r'scheduledAt',
       type: IsarType.dateTime,
     ),
     r'status': PropertySchema(
-      id: 15,
+      id: 16,
       name: r'status',
       type: IsarType.string,
     ),
     r'tenantId': PropertySchema(
-      id: 16,
+      id: 17,
       name: r'tenantId',
       type: IsarType.string,
     )
@@ -218,29 +223,30 @@ void _activityFacilitySerialize(
     AddressModelSchema.serialize,
     object.address,
   );
-  writer.writeString(offsets[4], object.assignedEmployeeUser);
-  writer.writeString(offsets[5], object.assignedUser);
-  writer.writeDateTime(offsets[6], object.completedAt);
-  writer.writeString(offsets[7], object.description);
+  writer.writeDateTime(offsets[4], object.assignedAt);
+  writer.writeString(offsets[5], object.assignedEmployeeUser);
+  writer.writeString(offsets[6], object.assignedUser);
+  writer.writeDateTime(offsets[7], object.completedAt);
+  writer.writeString(offsets[8], object.description);
   writer.writeObject<Facility>(
-    offsets[8],
+    offsets[9],
     allOffsets,
     FacilitySchema.serialize,
     object.facility,
   );
-  writer.writeString(offsets[9], object.facilityId);
+  writer.writeString(offsets[10], object.facilityId);
   writer.writeObject<FieldPlan>(
-    offsets[10],
+    offsets[11],
     allOffsets,
     FieldPlanSchema.serialize,
     object.fieldPlan,
   );
-  writer.writeString(offsets[11], object.fieldPlanId);
-  writer.writeString(offsets[12], object.id);
-  writer.writeLong(offsets[13], object.rowVersion);
-  writer.writeDateTime(offsets[14], object.scheduledAt);
-  writer.writeString(offsets[15], object.status);
-  writer.writeString(offsets[16], object.tenantId);
+  writer.writeString(offsets[12], object.fieldPlanId);
+  writer.writeString(offsets[13], object.id);
+  writer.writeLong(offsets[14], object.rowVersion);
+  writer.writeDateTime(offsets[15], object.scheduledAt);
+  writer.writeString(offsets[16], object.status);
+  writer.writeString(offsets[17], object.tenantId);
 }
 
 ActivityFacility _activityFacilityDeserialize(
@@ -262,27 +268,28 @@ ActivityFacility _activityFacilityDeserialize(
       AddressModelSchema.deserialize,
       allOffsets,
     ),
-    assignedEmployeeUser: reader.readStringOrNull(offsets[4]),
-    assignedUser: reader.readStringOrNull(offsets[5]),
-    completedAt: reader.readDateTimeOrNull(offsets[6]),
-    description: reader.readStringOrNull(offsets[7]),
+    assignedAt: reader.readDateTimeOrNull(offsets[4]),
+    assignedEmployeeUser: reader.readStringOrNull(offsets[5]),
+    assignedUser: reader.readStringOrNull(offsets[6]),
+    completedAt: reader.readDateTimeOrNull(offsets[7]),
+    description: reader.readStringOrNull(offsets[8]),
     facility: reader.readObjectOrNull<Facility>(
-      offsets[8],
+      offsets[9],
       FacilitySchema.deserialize,
       allOffsets,
     ),
-    facilityId: reader.readStringOrNull(offsets[9]),
+    facilityId: reader.readStringOrNull(offsets[10]),
     fieldPlan: reader.readObjectOrNull<FieldPlan>(
-      offsets[10],
+      offsets[11],
       FieldPlanSchema.deserialize,
       allOffsets,
     ),
-    fieldPlanId: reader.readStringOrNull(offsets[11]),
-    id: reader.readStringOrNull(offsets[12]) ?? '',
-    rowVersion: reader.readLongOrNull(offsets[13]),
-    scheduledAt: reader.readDateTimeOrNull(offsets[14]),
-    status: reader.readStringOrNull(offsets[15]),
-    tenantId: reader.readStringOrNull(offsets[16]),
+    fieldPlanId: reader.readStringOrNull(offsets[12]),
+    id: reader.readStringOrNull(offsets[13]) ?? '',
+    rowVersion: reader.readLongOrNull(offsets[14]),
+    scheduledAt: reader.readDateTimeOrNull(offsets[15]),
+    status: reader.readStringOrNull(offsets[16]),
+    tenantId: reader.readStringOrNull(offsets[17]),
   );
   return object;
 }
@@ -311,38 +318,40 @@ P _activityFacilityDeserializeProp<P>(
         allOffsets,
       )) as P;
     case 4:
-      return (reader.readStringOrNull(offset)) as P;
+      return (reader.readDateTimeOrNull(offset)) as P;
     case 5:
       return (reader.readStringOrNull(offset)) as P;
     case 6:
-      return (reader.readDateTimeOrNull(offset)) as P;
-    case 7:
       return (reader.readStringOrNull(offset)) as P;
+    case 7:
+      return (reader.readDateTimeOrNull(offset)) as P;
     case 8:
+      return (reader.readStringOrNull(offset)) as P;
+    case 9:
       return (reader.readObjectOrNull<Facility>(
         offset,
         FacilitySchema.deserialize,
         allOffsets,
       )) as P;
-    case 9:
-      return (reader.readStringOrNull(offset)) as P;
     case 10:
+      return (reader.readStringOrNull(offset)) as P;
+    case 11:
       return (reader.readObjectOrNull<FieldPlan>(
         offset,
         FieldPlanSchema.deserialize,
         allOffsets,
       )) as P;
-    case 11:
-      return (reader.readStringOrNull(offset)) as P;
     case 12:
-      return (reader.readStringOrNull(offset) ?? '') as P;
-    case 13:
-      return (reader.readLongOrNull(offset)) as P;
-    case 14:
-      return (reader.readDateTimeOrNull(offset)) as P;
-    case 15:
       return (reader.readStringOrNull(offset)) as P;
+    case 13:
+      return (reader.readStringOrNull(offset) ?? '') as P;
+    case 14:
+      return (reader.readLongOrNull(offset)) as P;
+    case 15:
+      return (reader.readDateTimeOrNull(offset)) as P;
     case 16:
+      return (reader.readStringOrNull(offset)) as P;
+    case 17:
       return (reader.readStringOrNull(offset)) as P;
     default:
       throw IsarError('Unknown property with id $propertyId');
@@ -611,6 +620,80 @@ extension ActivityFacilityQueryFilter
     return QueryBuilder.apply(this, (query) {
       return query.addFilterCondition(const FilterCondition.isNotNull(
         property: r'address',
+      ));
+    });
+  }
+
+  QueryBuilder<ActivityFacility, ActivityFacility, QAfterFilterCondition>
+      assignedAtIsNull() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(const FilterCondition.isNull(
+        property: r'assignedAt',
+      ));
+    });
+  }
+
+  QueryBuilder<ActivityFacility, ActivityFacility, QAfterFilterCondition>
+      assignedAtIsNotNull() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(const FilterCondition.isNotNull(
+        property: r'assignedAt',
+      ));
+    });
+  }
+
+  QueryBuilder<ActivityFacility, ActivityFacility, QAfterFilterCondition>
+      assignedAtEqualTo(DateTime? value) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.equalTo(
+        property: r'assignedAt',
+        value: value,
+      ));
+    });
+  }
+
+  QueryBuilder<ActivityFacility, ActivityFacility, QAfterFilterCondition>
+      assignedAtGreaterThan(
+    DateTime? value, {
+    bool include = false,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.greaterThan(
+        include: include,
+        property: r'assignedAt',
+        value: value,
+      ));
+    });
+  }
+
+  QueryBuilder<ActivityFacility, ActivityFacility, QAfterFilterCondition>
+      assignedAtLessThan(
+    DateTime? value, {
+    bool include = false,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.lessThan(
+        include: include,
+        property: r'assignedAt',
+        value: value,
+      ));
+    });
+  }
+
+  QueryBuilder<ActivityFacility, ActivityFacility, QAfterFilterCondition>
+      assignedAtBetween(
+    DateTime? lower,
+    DateTime? upper, {
+    bool includeLower = true,
+    bool includeUpper = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.between(
+        property: r'assignedAt',
+        lower: lower,
+        includeLower: includeLower,
+        upper: upper,
+        includeUpper: includeUpper,
       ));
     });
   }
@@ -14408,37 +14491,52 @@ const AdditionalDetailsSchema = Schema(
       name: r'bomJson',
       type: IsarType.string,
     ),
-    r'facility': PropertySchema(
+    r'customTotalSystemCapacity': PropertySchema(
       id: 2,
+      name: r'customTotalSystemCapacity',
+      type: IsarType.string,
+    ),
+    r'facility': PropertySchema(
+      id: 3,
       name: r'facility',
       type: IsarType.object,
       target: r'Facility',
     ),
     r'inverter': PropertySchema(
-      id: 3,
+      id: 4,
       name: r'inverter',
       type: IsarType.object,
       target: r'AssetTypeAdditionalDetails',
     ),
     r'panel': PropertySchema(
-      id: 4,
+      id: 5,
       name: r'panel',
       type: IsarType.object,
       target: r'AssetTypeAdditionalDetails',
     ),
     r'rectificationSite': PropertySchema(
-      id: 5,
+      id: 6,
       name: r'rectificationSite',
       type: IsarType.bool,
     ),
     r'status': PropertySchema(
-      id: 6,
+      id: 7,
       name: r'status',
       type: IsarType.string,
     ),
     r'systemCode': PropertySchema(
-      id: 7,
+      id: 8,
       name: r'systemCode',
+      type: IsarType.string,
+    ),
+    r'systemType': PropertySchema(
+      id: 9,
+      name: r'systemType',
+      type: IsarType.string,
+    ),
+    r'totalSystemCapacity': PropertySchema(
+      id: 10,
+      name: r'totalSystemCapacity',
       type: IsarType.string,
     )
   },
@@ -14464,6 +14562,12 @@ int _additionalDetailsEstimateSize(
   }
   {
     final value = object.bomJson;
+    if (value != null) {
+      bytesCount += 3 + value.length * 3;
+    }
+  }
+  {
+    final value = object.customTotalSystemCapacity;
     if (value != null) {
       bytesCount += 3 + value.length * 3;
     }
@@ -14503,6 +14607,18 @@ int _additionalDetailsEstimateSize(
       bytesCount += 3 + value.length * 3;
     }
   }
+  {
+    final value = object.systemType;
+    if (value != null) {
+      bytesCount += 3 + value.length * 3;
+    }
+  }
+  {
+    final value = object.totalSystemCapacity;
+    if (value != null) {
+      bytesCount += 3 + value.length * 3;
+    }
+  }
   return bytesCount;
 }
 
@@ -14519,27 +14635,30 @@ void _additionalDetailsSerialize(
     object.battery,
   );
   writer.writeString(offsets[1], object.bomJson);
+  writer.writeString(offsets[2], object.customTotalSystemCapacity);
   writer.writeObject<Facility>(
-    offsets[2],
+    offsets[3],
     allOffsets,
     FacilitySchema.serialize,
     object.facility,
   );
   writer.writeObject<AssetTypeAdditionalDetails>(
-    offsets[3],
+    offsets[4],
     allOffsets,
     AssetTypeAdditionalDetailsSchema.serialize,
     object.inverter,
   );
   writer.writeObject<AssetTypeAdditionalDetails>(
-    offsets[4],
+    offsets[5],
     allOffsets,
     AssetTypeAdditionalDetailsSchema.serialize,
     object.panel,
   );
-  writer.writeBool(offsets[5], object.rectificationSite);
-  writer.writeString(offsets[6], object.status);
-  writer.writeString(offsets[7], object.systemCode);
+  writer.writeBool(offsets[6], object.rectificationSite);
+  writer.writeString(offsets[7], object.status);
+  writer.writeString(offsets[8], object.systemCode);
+  writer.writeString(offsets[9], object.systemType);
+  writer.writeString(offsets[10], object.totalSystemCapacity);
 }
 
 AdditionalDetails _additionalDetailsDeserialize(
@@ -14555,24 +14674,27 @@ AdditionalDetails _additionalDetailsDeserialize(
     allOffsets,
   );
   object.bomJson = reader.readStringOrNull(offsets[1]);
+  object.customTotalSystemCapacity = reader.readStringOrNull(offsets[2]);
   object.facility = reader.readObjectOrNull<Facility>(
-    offsets[2],
+    offsets[3],
     FacilitySchema.deserialize,
     allOffsets,
   );
   object.inverter = reader.readObjectOrNull<AssetTypeAdditionalDetails>(
-    offsets[3],
-    AssetTypeAdditionalDetailsSchema.deserialize,
-    allOffsets,
-  );
-  object.panel = reader.readObjectOrNull<AssetTypeAdditionalDetails>(
     offsets[4],
     AssetTypeAdditionalDetailsSchema.deserialize,
     allOffsets,
   );
-  object.rectificationSite = reader.readBoolOrNull(offsets[5]);
-  object.status = reader.readStringOrNull(offsets[6]);
-  object.systemCode = reader.readStringOrNull(offsets[7]);
+  object.panel = reader.readObjectOrNull<AssetTypeAdditionalDetails>(
+    offsets[5],
+    AssetTypeAdditionalDetailsSchema.deserialize,
+    allOffsets,
+  );
+  object.rectificationSite = reader.readBoolOrNull(offsets[6]);
+  object.status = reader.readStringOrNull(offsets[7]);
+  object.systemCode = reader.readStringOrNull(offsets[8]);
+  object.systemType = reader.readStringOrNull(offsets[9]);
+  object.totalSystemCapacity = reader.readStringOrNull(offsets[10]);
   return object;
 }
 
@@ -14592,15 +14714,11 @@ P _additionalDetailsDeserializeProp<P>(
     case 1:
       return (reader.readStringOrNull(offset)) as P;
     case 2:
+      return (reader.readStringOrNull(offset)) as P;
+    case 3:
       return (reader.readObjectOrNull<Facility>(
         offset,
         FacilitySchema.deserialize,
-        allOffsets,
-      )) as P;
-    case 3:
-      return (reader.readObjectOrNull<AssetTypeAdditionalDetails>(
-        offset,
-        AssetTypeAdditionalDetailsSchema.deserialize,
         allOffsets,
       )) as P;
     case 4:
@@ -14610,10 +14728,20 @@ P _additionalDetailsDeserializeProp<P>(
         allOffsets,
       )) as P;
     case 5:
-      return (reader.readBoolOrNull(offset)) as P;
+      return (reader.readObjectOrNull<AssetTypeAdditionalDetails>(
+        offset,
+        AssetTypeAdditionalDetailsSchema.deserialize,
+        allOffsets,
+      )) as P;
     case 6:
-      return (reader.readStringOrNull(offset)) as P;
+      return (reader.readBoolOrNull(offset)) as P;
     case 7:
+      return (reader.readStringOrNull(offset)) as P;
+    case 8:
+      return (reader.readStringOrNull(offset)) as P;
+    case 9:
+      return (reader.readStringOrNull(offset)) as P;
+    case 10:
       return (reader.readStringOrNull(offset)) as P;
     default:
       throw IsarError('Unknown property with id $propertyId');
@@ -14789,6 +14917,162 @@ extension AdditionalDetailsQueryFilter
     return QueryBuilder.apply(this, (query) {
       return query.addFilterCondition(FilterCondition.greaterThan(
         property: r'bomJson',
+        value: '',
+      ));
+    });
+  }
+
+  QueryBuilder<AdditionalDetails, AdditionalDetails, QAfterFilterCondition>
+      customTotalSystemCapacityIsNull() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(const FilterCondition.isNull(
+        property: r'customTotalSystemCapacity',
+      ));
+    });
+  }
+
+  QueryBuilder<AdditionalDetails, AdditionalDetails, QAfterFilterCondition>
+      customTotalSystemCapacityIsNotNull() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(const FilterCondition.isNotNull(
+        property: r'customTotalSystemCapacity',
+      ));
+    });
+  }
+
+  QueryBuilder<AdditionalDetails, AdditionalDetails, QAfterFilterCondition>
+      customTotalSystemCapacityEqualTo(
+    String? value, {
+    bool caseSensitive = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.equalTo(
+        property: r'customTotalSystemCapacity',
+        value: value,
+        caseSensitive: caseSensitive,
+      ));
+    });
+  }
+
+  QueryBuilder<AdditionalDetails, AdditionalDetails, QAfterFilterCondition>
+      customTotalSystemCapacityGreaterThan(
+    String? value, {
+    bool include = false,
+    bool caseSensitive = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.greaterThan(
+        include: include,
+        property: r'customTotalSystemCapacity',
+        value: value,
+        caseSensitive: caseSensitive,
+      ));
+    });
+  }
+
+  QueryBuilder<AdditionalDetails, AdditionalDetails, QAfterFilterCondition>
+      customTotalSystemCapacityLessThan(
+    String? value, {
+    bool include = false,
+    bool caseSensitive = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.lessThan(
+        include: include,
+        property: r'customTotalSystemCapacity',
+        value: value,
+        caseSensitive: caseSensitive,
+      ));
+    });
+  }
+
+  QueryBuilder<AdditionalDetails, AdditionalDetails, QAfterFilterCondition>
+      customTotalSystemCapacityBetween(
+    String? lower,
+    String? upper, {
+    bool includeLower = true,
+    bool includeUpper = true,
+    bool caseSensitive = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.between(
+        property: r'customTotalSystemCapacity',
+        lower: lower,
+        includeLower: includeLower,
+        upper: upper,
+        includeUpper: includeUpper,
+        caseSensitive: caseSensitive,
+      ));
+    });
+  }
+
+  QueryBuilder<AdditionalDetails, AdditionalDetails, QAfterFilterCondition>
+      customTotalSystemCapacityStartsWith(
+    String value, {
+    bool caseSensitive = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.startsWith(
+        property: r'customTotalSystemCapacity',
+        value: value,
+        caseSensitive: caseSensitive,
+      ));
+    });
+  }
+
+  QueryBuilder<AdditionalDetails, AdditionalDetails, QAfterFilterCondition>
+      customTotalSystemCapacityEndsWith(
+    String value, {
+    bool caseSensitive = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.endsWith(
+        property: r'customTotalSystemCapacity',
+        value: value,
+        caseSensitive: caseSensitive,
+      ));
+    });
+  }
+
+  QueryBuilder<AdditionalDetails, AdditionalDetails, QAfterFilterCondition>
+      customTotalSystemCapacityContains(String value,
+          {bool caseSensitive = true}) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.contains(
+        property: r'customTotalSystemCapacity',
+        value: value,
+        caseSensitive: caseSensitive,
+      ));
+    });
+  }
+
+  QueryBuilder<AdditionalDetails, AdditionalDetails, QAfterFilterCondition>
+      customTotalSystemCapacityMatches(String pattern,
+          {bool caseSensitive = true}) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.matches(
+        property: r'customTotalSystemCapacity',
+        wildcard: pattern,
+        caseSensitive: caseSensitive,
+      ));
+    });
+  }
+
+  QueryBuilder<AdditionalDetails, AdditionalDetails, QAfterFilterCondition>
+      customTotalSystemCapacityIsEmpty() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.equalTo(
+        property: r'customTotalSystemCapacity',
+        value: '',
+      ));
+    });
+  }
+
+  QueryBuilder<AdditionalDetails, AdditionalDetails, QAfterFilterCondition>
+      customTotalSystemCapacityIsNotEmpty() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.greaterThan(
+        property: r'customTotalSystemCapacity',
         value: '',
       ));
     });
@@ -15179,6 +15463,314 @@ extension AdditionalDetailsQueryFilter
     return QueryBuilder.apply(this, (query) {
       return query.addFilterCondition(FilterCondition.greaterThan(
         property: r'systemCode',
+        value: '',
+      ));
+    });
+  }
+
+  QueryBuilder<AdditionalDetails, AdditionalDetails, QAfterFilterCondition>
+      systemTypeIsNull() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(const FilterCondition.isNull(
+        property: r'systemType',
+      ));
+    });
+  }
+
+  QueryBuilder<AdditionalDetails, AdditionalDetails, QAfterFilterCondition>
+      systemTypeIsNotNull() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(const FilterCondition.isNotNull(
+        property: r'systemType',
+      ));
+    });
+  }
+
+  QueryBuilder<AdditionalDetails, AdditionalDetails, QAfterFilterCondition>
+      systemTypeEqualTo(
+    String? value, {
+    bool caseSensitive = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.equalTo(
+        property: r'systemType',
+        value: value,
+        caseSensitive: caseSensitive,
+      ));
+    });
+  }
+
+  QueryBuilder<AdditionalDetails, AdditionalDetails, QAfterFilterCondition>
+      systemTypeGreaterThan(
+    String? value, {
+    bool include = false,
+    bool caseSensitive = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.greaterThan(
+        include: include,
+        property: r'systemType',
+        value: value,
+        caseSensitive: caseSensitive,
+      ));
+    });
+  }
+
+  QueryBuilder<AdditionalDetails, AdditionalDetails, QAfterFilterCondition>
+      systemTypeLessThan(
+    String? value, {
+    bool include = false,
+    bool caseSensitive = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.lessThan(
+        include: include,
+        property: r'systemType',
+        value: value,
+        caseSensitive: caseSensitive,
+      ));
+    });
+  }
+
+  QueryBuilder<AdditionalDetails, AdditionalDetails, QAfterFilterCondition>
+      systemTypeBetween(
+    String? lower,
+    String? upper, {
+    bool includeLower = true,
+    bool includeUpper = true,
+    bool caseSensitive = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.between(
+        property: r'systemType',
+        lower: lower,
+        includeLower: includeLower,
+        upper: upper,
+        includeUpper: includeUpper,
+        caseSensitive: caseSensitive,
+      ));
+    });
+  }
+
+  QueryBuilder<AdditionalDetails, AdditionalDetails, QAfterFilterCondition>
+      systemTypeStartsWith(
+    String value, {
+    bool caseSensitive = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.startsWith(
+        property: r'systemType',
+        value: value,
+        caseSensitive: caseSensitive,
+      ));
+    });
+  }
+
+  QueryBuilder<AdditionalDetails, AdditionalDetails, QAfterFilterCondition>
+      systemTypeEndsWith(
+    String value, {
+    bool caseSensitive = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.endsWith(
+        property: r'systemType',
+        value: value,
+        caseSensitive: caseSensitive,
+      ));
+    });
+  }
+
+  QueryBuilder<AdditionalDetails, AdditionalDetails, QAfterFilterCondition>
+      systemTypeContains(String value, {bool caseSensitive = true}) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.contains(
+        property: r'systemType',
+        value: value,
+        caseSensitive: caseSensitive,
+      ));
+    });
+  }
+
+  QueryBuilder<AdditionalDetails, AdditionalDetails, QAfterFilterCondition>
+      systemTypeMatches(String pattern, {bool caseSensitive = true}) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.matches(
+        property: r'systemType',
+        wildcard: pattern,
+        caseSensitive: caseSensitive,
+      ));
+    });
+  }
+
+  QueryBuilder<AdditionalDetails, AdditionalDetails, QAfterFilterCondition>
+      systemTypeIsEmpty() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.equalTo(
+        property: r'systemType',
+        value: '',
+      ));
+    });
+  }
+
+  QueryBuilder<AdditionalDetails, AdditionalDetails, QAfterFilterCondition>
+      systemTypeIsNotEmpty() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.greaterThan(
+        property: r'systemType',
+        value: '',
+      ));
+    });
+  }
+
+  QueryBuilder<AdditionalDetails, AdditionalDetails, QAfterFilterCondition>
+      totalSystemCapacityIsNull() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(const FilterCondition.isNull(
+        property: r'totalSystemCapacity',
+      ));
+    });
+  }
+
+  QueryBuilder<AdditionalDetails, AdditionalDetails, QAfterFilterCondition>
+      totalSystemCapacityIsNotNull() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(const FilterCondition.isNotNull(
+        property: r'totalSystemCapacity',
+      ));
+    });
+  }
+
+  QueryBuilder<AdditionalDetails, AdditionalDetails, QAfterFilterCondition>
+      totalSystemCapacityEqualTo(
+    String? value, {
+    bool caseSensitive = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.equalTo(
+        property: r'totalSystemCapacity',
+        value: value,
+        caseSensitive: caseSensitive,
+      ));
+    });
+  }
+
+  QueryBuilder<AdditionalDetails, AdditionalDetails, QAfterFilterCondition>
+      totalSystemCapacityGreaterThan(
+    String? value, {
+    bool include = false,
+    bool caseSensitive = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.greaterThan(
+        include: include,
+        property: r'totalSystemCapacity',
+        value: value,
+        caseSensitive: caseSensitive,
+      ));
+    });
+  }
+
+  QueryBuilder<AdditionalDetails, AdditionalDetails, QAfterFilterCondition>
+      totalSystemCapacityLessThan(
+    String? value, {
+    bool include = false,
+    bool caseSensitive = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.lessThan(
+        include: include,
+        property: r'totalSystemCapacity',
+        value: value,
+        caseSensitive: caseSensitive,
+      ));
+    });
+  }
+
+  QueryBuilder<AdditionalDetails, AdditionalDetails, QAfterFilterCondition>
+      totalSystemCapacityBetween(
+    String? lower,
+    String? upper, {
+    bool includeLower = true,
+    bool includeUpper = true,
+    bool caseSensitive = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.between(
+        property: r'totalSystemCapacity',
+        lower: lower,
+        includeLower: includeLower,
+        upper: upper,
+        includeUpper: includeUpper,
+        caseSensitive: caseSensitive,
+      ));
+    });
+  }
+
+  QueryBuilder<AdditionalDetails, AdditionalDetails, QAfterFilterCondition>
+      totalSystemCapacityStartsWith(
+    String value, {
+    bool caseSensitive = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.startsWith(
+        property: r'totalSystemCapacity',
+        value: value,
+        caseSensitive: caseSensitive,
+      ));
+    });
+  }
+
+  QueryBuilder<AdditionalDetails, AdditionalDetails, QAfterFilterCondition>
+      totalSystemCapacityEndsWith(
+    String value, {
+    bool caseSensitive = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.endsWith(
+        property: r'totalSystemCapacity',
+        value: value,
+        caseSensitive: caseSensitive,
+      ));
+    });
+  }
+
+  QueryBuilder<AdditionalDetails, AdditionalDetails, QAfterFilterCondition>
+      totalSystemCapacityContains(String value, {bool caseSensitive = true}) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.contains(
+        property: r'totalSystemCapacity',
+        value: value,
+        caseSensitive: caseSensitive,
+      ));
+    });
+  }
+
+  QueryBuilder<AdditionalDetails, AdditionalDetails, QAfterFilterCondition>
+      totalSystemCapacityMatches(String pattern, {bool caseSensitive = true}) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.matches(
+        property: r'totalSystemCapacity',
+        wildcard: pattern,
+        caseSensitive: caseSensitive,
+      ));
+    });
+  }
+
+  QueryBuilder<AdditionalDetails, AdditionalDetails, QAfterFilterCondition>
+      totalSystemCapacityIsEmpty() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.equalTo(
+        property: r'totalSystemCapacity',
+        value: '',
+      ));
+    });
+  }
+
+  QueryBuilder<AdditionalDetails, AdditionalDetails, QAfterFilterCondition>
+      totalSystemCapacityIsNotEmpty() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.greaterThan(
+        property: r'totalSystemCapacity',
         value: '',
       ));
     });

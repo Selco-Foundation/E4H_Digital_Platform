@@ -964,9 +964,18 @@ Future<List<ExistingReport>> loadInitialCompletion({
     }
   }
 
+  // Once the user saved this list on the phone, the saved list replaces the
+  // server's files (it already holds the ones they kept). Adding the server's
+  // files again made each visit show them twice.
+  if (cachedList.isNotEmpty) return localReports;
+
   final docs = activityFacilityWorkflow.workflow?.documents ?? [];
   final installDocs = docs.where((doc) {
-    return (doc.documentType ?? '').contains('INSTALLATION_REPORT') &&
+    final type = doc.documentType ?? '';
+    // The generated report PDF (INSTALLATION_REPORT_BOM) is not an
+    // uploaded "other document"; only the user's own uploads are.
+    return type.contains('INSTALLATION_REPORT') &&
+        type != 'INSTALLATION_REPORT_BOM' &&
         (doc.fileStore?.isNotEmpty ?? false);
   }).toList();
 

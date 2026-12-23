@@ -146,6 +146,8 @@ _$ScheduledVisitImpl _$$ScheduledVisitImplFromJson(Map<String, dynamic> json) =>
           const EpochDateTimeConverter().fromJson(json['scheduledDate']),
       actualVisitDate:
           const EpochDateTimeConverter().fromJson(json['actualVisitDate']),
+      lastVisitDate:
+          const EpochDateTimeConverter().fromJson(json['lastVisitDate']),
       status: json['status'] as String?,
       visitReport: json['visitReport'] == null
           ? null
@@ -185,6 +187,8 @@ Map<String, dynamic> _$$ScheduledVisitImplToJson(
           const EpochDateTimeConverter().toJson(instance.scheduledDate),
       'actualVisitDate':
           const EpochDateTimeConverter().toJson(instance.actualVisitDate),
+      'lastVisitDate':
+          const EpochDateTimeConverter().toJson(instance.lastVisitDate),
       'status': instance.status,
       'visitReport': instance.visitReport,
       'workflow': const WorkflowFlexConverter().toJson(instance.workflow),

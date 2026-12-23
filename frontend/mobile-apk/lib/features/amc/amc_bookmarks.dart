@@ -31,18 +31,19 @@ class AmcBookmarks extends ChangeNotifier {
 
   Future<BookmarkResult> toggle(ScheduledVisit v) async {
     final id = (v.id ?? '').trim();
-    if (id.isEmpty || busy.contains(id)) return BookmarkResult.done;
+    if (id.isEmpty || busy.contains(id)) return BookmarkResult.ignored;
     busy.add(id);
     _notify();
+    final removing = ids.contains(id);
     try {
-      if (ids.contains(id)) {
+      if (removing) {
         await repo.remove(id);
       } else {
         await NetworkService().ensureOnlineOrThrow();
         await repo.save(v);
       }
       ids = await repo.ids();
-      return BookmarkResult.done;
+      return removing ? BookmarkResult.removed : BookmarkResult.added;
     } on NetworkException {
       return BookmarkResult.offline;
     } catch (_) {

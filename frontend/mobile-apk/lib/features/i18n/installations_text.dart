@@ -10,7 +10,7 @@ abstract final class InstallationsText {
   static const count = UiText('NEW_UI_INST_COUNT', '{n} installations');
   static const countOne = UiText('NEW_UI_INST_COUNT_ONE', '1 installation');
   static const download = UiText('NEW_UI_INST_DOWNLOAD', 'Download');
-  static const offline = UiText('NEW_UI_INST_OFFLINE', 'No network. Showing what is saved on this phone.');
+  static const offline = UiText('NEW_UI_INST_OFFLINE', 'No network. Showing what is saved on this phone, so the list may be partial.');
   static const loadFailed = UiText('NEW_UI_INST_LOAD_FAILED', 'Could not load installations');
   static const retry = UiText('CORE_COMMON_RETRY', 'Try again');
 
@@ -49,12 +49,17 @@ abstract final class InstallationsText {
   static const removeBookmark = UiText('INSTALLATION_BOOKMARKS_REMOVE', 'Remove bookmark');
   static const bookmarkOnline = UiText('INSTALLATION_BOOKMARKS_ONLINE_REQUIRED', 'Connect to the internet to bookmark');
   static const bookmarkFailed = UiText('INSTALLATION_BOOKMARKS_SAVE_FAILED', 'Could not save the bookmark');
+  static const bookmarkAdded = UiText(
+    'NEW_UI_BOOKMARK_ADDED',
+    'Bookmarked. This report now opens and submits with no network.',
+  );
+  static const bookmarkRemoved = UiText('NEW_UI_BOOKMARK_REMOVED', 'Bookmark removed.');
 
   static const sortTitle = UiText('CORE_COMMON_SORT_BY', 'Sort by');
   static const sortNewest = UiText('CORE_COMMON_NEWEST_FIRST', 'Start date: newest first');
   static const sortOldest = UiText('CORE_COMMON_OLDEST_FIRST', 'Start date: oldest first');
-  static const sortName = UiText('NEW_UI_SORT_NAME', 'End user name: A to Z');
-  static const sortPlace = UiText('NEW_UI_SORT_PLACE', 'Place: district, block, village');
+  static const sortName = UiText('NEW_UI_SORT_NAME', 'Facility name: A to Z');
+  static const sortPlace = UiText('NEW_UI_SORT_PLACE', 'Place: district, block');
   static const apply = UiText('NEW_UI_APPLY', 'Apply');
   static const cancel = UiText('NEW_UI_CANCEL', 'Cancel');
 

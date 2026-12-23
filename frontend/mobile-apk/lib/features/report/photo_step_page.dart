@@ -128,7 +128,8 @@ class _PhotoStepPageState extends State<PhotoStepPage> {
     if (left <= 0) return;
     setState(() => _busy = (g.code, tile));
     try {
-      final paths = await pickReportPhotos(context, title: g.title, max: left);
+      // Camera: the photos this group still needs (required = allowed here).
+      final paths = await pickReportPhotos(context, title: g.title, max: left, shots: left);
       final added = <_Photo>[
         for (final path in paths.take(left)) _Photo(StoredPhoto(path: path), File(path)),
       ];
@@ -247,6 +248,9 @@ class _PhotoStepPageState extends State<PhotoStepPage> {
       initiallyOpen: open,
       trailing: notes.isNotEmpty
           ? FieldChip(context.ui(ReportText.needsFix), tone: FieldChipTone.failed)
+          : left > 0 && widget.rectification
+          // Final prototype: photos are optional on rectification sites.
+          ? FieldChip(context.ui(ReportText.optionalChip), tone: FieldChipTone.neutral)
           : left > 0
           ? FieldChip(context.uiArgs(ReportText.needsN, {'n': left}), tone: FieldChipTone.warning)
           : FieldChip(context.ui(ReportText.done), tone: FieldChipTone.success),

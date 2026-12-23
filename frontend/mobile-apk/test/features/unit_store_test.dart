@@ -6,7 +6,9 @@ import 'package:selco/data/nosql/cache_add_new_asset.dart';
 import 'package:selco/data/nosql/cache_asset_count.dart';
 import 'package:selco/data/nosql/cache_asset_detail.dart';
 import 'package:selco/data/nosql/cache_media_upload.dart';
+import 'package:selco/data/nosql/cache_prefilled_activity_facility.dart';
 import 'package:selco/features/report/unit_store.dart';
+import 'package:selco/repositories/activity_facility_repo.dart';
 
 import '../support/offline_isar.dart';
 
@@ -21,7 +23,7 @@ void main() {
   setUp(() async {
     dir = await Directory.systemTemp.createTemp('unit-store');
     isar = await Isar.open(
-      [CacheAddNewAssetSchema, CacheAssetCountSchema, CacheAssetDetailSchema, CacheMediaUploadSchema],
+      [CacheAddNewAssetSchema, CacheAssetCountSchema, CacheAssetDetailSchema, CacheMediaUploadSchema, CachePrefilledActivityFacilitySchema],
       directory: dir.path,
       name: 'unit-store',
       inspector: false,
@@ -81,6 +83,10 @@ void main() {
     expect(data.batteryType, 'Tubular');
     expect(data.units.map((u) => u.serial), ['B1', 'B2']);
     expect(data.photos.single.name, 'all.jpg');
+
+    // Marked as edited on the phone, so opening the report does not copy the
+    // server's units over these (rejected reports).
+    expect(await PrefilledActivityFacilityRepository(isar).exists(activityFacilityId: 'af1', userType: 'FIELD_STAFF'), isTrue);
   });
 
   test('saving again replaces units, photos and videos', () async {

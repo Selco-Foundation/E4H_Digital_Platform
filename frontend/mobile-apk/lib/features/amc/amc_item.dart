@@ -1,18 +1,22 @@
 import 'package:field_ui/field_ui.dart';
+import 'package:flutter/widgets.dart';
 
 import '../../model/scheduled_visit/scheduled_visit.dart';
 import '../../utils/utils.dart';
 import '../i18n/amc_text.dart';
+import '../i18n/shell_text.dart';
 import '../i18n/ui_text.dart';
+import '../installations/installation_card_view.dart';
 
 /// AMC list tabs, one per old AMC list: New AMC Report (select facility),
 /// Pending OTP Approval and Pending Approval (draft page), Rejected and
-/// Approved (inbox).
-enum AmcTab { assigned, pendingCode, pending, rejected, approved }
+/// Approved (inbox). Final prototype: scheduled visits past their due date
+/// have their own Delayed tab.
+enum AmcTab { assigned, delayed, pendingCode, pending, rejected, approved }
 
 /// Workflow statuses each tab lists (the old pages' lists).
 List<String> amcStatusesFor(AmcTab tab) => switch (tab) {
-  AmcTab.assigned => [WORKFLOW_STATUS_AMC_FIELD_STAFF.SCHEDULED.name],
+  AmcTab.assigned || AmcTab.delayed => [WORKFLOW_STATUS_AMC_FIELD_STAFF.SCHEDULED.name],
   AmcTab.pendingCode => [WORKFLOW_STATUS_AMC_FIELD_STAFF.PENDING_OTP_APPROVAL.name],
   AmcTab.pending => [WORKFLOW_STATUS_AMC_FIELD_STAFF.PENDING_APPROVAL.name],
   AmcTab.rejected => [WORKFLOW_STATUS_AMC_FIELD_STAFF.REJECTED.name],
@@ -21,6 +25,7 @@ List<String> amcStatusesFor(AmcTab tab) => switch (tab) {
 
 UiText amcTabLabel(AmcTab tab) => switch (tab) {
   AmcTab.assigned => AmcText.tabAssigned,
+  AmcTab.delayed => HomeText.delayed,
   AmcTab.pendingCode => AmcText.tabPendingCode,
   AmcTab.pending => AmcText.tabPending,
   AmcTab.rejected => AmcText.tabRejected,
@@ -30,8 +35,12 @@ UiText amcTabLabel(AmcTab tab) => switch (tab) {
 /// What a card shows for its visit and which action it offers.
 enum AmcStatus { fresh, inProgress, pendingCode, pending, rejected, approved }
 
+/// Chip of a card; a scheduled visit past its due date is "Delayed" (red).
+(UiText, FieldChipTone) amcCardChip(AmcStatus s, {required bool late}) =>
+    late && (s == AmcStatus.fresh || s == AmcStatus.inProgress) ? (HomeText.delayed, FieldChipTone.failed) : amcChipOf(s);
+
 (UiText, FieldChipTone) amcChipOf(AmcStatus s) => switch (s) {
-  AmcStatus.fresh => (AmcText.statusNew, FieldChipTone.neutral),
+  AmcStatus.fresh => (AmcText.statusNew, FieldChipTone.success),
   AmcStatus.inProgress => (AmcText.statusInProgress, FieldChipTone.warning),
   AmcStatus.pendingCode => (AmcText.tabPendingCode, FieldChipTone.warning),
   AmcStatus.pending => (AmcText.tabPending, FieldChipTone.warning),
@@ -62,7 +71,45 @@ class AmcFacts {
 
   /// The date the old cards showed (last workflow change).
   DateTime? get date => visit.displayDate;
+
+  /// Due date (the visit's scheduled date) and the previous visit's date.
+  DateTime? get due => visit.scheduledDate;
+  /// Null when never serviced: the server sends 0 (1 Jan 1970) then.
+  DateTime? get lastService {
+    final d = visit.lastVisitDate;
+    return d == null || d.millisecondsSinceEpoch <= 0 ? null : d;
+  }
+
+  /// Due before today and not sent yet (server "delayed" rule, by day).
+  bool late([DateTime? now]) {
+    final d = due;
+    if (d == null || visit.status != WORKFLOW_STATUS_AMC_FIELD_STAFF.SCHEDULED.name) return false;
+    final today = _day(now ?? DateTime.now());
+    return _day(d.toLocal()).isBefore(today);
+  }
+
+  /// Due today (the card adds "· Today").
+  bool dueToday([DateTime? now]) => due != null && _day(due!.toLocal()) == _day(now ?? DateTime.now());
+
+  /// Whole days from today to the due date (negative when late).
+  int? daysToDue([DateTime? now]) => due == null ? null : _day(due!.toLocal()).difference(_day(now ?? DateTime.now())).inDays;
+
+  /// Facility system type and solution design codes (for "Solar System").
+  String get systemType => (visit.facility?.facilityDetails?.systemType ?? '').trim();
+  String get solutionDesign => (visit.facility?.facilityDetails?.solar_solution_design_type ?? '').trim();
+
+  /// Boundary codes of the facility's district and block, as the server's
+  /// district / block filters take them ("India_<State>_<District>").
+  String get districtCode => _codeUpTo(3);
+  String get blockCode => _codeUpTo(4);
+
+  String _codeUpTo(int n) {
+    final parts = (visit.facility?.boundaryCode ?? '').split('_');
+    return parts.length > n ? parts.take(n).join('_') : '';
+  }
 }
+
+DateTime _day(DateTime d) => DateTime(d.year, d.month, d.day);
 
 /// Card status: scheduled visits are New until the form is saved on the
 /// phone, then In progress.
@@ -74,3 +121,17 @@ AmcStatus amcStatusOf(ScheduledVisit v, {required bool started}) {
   if (s == WORKFLOW_STATUS_AMC_FIELD_STAFF.APPROVED.name) return AmcStatus.approved;
   return started ? AmcStatus.inProgress : AmcStatus.fresh;
 }
+
+/// "Solar System:" of a visit, as the installation cards show the type
+/// (e.g. "AC offgrid"): the facility's system type, else the type of its
+/// solution design (`system_code` in the app data), else the design's name.
+/// The visit carries no capacity, so none is shown.
+String amcSystemText(BuildContext context, AmcFacts f) {
+  if (f.systemType.isNotEmpty) return systemTypeName(context, f.systemType);
+  if (f.solutionDesign.isEmpty) return '';
+  final type = designSystemCode(context, f.solutionDesign);
+  if (type.isNotEmpty) return systemTypeName(context, type);
+  if (f.solutionDesign.isNotEmpty) return systemDisplayName(context, f.solutionDesign);
+  return '';
+}
+

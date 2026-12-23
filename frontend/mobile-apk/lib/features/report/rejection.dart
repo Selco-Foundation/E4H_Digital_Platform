@@ -6,7 +6,10 @@ import '../../utils/utils.dart';
 
 /// Hub steps a reviewer comment can flag. Comments carry no field, only a
 /// section (`Comment.assetType`), so a whole step is marked Needs fix.
-enum FixStep { battery, inverter, panel, photos, other }
+/// What the reviewer can send back, as the web reviewer's sections:
+/// [report] = "Installation Completion Report" (completion certificate and
+/// asset handover document), [warranty] = "Warranty Card".
+enum FixStep { battery, inverter, panel, photos, report, warranty, other }
 
 /// One reviewer comment, shown as "Reviewer: <reason> – <comment>".
 class ReviewerNote {
@@ -70,6 +73,14 @@ String _noteText(Comment c) {
   return '$reason – $comment';
 }
 
+/// The web tags completion-report comments `INSTALLATION_COMPLETION_REPORT`
+/// with section label "Installation Completion Report".
+bool _isCompletionReport(String type, String? label) {
+  if (type.contains('COMPLETION_REPORT')) return true;
+  final l = (label ?? '').toLowerCase();
+  return l.contains('completion report');
+}
+
 /// Null when the report is not rejected. Comments come from the latest
 /// transaction that has any, as on the old page.
 ReportRejection? readRejection(ActivityFacilityWorkflow wf) {
@@ -88,6 +99,13 @@ ReportRejection? readRejection(ActivityFacilityWorkflow wf) {
     String? photoCode;
     if (ReportRejection.unitStep(type) case final s?) {
       step = s;
+    } else if (_isCompletionReport(type, c.sectionLabel)) {
+      // The web's "Installation Completion Report" section shows the
+      // completion certificate and the asset handover document
+      // (INSTALLATION_COMPLETION_CERTIFICATE, ASSET_HANDOVER_DOCUMENT).
+      step = FixStep.report;
+    } else if (type == 'WARRANTY_CARD' || (c.sectionLabel ?? '').toLowerCase().contains('warranty')) {
+      step = FixStep.warranty;
     } else if (type.startsWith(imagePrefix) && type.length > imagePrefix.length) {
       step = FixStep.photos;
       photoCode = type.substring(imagePrefix.length);
@@ -126,12 +144,24 @@ class FixTracker {
     return {for (final s in FixStep.values) if (names.contains(s.name)) s};
   }
 
-  Future<void> markFixed(String activityFacilityId, String tag, FixStep step) async {
+  Future<void> markFixed(String activityFacilityId, String tag, FixStep step) =>
+      markSaved(activityFacilityId, tag, step.name);
+
+  /// Everything saved again since the rejection: [FixStep] names and
+  /// document keys such as [docKey].
+  Future<Set<String>> saved(String activityFacilityId, String tag) async =>
+      {...?(await _p).getStringList(_key(activityFacilityId, tag))};
+
+  Future<void> markSaved(String activityFacilityId, String tag, String name) async {
     final p = await _p;
     final key = _key(activityFacilityId, tag);
-    final names = {...?p.getStringList(key), step.name};
+    final names = {...?p.getStringList(key), name};
     await p.setStringList(key, names.toList());
   }
+
+  /// Key of one document of the "Installation Completion Report" section
+  /// (`certificate`, `handover`, `other`).
+  static String docKey(String doc) => 'doc:$doc';
 
   /// After resubmitting: drop every rejection's fixes for this report.
   Future<void> clear(String activityFacilityId) async {

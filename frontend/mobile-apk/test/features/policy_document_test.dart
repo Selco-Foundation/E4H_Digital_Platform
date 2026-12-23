@@ -1,9 +1,12 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:dio/dio.dart';
 import 'package:field_ui/field_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:selco/features/shell/policy_document.dart';
+import 'package:selco/utils/envConfig.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
   /// The dev record of commonUiConfig.TermsOfUse (keys only).
@@ -56,5 +59,27 @@ void main() {
   test('a record without sections is not a document', () {
     expect(parsePolicyDoc({'header': 'T'}), isNull);
     expect(parsePolicyDoc({'header': 'T', 'contents': []}), isNull);
+  });
+
+  test('sends the login token when there is one (UAT refuses MDMS without it)', () async {
+    SharedPreferences.setMockInitialValues({});
+    await envConfig.initialize();
+    final sent = <Object?>[];
+    Dio fake() => Dio()
+      ..interceptors.add(InterceptorsWrapper(onRequest: (o, h) {
+        sent.add((o.data as Map)['RequestInfo']);
+        h.resolve(Response(requestOptions: o, data: {
+          'mdms': [
+            {'data': terms()},
+          ],
+        }));
+      }));
+
+    final doc = await PolicyDocumentStore(dio: fake(), token: () async => 'tok-1').load(PolicyKind.terms);
+    expect(doc, isNotNull);
+    expect((sent.last as Map)['authToken'], 'tok-1');
+
+    await PolicyDocumentStore(dio: fake(), token: () async => null).load(PolicyKind.terms);
+    expect((sent.last as Map).containsKey('authToken'), isFalse);
   });
 }

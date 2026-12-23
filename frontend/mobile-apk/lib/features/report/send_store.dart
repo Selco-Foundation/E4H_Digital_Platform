@@ -97,7 +97,9 @@ class SendStore {
     ];
   }
 
-  /// Replaces the extra files, as the old summary did on Submit.
+  /// Replaces the extra files, as the old summary did on Submit. Saving an
+  /// empty list keeps one row with no file, so the server's files do not
+  /// come back on the next visit (sending skips rows with no file).
   Future<void> saveOtherFiles({
     required String activityFacilityId,
     required List<StoredDocument> files,
@@ -116,6 +118,19 @@ class SendStore {
             fileType: f.pdf ? 'pdf' : inferFileTypeFromName(f.name),
             latitude: f.latitude ?? latitude,
             longitude: f.longitude ?? longitude,
+          )..createdAt = DateTime.now(),
+        );
+      }
+      if (files.isEmpty) {
+        await _isar.cacheCompletionReports.put(
+          CacheCompletionReport(
+            activityFacilityId: activityFacilityId,
+            filePath: '',
+            entryId: '$activityFacilityId::',
+            fileName: '',
+            fileType: 'unknown',
+            latitude: latitude,
+            longitude: longitude,
           )..createdAt = DateTime.now(),
         );
       }

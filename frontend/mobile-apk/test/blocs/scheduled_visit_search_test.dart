@@ -25,7 +25,12 @@ class DelayedVisits extends ScheduledVisitRepository {
       String? facilityName,
       String? sortDirection,
       int limit = 10,
-      int offset = 0}) {
+      int offset = 0,
+      DateTime? scheduledFrom,
+      DateTime? scheduledTo,
+      bool delayed = false,
+      List<String>? districts,
+      List<String>? blocks}) {
     final response = Completer<PaginatedScheduledVisits>();
     requests.add(response);
     return response.future;

@@ -5,8 +5,9 @@ Calls the new UI needs before the backend has them. All sit behind
 When the real API arrives: replace the call, delete its row here, and when the
 table is empty remove the flag.
 
-| Where | What is faked | Real API (backend doc id) |
-| --- | --- | --- |
-| `lib/features/installations/installations_data.dart` `visible()` | Project / District / Block / Date filters, run only on pages already loaded | filter params on activities/_search (backend doc) |
-| `lib/features/installations/installations_data.dart` `visible()` | Sort by name and by place, on loaded pages (server sorts by last change only) | sort param on activities/_search (backend doc) |
-| `lib/features/installations/installations_data.dart` `optionValues()` | Filter option lists built from loaded records | filter-options API (backend doc) |
+No dummy backend is left. `kNewUiDummyBackend` was removed on 21 Dec 2026; add it back in `lib/features/new_ui_flags.dart` if a new screen ever needs a call the backend does not have yet.
+
+Moved to the real API (21 Dec 2026, field-planner-activity on `rectification_dev`, not yet in develop):
+- Project / District / Block filters go to activities/_search as `projectIds` / `boundaryCodes`.
+- The Date filter (last 7 / 30 days / 3 months) goes as `assignedFrom`: when the installation was assigned (the activity facility's `created_time`, added by the backend on 22 Dec 2026). It works on every tab.
+- The filter choices come from `activities/_filter-options` (falls back to the loaded cards if it can't be reached).

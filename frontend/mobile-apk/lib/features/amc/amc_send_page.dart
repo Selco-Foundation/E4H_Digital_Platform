@@ -16,6 +16,8 @@ import '../i18n/ui_text.dart';
 import '../shell/app_languages.dart';
 import '../shell/bottom_nav.dart';
 import '../shell/side_menu.dart';
+import '../home/resume_store.dart';
+import '../i18n/installations_text.dart';
 import 'amc_item.dart';
 import 'amc_photo_store.dart';
 
@@ -63,7 +65,10 @@ class _AmcSendPageState extends State<AmcSendPage> {
 
   void _onState(BuildContext context, ScheduleVisitSubmitState state) {
     state.whenOrNull(
-      success: () => context.router.replace(FieldAmcCodeRoute(visit: widget.visit)),
+      success: () {
+        ResumeStore().clear(USER_TYPES.AMC.name, _id);
+        context.router.replace(FieldAmcCodeRoute(visit: widget.visit));
+      },
       failure: (error) {
         if (isSessionExpiredMessage(error)) {
           handleSessionExpired(context);
@@ -91,10 +96,17 @@ class _AmcSendPageState extends State<AmcSendPage> {
       languageLabel: context.ui(ShellText.changeLanguage),
     );
     final facts = AmcFacts(widget.visit);
+    final system = amcSystemText(context, facts);
     final info = FieldInstallationInfo(
       name: facts.name,
       place: facts.place,
-      details: [(context.ui(AmcText.amcNumber), facts.amcNumber)],
+      details: [
+        if (system.isNotEmpty) (context.ui(InstallationsText.solarSystem), system),
+        (
+          context.ui(AmcText.lastService),
+          facts.lastService == null ? '-' : fieldDateText(facts.lastService!.toLocal()),
+        ),
+      ],
     );
     final body = _failed
         ? FieldOutcomeView(

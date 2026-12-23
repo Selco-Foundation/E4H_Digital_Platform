@@ -175,7 +175,7 @@ class _FieldLoginScreenState extends State<FieldLoginScreen> {
           textInputAction: TextInputAction.done,
           autofillHints: const [AutofillHints.password],
           onSubmitted: (_) => _submit(),
-          endIcon: FieldIcons.eye,
+          endIcon: _show ? FieldIcons.eyeOff : FieldIcons.eye,
           endIconLabel: _show ? s.hidePassword : s.showPassword,
           onEndIcon: () => setState(() => _show = !_show),
           error: pErr ? s.passwordRequired : widget.serverError,
@@ -191,10 +191,10 @@ class _FieldLoginScreenState extends State<FieldLoginScreen> {
         const SizedBox(height: FieldSpace.s4),
         FieldButton(
           label: widget.loading ? s.loggingIn : s.login,
-          size: FieldButtonSize.md,
           fullWidth: true,
           processing: widget.loading,
-          onPressed: _filled && widget.canSubmit ? _submit : null,
+          // Enabled with empty fields so a tap shows which one is missing.
+          onPressed: widget.canSubmit ? _submit : null,
         ),
         if (s.helpPrefix != null && s.helpLink != null && widget.onHelp != null) ...[
           const SizedBox(height: 49),
@@ -266,13 +266,14 @@ class FieldAuthLayout extends StatelessWidget {
                   children: [
                     if (brand?.loginHero != null) ExcludeSemantics(child: brand!.loginHero!),
                     PositionedDirectional(
-                      top: top + FieldSpace.s5,
+                      // Final prototype: logo 32 high, 48 from the top (was 40 / 44).
+                      top: top + FieldSpace.s6,
                       start: FieldSpace.s6,
                       child: Semantics(
                         label: brand?.appName,
                         image: true,
                         child: ExcludeSemantics(
-                          child: SizedBox(height: 40, child: brand?.loginLogo ?? brand?.logoMarkOnDark),
+                          child: SizedBox(height: FieldSpace.s8, child: brand?.loginLogo ?? brand?.logoMarkOnDark),
                         ),
                       ),
                     ),

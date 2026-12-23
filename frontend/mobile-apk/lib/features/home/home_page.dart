@@ -4,6 +4,10 @@ import 'package:field_ui/field_ui.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../amc/amc_bookmarks.dart';
+
+import '../../blocs/auth/authbloc.dart';
+
 import '../../blocs/activity_facility/activity_facility.dart';
 import '../../blocs/app_init/app_init.dart';
 import '../../blocs/asset_submission/asset_submission.dart';
@@ -15,6 +19,7 @@ import '../../utils/extensions.dart';
 import '../../utils/sync_popup_guard.dart';
 import '../../utils/utils.dart';
 import '../shell/field_mdms_gate.dart';
+import '../i18n/amc_text.dart';
 import '../i18n/shell_text.dart';
 import '../installations/installation_item.dart';
 import '../installations/installations_page.dart';
@@ -26,9 +31,17 @@ import '../shell/user_modules.dart';
 import '../../model/activity_facility_workflow/activity_facility_workflow.dart';
 import '../i18n/report_text.dart';
 import '../installations/installation_actions.dart';
+import '../../blocs/scheduled_visit/scheduled_visit.dart';
+import '../../model/scheduled_visit/scheduled_visit.dart';
+import '../../repositories/scheduled_visit_repo.dart';
+import '../amc/amc_actions.dart';
+import '../amc/amc_item.dart';
 import 'home_counts.dart';
 import 'resume_store.dart';
 import 'home_summary.dart';
+
+/// Home's Projects row; off until the projects list exists.
+const kShowProjectsRow = false;
 
 enum _HomeTab { installation, amc }
 
@@ -51,10 +64,17 @@ class _FieldHomePageState extends State<FieldHomePage>
   InstallationCounts? _counts;
   AmcSummary? _amc;
 
+  /// AMC visits bookmarked on this phone (Home "Bookmarked" row on AMC).
+  int? _amcBookmarks;
+
   /// "Continue where you left": the report left halfway, if it can still be
   /// continued.
   ResumeEntry? _resume;
   ActivityFacilityWorkflow? _resumeWf;
+
+  /// AMC visit left midway (final prototype: the AMC tab's own card).
+  ResumeEntry? _amcResume;
+  ScheduledVisit? _amcResumeVisit;
   bool _routeActive = false;
   bool _popupShown = false;
   Route<void>? _syncRoute;
@@ -100,7 +120,16 @@ class _FieldHomePageState extends State<FieldHomePage>
     );
   }
 
-  Future<void> _refresh() async {
+  /// The refresh running now. Opening Home asks twice (first frame and the
+  /// route's didPush); the second joins the first instead of calling every
+  /// count API again.
+  Future<void>? _refreshing;
+
+  Future<void> _refresh() {
+    return _refreshing ??= _refreshNow().whenComplete(() => _refreshing = null);
+  }
+
+  Future<void> _refreshNow() async {
     if (!mounted) return;
     if (_modules.amc) unawaited(_refreshAmc());
     if (_modules.installation == null) return;
@@ -144,6 +173,7 @@ class _FieldHomePageState extends State<FieldHomePage>
   }
 
   Widget? _resumeCard() {
+    if (_tab == _HomeTab.amc) return _amcResumeCard();
     final e = _resume;
     if (e == null || _resumeWf == null || _modules.installation == null) return null;
     return FieldResumeCard(
@@ -159,6 +189,8 @@ class _FieldHomePageState extends State<FieldHomePage>
 
   /// AMC numbers from asset-amc/v1/visit/_summary; offline they show a dash.
   Future<void> _refreshAmc() async {
+    unawaited(_loadAmcResume());
+    unawaited(_loadAmcBookmarks());
     try {
       final amc = await fetchAmcSummary();
       if (mounted) setState(() => _amc = amc);
@@ -166,6 +198,63 @@ class _FieldHomePageState extends State<FieldHomePage>
       // Keep the last numbers (or the dash) when the call fails.
       debugPrint('[Home] AMC summary failed: $e');
     }
+  }
+
+  Future<void> _loadAmcBookmarks() async {
+    final marks = AmcBookmarks(
+      userId: context.read<AuthBloc>().state.maybeWhen(
+        authenticated: (_, __, u) => u?.uuid ?? u?.userName ?? '',
+        orElse: () => '',
+      ),
+    );
+    try {
+      final n = await marks.repo.count();
+      if (mounted) setState(() => _amcBookmarks = n);
+    } catch (e) {
+      debugPrint('[Home] AMC bookmarks count failed: $e');
+    } finally {
+      marks.dispose();
+    }
+  }
+
+  /// The AMC visit report left midway, if it is still to do (scheduled).
+  Future<void> _loadAmcResume() async {
+    final type = USER_TYPES.AMC.name;
+    final store = ResumeStore();
+    final e = await store.load(type);
+    ScheduledVisit? v;
+    if (e != null && mounted) {
+      v = await ScheduledVisitRepository(context.read<ScheduledVisitBloc>().isar).readCachedVisit(e.activityFacilityId);
+      if (v?.status != WORKFLOW_STATUS_AMC_FIELD_STAFF.SCHEDULED.name) {
+        v = null;
+        await store.clear(type, e.activityFacilityId);
+      }
+    }
+    if (!mounted) return;
+    setState(() {
+      _amcResume = v == null ? null : e;
+      _amcResumeVisit = v;
+    });
+  }
+
+  Widget? _amcResumeCard() {
+    final e = _amcResume;
+    final v = _amcResumeVisit;
+    if (e == null || v == null || !_modules.amc) return null;
+    return FieldResumeCard(
+      title: context.ui(HomeText.resumeTitle),
+      subtitle: context.uiArgs(HomeText.resumeAmcBody, {'name': e.name}),
+      step: e.done,
+      total: e.total,
+      stepCaption: context.uiArgs(HomeText.resumeStep, {'n': (e.done + 1).clamp(1, e.total), 'total': e.total}),
+      continueLabel: context.ui(ReportText.continueText),
+      onContinue: () async {
+        _tab = _HomeTab.amc;
+        _selectUserType();
+        await openAmcVisit(context, v, AmcStatus.inProgress);
+        if (mounted) unawaited(_loadAmcResume());
+      },
+    );
   }
 
   void _openInstallations([InstallationTab? tab]) {
@@ -176,7 +265,13 @@ class _FieldHomePageState extends State<FieldHomePage>
   void _openBookmarked() {
     _tab = _HomeTab.installation;
     _selectUserType();
-    context.router.push(const FieldBookmarkedRoute());
+    context.router.push(FieldBookmarkedRoute());
+  }
+
+  void _openAmcBookmarked() {
+    _tab = _HomeTab.amc;
+    context.read<UserTypeBloc>().add(UserTypeEvent.typeSelected(USER_TYPES.AMC.name.toLowerCase()));
+    context.router.push(FieldBookmarkedRoute(amc: true));
   }
 
   void _openAmc([String? tab]) {
@@ -282,7 +377,7 @@ class _FieldHomePageState extends State<FieldHomePage>
       FieldStatusTone tone,
       VoidCallback onTap,
     ) => FieldStatusCard(
-      label: context.ui(label),
+      label: sentenceCase(context.ui(label)),
       icon: icon,
       count: n,
       tone: tone,
@@ -326,13 +421,15 @@ class _FieldHomePageState extends State<FieldHomePage>
         FieldStatusTone.error,
         open(InstallationTab.rejected),
       ),
-      row(
-        HomeText.projects,
-        FieldIcons.stProjects,
-        c?.projects,
-        FieldStatusTone.primary,
-        () => showComingSoon(context),
-      ),
+      // Projects is hidden until its list is built (kShowProjectsRow).
+      if (kShowProjectsRow)
+        row(
+          HomeText.projects,
+          FieldIcons.stProjects,
+          c?.projects,
+          FieldStatusTone.primary,
+          () => showComingSoon(context),
+        ),
       row(
         HomeText.bookmarked,
         FieldIcons.stBookmarked,
@@ -352,7 +449,7 @@ class _FieldHomePageState extends State<FieldHomePage>
       FieldStatusTone tone,
       String tab,
     ) => FieldStatusCard(
-      label: context.ui(label),
+      label: sentenceCase(context.ui(label)),
       icon: icon,
       count: n,
       tone: tone,
@@ -371,7 +468,7 @@ class _FieldHomePageState extends State<FieldHomePage>
         FieldIcons.stPending,
         a?.delayed,
         FieldStatusTone.error,
-        'assigned',
+        'delayed',
       ),
       row(
         HomeText.amcPendingApproval,
@@ -381,7 +478,7 @@ class _FieldHomePageState extends State<FieldHomePage>
         'pending',
       ),
       row(
-        HomeText.pendingCode,
+        AmcText.tabPendingCode,
         FieldIcons.stCode,
         a?.pendingCode,
         FieldStatusTone.primary,
@@ -400,6 +497,13 @@ class _FieldHomePageState extends State<FieldHomePage>
         a?.approved,
         FieldStatusTone.success,
         'approved',
+      ),
+      FieldStatusCard(
+        label: sentenceCase(context.ui(HomeText.bookmarked)),
+        icon: FieldIcons.stBookmarked,
+        count: _amcBookmarks,
+        tone: FieldStatusTone.success,
+        onTap: _openAmcBookmarked,
       ),
     ];
   }
@@ -474,9 +578,7 @@ class _FieldHomePageState extends State<FieldHomePage>
                   )
                   : null,
           attentionTitle: context.ui(HomeText.needsAttention),
-          viewAllLabel: context.ui(HomeText.viewAll),
-          onViewAll:
-              _tab == _HomeTab.amc ? _openAmc : () => _openInstallations(),
+          // Final prototype: no "View all" next to Needs your attention.
           statusCards: _tab == _HomeTab.amc ? _amcRows() : _installationRows(),
           onRefresh: _refresh,
           bottomNav: appBottomNav(context, AppNavTab.home),
@@ -484,4 +586,19 @@ class _FieldHomePageState extends State<FieldHomePage>
       ),
     );
   }
+}
+
+/// Design rows are sentence case ("New report", "For review"); the old
+/// status names are Title Case. Lowers Title-case words after the first,
+/// keeps acronyms (AMC) and scripts without case as they are.
+@visibleForTesting
+String sentenceCase(String text) {
+  final words = text.split(' ');
+  for (var i = 1; i < words.length; i++) {
+    final w = words[i];
+    if (w.length > 1 && w[0] != w[0].toLowerCase() && w.substring(1) == w.substring(1).toLowerCase()) {
+      words[i] = w.toLowerCase();
+    }
+  }
+  return words.join(' ');
 }

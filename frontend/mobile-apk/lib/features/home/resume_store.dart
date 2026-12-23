@@ -58,6 +58,37 @@ class ResumeStore {
     }
   }
 
+  String _progressKey(String userType) => 'new_ui_hub_progress:$userType';
+
+  /// Hub steps done / in all for every report the hub has opened, so list
+  /// cards show the same "Filled" as the hub.
+  Future<void> saveProgress(String userType, String activityFacilityId, int done, int total) async {
+    if (activityFacilityId.isEmpty || total == 0) return;
+    final all = await loadProgress(userType);
+    all[activityFacilityId] = done / total;
+    await (await _p).setString(_progressKey(userType), jsonEncode(all));
+  }
+
+  /// Report id → share of hub steps done (0..1).
+  Future<Map<String, double>> loadProgress(String userType) async {
+    final raw = (await _p).getString(_progressKey(userType));
+    if (raw == null) return {};
+    try {
+      return {
+        for (final e in Map<String, dynamic>.from(jsonDecode(raw) as Map).entries)
+          if (e.value is num) e.key: (e.value as num).toDouble().clamp(0.0, 1.0),
+      };
+    } catch (_) {
+      return {};
+    }
+  }
+
+  Future<void> clearProgress(String userType, String activityFacilityId) async {
+    final all = await loadProgress(userType);
+    if (all.remove(activityFacilityId) == null) return;
+    await (await _p).setString(_progressKey(userType), jsonEncode(all));
+  }
+
   /// After sending (or when [activityFacilityId] is given, only if it is the
   /// remembered report).
   Future<void> clear(String userType, [String? activityFacilityId]) async {

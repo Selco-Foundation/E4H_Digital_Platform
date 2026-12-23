@@ -19,8 +19,10 @@ class _ControlRow extends StatelessWidget {
     this.inMutuallyExclusiveGroup = false,
     this.isToggle = false,
     this.trailing = false,
+    this.semanticLabel,
   });
 
+  final String? semanticLabel;
   final Widget control;
   final String? label;
   final VoidCallback? onTap;
@@ -40,6 +42,7 @@ class _ControlRow extends StatelessWidget {
               color: disabled ? FieldColors.textDisabled : FieldColors.textPrimary,
             ));
     return Semantics(
+      label: label == null ? semanticLabel : null,
       checked: isToggle ? null : checked,
       toggled: isToggle ? checked : null,
       inMutuallyExclusiveGroup: inMutuallyExclusiveGroup,
@@ -76,8 +79,11 @@ class FieldCheckbox extends StatelessWidget {
     this.label,
     this.tristate = false,
     this.dense = false,
+    this.semanticLabel,
   });
 
+  /// Read by screen readers when the visible text is outside the checkbox.
+  final String? semanticLabel;
   final bool? value;
 
   /// Null = inactive (disabled).
@@ -111,6 +117,7 @@ class FieldCheckbox extends StatelessWidget {
       disabled: disabled,
       dense: dense,
       checked: value ?? false,
+      semanticLabel: semanticLabel,
       onTap: () => onChanged?.call(!(value ?? false)),
     );
   }

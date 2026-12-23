@@ -5,6 +5,7 @@ import '../../router/app_router.dart';
 import '../../utils/extensions.dart';
 import '../../utils/i18_key_constants.dart' as i18;
 import '../i18n/auth_text.dart';
+import '../i18n/shell_text.dart';
 import '../i18n/ui_text.dart';
 import 'info_frame.dart';
 import 'policy_document.dart';
@@ -56,7 +57,7 @@ class _FieldLegalPageState extends State<FieldLegalPage> {
   @override
   Widget build(BuildContext context) {
     final title = context.translate(
-      widget.kind == LegalKind.privacy ? i18.login.privacyPolicy : i18.login.termsAndConditions,
+      widget.kind == LegalKind.privacy ? i18.login.privacyPolicy : ShellText.terms.key,
     );
     final doc = _doc;
     final Widget body;

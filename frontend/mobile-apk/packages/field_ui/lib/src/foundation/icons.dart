@@ -33,6 +33,7 @@ abstract final class FieldIcons {
   static const download = 'download';
   static const edit = 'edit';
   static const eye = 'eye';
+  static const eyeOff = 'eye-off';
   static const fileText = 'file-text';
   static const file = 'file';
   static const filter = 'filter';

@@ -120,6 +120,23 @@ class ActivityFacilityRemoteRepository {
     }
   }
 
+  /// Choices of the Installations Filter sheet, limited to the caller's
+  /// assigned installations (`activities/_filter-options`, scoped like
+  /// `_search`). District and block names come in [locale].
+  Future<InstallationFilterOptions> filterOptions({String? locale}) async {
+    final response = await dio.post(
+      'activity/v1/activities/_filter-options',
+      queryParameters: {
+        'tenantId': envConfig.variables.tenantId,
+        if (locale != null && locale.isNotEmpty) 'locale': locale,
+      },
+      data: {
+        'ActivityFacility': {'tenantId': envConfig.variables.tenantId},
+      },
+    );
+    return InstallationFilterOptions.fromJson(response.data);
+  }
+
   /// Whether the server still lists this activity facility for the current
   /// user. False once it was removed from the installation plan (the
   /// ingestion soft-deletes it) or is no longer assigned to this user: the
@@ -337,7 +354,9 @@ class ActivityFacilityRepository {
       AppLogger.instance.info("error in fetching remote project $e");
     }
     final cachedList = (await _readCacheSorted(
-            statuses: workflowStatuses, sortDirection: sortDirection))
+            statuses: workflowStatuses,
+            sortDirection: sortDirection,
+            sortBy: body.sortBy))
         .where((wf) => matchesFacilityName(
             wf.activityFacility.facility?.facilityName, body.facilityName))
         .toList();
@@ -351,9 +370,12 @@ class ActivityFacilityRepository {
     int limit = defaultPageSize,
     int offset = 0,
     String sortDirection = DEFAULT_SORT_DIRECTION,
+    // Read the saved copy without trying the server (rest of an offline list).
+    bool cacheOnly = false,
   }) async {
     final userTypes = _resolveUserTypes(workflowStatuses);
-    try {
+    if (!cacheOnly) {
+     try {
       final page = await _remote.searchByWorkflowPage(
         body: body,
         workflowStatuses: workflowStatuses,
@@ -389,12 +411,14 @@ class ActivityFacilityRepository {
     } catch (e) {
       if (isAuthenticationFailure(e)) rethrow;
       AppLogger.instance.info("error in paginated fetch $e");
+     }
     }
 
     final excludedIds = await _excludedIdsFor(userTypes);
     final cachedSorted = await _readCacheSorted(
       statuses: workflowStatuses,
       sortDirection: sortDirection,
+      sortBy: body.sortBy,
     );
     final filteredCache = _applyExclusion(cachedSorted, excludedIds)
         .where((wf) => matchesFacilityName(
@@ -504,18 +528,16 @@ class ActivityFacilityRepository {
         .toList();
   }
 
+  /// The whole saved copy for [statuses], in the server's order for
+  /// [sortBy] / [sortDirection], so paging it gives the same pages.
   Future<List<ActivityFacilityWorkflow>> _readCacheSorted({
     required List<String> statuses,
     required String sortDirection,
+    String? sortBy,
   }) async {
     final list = await readCache(statuses);
-    list.sort((a, b) {
-      final aDate = a.activityFacility.scheduledAt ?? DateTime(1970);
-      final bDate = b.activityFacility.scheduledAt ?? DateTime(1970);
-      return sortDirection == 'DESC'
-          ? bDate.compareTo(aDate)
-          : aDate.compareTo(bDate);
-    });
+    list.sort((a, b) => compareActivitiesForSort(a, b,
+        sortBy: sortBy, sortDirection: sortDirection));
     return list;
   }
 
@@ -579,8 +601,9 @@ class UnsubmittedActivityFacilityRepository {
     int offset = 0,
     String sortDirection = DEFAULT_SORT_DIRECTION,
     bool? cacheOnly,
+    int? limit,
   }) async {
-    const limit = ActivityFacilityRepository.defaultPageSize;
+    final pageSize = limit ?? ActivityFacilityRepository.defaultPageSize;
     final serverCache = ActivityFacilityRepository(_isar, remote: _remote);
     List<ActivityFacilityWorkflow> remoteList;
     var fromCache = cacheOnly == true;
@@ -589,7 +612,7 @@ class UnsubmittedActivityFacilityRepository {
         remoteList = await _remote.searchByWorkflow(
           body: body,
           workflowStatuses: workflowStatuses,
-          limit: limit,
+          limit: pageSize,
           offset: offset,
           sortDirection: sortDirection,
         );
@@ -618,6 +641,7 @@ class UnsubmittedActivityFacilityRepository {
       final cached = (await serverCache._readCacheSorted(
         statuses: workflowStatuses,
         sortDirection: sortDirection,
+        sortBy: body.sortBy,
       ))
           .where(
             (e) =>
@@ -628,10 +652,10 @@ class UnsubmittedActivityFacilityRepository {
                 ),
           )
           .toList();
-      remoteList = cached.skip(offset).take(limit).toList();
+      remoteList = cached.skip(offset).take(pageSize).toList();
       hasMore = offset + remoteList.length < cached.length;
     } else {
-      hasMore = remoteList.length == limit;
+      hasMore = remoteList.length == pageSize;
     }
     final byId = <String, ActivityFacilityWorkflow>{
       for (final e in remoteList) e.activityFacility.id: e,
@@ -782,3 +806,70 @@ class CompletionReportRepository {
     });
   }
 }
+
+/// Offline copy of the activities/_search order (`sort_by` +
+/// `sort_direction`), used to sort the saved installations:
+/// - `facilityName`: end user (facility) name, case ignored;
+/// - `districtName`: district from the boundary code (as the server's
+///   `split_part(boundaryCode, '_', 3)`), then name;
+/// - anything else (`lastModifiedTime`): the workflow's last change, else
+///   the start date.
+int compareActivitiesForSort(
+  ActivityFacilityWorkflow a,
+  ActivityFacilityWorkflow b, {
+  String? sortBy,
+  required String sortDirection,
+}) {
+  String name(ActivityFacilityWorkflow w) =>
+      (w.activityFacility.facility?.facilityName ?? '').trim().toLowerCase();
+  String district(ActivityFacilityWorkflow w) {
+    final parts = (w.activityFacility.facility?.boundaryCode ?? '').split('_');
+    return parts.length > 2 ? parts[2].toLowerCase() : '';
+  }
+
+  DateTime changed(ActivityFacilityWorkflow w) =>
+      w.workflow?.auditDetails?.lastModifiedTime ??
+      w.activityFacility.scheduledAt ??
+      DateTime(1970);
+
+  final int order = switch (sortBy) {
+    'facilityName' => name(a).compareTo(name(b)),
+    'districtName' => () {
+      final d = district(a).compareTo(district(b));
+      return d != 0 ? d : name(a).compareTo(name(b));
+    }(),
+    _ => changed(a).compareTo(changed(b)),
+  };
+  return sortDirection == 'DESC' ? -order : order;
+}
+
+/// One choice of the Filter sheet: the value sent to the server and its name.
+typedef FilterChoice = ({String code, String name});
+
+/// Reply of `activities/_filter-options`.
+class InstallationFilterOptions {
+  const InstallationFilterOptions({this.projects = const [], this.districts = const [], this.blocks = const []});
+
+  final List<FilterChoice> projects;
+  final List<FilterChoice> districts;
+  final List<FilterChoice> blocks;
+
+  factory InstallationFilterOptions.fromJson(dynamic json) {
+    List<FilterChoice> read(String key, String idKey) {
+      final list = json is Map ? json[key] : null;
+      if (list is! List) return const [];
+      return [
+        for (final e in list)
+          if (e is Map && '${e[idKey] ?? ''}'.isNotEmpty)
+            (code: '${e[idKey]}', name: '${e['name'] ?? ''}'.isEmpty ? '${e[idKey]}' : '${e['name']}'),
+      ];
+    }
+
+    return InstallationFilterOptions(
+      projects: read('projects', 'id'),
+      districts: read('districts', 'code'),
+      blocks: read('blocks', 'code'),
+    );
+  }
+}
+

@@ -18,6 +18,8 @@ import '../shell/app_languages.dart';
 import '../shell/bottom_nav.dart';
 import '../shell/side_menu.dart';
 import 'document_store.dart';
+import 'rejection.dart';
+import 'reviewer_notes.dart';
 import 'file_viewer_page.dart';
 import 'report_photo.dart';
 
@@ -34,7 +36,11 @@ class DocumentStepPage extends StatefulWidget {
     required this.userType,
     this.store,
     this.after,
+    this.fixNotes,
   });
+
+  /// Rejected report: the reviewer's notes for this document's section.
+  final List<ReviewerNote>? fixNotes;
 
   /// Opened after the last document of the chain (Installation Images).
   final PageRouteInfo? after;
@@ -53,6 +59,9 @@ class _DocumentStepPageState extends State<DocumentStepPage> {
       widget.store ?? DocumentStore(context.read<ActivityFacilityBloc>().isar);
 
   List<StoredDocument> _files = const [];
+
+  /// Saved before this visit: Save then returns to the hub (final prototype).
+  bool _wasDone = false;
 
   /// Local file of each shown item (null while a filestore file is missing).
   final Map<String, File?> _local = {};
@@ -123,6 +132,7 @@ class _DocumentStepPageState extends State<DocumentStepPage> {
     if (!mounted) return;
     setState(() {
       _files = files;
+      _wasDone = files.isNotEmpty;
       _loading = false;
     });
   }
@@ -282,7 +292,10 @@ class _DocumentStepPageState extends State<DocumentStepPage> {
       if (!mounted) return;
       final next = _next;
       final after = widget.after;
-      if (next == null && after != null) {
+      if (_wasDone) {
+        showFieldToast(context, title: context.uiArgs(ReportText.pageSaved, {'page': context.ui(_title)}), tone: FieldTone.success);
+        await context.router.maybePop(true);
+      } else if (next == null && after != null) {
         await context.router.replace(after);
       } else if (next == null) {
         await context.router.maybePop();
@@ -352,9 +365,15 @@ class _DocumentStepPageState extends State<DocumentStepPage> {
                 ),
               ),
             const SizedBox(height: FieldSpace.s4),
+            if (widget.fixNotes case final notes? when notes.isNotEmpty) ...[
+              ReviewerNotes(notes),
+              const SizedBox(height: FieldSpace.s4),
+            ],
             FieldSectionCard(
               icon: FieldIcons.fileText,
-              title: context.ui(_prompt),
+              // The server's prompt is often just the step name again; then
+              // the card is titled by what it holds instead.
+              title: _sameTitle(context.ui(_prompt), title) ? context.ui(ReportText.uploadDoc) : context.ui(_prompt),
               child: FieldPhotoField(
                 label: context.ui(ReportText.docFiles),
                 photos: [
@@ -366,7 +385,8 @@ class _DocumentStepPageState extends State<DocumentStepPage> {
                         )
                         : FieldPhotoItem(
                           image: FileImage(_local[f.path]!),
-                          name: f.name,
+                          // Camera files are named by timestamp; show "Photo n".
+                          name: context.uiArgs(ReportText.photoN, {'n': _files.indexOf(f) + 1}),
                         ),
                 ],
                 max: kReportDocumentMaxFiles,
@@ -386,7 +406,7 @@ class _DocumentStepPageState extends State<DocumentStepPage> {
             const SizedBox(height: FieldSpace.s6),
             FieldButton(
               label: context.ui(
-                _next == null && widget.after == null
+                _wasDone || (_next == null && widget.after == null)
                     ? ReportText.save
                     : ReportText.saveNext,
               ),
@@ -407,4 +427,12 @@ String _basename(String path) {
   final norm = path.replaceAll('\\', '/');
   final i = norm.lastIndexOf('/');
   return i == -1 ? norm : norm.substring(i + 1);
+}
+
+/// "Please Upload Warranty Card" vs "Warranty Card": the same words apart
+/// from a leading "Please upload".
+bool _sameTitle(String prompt, String title) {
+  String norm(String t) =>
+      t.toLowerCase().replaceFirst(RegExp(r'^\s*please\s+upload\s+(the\s+)?'), '').replaceAll(RegExp(r'\s+'), ' ').trim();
+  return norm(prompt) == norm(title);
 }

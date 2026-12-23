@@ -2,7 +2,6 @@ import 'package:field_ui/field_ui.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
-import '../../blocs/app_init/app_init.dart';
 import '../../blocs/user_type/user_type.dart';
 import '../../router/app_router.dart';
 import '../../utils/utils.dart';
@@ -46,6 +45,9 @@ Widget appBottomNav(BuildContext context, AppNavTab? selected) {
 
 /// Opens the new Installations list on [tab] (index into its tabs).
 ///
+/// The app data (forms, system types, brands) loaded on Home is reused: it
+/// is the same for every role, so opening a list no longer reloads it.
+///
 /// [fresh]: used after a report is sent or put aside. Rebuilds the stack as
 /// Home → list, so the list loads anew (the sent report has left New Report)
 /// and Back never returns to the finished report's screens.
@@ -53,7 +55,6 @@ Future<void> openInstallationsList(BuildContext context, {String? tab, bool fres
   final m = UserModules.of(context);
   final type = m.installation ?? USER_TYPES.FIELD_STAFF;
   context.read<UserTypeBloc>().add(UserTypeEvent.typeSelected(type.name.toLowerCase()));
-  context.read<AppInitialization>().invalidateModule(MdmsModule.installation);
   final list = FieldInstallationsRoute(initialTab: tab);
   if (fresh) return context.router.replaceAll([const FieldHomeRoute(), list]);
   return context.router.navigate(list);
@@ -63,7 +64,6 @@ Future<void> openInstallationsList(BuildContext context, {String? tab, bool fres
 /// [fresh]: as for [openInstallationsList], after a visit is sent.
 Future<void> openAmcModule(BuildContext context, {String? tab, bool fresh = false}) {
   context.read<UserTypeBloc>().add(UserTypeEvent.typeSelected(USER_TYPES.AMC.name.toLowerCase()));
-  context.read<AppInitialization>().invalidateModule(MdmsModule.amc);
   final list = FieldAmcRoute(initialTab: tab);
   if (fresh) return context.router.replaceAll([const FieldHomeRoute(), list]);
   return context.router.navigate(list);

@@ -9,6 +9,8 @@ import 'pressable.dart';
 enum FieldChipTone { success, warning, failed, neutral, count }
 
 /// Small soft pill for status on cards ("Done", "Needs 2") and counts.
+/// Semibold, not the design's Medium: Android draws Poppins Medium lighter than
+/// the browser prototype, so QA saw the tags as thinner (23 Dec 2026).
 class FieldChip extends StatelessWidget {
   const FieldChip(this.label, {super.key, this.tone = FieldChipTone.neutral, this.icon});
 
@@ -38,7 +40,7 @@ class FieldChip extends StatelessWidget {
             FieldIcon(icon!, size: 12, color: fg),
             const SizedBox(width: FieldSpace.s1),
           ],
-          Text(label, maxLines: 1, style: FieldText.captionMedium.copyWith(color: fg)),
+          Text(label, maxLines: 1, style: FieldText.captionSemibold.copyWith(color: fg)),
         ],
       ),
     );

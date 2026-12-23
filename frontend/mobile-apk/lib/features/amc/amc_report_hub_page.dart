@@ -23,6 +23,7 @@ import 'amc_form_store.dart';
 import 'amc_item.dart';
 import 'amc_photo_store.dart';
 import 'amc_rejection.dart';
+import '../home/resume_store.dart';
 
 /// A2/A3: the AMC visit report as steps (report hub pattern): the AMC form,
 /// photos, then Send for approval, which opens the Sending screen and then
@@ -74,6 +75,20 @@ class _AmcReportHubPageState extends State<AmcReportHubPage> {
       _failedSend = failed;
       _loading = false;
     });
+    // Home's "Continue where you left" (AMC tab), not for rework.
+    if (!_rework) {
+      unawaited(
+        ResumeStore().update(
+          USER_TYPES.AMC.name,
+          ResumeEntry(
+            activityFacilityId: _id,
+            name: AmcFacts(widget.visit).name,
+            done: (form ? 1 : 0) + (photos ? 1 : 0),
+            total: kAmcSteps,
+          ),
+        ),
+      );
+    }
   }
 
   Future<void> _open(PageRouteInfo route) async {
@@ -123,6 +138,8 @@ class _AmcReportHubPageState extends State<AmcReportHubPage> {
     return FieldReportStep(title: title, subtitle: subtitle, state: state, stateLabel: context.ui(label), onTap: onTap);
   }
 
+  /// Steps keep the old names (AMC Report, Images); the last one is the
+  /// final prototype's Code and Send. On rework, Resubmit is the footer.
   List<FieldReportStep> _steps() => [
     _step(
       context.ui(AmcText.formTitle),
@@ -136,13 +153,38 @@ class _AmcReportHubPageState extends State<AmcReportHubPage> {
       _photos ? FieldReportStepState.done : FieldReportStepState.notStarted,
       () => _open(FieldAmcPhotosRoute(visit: widget.visit)),
     ),
-    _step(
-      context.ui(_rework ? ReportText.resubmit : ReportText.send),
-      context.ui(AmcText.sendSub),
-      _canSend ? FieldReportStepState.notStarted : FieldReportStepState.locked,
-      _canSend ? _send : null,
-    ),
+    if (!_rework)
+      _step(
+        context.ui(AmcText.codeStep),
+        context.ui(AmcText.sendSub),
+        _canSend ? FieldReportStepState.notStarted : FieldReportStepState.locked,
+        _canSend ? _send : null,
+      ),
   ];
+
+  /// Rework: "Resubmit for approval" under the steps, once the form is saved
+  /// and every reason is ticked (old rule).
+  Widget? _footer() {
+    if (!_rework || _loading) return null;
+    final left = _reasons.length - _ticked.length;
+    final hint = !_form
+        ? context.ui(AmcText.formFirst)
+        : left > 0
+        ? (left == 1 ? context.ui(AmcText.tickMoreOne) : context.uiArgs(AmcText.tickMore, {'n': left}))
+        : null;
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      FieldButton(
+        label: context.ui(ReportText.resubmit),
+        size: FieldButtonSize.md,
+        fullWidth: true,
+        onPressed: _canSend ? _send : null,
+      ),
+      if (hint != null) ...[
+        const SizedBox(height: FieldSpace.s2),
+        Text(hint, textAlign: TextAlign.center, style: FieldText.caption.copyWith(color: FieldColors.textSecondary)),
+      ],
+    ]);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -163,12 +205,14 @@ class _AmcReportHubPageState extends State<AmcReportHubPage> {
         onBack: () => context.router.maybePop(),
         backLabel: context.ui(ShellText.back),
         name: facts.name,
-        subtitle: [facts.place, '${context.ui(AmcText.amcNumber)} ${facts.amcNumber}'].where((e) => e.isNotEmpty).join(' · '),
+        // Final prototype: "Solar system · Block, District".
+        subtitle: [amcSystemText(context, facts), facts.place].where((e) => e.isNotEmpty).join(' · '),
         notice: context.ui(ReportText.saved),
         banner: _banner(),
         progressCaption: context.uiArgs(ReportText.stepsDone, {'n': done, 'm': steps.length}),
         steps: steps,
         onLockedTap: _send,
+        footer: _footer(),
         loading: _loading,
         onRefresh: _load,
         bottomNav: appBottomNav(context, AppNavTab.amc),
@@ -183,7 +227,9 @@ class _AmcReportHubPageState extends State<AmcReportHubPage> {
       children: [
         if (failed != null) ...[failed, const SizedBox(height: FieldSpace.s2)],
         FieldStatusNote(
-          title: context.ui(AmcText.rejectedTitle),
+          title: widget.visit.displayDate == null
+              ? context.ui(AmcText.rejectedTitle)
+              : context.uiArgs(ReportText.rejectedOn, {'date': fieldDateText(widget.visit.displayDate!.toLocal())}),
           body: context.ui(AmcText.rejectedBody),
           hint: _reasons.isEmpty ? null : context.ui(AmcText.tickReasons),
         ),

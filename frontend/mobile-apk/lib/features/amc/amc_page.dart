@@ -21,6 +21,7 @@ import 'amc_actions.dart';
 import 'amc_bookmarks.dart';
 import 'amc_data.dart';
 import 'amc_item.dart';
+import 'amc_card_view.dart';
 
 /// New AMC list (A1): the old New AMC Report, Pending (OTP) Approval and
 /// Inbox lists as tabs, with search, sort, bookmarks and the next action.
@@ -110,9 +111,16 @@ class _FieldAmcPageState extends State<FieldAmcPage> with AutoRouteAwareStateMix
   }
 
   void _setQuery(AmcQuery q) {
-    final changed = q.text.trim() != _q.text.trim() || q.oldest != _q.oldest;
+    final reload = !q.sameSearch(_q);
+    final resort = q.sort != _q.sort;
     setState(() => _q = q);
-    if (changed) _reloadAll();
+    if (reload) {
+      _reloadAll();
+    } else if (resort) {
+      for (final d in _data.values) {
+        d.resort(q.sort);
+      }
+    }
   }
 
   void _onSearch(String text) {
@@ -122,32 +130,83 @@ class _FieldAmcPageState extends State<FieldAmcPage> with AutoRouteAwareStateMix
 
   void _clearSearch() {
     _search.clear();
-    _setQuery(_q.copyWith(text: ''));
+    _setQuery(AmcQuery(sort: _q.sort));
   }
 
   Future<void> _pickSort() async {
-    final s = await showFieldSortSheet<bool>(
+    final s = await showFieldSortSheet<AmcSort>(
       context,
       title: context.ui(InstallationsText.sortTitle),
       options: [
-        FieldOption(false, context.ui(InstallationsText.sortNewest)),
-        FieldOption(true, context.ui(InstallationsText.sortOldest)),
+        FieldOption(AmcSort.dueSoonest, context.ui(AmcText.sortDueSoonest)),
+        FieldOption(AmcSort.dueLatest, context.ui(AmcText.sortDueLatest)),
+        FieldOption(AmcSort.name, context.ui(AmcText.sortName)),
+        FieldOption(AmcSort.place, context.ui(AmcText.sortPlace)),
       ],
-      current: _q.oldest,
+      current: _q.sort ?? AmcSort.dueSoonest,
       cancelLabel: context.ui(InstallationsText.cancel),
       applyLabel: context.ui(InstallationsText.apply),
     );
-    if (s != null && mounted) _setQuery(_q.copyWith(oldest: s));
+    if (s != null && mounted) _setQuery(_q.copyWith(sort: s));
+  }
+
+  /// District / Block options from the visits loaded in every tab (and the
+  /// ones already picked), as boundary code -> name.
+  Map<String, String> _places(bool block) {
+    final out = <String, String>{};
+    for (final d in _data.values) {
+      for (final f in d.items) {
+        final code = block ? f.blockCode : f.districtCode;
+        final name = block ? f.block : f.district;
+        if (code.isNotEmpty && name.isNotEmpty) out[code] = name;
+      }
+    }
+    for (final c in block ? _q.blocks : _q.districts) {
+      out.putIfAbsent(c, () => c.split('_').last);
+    }
+    return out;
+  }
+
+  /// Final prototype filter: District, Block (server boundary filters) and
+  /// Due date (server date rules per tab).
+  Future<void> _pickFilter() async {
+    List<FieldOption<String>> opts(Map<String, String> m) {
+      final l = m.entries.toList()..sort((a, b) => a.value.compareTo(b.value));
+      return [for (final e in l) FieldOption(e.key, e.value)];
+    }
+
+    final f = await showFieldFilterSheet(
+      context,
+      categories: [
+        FieldFilterCategory(key: 'district', label: context.ui(InstallationsText.fDistrict), options: opts(_places(false))),
+        FieldFilterCategory(key: 'block', label: context.ui(InstallationsText.fBlock), options: opts(_places(true))),
+        FieldFilterCategory(
+          key: 'due',
+          label: context.ui(AmcText.fDue),
+          options: [
+            FieldOption(AmcDue.delayed, context.ui(HomeText.delayed)),
+            FieldOption(AmcDue.week, context.ui(AmcText.dueWeek)),
+            FieldOption(AmcDue.month, context.ui(AmcText.dueMonth)),
+          ],
+        ),
+      ],
+      selected: {'district': _q.districts, 'block': _q.blocks, 'due': _q.due},
+      strings: FieldFilterStrings(
+        title: context.ui(AmcText.filterTitle),
+        clearAll: context.ui(InstallationsText.filterClear),
+        cancel: context.ui(InstallationsText.cancel),
+        apply: context.ui(AmcText.filterApply),
+        search: context.ui(InstallationsText.filterSearch),
+        noMatches: context.ui(InstallationsText.filterNoMatch),
+      ),
+    );
+    if (f == null || !mounted) return;
+    _setQuery(_q.copyWith(districts: {...?f['district']}, blocks: {...?f['block']}, due: {...?f['due']}));
   }
 
   Future<void> _open(AmcFacts f, AmcStatus s) async {
     _opened = true;
     await openAmcVisit(context, f.visit, s);
-  }
-
-  Future<void> _submit(AmcFacts f) async {
-    _opened = true;
-    await submitAmcVisit(context, f.visit);
   }
 
   Future<void> _resend(AmcFacts f) async {
@@ -158,7 +217,11 @@ class _FieldAmcPageState extends State<FieldAmcPage> with AutoRouteAwareStateMix
   Future<void> _toggleBookmark(AmcFacts f) async {
     final r = await _bookmarks.toggle(f.visit);
     if (!mounted) return;
-    if (r == BookmarkResult.offline) {
+    if (r == BookmarkResult.added) {
+      showFieldToast(context, title: context.ui(InstallationsText.bookmarkAdded), tone: FieldTone.success);
+    } else if (r == BookmarkResult.removed) {
+      showFieldToast(context, title: context.ui(InstallationsText.bookmarkRemoved));
+    } else if (r == BookmarkResult.offline) {
       showFieldToast(context, title: context.ui(AmcText.bookmarkOnline), tone: FieldTone.warning);
     } else if (r == BookmarkResult.failed) {
       showFieldToast(context, title: context.ui(AmcText.bookmarkFailed), tone: FieldTone.error);
@@ -191,7 +254,7 @@ class _FieldAmcPageState extends State<FieldAmcPage> with AutoRouteAwareStateMix
               : FieldEmptyState(
                 title: context.ui(AmcText.noMatch),
                 icon: FieldIcons.search,
-                actionLabel: context.ui(AmcText.clearSearch),
+                actionLabel: context.ui(_q.filterCount > 0 ? AmcText.clearAll : AmcText.clearSearch),
                 onAction: _clearSearch,
               ),
       items: [for (final f in items) _card(f, d)],
@@ -200,52 +263,20 @@ class _FieldAmcPageState extends State<FieldAmcPage> with AutoRouteAwareStateMix
 
   Widget _card(AmcFacts f, AmcTabData d) {
     final status = amcStatusOf(f.visit, started: d.started.contains(f.id));
-    final (chip, tone) = amcChipOf(status);
     final key = '${d.tab.name}-${f.id}';
-    String t(UiText x) => context.ui(x);
-    FieldButton primary(UiText label, VoidCallback? on) =>
-        FieldButton(label: t(label), onPressed: on, fullWidth: true);
-    final actions = switch (status) {
-      AmcStatus.fresh => [primary(AmcText.startReport, () => _open(f, status))],
-      AmcStatus.inProgress => [
-        FieldButton.secondary(label: t(AmcText.continueReport), onPressed: () => _open(f, status), fullWidth: true),
-        // Old rule: Submit needs no failed send waiting; a failed send can
-        // now be sent again from the card.
-        d.failedSend.contains(f.id)
-            ? primary(AmcText.sendAgain, () => _resend(f))
-            : primary(AmcText.submit, () => _submit(f)),
-      ],
-      AmcStatus.pendingCode => [primary(AmcText.enterCode, () => _open(f, status))],
-      AmcStatus.rejected => [primary(InstallationsText.fixAndResubmit, () => _open(f, status))],
-      AmcStatus.pending || AmcStatus.approved => [primary(AmcText.view, () => _open(f, status))],
-    };
-    final dateLabel = switch (status) {
-      AmcStatus.rejected => AmcText.rejectedDate,
-      AmcStatus.approved => AmcText.approvedDate,
-      _ => AmcText.amcDate,
-    };
-    final date = f.date;
-    return FieldInstallationCard(
+    return AmcCardView(
       key: ValueKey(key),
-      title: f.name,
-      place: f.place,
-      statusLabel: t(chip),
-      statusTone: tone,
+      facts: f,
+      status: status,
+      progress: d.progress[f.id] ?? 0,
+      failedSend: d.failedSend.contains(f.id),
       expanded: _expanded == key,
       onToggle: () => setState(() => _expanded = _expanded == key ? null : key),
-      expandLabel: t(InstallationsText.expand),
-      collapseLabel: t(InstallationsText.collapse),
       bookmarked: _bookmarks.ids.contains(f.id),
       bookmarkBusy: _bookmarks.busy.contains(f.id),
       onBookmark: f.id.isEmpty ? null : () => _toggleBookmark(f),
-      bookmarkLabel: t(AmcText.bookmark),
-      removeBookmarkLabel: t(AmcText.removeBookmark),
-      details: [
-        (t(AmcText.amcNumber), f.amcNumber),
-        if (date != null) (t(dateLabel), fieldDateText(date)),
-        if (f.state.isNotEmpty) (t(InstallationsText.state), f.state),
-      ],
-      actions: actions,
+      onOpen: () => _open(f, status),
+      onResend: () => _resend(f),
     );
   }
 
@@ -272,7 +303,7 @@ class _FieldAmcPageState extends State<FieldAmcPage> with AutoRouteAwareStateMix
             _debounce?.cancel();
             _setQuery(_q.copyWith(text: t));
           },
-          placeholder: context.ui(InstallationsText.search),
+          placeholder: context.ui(AmcText.search),
           clearLabel: context.ui(AmcText.clearSearch),
         ),
         tools: [
@@ -282,8 +313,17 @@ class _FieldAmcPageState extends State<FieldAmcPage> with AutoRouteAwareStateMix
             variant: FieldIconButtonVariant.secondary,
             size: FieldIconButtonSize.sm,
             compactHitArea: true,
-            active: _q.oldest,
+            active: _q.sort != null,
             onPressed: _pickSort,
+          ),
+          FieldIconButton(
+            icon: FieldIcons.filter,
+            label: context.ui(InstallationsText.filter),
+            variant: FieldIconButtonVariant.secondary,
+            size: FieldIconButtonSize.sm,
+            compactHitArea: true,
+            badge: _q.filterCount,
+            onPressed: _pickFilter,
           ),
         ],
         tabs: [

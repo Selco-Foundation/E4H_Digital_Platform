@@ -82,7 +82,27 @@ class AssetSubmissionBloc
     _SubmitAll event,
     Emitter<AssetSubmissionState> emit,
   ) async {
-    add(AssetSubmissionEvent.watch(event.activityFacilityId));
+    // Drop the last try's result now: a failed earlier try (offline) must not
+    // be what the sending screen shows for this one.
+    _activeWatchId = null;
+    await _jobSub?.cancel();
+    _jobSub = null;
+    emit(
+      AssetSubmissionState.inProgress(
+        OperationProgressModel(
+          activityFacilityId: event.activityFacilityId,
+          operationType: OperationTypes.submit,
+          status: OperationStatuses.queued,
+          stageKey: 'preparing_submission',
+          stageLabel: stageForKey(OperationTypes.submit, 'preparing_submission').label,
+          completedSteps: 1,
+          totalSteps: submitStages.length,
+          progressPercent: progressPercent(completedSteps: 1, totalSteps: submitStages.length),
+          retryCount: 0,
+          isBlocking: true,
+        ),
+      ),
+    );
     if (!event.isRetry) {
       await _progressRepo.clearOperationCheckpoints(
         activityFacilityId: event.activityFacilityId,
@@ -98,6 +118,12 @@ class AssetSubmissionBloc
       totalSteps: submitStages.length,
       incrementRetry: event.isRetry,
     );
+    // Watch only after the new job is written: the watch fires at once with
+    // the job already saved, and a facility whose last try failed (offline,
+    // or a server error) would show "not sent" straight away while this send
+    // went on and succeeded.
+    add(AssetSubmissionEvent.watch(event.activityFacilityId));
+
 
     await BackgroundServiceController.I.enqueueSubmission(
       activityFacilityId: event.activityFacilityId,

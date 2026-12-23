@@ -58,7 +58,9 @@ class FieldHomeScreen extends StatelessWidget {
       body: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Container(
           color: FieldColors.headerBg,
-          padding: EdgeInsets.only(top: FieldSpace.s2, bottom: tabs == null ? FieldSpace.s6 : 0),
+          // One role (no tabs): the band ends in a rounded page-colour sheet
+          // (prototype `.hero-b.solo`: 44px bottom, 21px sheet, radius 20).
+          padding: EdgeInsets.only(top: FieldSpace.s2, bottom: tabs == null ? 23 : 0),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: FieldSpace.s6),
@@ -80,8 +82,21 @@ class FieldHomeScreen extends StatelessWidget {
             if (tabs != null) ...[const SizedBox(height: FieldSpace.s4), tabs!],
           ]),
         ),
+        if (tabs == null)
+          Container(
+            height: 21,
+            decoration: const BoxDecoration(
+              color: FieldColors.headerBg,
+            ),
+            child: const DecoratedBox(
+              decoration: BoxDecoration(
+                color: FieldColors.bgPage,
+                borderRadius: BorderRadius.vertical(top: Radius.circular(FieldRadius.xl3)),
+              ),
+            ),
+          ),
         Padding(
-          padding: const EdgeInsets.fromLTRB(FieldSpace.s6, 19, FieldSpace.s6, FieldSpace.s6),
+          padding: EdgeInsets.fromLTRB(FieldSpace.s6, tabs == null ? 0 : 19, FieldSpace.s6, FieldSpace.s6),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             if (notice != null) ...[notice!, const SizedBox(height: FieldSpace.s4)],
             FieldSectionHeading(attentionTitle, actionLabel: viewAllLabel, onAction: onViewAll),

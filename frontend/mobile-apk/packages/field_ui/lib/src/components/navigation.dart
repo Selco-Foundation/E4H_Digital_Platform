@@ -238,7 +238,7 @@ class FieldAppHeader extends StatelessWidget {
                     Semantics(
                       label: brand.appName,
                       image: true,
-                      child: ExcludeSemantics(child: SizedBox(height: 32, child: brand.logoOnDark)),
+                      child: ExcludeSemantics(child: SizedBox(height: FieldSpace.s6, child: brand.logoOnDark)),
                     ),
                   const Spacer(),
                   ...?trailing,
@@ -413,7 +413,7 @@ class FieldSideNav extends StatelessWidget {
             Semantics(
               label: brand.appName,
               image: true,
-              child: ExcludeSemantics(child: SizedBox(height: 64, child: Center(child: brand.logoMarkOnDark))),
+              child: ExcludeSemantics(child: SizedBox(height: 48, child: Center(child: brand.logoMarkOnDark))),
             ),
           const SizedBox(height: FieldSpace.s6),
           const Divider(height: 1, thickness: 1, color: FieldColors.dividerOnPrimary),

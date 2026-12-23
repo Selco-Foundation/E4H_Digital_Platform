@@ -40,8 +40,12 @@ import 'document_store.dart';
 import 'file_viewer_page.dart';
 import 'form_schema.dart';
 import 'form_store.dart';
+import 'form_values_view.dart';
 import 'photo_store.dart';
+import '../installations/installation_card_view.dart';
+import '../installations/report_download.dart' show kReportPdfType;
 import 'rejection.dart';
+import 'report_labels.dart';
 import 'reviewer_notes.dart';
 import 'send_store.dart';
 import 'unit_store.dart';
@@ -108,6 +112,10 @@ class _ReviewPageState extends State<ReviewPage> {
   List<_ReviewPhotos> _photos = const [];
   Map<ReportDocument, List<_ReviewFile>> _docs = const {};
   List<_ReviewFile> _other = const [];
+
+  /// The report PDF the server makes on each submit (INSTALLATION_REPORT_BOM),
+  /// listed as the old summary did under "Installation Completion Report".
+  List<_ReviewFile> _reportPdf = const [];
   InvoiceData? _invoice;
   _ReviewFile? _invoiceFile;
 
@@ -166,6 +174,30 @@ class _ReviewPageState extends State<ReviewPage> {
     _debounce = Timer(const Duration(milliseconds: 400), _load);
   }
 
+  /// Paths whose file is not on the phone yet; fetched after the page shows.
+  final Set<String> _toFetch = {};
+
+  /// The file if already fetched, without waiting: the page shows first and
+  /// thumbnails fill in as they arrive (a sent report's photos are on the
+  /// server, and fetching them one by one kept a blank spinner for ~30 s).
+  Future<File?> _fileOfNow(String path) async {
+    final f = _files[path];
+    if (f == null && !_files.containsKey(path)) _toFetch.add(path);
+    return f;
+  }
+
+  Future<void> _fetchFiles(int gen) async {
+    final paths = _toFetch.toList();
+    _toFetch.clear();
+    if (paths.isEmpty) return;
+    const batch = 4;
+    for (var i = 0; i < paths.length; i += batch) {
+      await Future.wait(paths.skip(i).take(batch).map(_fileOf));
+      if (!mounted || gen != _gen) return;
+    }
+    if (mounted && gen == _gen) await _load(fetchFiles: false);
+  }
+
   Future<File?> _fileOf(String path) async {
     if (_files.containsKey(path) && _files[path] != null) return _files[path];
     File? f;
@@ -178,9 +210,10 @@ class _ReviewPageState extends State<ReviewPage> {
     return f;
   }
 
-  Future<void> _load() async {
+  Future<void> _load({bool fetchFiles = true}) async {
     if (_wf == null) return;
     final gen = ++_gen;
+    _toFetch.clear();
     final isar = _isar;
     final init = context.read<AppInitialization>().state;
     final solutionDesign = init.maybeWhen<List<Mdms<SolutionDesignType>>>(
@@ -201,10 +234,10 @@ class _ReviewPageState extends State<ReviewPage> {
           _ReviewUnits(
             t.name,
             data,
-            [for (final u in data.units) u.photoPath == null ? null : await _fileOf(u.photoPath!)],
+            [for (final u in data.units) u.photoPath == null ? null : await _fileOfNow(u.photoPath!)],
             [
               for (final p in data.photos)
-                _ReviewFile(p.path, p.name, file: await _fileOf(p.path)),
+                _ReviewFile(p.path, p.name, file: await _fileOfNow(p.path)),
             ],
           ),
         );
@@ -251,7 +284,7 @@ class _ReviewPageState extends State<ReviewPage> {
         for (final g in groups)
           _ReviewPhotos(g, [
             for (final (i, p) in (saved[g.code] ?? const <StoredPhoto>[]).indexed)
-              _ReviewFile(p.path, '${g.title} ${i + 1}', file: await _fileOf(p.path)),
+              _ReviewFile(p.path, '${g.title} ${i + 1}', file: await _fileOfNow(p.path)),
           ]),
       ];
 
@@ -262,6 +295,11 @@ class _ReviewPageState extends State<ReviewPage> {
       }
       final sendStore = SendStore(isar);
       final other = [for (final d in await sendStore.loadOtherFiles(_id, _wf!)) await _docFile(d)];
+      final reportPdf = [
+        for (final d in _wf!.workflow?.documents ?? const [])
+          if ((d.documentType ?? '').toUpperCase() == kReportPdfType && (d.fileStore ?? '').isNotEmpty)
+            _ReviewFile(d.fileStore!, '${kReportPdfType.replaceAll('_', ' ')}.pdf', pdf: true),
+      ];
       final invoice = await sendStore.loadInvoice(_id);
       final invoiceFile = invoice.file == null ? null : await _docFile(invoice.file!);
 
@@ -272,10 +310,12 @@ class _ReviewPageState extends State<ReviewPage> {
         _photos = photos;
         _docs = docs;
         _other = other;
+        _reportPdf = reportPdf;
         _invoice = invoice;
         _invoiceFile = invoiceFile;
         _loading = false;
       });
+      if (fetchFiles) unawaited(_fetchFiles(gen));
     } catch (e) {
       AppLogger.instance.info('review load failed: $e');
       if (mounted && gen == _gen) setState(() => _loading = false);
@@ -283,7 +323,7 @@ class _ReviewPageState extends State<ReviewPage> {
   }
 
   Future<_ReviewFile> _docFile(StoredDocument d) async =>
-      _ReviewFile(d.path, d.name, pdf: d.pdf, file: d.pdf ? null : await _fileOf(d.path));
+      _ReviewFile(d.path, d.name, pdf: d.pdf, file: d.pdf ? null : await _fileOfNow(d.path));
 
   void _openFile(_ReviewFile f) {
     openReportFile(context, path: f.file?.path ?? f.path, name: f.name, pdf: f.pdf);
@@ -311,12 +351,6 @@ class _ReviewPageState extends State<ReviewPage> {
     _ => ReportText.panels,
   };
 
-  UiText _unitCount(String code) => switch (code) {
-    'BATTERY' => ReportText.batteryCount,
-    'INVERTER' => ReportText.inverterCount,
-    _ => ReportText.panelCount,
-  };
-
   UiText _unitN(String code) => switch (code) {
     'BATTERY' => ReportText.batteryN,
     'INVERTER' => ReportText.inverterN,
@@ -336,7 +370,7 @@ class _ReviewPageState extends State<ReviewPage> {
     final title = context.ui(_unitTitle(u.code));
     final shared = <(String, String)>[
       (context.ui(ReportText.make), _v(d.brand)),
-      (context.ui(ReportText.warranty), _v(d.warranty)),
+      (context.ui(ReportText.warranty), _v(warrantyYearsText(context, d.warranty))),
       if (u.code == 'BATTERY') (context.ui(ReportText.batteryType), _v(d.batteryType)),
     ];
     return FieldSectionCard(
@@ -345,7 +379,7 @@ class _ReviewPageState extends State<ReviewPage> {
       title: title,
       collapsible: true,
       initiallyOpen: false,
-      trailing: FieldChip(context.uiArgs(_unitCount(u.code), {'n': d.units.length}), tone: FieldChipTone.count),
+      trailing: FieldChip(unitCountText(context, u.code, d.units.length), tone: FieldChipTone.count),
       child: d.units.isEmpty
           ? _empty()
           : Column(
@@ -406,8 +440,6 @@ class _ReviewPageState extends State<ReviewPage> {
 
   String? _t(String? key) => key == null || key.isEmpty ? null : context.translate(key);
 
-  String _formValue(FormFieldDef f, Map<String, dynamic> values) => formValueText(f, values, context.translate);
-
   Widget _formCard(_ReviewForm r) {
     final form = r.form;
     final groups = form?.schema.groups.where((g) => g.visibleFields.isNotEmpty).toList() ?? const <FormGroupDef>[];
@@ -428,9 +460,7 @@ class _ReviewPageState extends State<ReviewPage> {
                   Text(_t(g.title)!, style: FieldText.body10),
                   const SizedBox(height: FieldSpace.s1),
                 ],
-                FieldKeyValues([
-                  for (final f in g.visibleFields) (_t(f.label) ?? f.key, _formValue(f, form.values)),
-                ]),
+                FormValuesView(fields: g.visibleFields, values: form.values),
               ],
             ],
           ),
@@ -511,7 +541,8 @@ class _ReviewPageState extends State<ReviewPage> {
       name: f.name,
       place: f.place,
       details: [
-        if (f.system.isNotEmpty) (context.ui(InstallationsText.solarSystem), f.system),
+        if (f.system.isNotEmpty || f.systemType.isNotEmpty)
+          (context.ui(InstallationsText.solarSystem), solarSystemText(context, f)),
         if (f.state.isNotEmpty) (context.ui(InstallationsText.state), f.state),
         if (start != null) (context.ui(InstallationsText.startDate), fieldDateText(start)),
       ],
@@ -561,7 +592,18 @@ class _ReviewPageState extends State<ReviewPage> {
             FieldNotice(context.ui(ReportText.reviewHint), tone: FieldTone.info),
           ],
           if (_loading)
-            const Padding(padding: EdgeInsets.all(FieldSpace.s8), child: Center(child: FieldSpinner()))
+            Padding(
+              padding: const EdgeInsets.all(FieldSpace.s8),
+              child: Center(
+                child: Column(
+                  children: [
+                    const FieldSpinner(),
+                    const SizedBox(height: FieldSpace.s3),
+                    Text(context.ui(ReportText.loadingReport), style: FieldText.caption),
+                  ],
+                ),
+              ),
+            )
           else ...[
             _heading(ReportText.reviewUnits),
             ..._gap(_units.map(_unitsCard)),
@@ -569,6 +611,7 @@ class _ReviewPageState extends State<ReviewPage> {
             if (_photos.isNotEmpty) ...[_heading(ReportText.photos), ..._gap(_photos.map(_photoCard))],
             _heading(ReportText.reviewDocuments),
             ..._gap([
+              if (_reportPdf.isNotEmpty) _filesCard(context.ui(ReportText.otherDocsStep), _reportPdf),
               _filesCard(context.ui(ReportText.warrantyCard), _docs[ReportDocument.warrantyCard] ?? const []),
               _filesCard(context.ui(ReportText.handover), _docs[ReportDocument.handover] ?? const []),
               _filesCard(context.ui(ReportText.certificate), _docs[ReportDocument.certificate] ?? const []),

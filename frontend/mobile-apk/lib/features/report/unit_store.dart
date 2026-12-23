@@ -4,6 +4,7 @@ import '../../data/nosql/cache_add_new_asset.dart';
 import '../../data/nosql/cache_asset_count.dart';
 import '../../data/nosql/cache_asset_detail.dart';
 import '../../data/nosql/cache_media_upload.dart';
+import '../../repositories/activity_facility_repo.dart';
 
 /// One unit (battery, inverter or panel) on the unit page.
 class UnitDraft {
@@ -248,6 +249,10 @@ class UnitStore {
             ),
       ]);
     });
+    // Marks the report as edited on this phone, as the photo, document and
+    // form saves do: opening the report then no longer copies the server's
+    // units over these (syncRemoteToLocal), e.g. while fixing a rejection.
+    await PrefilledActivityFacilityRepository(isar).addOrTouch(activityFacilityId: facilityId, userType: userType);
   }
 
   static String? _blankToNull(String? s) => (s ?? '').trim().isEmpty ? null : s!.trim();

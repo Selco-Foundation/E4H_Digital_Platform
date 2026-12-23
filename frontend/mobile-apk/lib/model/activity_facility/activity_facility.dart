@@ -31,6 +31,21 @@ class ActivityFacilitySearchModel with ActivityFacilitySearchModelMappable {
   final DateTime? startDateTime;
   final DateTime? endDateTime;
 
+  /// activities/_search order: lastModifiedTime (server default),
+  /// facilityName or districtName; direction is the separate sort_direction.
+  @MappableField(key: 'sort_by')
+  final String? sortBy;
+
+  /// activities/_search filters (field-planner-activity, rectification_dev
+  /// 16 Dec 2026): a district or block code matches every facility under it;
+  /// projectIds are resolved to their installation plans by the server.
+  final List<String>? boundaryCodes;
+  final List<String>? projectIds;
+
+  /// activities/_search window on the assignment date (epoch ms): the
+  /// activity facility's created_time (rectification_dev, 22 Dec 2026).
+  final int? assignedFrom;
+
   ActivityFacilitySearchModel({
     this.id,
     this.facilityName,
@@ -41,6 +56,10 @@ class ActivityFacilitySearchModel with ActivityFacilitySearchModelMappable {
     this.department,
     this.referenceId,
     this.tenantId,
+    this.sortBy,
+    this.boundaryCodes,
+    this.projectIds,
+    this.assignedFrom,
     int? startDate,
     int? endDate,
   })  : startDateTime = startDate == null
@@ -73,6 +92,10 @@ class ActivityFacility with ActivityFacilityMappable {
   DateTime? activatedAt;
   DateTime? completedAt;
 
+  /// When the installation was assigned: the server's
+  /// auditDetails.createdTime (the activity facility's created_time).
+  DateTime? assignedAt;
+
   String? assignedUser;
   String? assignedEmployeeUser;
 
@@ -93,6 +116,7 @@ class ActivityFacility with ActivityFacilityMappable {
     this.scheduledAt,
     this.activatedAt,
     this.completedAt,
+    this.assignedAt,
     this.assignedUser,
     this.assignedEmployeeUser,
     this.address,
@@ -113,6 +137,7 @@ class ActivityFacility with ActivityFacilityMappable {
         'scheduledAt': scheduledAt?.millisecondsSinceEpoch,
         'activatedAt': activatedAt?.millisecondsSinceEpoch,
         'completedAt': completedAt?.millisecondsSinceEpoch,
+        if (assignedAt != null) 'auditDetails': {'createdTime': assignedAt!.millisecondsSinceEpoch},
         'assignedUser': assignedUser,
         'assignedEmployeeUser': assignedEmployeeUser,
         'address': address?.toMap(),
@@ -618,6 +643,26 @@ class AdditionalDetails with AdditionalDetailsMappable {
   Facility? facility;
 
   String? systemCode;
+
+  /// Set when the installation plan was scheduled (field plan facility
+  /// fields): the system type and its total capacity, e.g. "3.5 kW";
+  /// [customTotalSystemCapacity] holds the value when the capacity is CUSTOM.
+  String? systemType;
+  String? totalSystemCapacity;
+  String? customTotalSystemCapacity;
+
+  /// The capacity to show: the custom value when the plan says CUSTOM.
+  @ignore
+  String? get systemCapacity {
+    final t = totalSystemCapacity?.trim();
+    if (t == null || t.isEmpty) return null;
+    if (t.toUpperCase() == 'CUSTOM') {
+      final c = customTotalSystemCapacity?.trim();
+      return c == null || c.isEmpty ? null : c;
+    }
+    return t;
+  }
+
   AssetTypeAdditionalDetails? battery;
   AssetTypeAdditionalDetails? inverter;
   AssetTypeAdditionalDetails? panel;
@@ -645,6 +690,9 @@ class AdditionalDetails with AdditionalDetailsMappable {
         ? Facility.fromMap(Map<String, dynamic>.from(m['facility']))
         : null;
     a.systemCode = m['systemCode']?.toString();
+    a.systemType = m['systemType']?.toString();
+    a.totalSystemCapacity = m['totalSystemCapacity']?.toString();
+    a.customTotalSystemCapacity = m['customTotalSystemCapacity']?.toString();
     a.rectificationSite = _parseFlag(m['rectificationSite']);
     final b = m['battery'];
     if (b is Map) {
@@ -676,6 +724,9 @@ class AdditionalDetails with AdditionalDetailsMappable {
         'status': status,
         'facility': facility?.toMap(),
         'systemCode': systemCode,
+        'systemType': systemType,
+        'totalSystemCapacity': totalSystemCapacity,
+        'customTotalSystemCapacity': customTotalSystemCapacity,
         'battery': battery?.toMap(),
         'inverter': inverter?.toMap(),
         'panel': panel?.toMap(),

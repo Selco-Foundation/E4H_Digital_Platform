@@ -5,29 +5,60 @@ All `NEW_UI_` texts added by the new UI, to upload to localisation in one go at 
 from `lib/features/i18n/*.dart`: do not edit by hand, run the script after adding texts.
 Old keys the new UI reuses are not listed; they already exist.
 
-Total: 321 keys.
+Total: 386 keys.
 
 | Key | English | Used in |
 |---|---|---|
+| `NEW_UI_AMC_BACK_TO_VISITS` | Back to AMC Visits | amc_text.dart |
+| `NEW_UI_AMC_CLEAR_ALL` | Clear search and filters | amc_text.dart |
 | `NEW_UI_AMC_CLEAR_SEARCH` | Clear search | amc_text.dart, assessment_text.dart |
-| `NEW_UI_AMC_CONTINUE` | Continue AMC Report | amc_text.dart |
-| `NEW_UI_AMC_COUNT` | {n} visits | amc_text.dart |
-| `NEW_UI_AMC_COUNT_ONE` | 1 visit | amc_text.dart |
-| `NEW_UI_AMC_ENTER_CODE` | Enter end user code | amc_text.dart |
+| `NEW_UI_AMC_CODE_LATER` | Save and Get Code Later | amc_text.dart |
+| `NEW_UI_AMC_CODE_LATER_DONE` | Saved. Enter the code under Pending code. | amc_text.dart |
+| `NEW_UI_AMC_CODE_LINE` | Report complete. Get the 4-digit code from the health staff to send it. | amc_text.dart |
+| `NEW_UI_AMC_CODE_STEP` | Code and Send | amc_text.dart |
+| `NEW_UI_AMC_CONTINUE` | Continue AMC Visit | amc_text.dart |
+| `NEW_UI_AMC_COUNT` | {n} AMC visits | amc_text.dart |
+| `NEW_UI_AMC_COUNT_ONE` | 1 AMC visit | amc_text.dart |
+| `NEW_UI_AMC_DUE_DATE` | Due Date | amc_text.dart |
+| `NEW_UI_AMC_DUE_MONTH` | Due this month | amc_text.dart |
+| `NEW_UI_AMC_DUE_TODAY` | {date} · Today | amc_text.dart |
+| `NEW_UI_AMC_DUE_WEEK` | Due this week | amc_text.dart |
+| `NEW_UI_AMC_ENTER_CODE` | Enter Code | amc_text.dart |
 | `NEW_UI_AMC_FAILED_SEND` | The last send of this report failed. It is retried when you send again. | amc_text.dart |
+| `NEW_UI_AMC_FILTER_APPLY` | Show visits | amc_text.dart |
+| `NEW_UI_AMC_FILTER_DUE` | Due date | amc_text.dart |
+| `NEW_UI_AMC_FILTER_TITLE` | Filter visits by | amc_text.dart |
 | `NEW_UI_AMC_FORM_FIRST` | Fill the AMC report first | amc_text.dart |
-| `NEW_UI_AMC_FORM_SUB` | Checks, readings and faults found | amc_text.dart |
+| `NEW_UI_AMC_FORM_SUB` | Checklist and readings | amc_text.dart |
+| `NEW_UI_AMC_HEALTH_STAFF` | Health staff | amc_text.dart |
+| `NEW_UI_AMC_LAST_SERVICE` | Last Service | amc_text.dart |
+| `NEW_UI_AMC_NEXT_VISIT` | Next AMC Visit | amc_text.dart |
 | `NEW_UI_AMC_NOT_SENT_BODY` | Your AMC report is saved on this phone. Nothing is lost. Try again now, or send it later from the visit. | amc_text.dart |
 | `NEW_UI_AMC_NO_PHOTOS` | No images added | amc_text.dart |
-| `NEW_UI_AMC_PHOTOS_SUB` | Photos at the site, with a selfie | amc_text.dart |
+| `NEW_UI_AMC_PHONE` | Phone number | amc_text.dart |
+| `NEW_UI_AMC_PHOTOS_SUB` | Name board selfie | amc_text.dart |
 | `NEW_UI_AMC_PHOTO_COUNT` | {n} photos | amc_text.dart |
 | `NEW_UI_AMC_REJ_BODY` | The reviewer sent this AMC report back. Fix the report, then resubmit. | amc_text.dart |
+| `NEW_UI_AMC_RESEND_IN` | Resend code in {n}s | amc_text.dart |
+| `NEW_UI_AMC_SEARCH` | Search facilities | amc_text.dart |
 | `NEW_UI_AMC_SEND_AGAIN` | Send again | amc_text.dart |
-| `NEW_UI_AMC_SEND_SUB` | Send the report, then enter the end user code | amc_text.dart |
-| `NEW_UI_AMC_START` | Start AMC Report | amc_text.dart |
+| `NEW_UI_AMC_SEND_SUB` | Code from the health staff | amc_text.dart |
+| `NEW_UI_AMC_SENT_PENDING_SUB` | You'll be notified of the decision | amc_text.dart |
+| `NEW_UI_AMC_SENT_SAVED` | Saved on this phone | amc_text.dart |
+| `NEW_UI_AMC_SENT_SAVED_SUB` | Kept until the report is approved | amc_text.dart |
+| `NEW_UI_AMC_SENT_VERIFIED` | Code verified and submitted | amc_text.dart |
+| `NEW_UI_AMC_SENT_VERIFIED_SUB` | Health staff code matched | amc_text.dart |
+| `NEW_UI_AMC_SORT_DUE_LATE` | Due date: latest first | amc_text.dart |
+| `NEW_UI_AMC_SORT_DUE_SOON` | Due date: soonest first | amc_text.dart |
+| `NEW_UI_AMC_SORT_NAME` | Facility name: A to Z | amc_text.dart |
+| `NEW_UI_AMC_SORT_PLACE` | Place: district, block | amc_text.dart |
+| `NEW_UI_AMC_START` | Start AMC Visit | amc_text.dart |
 | `NEW_UI_AMC_SUMMARY_TITLE` | AMC report summary | amc_text.dart |
+| `NEW_UI_AMC_TICK_MORE` | Tick {n} more reasons to resubmit | amc_text.dart |
+| `NEW_UI_AMC_TICK_MORE_ONE` | Tick 1 more reason to resubmit | amc_text.dart |
 | `NEW_UI_AMC_TICK_REASONS` | Tick each reason once you have fixed it. | amc_text.dart |
-| `NEW_UI_AMC_TITLE` | AMC | amc_text.dart |
+| `NEW_UI_AMC_TITLE` | AMC Visits | amc_text.dart |
+| `NEW_UI_AMC_VISIT_DATE` | Visit Date | amc_text.dart |
 | `NEW_UI_APPLY` | Apply | installations_text.dart |
 | `NEW_UI_ASSESS_BACK` | Back to assessments | assessment_text.dart |
 | `NEW_UI_ASSESS_COUNT` | {n} facilities | assessment_text.dart |
@@ -35,6 +66,8 @@ Total: 321 keys.
 | `NEW_UI_ASSESS_KIND` | Assessment | assessment_text.dart |
 | `NEW_UI_ASSESS_NO_ROLE` | You have no assessment work assigned. | assessment_text.dart |
 | `NEW_UI_BM_HINT` | Bookmarked work opens and submits with no network. Remove the bookmark when you are done. | installations_text.dart |
+| `NEW_UI_BOOKMARK_ADDED` | Bookmarked. This report now opens and submits with no network. | installations_text.dart |
+| `NEW_UI_BOOKMARK_REMOVED` | Bookmark removed. | installations_text.dart |
 | `NEW_UI_CANCEL` | Cancel | installations_text.dart, report_text.dart, shell_text.dart |
 | `NEW_UI_CHANGE_LANGUAGE` | Change language | shell_text.dart |
 | `NEW_UI_COLLAPSE` | Collapse | installations_text.dart |
@@ -111,8 +144,14 @@ Total: 321 keys.
 | `NEW_UI_FORGOT_RESEND_OTP` | Resend OTP | auth_text.dart |
 | `NEW_UI_FORGOT_SAVING` | Saving | auth_text.dart |
 | `NEW_UI_FORGOT_SENDING` | Sending | auth_text.dart |
+| `NEW_UI_FORM_ENTER_A_NUMBER` | Enter a number | report_text.dart |
+| `NEW_UI_FORM_ENTER_MOBILE` | Enter 10-digit mobile number | report_text.dart |
+| `NEW_UI_FORM_ENTER_NUMBER` | Enter number | report_text.dart |
+| `NEW_UI_FORM_ENTER_VALUE` | Enter value | report_text.dart |
+| `NEW_UI_FORM_INVALID_MOBILE` | Enter a valid 10-digit mobile number | report_text.dart |
 | `NEW_UI_FORM_SAVE` | Save | report_text.dart |
 | `NEW_UI_FORM_TO_FILL` | {n} to fill | report_text.dart |
+| `NEW_UI_GO_BACK` | Go Back | report_text.dart |
 | `NEW_UI_HELP_CRM_BODY` | Call our support team for help with your solar installation or AMC reports. | auth_text.dart |
 | `NEW_UI_HELP_CRM_TITLE` | CRM Toll-free Number | auth_text.dart |
 | `NEW_UI_HELP_FAQ_1_A` | Yes. Bookmark the installation while you have network. You can then fill every step offline,  | auth_text.dart |
@@ -130,7 +169,7 @@ Total: 321 keys.
 | `NEW_UI_HELP_TITLE` | Help Section | auth_text.dart |
 | `NEW_UI_HELP_TOLL_FREE` | Toll-free Number: | auth_text.dart |
 | `NEW_UI_HELP_TOLL_FREE_SOON` | The toll-free number will be added soon. | auth_text.dart |
-| `NEW_UI_HELP_VIDEOS_BODY` | Short videos on finding, sending and downloading your installation reports. | auth_text.dart |
+| `NEW_UI_HELP_VIDEOS_BODY` | Short videos on finding and sending your installation reports. | auth_text.dart |
 | `NEW_UI_HELP_VIDEOS_SOON` | Walkthrough videos are coming soon. | auth_text.dart |
 | `NEW_UI_HELP_VIDEOS_TITLE` | Walkthrough Video Library | auth_text.dart |
 | `NEW_UI_HOME_ALL_SENT` | All reports sent | shell_text.dart |
@@ -138,6 +177,7 @@ Total: 321 keys.
 | `NEW_UI_HOME_DUE_INSTALLATIONS` | Due Installations | shell_text.dart |
 | `NEW_UI_HOME_LATER` | Later | shell_text.dart |
 | `NEW_UI_HOME_NEEDS_ATTENTION` | Needs your attention | shell_text.dart |
+| `NEW_UI_HOME_RESUME_AMC_BODY` | You were filling an AMC visit report for {name} | shell_text.dart |
 | `NEW_UI_HOME_RESUME_BODY` | You were filling a report for {name} | shell_text.dart |
 | `NEW_UI_HOME_RESUME_STEP` | Step {n} of {total} | shell_text.dart |
 | `NEW_UI_HOME_RESUME_TITLE` | Continue where you left | shell_text.dart |
@@ -163,7 +203,7 @@ Total: 321 keys.
 | `NEW_UI_INST_NOT_SENT` | Report not sent | amc_text.dart, installations_text.dart |
 | `NEW_UI_INST_NOT_SENT_BODY` | It is saved on this phone. Try again when you have network. | installations_text.dart |
 | `NEW_UI_INST_NO_MATCH` | No installations match | installations_text.dart |
-| `NEW_UI_INST_OFFLINE` | No network. Showing what is saved on this phone. | installations_text.dart |
+| `NEW_UI_INST_OFFLINE` | No network. Showing what is saved on this phone, so the list may be partial. | installations_text.dart |
 | `NEW_UI_INST_OPEN_REPORT` | Open Report | installations_text.dart |
 | `NEW_UI_INST_PROJECT` | Project: | installations_text.dart |
 | `NEW_UI_INST_REVIEW` | Review report | installations_text.dart |
@@ -179,24 +219,35 @@ Total: 321 keys.
 | `NEW_UI_INST_VIEW_SUMMARY` | View Summary | installations_text.dart |
 | `NEW_UI_LEGAL_LOADING` | Loading | auth_text.dart |
 | `NEW_UI_LEGAL_NOT_CONFIGURED` | This page is not available right now. | auth_text.dart |
+| `NEW_UI_LOGGING_IN` | Logging in | shell_text.dart |
+| `NEW_UI_LOGIN_BUTTON` | Log in | shell_text.dart |
+| `NEW_UI_LOGIN_CONSENT_LABEL` | I agree to the Privacy Policy and Terms of use | shell_text.dart |
 | `NEW_UI_LOGIN_HELP_LINK` | Visit the Help Section | shell_text.dart |
 | `NEW_UI_LOGIN_HELP_PREFIX` | Trouble logging in? | shell_text.dart |
 | `NEW_UI_LOGIN_HIDE_PASSWORD` | Hide password | shell_text.dart |
+| `NEW_UI_LOGIN_PASSWORD_PLACEHOLDER` | Enter password | shell_text.dart |
+| `NEW_UI_LOGIN_PASSWORD_REQUIRED` | Enter your password | shell_text.dart |
 | `NEW_UI_LOGIN_SHOW_PASSWORD` | Show password | shell_text.dart |
 | `NEW_UI_LOGIN_SUBTITLE` | Please enter your details to login. | shell_text.dart |
 | `NEW_UI_LOGIN_TITLE` | Welcome | shell_text.dart |
+| `NEW_UI_LOGIN_USER_ID_PLACEHOLDER` | Enter user ID | shell_text.dart |
+| `NEW_UI_LOGIN_USER_ID_REQUIRED` | Enter your user ID | shell_text.dart |
+| `NEW_UI_LOGIN_WRONG_CREDENTIALS` | Wrong user ID or password | shell_text.dart |
+| `NEW_UI_LOGOUT` | Log out | shell_text.dart |
 | `NEW_UI_LOGOUT_BODY` | Reports you haven't sent stay saved on this phone. You'll need your user ID and password to log in again. | shell_text.dart |
 | `NEW_UI_LOGOUT_TITLE` | Log out? | shell_text.dart |
 | `NEW_UI_MENU` | Menu | shell_text.dart |
 | `NEW_UI_MENU_ASSESSMENT` | Assessment | shell_text.dart |
 | `NEW_UI_MENU_HELP` | Help Section | shell_text.dart |
-| `NEW_UI_NAV_AMC` | AMC | shell_text.dart |
+| `NEW_UI_NAV_AMC_VISITS` | AMC visits | shell_text.dart |
 | `NEW_UI_NAV_INSTALLATIONS` | Installations | shell_text.dart |
 | `NEW_UI_NOT_SENT_BODY` | Your report is saved on this phone. Nothing is lost. Choose Submit later to send it from Home when you're back online. | report_text.dart |
 | `NEW_UI_NOT_SENT_LATER` | Submit later | report_text.dart |
 | `NEW_UI_NOT_SENT_RETRY` | Try again | download_text.dart, report_text.dart |
 | `NEW_UI_NOT_SENT_TITLE` | Report not sent | report_text.dart |
 | `NEW_UI_OPEN_FILE` | Open {name} | report_text.dart |
+| `NEW_UI_OPTIONAL` | Optional | report_text.dart |
+| `NEW_UI_PAGE_SAVED` | {page} saved. | report_text.dart |
 | `NEW_UI_PHOTOS_COUNT` | {done} of {total} photos | report_text.dart |
 | `NEW_UI_PHOTOS_NEEDS` | Needs {n} | report_text.dart |
 | `NEW_UI_PHOTOS_NEXT` | Next | report_text.dart |
@@ -208,6 +259,7 @@ Total: 321 keys.
 | `NEW_UI_PICK_DATE` | Select date | report_text.dart |
 | `NEW_UI_PICK_SELECT` | Select | report_text.dart |
 | `NEW_UI_PICK_TIME` | Select time | report_text.dart |
+| `NEW_UI_RECTIFICATION` | Rectification | report_text.dart |
 | `NEW_UI_REJ_ALL_FIXED` | All fixes done | report_text.dart |
 | `NEW_UI_REJ_ALL_FIXED_BODY` | Tap Re-Submit for Approval to send your fixes to the reviewer. | report_text.dart |
 | `NEW_UI_REJ_FIX_MORE` | Fix {n} more steps to resubmit | report_text.dart |
@@ -216,11 +268,20 @@ Total: 321 keys.
 | `NEW_UI_REJ_NOTES_HINT` | Fix what the reviewer asked for below, then tap Save. | report_text.dart |
 | `NEW_UI_REJ_ON` | Rejected on {date} | report_text.dart |
 | `NEW_UI_REJ_REVIEWER` | Reviewer: | report_text.dart |
+| `NEW_UI_REJ_TICK_AFTER_SAVE` | Save a section marked Needs fix first, then tick this. | report_text.dart |
 | `NEW_UI_REPORT_BATTERY_COUNT` | {n} batteries | report_text.dart |
+| `NEW_UI_REPORT_BATTERY_COUNT_ONE` | 1 battery | report_text.dart |
 | `NEW_UI_REPORT_CHECK_LIST` | Check the list | report_text.dart |
 | `NEW_UI_REPORT_FILL_READINGS` | Readings, settings and tests | report_text.dart |
+| `NEW_UI_REPORT_FINISH_MORE` | Finish {n} more steps to submit | report_text.dart |
+| `NEW_UI_REPORT_FINISH_MORE_ONE` | Finish 1 more step to submit | report_text.dart |
 | `NEW_UI_REPORT_INVERTER_COUNT` | {n} units | report_text.dart |
+| `NEW_UI_REPORT_INVERTER_COUNT_ONE` | 1 unit | report_text.dart |
+| `NEW_UI_REPORT_LOADING` | Loading the report… | report_text.dart |
+| `NEW_UI_REPORT_NOT_DONE` | {n} steps are not done | report_text.dart |
+| `NEW_UI_REPORT_NOT_DONE_ONE` | 1 step is not done | report_text.dart |
 | `NEW_UI_REPORT_PANEL_COUNT` | {n} panels | report_text.dart |
+| `NEW_UI_REPORT_PANEL_COUNT_ONE` | 1 panel | report_text.dart |
 | `NEW_UI_REPORT_PHOTOS_SUB` | Photos of the installation | report_text.dart |
 | `NEW_UI_REPORT_SAVED` | Saved on this phone as you type. Do the steps in any order. | report_text.dart |
 | `NEW_UI_REPORT_SEND` | Send for approval | report_text.dart |
@@ -230,8 +291,12 @@ Total: 321 keys.
 | `NEW_UI_REPORT_STEP_LOCKED` | Locked | report_text.dart |
 | `NEW_UI_REPORT_STEP_NEEDS_FIX` | Needs fix | report_text.dart |
 | `NEW_UI_REPORT_STEP_NOT_STARTED` | Not started | report_text.dart |
+| `NEW_UI_REPORT_SUBMIT` | Submit Report | report_text.dart |
+| `NEW_UI_REPORT_SUBMIT_ANYWAY` | Submit anyway? | report_text.dart |
 | `NEW_UI_REPORT_SYSTEM_PLACE` | Solar system · {place} | report_text.dart |
 | `NEW_UI_REPORT_UPLOAD_DOC` | Photo or PDF | report_text.dart |
+| `NEW_UI_REPORT_YEARS` | {n} years | report_text.dart |
+| `NEW_UI_REPORT_YEAR_ONE` | 1 year | report_text.dart |
 | `NEW_UI_REVIEW_DOCUMENTS` | Documents | report_text.dart |
 | `NEW_UI_REVIEW_FORMS` | Forms | report_text.dart |
 | `NEW_UI_REVIEW_HINT` | Check what the field staff sent. Tap Add More Details to complete the report and send it for approval. | report_text.dart |
@@ -279,16 +344,16 @@ Total: 321 keys.
 | `NEW_UI_SENT_PENDING_SUB` | The reviewer will decide | report_text.dart |
 | `NEW_UI_SENT_SUBMITTED` | Submitted for review | report_text.dart |
 | `NEW_UI_SENT_TITLE` | Report sent | report_text.dart |
-| `NEW_UI_SORT_NAME` | End user name: A to Z | installations_text.dart |
-| `NEW_UI_SORT_PLACE` | Place: district, block, village | installations_text.dart |
+| `NEW_UI_SORT_NAME` | Facility name: A to Z | installations_text.dart |
+| `NEW_UI_SORT_PLACE` | Place: district, block | installations_text.dart |
 | `NEW_UI_SPLASH_POWERED_BY` | Powered by | shell_text.dart |
 | `NEW_UI_STATUS_BOOKMARKED` | Bookmarked | shell_text.dart |
 | `NEW_UI_STATUS_DELAYED` | Delayed | shell_text.dart |
 | `NEW_UI_STATUS_IN_PROGRESS` | In progress | amc_text.dart, installations_text.dart, report_text.dart |
 | `NEW_UI_STATUS_NEW` | New | amc_text.dart, assessment_text.dart, installations_text.dart |
-| `NEW_UI_STATUS_PENDING_CODE` | Pending code | shell_text.dart |
 | `NEW_UI_STATUS_PROJECTS` | Projects | shell_text.dart |
 | `NEW_UI_STATUS_WAITING_SYNC` | Waiting to sync | installations_text.dart |
+| `NEW_UI_TERMS_OF_USE` | Terms of use | shell_text.dart |
 | `NEW_UI_UNIT_ADD_PHOTO` | Add photo | report_text.dart |
 | `NEW_UI_UNIT_ADD_VIDEO` | Add video | report_text.dart |
 | `NEW_UI_UNIT_BATTERY_DETAILS` | Battery Details | report_text.dart |
