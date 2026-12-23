@@ -17,6 +17,7 @@ import '../i18n/installations_text.dart';
 import '../i18n/shell_text.dart';
 import '../i18n/ui_text.dart';
 import '../shell/app_languages.dart';
+import '../shell/one_sheet.dart';
 import '../shell/bottom_nav.dart';
 import '../shell/side_menu.dart';
 import '../shell/user_modules.dart';
@@ -60,7 +61,7 @@ class FieldInstallationsPage extends StatefulWidget {
 }
 
 class _FieldInstallationsPageState extends State<FieldInstallationsPage>
-    with AutoRouteAwareStateMixin<FieldInstallationsPage> {
+    with AutoRouteAwareStateMixin<FieldInstallationsPage>, OneSheetAtATime<FieldInstallationsPage> {
   late final USER_TYPES _type = UserModules.of(context).installation ?? USER_TYPES.FIELD_STAFF;
   late final List<InstallationTab> _tabs = tabsFor(_type);
   late InstallationTab _tab = _tabs.firstWhere((t) => t.name == widget.initialTab, orElse: () => _tabs.first);
@@ -165,7 +166,9 @@ class _FieldInstallationsPageState extends State<FieldInstallationsPage>
     _setQuery(const InstallationQuery().copyWith(sort: _q.sort));
   }
 
-  Future<void> _pickSort() async {
+  Future<void> _pickSort() => oneSheet(_pickSortNow);
+
+  Future<void> _pickSortNow() async {
     final labels = {
       InstallationSort.newest: InstallationsText.sortNewest,
       InstallationSort.oldest: InstallationsText.sortOldest,
@@ -199,7 +202,9 @@ class _FieldInstallationsPageState extends State<FieldInstallationsPage>
     }
   }
 
-  Future<void> _pickFilters() async {
+  Future<void> _pickFilters() => oneSheet(_pickFiltersNow);
+
+  Future<void> _pickFiltersNow() async {
     final d = _data[_tab]!;
     final server = await _filterOptions(d);
     if (!mounted) return;

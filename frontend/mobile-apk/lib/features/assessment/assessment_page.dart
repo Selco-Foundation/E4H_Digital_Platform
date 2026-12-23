@@ -29,6 +29,7 @@ import '../i18n/installations_text.dart';
 import '../i18n/shell_text.dart';
 import '../i18n/ui_text.dart';
 import '../shell/app_languages.dart';
+import '../shell/one_sheet.dart';
 import '../shell/bottom_nav.dart';
 import '../shell/side_menu.dart';
 import '../report/form_step_page.dart';
@@ -79,7 +80,8 @@ class FieldAssessmentPage extends StatefulWidget {
   State<FieldAssessmentPage> createState() => _FieldAssessmentPageState();
 }
 
-class _FieldAssessmentPageState extends State<FieldAssessmentPage> with AutoRouteAwareStateMixin<FieldAssessmentPage> {
+class _FieldAssessmentPageState extends State<FieldAssessmentPage>
+    with AutoRouteAwareStateMixin<FieldAssessmentPage>, OneSheetAtATime<FieldAssessmentPage> {
   late final String _assessorId = context.read<AuthBloc>().state.maybeWhen(
     authenticated: (_, __, u) => u?.uuid ?? u?.userName ?? '',
     orElse: () => '',
@@ -232,7 +234,9 @@ class _FieldAssessmentPageState extends State<FieldAssessmentPage> with AutoRout
     _setQuery(text: '');
   }
 
-  Future<void> _pickSort() async {
+  Future<void> _pickSort() => oneSheet(_pickSortNow);
+
+  Future<void> _pickSortNow() async {
     final s = await showFieldSortSheet<bool>(
       context,
       title: context.ui(InstallationsText.sortTitle),
@@ -337,7 +341,9 @@ class _FieldAssessmentPageState extends State<FieldAssessmentPage> with AutoRout
   }
 
   /// Old "Couldn't reach": No answer / Wrong number, then Update status.
-  Future<void> _couldNotReach(AssessmentQueueFacility f) async {
+  Future<void> _couldNotReach(AssessmentQueueFacility f) => oneSheet(() => _couldNotReachNow(f));
+
+  Future<void> _couldNotReachNow(AssessmentQueueFacility f) async {
     final id = f.planFacilityId?.trim() ?? '';
     final reason = await showFieldSortSheet<AssessmentUnableToContactReason?>(
       context,

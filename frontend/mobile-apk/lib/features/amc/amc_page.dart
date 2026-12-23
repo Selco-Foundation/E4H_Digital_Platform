@@ -14,6 +14,7 @@ import '../i18n/shell_text.dart';
 import '../i18n/ui_text.dart';
 import '../installations/installation_bookmarks.dart';
 import '../shell/app_languages.dart';
+import '../shell/one_sheet.dart';
 import '../shell/bottom_nav.dart';
 import '../shell/field_mdms_gate.dart';
 import '../shell/side_menu.dart';
@@ -37,7 +38,7 @@ class FieldAmcPage extends StatefulWidget {
   State<FieldAmcPage> createState() => _FieldAmcPageState();
 }
 
-class _FieldAmcPageState extends State<FieldAmcPage> with AutoRouteAwareStateMixin<FieldAmcPage> {
+class _FieldAmcPageState extends State<FieldAmcPage> with AutoRouteAwareStateMixin<FieldAmcPage>, OneSheetAtATime<FieldAmcPage> {
   late AmcTab _tab = AmcTab.values.firstWhere((t) => t.name == widget.initialTab, orElse: () => AmcTab.assigned);
   late final Map<AmcTab, AmcTabData> _data = {
     for (final t in AmcTab.values) t: AmcTabData(isar: context.read<ScheduledVisitBloc>().isar, tab: t),
@@ -133,7 +134,9 @@ class _FieldAmcPageState extends State<FieldAmcPage> with AutoRouteAwareStateMix
     _setQuery(AmcQuery(sort: _q.sort));
   }
 
-  Future<void> _pickSort() async {
+  Future<void> _pickSort() => oneSheet(_pickSortNow);
+
+  Future<void> _pickSortNow() async {
     final s = await showFieldSortSheet<AmcSort>(
       context,
       title: context.ui(InstallationsText.sortTitle),
@@ -169,7 +172,9 @@ class _FieldAmcPageState extends State<FieldAmcPage> with AutoRouteAwareStateMix
 
   /// Final prototype filter: District, Block (server boundary filters) and
   /// Due date (server date rules per tab).
-  Future<void> _pickFilter() async {
+  Future<void> _pickFilter() => oneSheet(_pickFilterNow);
+
+  Future<void> _pickFilterNow() async {
     List<FieldOption<String>> opts(Map<String, String> m) {
       final l = m.entries.toList()..sort((a, b) => a.value.compareTo(b.value));
       return [for (final e in l) FieldOption(e.key, e.value)];
