@@ -6,6 +6,7 @@ import jakarta.validation.Valid;
 import lombok.extern.slf4j.Slf4j;
 import org.egov.amc.service.ScheduledVisitService;
 import org.egov.amc.service.ScheduledVisitSummaryService;
+import org.egov.amc.service.VisitInstallationEnricher;
 import org.egov.amc.web.models.summary.VisitSummaryResponse;
 import org.egov.amc.web.models.*;
 import org.egov.common.contract.models.RequestInfoWrapper;
@@ -33,11 +34,14 @@ import java.util.stream.Collectors;
 public class ScheduledVisitController {
     private final ScheduledVisitService scheduledVisitService;
     private final ScheduledVisitSummaryService scheduledVisitSummaryService;
+    private final VisitInstallationEnricher visitInstallationEnricher;
 
     @Autowired
-    public ScheduledVisitController(ScheduledVisitService assetAmcService, ScheduledVisitSummaryService scheduledVisitSummaryService) {
+    public ScheduledVisitController(ScheduledVisitService assetAmcService, ScheduledVisitSummaryService scheduledVisitSummaryService,
+                                    VisitInstallationEnricher visitInstallationEnricher) {
         this.scheduledVisitService = assetAmcService;
         this.scheduledVisitSummaryService = scheduledVisitSummaryService;
+        this.visitInstallationEnricher = visitInstallationEnricher;
     }
 
     @RequestMapping(value = "/_create", method = RequestMethod.POST)
@@ -82,6 +86,8 @@ public class ScheduledVisitController {
                 urlParams.getLastChangedSince()
         );
         Integer count = scheduledVisitService.countAllScheduledVisits(request, urlParams.getTenantId(), urlParams.getLastChangedSince(), urlParams.getIncludeDeleted());
+        // systemType, totalSystemCapacity and solarSolutionDesignType of the installation
+        visitInstallationEnricher.enrich(scheduledVisits);
         // Fetch all transactions by visitIds
         List<String> visitIds = scheduledVisits.stream().map(ScheduledVisit::getId).toList();
         List<Transaction> allTransactions = scheduledVisitService.getTransactionsForVisit(visitIds);
