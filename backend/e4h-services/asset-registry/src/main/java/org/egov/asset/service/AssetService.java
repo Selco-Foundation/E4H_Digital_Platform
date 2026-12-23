@@ -64,8 +64,16 @@ public class AssetService {
             List<String> ids = idgenUtil.getIdList(request.getRequestInfo(), tenantId,
                     "assetId", "ASSET-[SEQ_ASSET_ID]", 1);
             log.debug("Generated asset IDs count={}", ids.size());
-            List<String> documentIds = idgenUtil.getIdList(request.getRequestInfo(), tenantId,
-                    "documentId", "DOCUMENT-[SEQ_DOCUMENT_ID]", request.getAssetDetail().getAsset().getDocuments().size());
+            // Legacy assets are ingested without any photos: a missing list is treated as empty, and
+            // idgen is only asked for document IDs when there is at least one document to name.
+            if (request.getAssetDetail().getAsset().getDocuments() == null) {
+                request.getAssetDetail().getAsset().setDocuments(new ArrayList<>());
+            }
+            int documentCount = request.getAssetDetail().getAsset().getDocuments().size();
+            List<String> documentIds = documentCount > 0
+                    ? idgenUtil.getIdList(request.getRequestInfo(), tenantId,
+                            "documentId", "DOCUMENT-[SEQ_DOCUMENT_ID]", documentCount)
+                    : Collections.emptyList();
             log.debug("Generated document IDs count={}", documentIds.size());
             
             if (!ids.isEmpty()) {
