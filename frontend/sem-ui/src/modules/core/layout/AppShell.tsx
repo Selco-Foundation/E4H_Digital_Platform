@@ -218,7 +218,7 @@ export function AppShell() {
                       <img
                         src={getConfigString("LOGO_WHITE")}
                         alt={translateOr(t, "CORE_LOGO_ALT", "SEM Logo")}
-                        className="h-15 w-15 object-contain"
+                        className="h-8.5 w-auto object-contain"
                       />
                       <div className={NAV_LOGO_RULE_CLASS} />
                     </div>
@@ -250,43 +250,46 @@ export function AppShell() {
                     </nav>
                   </div>
 
+                  {/* Menu design: a Neutral_400 rule, then the user row (32px avatar with a 1.5px
+                      Neutral_300 ring, 14px Medium name) with a 20px log-out icon at its right end. */}
                   <div className="flex flex-col gap-3">
-                    <Link
-                      to={employeeProfilePath()}
-                      onClick={() => setMobileNavOpen(false)}
-                      className="flex min-w-0 items-center gap-2 transition-opacity hover:opacity-80"
-                    >
-                      <Avatar className="h-8 w-8 border-[1.5px] border-white/40">
-                        <AvatarFallback className="bg-white/15 text-white">
-                          {initials}
-                        </AvatarFallback>
-                      </Avatar>
-                      <span className="truncate text-sm font-medium text-white">
-                        {user?.name ?? user?.userName ?? translateOr(t, "CORE_COMMON_USER_FALLBACK", "User")}
-                      </span>
-                    </Link>
                     <div className={NAV_FOOTER_RULE_CLASS} />
-                    <Button
-                      variant="ghost"
-                      size="lg"
-                      className={NAV_LOGOUT_BUTTON_CLASS}
-                      onClick={() => {
-                        setMobileNavOpen(false);
-                        setConfirmOpen(true);
-                      }}
-                    >
-                      <LogOutIcon />
-                      <span>
-                        {translateOr(t, "CORE_COMMON_LOGOUT_DIALOGUE_HEADER", "Sign out")}
-                      </span>
-                    </Button>
+                    <div className="flex items-center justify-between gap-2">
+                      <Link
+                        to={employeeProfilePath()}
+                        onClick={() => setMobileNavOpen(false)}
+                        className="flex min-w-0 items-center gap-2 transition-opacity hover:opacity-80"
+                      >
+                        <Avatar className="h-8 w-8 border-[1.5px] border-neutral-300">
+                          <AvatarFallback className="bg-white/15 text-white">
+                            {initials}
+                          </AvatarFallback>
+                        </Avatar>
+                        <span className="truncate text-sm font-medium text-white">
+                          {user?.name ?? user?.userName ?? translateOr(t, "CORE_COMMON_USER_FALLBACK", "User")}
+                        </span>
+                      </Link>
+                      <button
+                        type="button"
+                        aria-label={translateOr(t, "CORE_COMMON_LOGOUT_DIALOGUE_HEADER", "Sign out")}
+                        className="flex size-9 shrink-0 items-center justify-center rounded-lg text-white transition-colors hover:bg-white/10 active:bg-white/20"
+                        onClick={() => {
+                          setMobileNavOpen(false);
+                          setConfirmOpen(true);
+                        }}
+                      >
+                        <LogOutIcon className="size-5 stroke-[1.5]" />
+                      </button>
+                    </div>
                   </div>
                 </div>
               </SheetContent>
             </Sheet>
-            <span className="text-lg font-semibold">
-              {translateOr(t, "CORE_APP_TITLE", "SEM")}
-            </span>
+            <img
+              src={getConfigString("LOGO_WHITE")}
+              alt={translateOr(t, "CORE_LOGO_ALT", "SEM Logo")}
+              className="h-5 w-auto object-contain"
+            />
           </div>
           <LanguageSwitcher compact />
         </header>

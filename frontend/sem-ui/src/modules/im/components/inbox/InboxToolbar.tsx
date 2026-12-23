@@ -81,7 +81,7 @@ export function InboxToolbar({
           disabled={!canClear}
           className={cn(
             "hidden cursor-pointer text-body-11 whitespace-nowrap md:block",
-            canClear ? "text-primary-500 hover:underline" : "cursor-default text-neutral-400",
+            canClear ? "text-primary-500 hover:underline active:text-primary-800 active:underline" : "cursor-default text-neutral-300",
           )}
         >
           {translateOr(t, "IM_CLEAR_ALL_FILTERS", "clear all filters")}

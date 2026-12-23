@@ -348,7 +348,7 @@ export function MobileOtpLogin({ onAuthenticated }: MobileOtpLoginProps) {
     <button
       type="button"
       onClick={handleChangeNumber}
-      className="self-center cursor-pointer text-body-10 text-primary hover:underline"
+      className="self-center cursor-pointer text-body-10 text-primary hover:underline active:text-primary-800 active:underline"
     >
       {translateOr(t, "CORE_LOGIN_CHANGE_MOBILE_NUMBER", "Change mobile number")}
     </button>
@@ -367,7 +367,7 @@ export function MobileOtpLogin({ onAuthenticated }: MobileOtpLoginProps) {
             name="mobileNumber"
             render={({ field }) => (
               <FormItem>
-                <FormLabel className="text-sm leading-[21px] font-medium text-foreground">
+                <FormLabel className="gap-0.5 text-sm leading-[21px] font-medium text-foreground">
                   {translateOr(t, "CORE_LOGIN_MOBILE_NUMBER", "Mobile number")}{" "}
                   <span className="text-destructive">*</span>
                 </FormLabel>
@@ -419,15 +419,15 @@ export function MobileOtpLogin({ onAuthenticated }: MobileOtpLoginProps) {
               : null}
           </p>
           <span className="text-body-10 text-foreground">
-            {translateOr(t, "CORE_LOGIN_ENTER_OTP", "Enter OTP")}{" "}
-            <span className="text-destructive">*</span>
+            {translateOr(t, "CORE_LOGIN_ENTER_OTP", "Enter OTP")}
+            <span className="ml-0.5 text-destructive">*</span>
           </span>
           <OtpInput value={otp} onChange={setOtp} length={OTP_LENGTH} />
           <button
             type="button"
             onClick={() => void handleResendOtp()}
             disabled={resendSecondsLeft > 0 || Boolean(pending)}
-            className="self-start cursor-pointer text-body-10 text-primary hover:underline disabled:cursor-not-allowed disabled:text-neutral-400 disabled:no-underline"
+            className="self-start cursor-pointer text-body-10 text-primary hover:underline active:text-primary-800 active:underline disabled:cursor-not-allowed disabled:text-neutral-300 disabled:no-underline"
           >
             {resendSecondsLeft > 0
               ? `${translateOr(t, "CORE_LOGIN_RESEND_OTP_IN", "Resend OTP in")} ${resendSecondsLeft}s`

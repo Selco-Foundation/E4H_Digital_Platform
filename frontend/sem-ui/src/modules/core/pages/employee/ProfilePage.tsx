@@ -293,7 +293,7 @@ export function ProfilePage() {
                 name="name"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel className="text-sm leading-[21px] font-medium text-ink-950">
+                    <FormLabel className="gap-0.5 text-sm leading-[21px] font-medium text-ink-950">
                       {translateOr(t, "CORE_PROFILE_NAME_LABEL", "Name")}{" "}
                       <span className="text-destructive">*</span>
                     </FormLabel>

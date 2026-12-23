@@ -6,10 +6,11 @@ import {
   AccordionTrigger,
   Button,
   CircleHelpIcon,
-  FormSectionCard,
+  type IconComponent,
   PhoneIcon,
   TopBar,
 } from "@/ui";
+import type { ReactNode } from "react";
 import { WalkthroughVideoLibrary } from "../../components/WalkthroughVideoLibrary";
 import { useHelpFaqs } from "../../hooks/use-help-faqs";
 import { useTollFreeContacts } from "../../hooks/use-toll-free-contacts";
@@ -24,14 +25,14 @@ export function HelpPage() {
         title={title}
         breadcrumbs={[
           {
-            label: translateOr(t, "CORE_COMMON_OVERVIEW", "Overview"),
+            label: translateOr(t, "CORE_COMMON_HOME", "Home"),
             to: employeeHomePath(),
           },
           { label: title },
         ]}
       />
 
-      <FormSectionCard
+      <HelpSectionCard
         icon={PhoneIcon}
         title={translateOr(t, "CORE_HELP_TOLL_FREE_HEADER", "CRM Toll-free Number")}
         description={translateOr(
@@ -41,12 +42,14 @@ export function HelpPage() {
         )}
       >
         <TollFreeNumbers />
-      </FormSectionCard>
+      </HelpSectionCard>
 
       <WalkthroughVideoLibrary />
 
-      <FormSectionCard
+      <HelpSectionCard
         icon={CircleHelpIcon}
+        // The design sets this one title at 14px; the other two cards use 16px.
+        titleClassName="text-body-11"
         title={translateOr(t, "CORE_HELP_FAQS_HEADER", "FAQs")}
         description={translateOr(
           t,
@@ -55,8 +58,42 @@ export function HelpPage() {
         )}
       >
         <Faqs />
-      </FormSectionCard>
+      </HelpSectionCard>
     </div>
+  );
+}
+
+/**
+ * A Help page card, laid out like the Walkthrough Video Library card beside it (the design gives
+ * all three the same frame): 16px sides, 24px top and bottom, an 8px gap to the 40px icon badge,
+ * and 16px between the header and the content.
+ */
+function HelpSectionCard({
+  icon: Icon,
+  title,
+  description,
+  titleClassName = "text-body-8",
+  children,
+}: {
+  icon: IconComponent;
+  title: string;
+  description: string;
+  titleClassName?: string;
+  children: ReactNode;
+}) {
+  return (
+    <section className="flex flex-col gap-4 rounded-[12px] bg-card px-4 py-6 shadow-default">
+      <div className="flex items-center gap-2">
+        <span className="flex size-10 shrink-0 items-center justify-center rounded-full border border-primary-100 bg-primary-50 text-primary-600">
+          <Icon strokeWidth={1.5} aria-hidden="true" />
+        </span>
+        <div className="flex flex-col gap-1">
+          <h2 className={`${titleClassName} text-foreground`}>{title}</h2>
+          <p className="text-body-9 text-muted-foreground">{description}</p>
+        </div>
+      </div>
+      {children}
+    </section>
   );
 }
 
@@ -99,16 +136,16 @@ function TollFreeNumbers() {
         state.contacts.map((contact) => (
           <li
             key={`${state.stateCode || state.stateName}-${contact.dial}`}
-            className="rounded-lg border border-primary-100 bg-info px-4 py-3"
+            className="rounded-lg border border-primary-200 bg-info px-4 py-4"
           >
             {states.length > 1 ? (
               <p className="text-body-11 text-foreground">{state.stateName || state.stateCode}</p>
             ) : null}
-            <p className="text-sm leading-[21px] font-medium text-foreground">
+            <p className="text-body-7 text-foreground">
               {contact.label || numberLabel}:{" "}
               <a
                 href={`tel:${contact.dial}`}
-                className="text-primary underline-offset-4 hover:underline focus-visible:underline"
+                className="text-primary-600 underline-offset-4 hover:underline focus-visible:underline"
               >
                 {contact.display}
               </a>
@@ -147,10 +184,11 @@ function Faqs() {
           value={`faq-${index}`}
           className="rounded-lg border border-border bg-neutral-50 px-4 last:border-b"
         >
-          <AccordionTrigger className="py-3 text-sm leading-[21px] font-medium text-foreground hover:no-underline">
+          {/* Design: 16px question, 20px Primary_600 chevron, 16px padding, 8px to the answer. */}
+          <AccordionTrigger className="items-center py-4 text-body-7 text-foreground hover:no-underline data-[state=open]:pb-2 [&>svg]:size-5 [&>svg]:translate-y-0 [&>svg]:text-primary-600">
             {t(faq.question)}
           </AccordionTrigger>
-          <AccordionContent className="pb-3 text-xs leading-[18px] text-muted-foreground">
+          <AccordionContent className="pb-4 text-body-9 text-muted-foreground">
             {t(faq.answer)}
           </AccordionContent>
         </AccordionItem>

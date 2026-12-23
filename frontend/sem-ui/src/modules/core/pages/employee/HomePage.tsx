@@ -32,7 +32,8 @@ export function HomePage() {
         <Component key={moduleId} />
       ))}
       {kpis.length > 0 ? (
-        <div className="flex gap-3 lg:flex-wrap lg:gap-4">
+        // Home design: 28px between the stat tiles on desktop.
+        <div className="flex gap-3 lg:flex-wrap lg:gap-7">
           {kpis.map(({ Component, moduleId }) => (
             <Component key={moduleId} />
           ))}
