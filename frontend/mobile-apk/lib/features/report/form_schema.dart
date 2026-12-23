@@ -126,7 +126,16 @@ class FormSchemaDef {
       for (final p in props) {
         final key = _str(p['fieldName']);
         if (key.isEmpty || p['deleteFlag'] == true) continue;
-        final section = _str(p['section']);
+        var section = _str(p['section']);
+        var label = _str(p['label']);
+        // A field with no label whose section has two lines ("Performance and
+        // Preventive Maintenance \nBattery Bank Voltage"): the last line is the
+        // field's own heading, the rest the group's.
+        final cut = section.lastIndexOf('\n');
+        if (label.isEmpty && cut > 0 && section.substring(cut + 1).trim().isNotEmpty) {
+          label = section.substring(cut + 1).trim();
+          section = section.substring(0, cut).trim();
+        }
         // A field repeating its group's section stays in that group (forms
         // list "Orientation Checklist" on every question of the section).
         if (current == null || (section.isNotEmpty && section != current.title)) {
@@ -138,7 +147,6 @@ class FormSchemaDef {
           groups.add(current);
           lastVisible = null;
         }
-        final label = _str(p['label']);
         final readOnly = p['readOnly'] == true;
         final displayOnly = p['displayOnly'] == true;
         final isUnit = readOnly && (label.toUpperCase() == 'UOM' || key.toLowerCase().endsWith('_uom'));

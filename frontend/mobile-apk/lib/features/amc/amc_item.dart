@@ -94,9 +94,16 @@ class AmcFacts {
   /// Whole days from today to the due date (negative when late).
   int? daysToDue([DateTime? now]) => due == null ? null : _day(due!.toLocal()).difference(_day(now ?? DateTime.now())).inDays;
 
-  /// Facility system type and solution design codes (for "Solar System").
-  String get systemType => (visit.facility?.facilityDetails?.systemType ?? '').trim();
-  String get solutionDesign => (visit.facility?.facilityDetails?.solar_solution_design_type ?? '').trim();
+  /// System type, capacity and solution design (for "Solar System"). The
+  /// visit's `additionalDetails` carries the installation's own values
+  /// (`systemType`, `totalSystemCapacity`, `solarSolutionDesignType`, sent by
+  /// amc-registry since 23 Dec 2026); the facility's details are the fallback.
+  String get systemType => _extra('systemType').ifEmpty((visit.facility?.facilityDetails?.systemType ?? '').trim());
+  String get capacity => _extra('totalSystemCapacity');
+  String get solutionDesign =>
+      _extra('solarSolutionDesignType').ifEmpty((visit.facility?.facilityDetails?.solar_solution_design_type ?? '').trim());
+
+  String _extra(String key) => (visit.additionalDetails?[key] ?? '').toString().trim();
 
   /// Boundary codes of the facility's district and block, as the server's
   /// district / block filters take them ("India_<State>_<District>").
@@ -122,12 +129,14 @@ AmcStatus amcStatusOf(ScheduledVisit v, {required bool started}) {
   return started ? AmcStatus.inProgress : AmcStatus.fresh;
 }
 
-/// "Solar System:" of a visit, as the installation cards show the type
-/// (e.g. "AC offgrid"): the facility's system type, else the type of its
-/// solution design (`system_code` in the app data), else the design's name.
-/// The visit carries no capacity, so none is shown.
+/// "Solar System:" of a visit, as the installation cards show it ("(5 kWp),
+/// AC Hybrid"): the system type, else the type of its solution design
+/// (`system_code` in the app data), else the design's name.
 String amcSystemText(BuildContext context, AmcFacts f) {
-  if (f.systemType.isNotEmpty) return systemTypeName(context, f.systemType);
+  if (f.systemType.isNotEmpty) {
+    final cap = capacityText(f.capacity);
+    return [if (cap.isNotEmpty) '($cap)', systemTypeName(context, f.systemType)].join(', ');
+  }
   if (f.solutionDesign.isEmpty) return '';
   final type = designSystemCode(context, f.solutionDesign);
   if (type.isNotEmpty) return systemTypeName(context, type);
@@ -135,3 +144,6 @@ String amcSystemText(BuildContext context, AmcFacts f) {
   return '';
 }
 
+extension on String {
+  String ifEmpty(String other) => isEmpty ? other : this;
+}

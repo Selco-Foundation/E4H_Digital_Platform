@@ -91,7 +91,9 @@ class AmcCardView extends StatelessWidget {
       removeBookmarkLabel: t(AmcText.removeBookmark),
       details: [
         if (system.isNotEmpty) (t(InstallationsText.solarSystem), system),
-        (t(AmcText.lastService), f.lastService == null ? '-' : fieldDateText(f.lastService!.toLocal())),
+        // Old inbox card: "AMC Number  2 / 4" (visit / visits in the AMC).
+        (t(AmcText.amcNumber), f.amcNumber),
+        (t(AmcText.lastService), f.lastService == null ? t(AmcText.noServiceYet) : fieldDateText(f.lastService!.toLocal())),
         if (open && dueText != null) (t(AmcText.dueDate), dueText),
         if (status == AmcStatus.approved && date != null) (t(AmcText.approvedDate), fieldDateText(date)),
       ],

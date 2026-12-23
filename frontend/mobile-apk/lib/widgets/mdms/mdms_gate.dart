@@ -95,7 +95,15 @@ class _MdmsGateState extends State<MdmsGate> {
     try {
       await (widget.load ?? _loadInstallation)();
       succeeded = true;
-      if (mounted) initialization.markModuleReady(widget.module, session);
+      if (mounted) {
+        // The default load fetches the app data of every module at once
+        // (InitEvent.fetchMdms), so one load makes them all ready: opening
+        // AMC after Home loaded for Installation shows no second loading box.
+        final modules = widget.load == null ? MdmsModule.values : [widget.module];
+        for (final m in modules) {
+          initialization.markModuleReady(m, session);
+        }
+      }
     } catch (_) {
       // The auth interceptor handles expired sessions. Other errors stay retryable.
     } finally {

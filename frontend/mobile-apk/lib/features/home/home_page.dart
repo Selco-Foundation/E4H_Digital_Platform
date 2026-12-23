@@ -35,6 +35,7 @@ import '../../blocs/scheduled_visit/scheduled_visit.dart';
 import '../../model/scheduled_visit/scheduled_visit.dart';
 import '../../repositories/scheduled_visit_repo.dart';
 import '../amc/amc_actions.dart';
+import '../amc/amc_data.dart';
 import '../amc/amc_item.dart';
 import 'home_counts.dart';
 import 'resume_store.dart';
@@ -63,6 +64,12 @@ class _FieldHomePageState extends State<FieldHomePage>
       _modules.installation != null ? _HomeTab.installation : _HomeTab.amc;
   InstallationCounts? _counts;
   AmcSummary? _amc;
+
+  /// New AMC report and Delayed rows: each list's own count. The summary's
+  /// SCHEDULED count also holds visits past due (listed under Delayed), and
+  /// its `delayed` also counts visits already sent or rejected.
+  int? _amcAssigned;
+  int? _amcDelayed;
 
   /// AMC visits bookmarked on this phone (Home "Bookmarked" row on AMC).
   int? _amcBookmarks;
@@ -197,6 +204,33 @@ class _FieldHomePageState extends State<FieldHomePage>
     } catch (e) {
       // Keep the last numbers (or the dash) when the call fails.
       debugPrint('[Home] AMC summary failed: $e');
+    }
+    final counts = await Future.wait([_amcListCount(AmcTab.assigned), _amcListCount(AmcTab.delayed)]);
+    if (!mounted) return;
+    setState(() {
+      _amcAssigned = counts[0];
+      _amcDelayed = counts[1];
+    });
+  }
+
+  /// The total of [tab]'s list, from the same search the list sends (its
+  /// statuses and date rule), one row asked for. Null offline.
+  Future<int?> _amcListCount(AmcTab tab) async {
+    final rule = amcDateRule(tab, const {});
+    if (rule == null) return 0;
+    final sent = amcServerDates(rule);
+    try {
+      final r = await ScheduledVisitRepository(context.read<ActivityFacilityBloc>().isar).fetchByWorkflowStatus(
+        statuses: amcStatusesFor(tab),
+        scheduledFrom: sent.from,
+        scheduledTo: sent.to,
+        delayed: sent.delayed,
+        limit: 1,
+      );
+      return r.fromCache ? null : r.totalCount;
+    } catch (e) {
+      debugPrint('[Home] AMC ${tab.name} count failed: $e');
+      return null;
     }
   }
 
@@ -459,14 +493,14 @@ class _FieldHomePageState extends State<FieldHomePage>
       row(
         HomeText.amcAssigned,
         FieldIcons.stAssigned,
-        a?.assigned,
+        _amcAssigned,
         FieldStatusTone.primary,
         'assigned',
       ),
       row(
         HomeText.delayed,
         FieldIcons.stPending,
-        a?.delayed,
+        _amcDelayed,
         FieldStatusTone.error,
         'delayed',
       ),

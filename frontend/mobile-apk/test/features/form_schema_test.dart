@@ -140,6 +140,38 @@ void main() {
     expect(initialFormValue(number, {'q': 4}), 4);
   });
 
+  test('a field with no label takes the last line of a two-line section', () {
+    final schema = FormSchemaDef.fromTransformed({
+      'name': 'AMC',
+      'pages': {
+        'amc': {
+          'page': 'amc',
+          'label': 'AMC',
+          'order': 1,
+          'properties': {
+            'battery_bank_voltage': {
+              'fieldName': 'battery_bank_voltage',
+              'type': 'string',
+              'label': '',
+              'section': 'Performance and Preventive Maintenance \nBattery Bank Voltage',
+              'order': 1,
+            },
+            'inverter_reading': {
+              'fieldName': 'inverter_reading',
+              'type': 'string',
+              'label': '(Reading after measurement)',
+              'section': 'Inverter or charge controller display',
+              'order': 2,
+            },
+          },
+        },
+      },
+    });
+    expect(schema.groups.map((g) => g.title), ['Performance and Preventive Maintenance', 'Inverter or charge controller display']);
+    expect(schema.fields.first.label, 'Battery Bank Voltage');
+    expect(schema.fields.last.label, '(Reading after measurement)');
+  });
+
   test('visibility conditions: field and page expressions use page.field', () {
     final schema = FormSchemaDef.fromTransformed({
       'name': 'AMC',

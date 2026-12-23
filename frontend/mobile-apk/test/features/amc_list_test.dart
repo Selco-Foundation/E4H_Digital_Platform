@@ -157,6 +157,23 @@ void main() {
     expect(amcCardChip(AmcStatus.pending, late: true).$1, amcChipOf(AmcStatus.pending).$1);
   });
 
+  test("system type and capacity come from the visit's additionalDetails first", () {
+    final design = FacilityDetails()
+      ..systemType = 'DC'
+      ..solar_solution_design_type = 'CUSTOM';
+    final sent = AmcFacts(ScheduledVisit(
+      facility: Facility()..facilityDetails = design,
+      additionalDetails: {'systemType': 'HYBRID', 'totalSystemCapacity': '5', 'solarSolutionDesignType': 'PHC_X'},
+    ));
+    expect(sent.systemType, 'HYBRID');
+    expect(sent.capacity, '5');
+    expect(sent.solutionDesign, 'PHC_X');
+    final old = AmcFacts(ScheduledVisit(facility: Facility()..facilityDetails = design));
+    expect(old.systemType, 'DC');
+    expect(old.capacity, '');
+    expect(old.solutionDesign, 'CUSTOM');
+  });
+
   test('offline copy of the server filters', () {
     final v = ScheduledVisit(
       scheduledDate: DateTime(2026, 12, 10),

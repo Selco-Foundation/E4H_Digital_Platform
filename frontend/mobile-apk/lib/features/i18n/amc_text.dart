@@ -97,6 +97,8 @@ abstract final class AmcText {
   static const dueMonth = UiText('NEW_UI_AMC_DUE_MONTH', 'Due this month');
   static const clearAll = UiText('NEW_UI_AMC_CLEAR_ALL', 'Clear search and filters');
   static const lastService = UiText('NEW_UI_AMC_LAST_SERVICE', 'Last Service');
+  /// Last Service of a first visit: there is no earlier service.
+  static const noServiceYet = UiText('NEW_UI_AMC_NO_SERVICE_YET', 'No service yet');
   static const dueDate = UiText('NEW_UI_AMC_DUE_DATE', 'Due Date');
   static const dueTodayDate = UiText('NEW_UI_AMC_DUE_TODAY', '{date} · Today');
   static const codeLine = UiText(

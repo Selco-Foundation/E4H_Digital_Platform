@@ -556,9 +556,14 @@ class _ReportHubPageState extends State<ReportHubPage> {
   FieldReportStepState _filled(bool v) => v ? FieldReportStepState.done : FieldReportStepState.notStarted;
 
   /// Steps that are not done yet (other documents are optional, on the hub).
+  /// Field staff need only the assets (the unit steps, which come first), as
+  /// the old summary and [SendStore.check] ask; a supervisor needs every step.
   List<String> _openBeforeSend(List<FieldReportStep> steps) => [
-    for (final st in steps) if (st.state != FieldReportStepState.done) st.title,
+    for (final (i, st) in steps.indexed)
+      if (st.state != FieldReportStepState.done && (_supervisor || i < _units.length)) st.title,
   ];
+
+  bool get _supervisor => _userType == USER_TYPES.SUPERVISOR.name;
 
   /// Design "Attention" when tapping the locked Send step.
   Future<void> _showLocked(List<String> open) => showFieldModal<void>(

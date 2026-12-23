@@ -104,7 +104,7 @@ class _AmcSendPageState extends State<AmcSendPage> {
         if (system.isNotEmpty) (context.ui(InstallationsText.solarSystem), system),
         (
           context.ui(AmcText.lastService),
-          facts.lastService == null ? '-' : fieldDateText(facts.lastService!.toLocal()),
+          facts.lastService == null ? context.ui(AmcText.noServiceYet) : fieldDateText(facts.lastService!.toLocal()),
         ),
       ],
     );

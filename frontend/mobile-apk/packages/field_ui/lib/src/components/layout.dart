@@ -385,7 +385,13 @@ class FieldKeyValues extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Table(
-      columnWidths: const {0: IntrinsicColumnWidth(), 1: FlexColumnWidth()},
+      // The label column fits its text but never takes more than half the
+      // row: a long question wraps instead of squeezing the answer to one
+      // letter a line.
+      columnWidths: const {
+        0: MinColumnWidth(IntrinsicColumnWidth(), FractionColumnWidth(0.5)),
+        1: FlexColumnWidth(),
+      },
       defaultVerticalAlignment: TableCellVerticalAlignment.top,
       children: [
         for (final (k, v) in pairs)

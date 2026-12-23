@@ -195,7 +195,7 @@ class _AmcCodePageState extends State<AmcCodePage> {
             (
               context.ui(AmcText.lastService),
               f.lastService == null
-                  ? '-'
+                  ? context.ui(AmcText.noServiceYet)
                   : fieldDateText(f.lastService!.toLocal()),
             ),
             (context.ui(AmcText.visitDate), fieldDateText(DateTime.now())),
