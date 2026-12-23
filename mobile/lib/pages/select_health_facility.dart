@@ -716,13 +716,19 @@ class InstallationReportCard extends StatelessWidget {
     final id = projectId ?? '';
     if (id.isEmpty) return false;
     final details = activityFacility?.activityFacility.facility?.facilityDetails;
-    final system = await ActivityFacilityWorkflowRepository()
-        .getActivityFacilitySystem(
-            isar: isar,
-            activityFacilityId: id,
-            solutionDesignList: solutionDesignList,
-            facilitySystemType: details?.systemType,
-            facilitySolutionDesignCode: systemDesignCode);
+    String? system;
+    try {
+      system = await ActivityFacilityWorkflowRepository()
+          .getActivityFacilitySystem(
+              isar: isar,
+              activityFacilityId: id,
+              solutionDesignList: solutionDesignList,
+              facilitySystemType: details?.systemType,
+              facilitySolutionDesignCode: systemDesignCode);
+    } catch (_) {
+      // Unknown system: keep the default rule (battery, inverter and panel).
+      system = null;
+    }
     return AssetSubmissionEligibilityRepository(isar).hasReadyAssets(id,
         allowZeroAssets: isRectification, systemCode: system);
   }

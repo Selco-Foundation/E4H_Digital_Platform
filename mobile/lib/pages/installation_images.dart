@@ -21,12 +21,14 @@ import '../model/mdms/mdms.dart';
 import '../model/solution_design_type/solution_design_type.dart';
 import '../repositories/activity_facility_repo.dart';
 import '../repositories/activity_facility_workflow_repo.dart';
+import '../repositories/dynamic_form_repo.dart';
 import '../router/app_router.dart';
 import '../utils/extensions.dart';
 import '../utils/i18_key_constants.dart' as i18;
 import '../utils/utils.dart';
 import '../widgets/customized_digit_widget/image_uploader.dart';
 import '../widgets/header/back_navigation_help_header.dart';
+import '../widgets/summary/summary.dart';
 import '../utils/error_localization.dart';
 
 @RoutePage()
@@ -50,6 +52,7 @@ class _InstallationImagesPageState extends State<InstallationImagesPage> {
   late final String _currentActivityFacilityId;
   String? _userType;
   String? _systemType;
+  Map<String, dynamic>? _bomValues;
   double? _latitude;
   double? _longitude;
   StreamSubscription<LocationState>? _locSub;
@@ -121,13 +124,31 @@ class _InstallationImagesPageState extends State<InstallationImagesPage> {
 
   Future<void> _resolveSystemTypeAndFetch() async {
     final systemType = await _resolveSystemType();
+    final bomValues = await _loadBomValues();
     if (!mounted) return;
     setState(() {
       _systemType = systemType;
+      _bomValues = bomValues;
     });
     context
         .read<InstallationImagesBloc>()
         .add(InstallationImagesEvent.fetch(systemType: systemType));
+  }
+
+  /// The facility's BOM values carry the Yes/No toggles of the optional image
+  /// groups (see [InstallationImageItem.applicabilityKey]).
+  Future<Map<String, dynamic>?> _loadBomValues() async {
+    if (_userType == null) return null;
+    try {
+      return await BomRepository().getInitialFormValues(
+        isar: context.read<ActivityFacilityBloc>().isar,
+        activityFacilityId: _currentActivityFacilityId,
+        userType: _userType!,
+      );
+    } catch (_) {
+      // No BOM values: every image group stays visible.
+      return null;
+    }
   }
 
   @override
@@ -363,6 +384,16 @@ class _InstallationImagesPageState extends State<InstallationImagesPage> {
         );
   }
 
+  /// The image groups shown for this facility: those not switched off by its
+  /// `images_*_applicable` BOM value.
+  List<InstallationImageItem> _visibleRequirements(
+    List<InstallationImageItem> items,
+  ) =>
+      items
+          .where((item) =>
+              isBomSectionApplicable(_bomValues, item.applicabilityKey))
+          .toList();
+
   bool _isSubmitDisabled(List<InstallationImageItem> requirements) {
     if (_isViewOnly) return false;
     if (_isSaving) return true;
@@ -442,7 +473,7 @@ class _InstallationImagesPageState extends State<InstallationImagesPage> {
         ],
       ),
       loaded: (items) {
-        final requirements = items;
+        final requirements = _visibleRequirements(items);
 
         if (requirements.isEmpty) {
           return DigitCard(
@@ -469,7 +500,11 @@ class _InstallationImagesPageState extends State<InstallationImagesPage> {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            ...requirements.map((requirement) {
+            // Numbered by position, not by the MDMS order: image groups switched
+            // off for this facility are left out, and their fixed MDMS numbers
+            // would leave gaps. The MDMS order is still what gets saved.
+            ...requirements.indexed.map((entry) {
+              final (index, requirement) = entry;
               final feedbackMessage = _feedbackMessageFor(requirement);
               final isError = _isErrorMessage(requirement, feedbackMessage);
               final rejectionComments =
@@ -480,7 +515,7 @@ class _InstallationImagesPageState extends State<InstallationImagesPage> {
                   children: [
                     const SizedBox(width: double.infinity),
                     Text(
-                      '${requirement.orderLabel(_systemType ?? '') ?? requirement.code}. '
+                      '${index + 1}. '
                       '${requirement.description}',
                       style: textTheme.bodyL.copyWith(
                         color: theme.colorTheme.primary.primary2,
@@ -574,8 +609,10 @@ class _InstallationImagesPageState extends State<InstallationImagesPage> {
       builder: (context, cacheState) {
         return BlocBuilder<InstallationImagesBloc, InstallationImagesState>(
           builder: (context, state) {
+            // The same filtered list the body shows: a hidden group can't be
+            // filled, so it must not keep Submit disabled.
             final loadedRequirements = state.maybeWhen(
-              loaded: (items) => items,
+              loaded: _visibleRequirements,
               orElse: () => const <InstallationImageItem>[],
             );
 
