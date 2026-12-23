@@ -46,7 +46,7 @@ export function UploadField({ kind, label, emptyText, hint, required, uploads, e
     <div className="space-y-1.5">
       <label htmlFor={inputId} className="block text-body-10 text-neutral-950">
         {label}
-        {required ? <span className="ml-1 text-failure-100">*</span> : null}
+        {required ? <span className="ml-0.5 text-destructive">*</span> : null}
       </label>
       <input
         ref={inputRef}
@@ -78,7 +78,7 @@ export function UploadField({ kind, label, emptyText, hint, required, uploads, e
             type="button"
             onClick={openPicker}
             aria-label={`${translateOr(t, "IM_ADD", "Add")} ${label}`}
-            className="flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-md border border-primary-500 text-primary-500 hover:bg-primary-50"
+            className="flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-primary-500 bg-neutral-25 text-primary-500 transition-colors hover:border-primary-700 hover:bg-primary-400 hover:text-neutral-25 active:border-primary-800 active:bg-primary-700 active:text-neutral-25"
           >
             {kind === "image" ? <Plus className="size-4" aria-hidden="true" /> : <Upload className="size-4" aria-hidden="true" />}
           </button>

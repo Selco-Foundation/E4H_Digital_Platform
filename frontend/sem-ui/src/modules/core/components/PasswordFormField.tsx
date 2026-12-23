@@ -51,7 +51,7 @@ export function PasswordFormField<TFieldValues extends FieldValues>({
       render={({ field }) => (
         <FormItem className={className}>
           <div className={headerExtra ? "flex items-baseline justify-between" : undefined}>
-            <FormLabel className={cn("text-sm leading-[21px] font-medium text-foreground", labelClassName)}>
+            <FormLabel className={cn("gap-0.5 text-sm leading-[21px] font-medium text-foreground", labelClassName)}>
               {label} <span className="text-destructive">*</span>
             </FormLabel>
             {headerExtra}

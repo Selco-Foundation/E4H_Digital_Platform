@@ -91,7 +91,7 @@ export function ForgotPasswordPage() {
             name="mobileNumber"
             render={({ field }) => (
               <FormItem>
-                <FormLabel className="text-sm leading-[21px] font-medium text-foreground">
+                <FormLabel className="gap-0.5 text-sm leading-[21px] font-medium text-foreground">
                   {translateOr(t, "CORE_FORGOT_PASSWORD_MOBILE_LABEL", "Mobile Number")}{" "}
                   <span className="text-destructive">*</span>
                 </FormLabel>

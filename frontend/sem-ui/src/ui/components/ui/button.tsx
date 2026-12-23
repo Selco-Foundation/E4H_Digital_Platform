@@ -33,10 +33,10 @@ const buttonVariants = cva(
         sm: "h-8 rounded-md px-3 py-1 text-sm [&_svg]:stroke-[1.5] [&_svg:not([class*='size-'])]:size-5",
         // Figma "Medium Button": 40px, 8px radius, 8px 16px padding, 16px/24px label, 8px gap, 20px icons
         lg: "h-10 rounded-lg px-4 py-2 text-base [&_svg]:stroke-[1.5] [&_svg:not([class*='size-'])]:size-5",
-        icon: "size-9 rounded-md",
+        icon: "size-9 rounded-lg",
         "icon-xs": "size-6 rounded-md [&_svg:not([class*='size-'])]:size-3",
         "icon-sm": "size-8 rounded-md",
-        "icon-lg": "size-10 rounded-md",
+        "icon-lg": "size-10 rounded-lg",
       },
     },
     defaultVariants: {

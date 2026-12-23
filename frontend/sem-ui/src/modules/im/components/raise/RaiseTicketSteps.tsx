@@ -89,7 +89,7 @@ export function ComponentStep({ ticket }: { ticket: Ticket }) {
       <fieldset className="space-y-2" disabled={ticket.answersLocked}>
         <legend className="text-body-10 text-neutral-950">
           {translateOr(t, "IM_SYSTEM_WORKING_QUESTION", "Is your solar system working right now?")}
-          <span className="ml-1 text-failure-100">*</span>
+          <span className="ml-0.5 text-destructive">*</span>
         </legend>
         <div className="flex flex-wrap gap-6">
           {options.workingOptions.map((option) => (

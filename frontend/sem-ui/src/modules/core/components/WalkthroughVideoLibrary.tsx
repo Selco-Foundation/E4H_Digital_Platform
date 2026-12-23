@@ -59,10 +59,10 @@ function VideoTile({ video }: { video: WalkthroughVideo }) {
           />
         )}
         <span className="absolute inset-0 flex items-center justify-center">
-          {/* Primary_600 play badge; Neutral_300 until the video has a link. */}
+          {/* Primary_500 play badge; Neutral_300 until the video has a link. */}
           <span
             className={`flex size-10 items-center justify-center rounded-full text-primary-foreground ${
-              isAvailable ? "bg-primary-600" : "bg-neutral-300"
+              isAvailable ? "bg-primary-500" : "bg-neutral-300"
             }`}
           >
             <CirclePlayIcon strokeWidth={1.5} aria-hidden="true" />
