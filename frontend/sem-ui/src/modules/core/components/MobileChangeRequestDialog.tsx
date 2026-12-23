@@ -176,7 +176,7 @@ export function MobileChangeRequestDialog({
                   name="newMobileNumber"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel className="text-sm leading-[21px] font-medium text-foreground">
+                      <FormLabel className="gap-0.5 text-sm leading-[21px] font-medium text-foreground">
                         {translateOr(t, "MOBILE_CHANGE_ENTER_NUMBER_LABEL", "Enter mobile number")}{" "}
                         <span className="text-destructive">*</span>
                       </FormLabel>

@@ -26,7 +26,7 @@ export function TopBar({ title, description, breadcrumbs, actions }: TopBarProps
   const combinedActions = (
     <>
       <span className="hidden lg:inline-flex">
-        <LanguageSwitcher />
+        <LanguageSwitcher split size="sm" />
       </span>
       {/* `actions` can be a non-null node that renders no visible DOM — e.g. a
           role-gated action component returning null — so whether to show the

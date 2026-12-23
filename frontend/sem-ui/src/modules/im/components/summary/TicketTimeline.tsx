@@ -159,7 +159,7 @@ function DocumentRow({ document }: { document: TimelineDocument }) {
   // The file's own extension (MP4, PNG, PDF); "VIDEO" used to be cut to "VIDE" in the badge.
   const extension = getUrlExtension(document.name, document.kind === "video" ? "mp4" : "").toUpperCase();
   const label = `${translateOr(t, "CS_COMMON_DOWNLOAD", "Download")} ${document.name}`;
-  const iconClass = "shrink-0 text-neutral-500 hover:text-primary-500";
+  const iconClass = "shrink-0 text-primary-500 transition-colors hover:text-primary-700 active:text-primary-800";
 
   // Videos are saved, never played in the app (micro-ui); a cross-origin link would just open the player.
   const saveVideo = () => {
@@ -187,7 +187,7 @@ function DocumentRow({ document }: { document: TimelineDocument }) {
           disabled={downloading}
           aria-busy={downloading}
           aria-label={label}
-          className={`${iconClass} cursor-pointer disabled:cursor-wait disabled:opacity-60`}
+          className={`${iconClass} cursor-pointer disabled:cursor-wait`}
         >
           {downloading ? (
             <Loader2Icon className="size-4 animate-spin" aria-hidden="true" />
