@@ -74,8 +74,6 @@ class ActivityServiceCreateFacilityTest {
     @Mock private AmcSchedulerService amcSchedulerService;
     @Mock private ActivityAnalyticsService analyticsService;
     @Mock private BomPdfService bomPdfService;
-    @Mock private ActivityFacilityUserFanoutService fanoutService;
-    @Mock private ReviewerActionGuard reviewerActionGuard;
 
     private ActivityService service;
 
@@ -100,7 +98,7 @@ class ActivityServiceCreateFacilityTest {
         service = new ActivityService(activityFacilityRepository, enrichment, config, validator, producer,
                 workflowService, serviceUtil, serviceRequestRepository, jdbcTemplate, facilityUsersService,
                 new ObjectMapper(), assignmentRepository, boundaryUtil, amcSchedulerService, analyticsService,
-                bomPdfService, fanoutService, reviewerActionGuard);
+                bomPdfService);
     }
 
     private static ActivityFacility requested(String facilityId) {
@@ -119,7 +117,7 @@ class ActivityServiceCreateFacilityTest {
     }
 
     private void storedRows(ActivityFacility... rows) {
-        when(activityFacilityRepository.getActivitiesFacilityUnscoped(any(), anyInt(), anyInt(), anyString(), eq(true), isNull()))
+        when(activityFacilityRepository.getActivitiesFacility(any(), anyInt(), anyInt(), anyString(), eq(true), isNull()))
                 .thenReturn(new ArrayList<>(Arrays.asList(rows)), new ArrayList<>());
     }
 

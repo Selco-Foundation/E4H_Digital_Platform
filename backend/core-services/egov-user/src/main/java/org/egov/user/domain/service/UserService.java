@@ -5,6 +5,7 @@ import static org.apache.commons.lang3.StringUtils.isEmpty;
 import static org.egov.user.config.UserServiceConstants.USER_CLIENT_ID;
 import static org.springframework.util.CollectionUtils.isEmpty;
 
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.HashMap;
@@ -327,6 +328,26 @@ public class UserService {
             log.error("Error occurred while logging-in via register flow", e);
             throw new CustomException("LOGIN_ERROR", "Error occurred while logging in via register flow: " + e.getMessage());
         }
+    }
+
+    /**
+     * Decrypts a user record as if the user were reading their own profile (same as the login flow).
+     */
+    private User decryptAsSelf(User user) {
+        List<org.egov.common.contract.request.Role> contractRoles = new ArrayList<>();
+        if (user.getRoles() != null) {
+            for (org.egov.user.domain.model.Role role : user.getRoles()) {
+                contractRoles.add(org.egov.common.contract.request.Role.builder()
+                        .code(role.getCode()).name(role.getName()).build());
+            }
+        }
+        org.egov.common.contract.request.User userInfo = org.egov.common.contract.request.User.builder()
+                .uuid(user.getUuid())
+                .type(user.getType() != null ? user.getType().name() : null)
+                .roles(contractRoles)
+                .build();
+        RequestInfo requestInfo = RequestInfo.builder().userInfo(userInfo).build();
+        return encryptionDecryptionUtil.decryptObject(user, "UserSelf", User.class, requestInfo);
     }
 
     /**

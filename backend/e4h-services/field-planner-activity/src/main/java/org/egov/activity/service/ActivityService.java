@@ -60,9 +60,7 @@ public class ActivityService {
     private final AmcSchedulerService amcSchedulerService;
 
     private final ActivityAnalyticsService activityAnalyticsService;
-    private final ActivityFacilityUserFanoutService facilityUserFanoutService;
     private final BomPdfService bomPdfService;
-    private final ReviewerActionGuard reviewerActionGuard;
 
     @Qualifier("objectMapper")
     private final ObjectMapper mapper;
@@ -70,7 +68,7 @@ public class ActivityService {
     @Autowired
     public ActivityService(
             ActivityFacilityRepository activityFacilityRepository, ActivityEnrichment activityEnrichment, ActivityConfiguration activityConfiguration, ActivityValidator activityValidator,
-            Producer producer, FacilityWorkflowService workflowService, ActivityServiceUtil activityServiceUtil, ServiceRequestRepository serviceRequest, JdbcTemplate jdbcTemplate, ActivityFacilityUsersService facilityUsersService, @Qualifier("objectMapper") ObjectMapper mapper, ActivityAssignmentRepository activityAssignmentRepository, BoundaryUtil boundaryUtil, AmcSchedulerService amcSchedulerService, ActivityAnalyticsService activityAnalyticsService, BomPdfService bomPdfService, ActivityFacilityUserFanoutService facilityUserFanoutService, ReviewerActionGuard reviewerActionGuard) {
+            Producer producer, FacilityWorkflowService workflowService, ActivityServiceUtil activityServiceUtil, ServiceRequestRepository serviceRequest, JdbcTemplate jdbcTemplate, ActivityFacilityUsersService facilityUsersService, @Qualifier("objectMapper") ObjectMapper mapper, ActivityAssignmentRepository activityAssignmentRepository, BoundaryUtil boundaryUtil, AmcSchedulerService amcSchedulerService, ActivityAnalyticsService activityAnalyticsService, BomPdfService bomPdfService) {
             this.producer = producer;
             this.activityConfiguration = activityConfiguration;
             this.activityFacilityRepository = activityFacilityRepository;
@@ -86,9 +84,7 @@ public class ActivityService {
             this.boundaryUtil = boundaryUtil;
             this.amcSchedulerService = amcSchedulerService;
             this.activityAnalyticsService = activityAnalyticsService;
-            this.facilityUserFanoutService = facilityUserFanoutService;
             this.bomPdfService = bomPdfService;
-            this.reviewerActionGuard = reviewerActionGuard;
     }
 
     public List<Activity> createActivity(ActivityBulkRequest request) {
@@ -239,8 +235,7 @@ public class ActivityService {
 
     /**
      * The soft-deleted activity facilities of the requested installation plans and facilities, keyed by
-     * {@link #activityFacilityKey}. Unscoped and with deleted rows included: an internal existence check,
-     * not a listing.
+     * {@link #activityFacilityKey}. Deleted rows included: an internal existence check, not a listing.
      */
     private Map<String, ActivityFacility> findSoftDeletedActivityFacilities(List<ActivityFacility> requested, RequestInfo requestInfo) {
         List<String> fieldPlanIds = requested.stream().map(ActivityFacility::getFieldPlanId)
@@ -263,7 +258,7 @@ public class ActivityService {
                             .build())
                     .requestInfo(requestInfo)
                     .build();
-            List<ActivityFacility> page = activityFacilityRepository.getActivitiesFacilityUnscoped(
+            List<ActivityFacility> page = activityFacilityRepository.getActivitiesFacility(
                     searchRequest, limit, offset, tenantId, true, null);
             if (page == null || page.isEmpty()) {
                 break;
@@ -362,10 +357,6 @@ public class ActivityService {
             // One analytics event per staffing row, after the persister push so a failed create
             // publishes nothing (best-effort, never throws).
             activityAnalyticsService.publishAssignmentEvents(request.getRequestInfo(), activityAssignments);
-
-            // Expand the new staffing across the plan activity's facilities. After the enrichment
-            // loop above, which rewrites activityId from the UI's activity code to its uuid.
-            facilityUserFanoutService.onAssignmentsCreated(request.getRequestInfo(), activityAssignments);
         } catch (Exception exception) {
             log.error("Error occurred while creating activity assignments, count: {}", assignmentCount, exception);
         }
@@ -388,15 +379,6 @@ public class ActivityService {
             log.debug("Pushing unassignment request to topic: {}", activityConfiguration.getUnassignActivityAssignmentTopic());
             producer.push(activityConfiguration.getUnassignActivityAssignmentTopic(), request);
             log.info("Successfully unassigned {} activity assignments", assignmentCount);
-
-            // Revoke from the STORED rows, never from the payload. This is the one assignment
-            // endpoint that does not read the database, so trusting the client's assignedTo and
-            // fieldPlanId here would let a crafted request revoke somebody else's visibility.
-            List<ActivityAssignment> stored = searchAssignedActivity(
-                    getSearchActivityAssignmentRequest(activityAssignments, request.getRequestInfo()),
-                    activityConfiguration.getMaxLimit(), activityConfiguration.getDefaultOffset(),
-                    activityAssignments.get(0).getTenantId(), true, null);
-            facilityUserFanoutService.onAssignmentsUnassigned(request.getRequestInfo(), stored);
         } catch (Exception exception) {
             log.error("Error occurred while unassigning activity assignments, count: {}", assignmentCount, exception);
         }
@@ -405,24 +387,10 @@ public class ActivityService {
     }
 
     public List<ActivityFacility> searchActivityFacility(ActivityFacilitySearchRequest request, Integer limit, Integer offset, String tenantId, Boolean includeDeleted, Long lastChangedSince) {
-        return searchActivityFacility(request, limit, offset, tenantId, includeDeleted, lastChangedSince, true);
-    }
-
-    /**
-     * @param scopeToAssignedUser false for an internal re-read - fetching a row this service is
-     *                            about to act on, or checking one exists. Those are not permission
-     *                            checks: workflow-v2 authorises the transition. Scoping them would
-     *                            turn a missing assignment row into "facility not found" on an
-     *                            action the caller is perfectly entitled to perform.
-     */
-    public List<ActivityFacility> searchActivityFacility(ActivityFacilitySearchRequest request, Integer limit, Integer offset, String tenantId, Boolean includeDeleted, Long lastChangedSince, boolean scopeToAssignedUser) {
         log.trace("searchActivityFacility method invoked with limit: {}, offset: {}, tenantId: {}", limit, offset, tenantId);
         activityValidator.validateSearchActivityRequest(request, limit, offset, tenantId);
         log.debug("Fetching activity facilities from repository");
-        List<ActivityFacility> activityFacilities = scopeToAssignedUser
-                ? activityFacilityRepository.getActivitiesFacility(request, limit, offset, tenantId, includeDeleted, lastChangedSince)
-                : activityFacilityRepository.getActivitiesFacilityUnscoped(request, limit, offset, tenantId, includeDeleted, lastChangedSince);
-        markCanActIfScoped(request, activityFacilities, scopeToAssignedUser);
+        List<ActivityFacility> activityFacilities = activityFacilityRepository.getActivitiesFacility(request, limit, offset, tenantId, includeDeleted, lastChangedSince);
         List<String> fieldPlanIds = activityFacilities.stream()
                 .map(ActivityFacility::getFieldPlanId)
                 .filter(Objects::nonNull)
@@ -700,10 +668,8 @@ public class ActivityService {
                         .build())
                 .requestInfo(request.getRequestInfo())
                 .build();
-        // Existence check before a delete, not a listing - unscoped, so a missing
-        // assignment row cannot masquerade as "this facility does not exist".
         List<ActivityFacility> fromDb = searchActivityFacility(searchRequest, Math.max(ids.size(), activityConfiguration.getMaxLimit()),
-                activityConfiguration.getDefaultOffset(), activityConfiguration.getTenantId(), false, null, false);
+                activityConfiguration.getDefaultOffset(), activityConfiguration.getTenantId(), false, null);
         Map<String, ActivityFacility> fromDbById = fromDb == null ? Collections.emptyMap()
                 : fromDb.stream().collect(Collectors.toMap(ActivityFacility::getId, af -> af, (a, b) -> a));
 
@@ -793,11 +759,8 @@ public class ActivityService {
                 .build();
 
         log.debug("Fetching existing activity facility for workflow update");
-        // Unscoped: this re-read feeds a workflow transition that workflow-v2 authorises on its
-        // own. Scoping it would turn a missing assignment row into FACILITY_NOT_FOUND on an
-        // approve the reviewer is entitled to make - a far worse failure than a short worklist.
         List<ActivityFacility> activityFacilities = searchActivityFacility(searchRequest, activityConfiguration.getMaxLimit(), activityConfiguration.getDefaultOffset(),
-                activityConfiguration.getTenantId(), false, null, false);
+                activityConfiguration.getTenantId(), false, null);
 
         if (activityFacilities == null || activityFacilities.isEmpty()) {
             log.error("Activity facility not found for workflow update, id: {}", request.getActivityFacilityId());
@@ -808,10 +771,6 @@ public class ActivityService {
         // Captured before step 3 overwrites it with the post-transition state: analytics needs the
         // state the action fired FROM to tell a submission apart from a re-submission.
         String priorStatus = existingActivityFacitlity.getStatus();
-
-        // workflow-v2 checks the caller's role, never whether they are the assigned reviewer.
-        reviewerActionGuard.requireAssignedReviewer(request.getRequestInfo(), existingActivityFacitlity,
-                request.getWorkflow().getAction());
 
         // On every (re)submission, the BOM installation report PDF is regenerated and attached to
         // the workflow's documents BEFORE the transition call - that call is the only place
@@ -1115,7 +1074,6 @@ public class ActivityService {
 
             //             // only those activity facilities whose status is SUBMITTED_BY_SUPERVISOR
             List<ActivityFacility> activityFacilitiesList = activityFacilities.stream().filter(this::hasSubmittedBySupervisorStatus).toList();
-            activityFacilitiesList = onlyActionableByCaller(facilityBulkApproveRequest, activityFacilitiesList);
             log.debug("Filtered {} activity facilities with SUBMITTED_BY_SUPERVISOR status from {} total", activityFacilitiesList.size(), activityFacilities.size());
 
             finalActivityFacilities = activityFacilitiesList.size();
@@ -1177,27 +1135,6 @@ public class ActivityService {
         return result;
     }
 
-    /**
-     * Internal re-reads skip {@code canAct}: they are not shown to anyone, and the write path asks
-     * the guard itself.
-     */
-    private void markCanActIfScoped(ActivityFacilitySearchRequest request, List<ActivityFacility> activityFacilities, boolean scoped) {
-        if (scoped) {
-            reviewerActionGuard.markCanAct(request.getRequestInfo(), activityFacilities);
-        }
-    }
-
-    /**
-     * "Select all" means all of the caller's own: a project manager who can see more must not
-     * approve it. Only reviewer actions are narrowed; any other action keeps the whole list.
-     */
-    private List<ActivityFacility> onlyActionableByCaller(FacilityBulkApproveRequest request, List<ActivityFacility> facilities) {
-        if (!reviewerActionGuard.isReviewerAction(request.getWorkflow().getAction())) {
-            return facilities;
-        }
-        return facilities.stream().filter(f -> Boolean.TRUE.equals(f.getCanAct())).toList();
-    }
-
     private boolean hasSubmittedBySupervisorStatus(ActivityFacility activityFacility) {
         String activityFacilityStatus = activityFacility.getStatus();
         return activityFacilityStatus != null && SUBMITTED_BY_SUPERVISOR.equals(activityFacilityStatus);
@@ -1225,11 +1162,10 @@ public class ActivityService {
          * Search for installation plan based on installation plan IDs provided in the request
          */
         log.debug("Fetching existing activity facilities from database");
-        // Unscoped: fetching the stored rows to merge an update onto, not a listing.
         List<ActivityFacility> activityFacilityListFromDB = searchActivityFacility(
                 getSearchActivityFacilityRequest(request.getActivityFacilities(), request.getRequestInfo()),
                 activityConfiguration.getMaxLimit(), activityConfiguration.getDefaultOffset(),
-                request.getActivityFacilities().get(0).getTenantId(), false, null, false);
+                request.getActivityFacilities().get(0).getTenantId(), false, null);
         log.debug("Retrieved {} activity facilities from database for update", activityFacilityListFromDB != null ? activityFacilityListFromDB.size() : 0);
 
         /*
@@ -1275,18 +1211,9 @@ public class ActivityService {
         /*
          * Process each project in the update request
          */
-        List<ActivityFacilityUserFanoutService.AssignmentChange> changes = new ArrayList<>();
         for (ActivityAssignment activityAssignment : request.getActivityAssignments()) {
-            changes.add(new ActivityFacilityUserFanoutService.AssignmentChange(
-                    findActivityAssignmentById(String.valueOf(activityAssignment.getId()), activityAssignmentListFromDB),
-                    activityAssignment));
             processActivityAssignmentUpdate(request, activityAssignment, activityAssignmentListFromDB);
         }
-
-        // One fan-out for the whole batch. Most of these are no-ops: the staffing screen replays
-        // every saved row on each save, and the fan-out drops anything whose user and role are
-        // unchanged.
-        facilityUserFanoutService.onAssignmentsUpdated(request.getRequestInfo(), changes);
 
         return request;
     }
