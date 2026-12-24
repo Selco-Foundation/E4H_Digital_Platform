@@ -10,6 +10,7 @@ import 'package:digit_ui_components/widgets/molecules/show_pop_up.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:intl/intl.dart';
+import 'package:isar_community/isar.dart';
 
 import '../blocs/activity_facility/activity_facility.dart';
 import '../blocs/app_init/app_init.dart';
@@ -21,6 +22,7 @@ import '../data/nosql/cache_activity_facility_asset.dart';
 import '../model/activity_facility_workflow/activity_facility_workflow.dart';
 import '../model/mdms/mdms.dart';
 import '../model/solution_design_type/solution_design_type.dart';
+import '../repositories/activity_facility_workflow_repo.dart';
 import '../repositories/asset_submission_eligibility_repo.dart';
 import '../router/app_router.dart';
 import '../utils/debouncer.dart';
@@ -684,10 +686,10 @@ class InstallationReportCard extends StatelessWidget {
               const SizedBox(height: spacer4),
               FutureBuilder<bool>(
                 key: ValueKey(projectId),
-                future: AssetSubmissionEligibilityRepository(
+                future: _isReadyToSubmit(
                   context.read<ActivityFacilityBloc>().isar,
-                ).hasReadyAssets(projectId ?? '',
-                    allowZeroAssets: isRectification),
+                  solutionDesignList,
+                ),
                 builder: (context, readiness) => DigitButton(
                   mainAxisSize: MainAxisSize.max,
                   label: context
@@ -706,6 +708,30 @@ class InstallationReportCard extends StatelessWidget {
   }
 
   bool get isRectification => isRectificationSite(activityFacility);
+
+  /// Submit is enabled once the units this installation's system needs are
+  /// saved (On-Grid has no battery), as on the summary page.
+  Future<bool> _isReadyToSubmit(
+      Isar isar, List<Mdms<SolutionDesignType>> solutionDesignList) async {
+    final id = projectId ?? '';
+    if (id.isEmpty) return false;
+    final details = activityFacility?.activityFacility.facility?.facilityDetails;
+    String? system;
+    try {
+      system = await ActivityFacilityWorkflowRepository()
+          .getActivityFacilitySystem(
+              isar: isar,
+              activityFacilityId: id,
+              solutionDesignList: solutionDesignList,
+              facilitySystemType: details?.systemType,
+              facilitySolutionDesignCode: systemDesignCode);
+    } catch (_) {
+      // Unknown system: keep the default rule (battery, inverter and panel).
+      system = null;
+    }
+    return AssetSubmissionEligibilityRepository(isar).hasReadyAssets(id,
+        allowZeroAssets: isRectification, systemCode: system);
+  }
 
   String _displayValue(String? value) {
     final normalized = value?.trim() ?? '';

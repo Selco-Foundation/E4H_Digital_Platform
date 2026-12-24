@@ -573,11 +573,13 @@ class _OverallAssetSummaryPageState extends State<OverallAssetSummaryPage> {
                                 );
 
                                 return FutureBuilder<bool>(
-                                  key: ValueKey(_currentProjectId),
+                                  key: ValueKey(
+                                      '$_currentProjectId|$_system'),
                                   future: AssetSubmissionEligibilityRepository(
                                     context.read<ActivityFacilityBloc>().isar,
                                   ).hasReadyAssets(_currentProjectId ?? '',
-                                      allowZeroAssets: _isRectification),
+                                      allowZeroAssets: _isRectification,
+                                      systemCode: _system),
                                   builder: (context, readiness) {
                                     final isDisabled = readiness.data != true;
                                     return reportState.maybeWhen(

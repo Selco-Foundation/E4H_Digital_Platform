@@ -1090,8 +1090,18 @@ Future<void> _performSubmissionForActivityFacility({
     final isRectification =
         workflowRow?.activityFacility.additionalDetails?.isRectification ==
             true;
+    // The same system rule as the Submit button (On-Grid has no battery),
+    // or an On-Grid report passes the page and fails here at 0%.
+    final system = await workflowRepo.getActivityFacilitySystem(
+      isar: isar,
+      activityFacilityId: activityFacilityId,
+      solutionDesignList: const [],
+      facilitySystemType:
+          workflowRow?.activityFacility.facility?.facilityDetails?.systemType,
+      facilitySolutionDesignCode: null,
+    );
     if (!await eligibility.hasReadyAssets(activityFacilityId,
-        allowZeroAssets: isRectification)) {
+        allowZeroAssets: isRectification, systemCode: system)) {
       throw Exception(ErrorKeys.completedAssetRequired);
     }
     final assetsByType =

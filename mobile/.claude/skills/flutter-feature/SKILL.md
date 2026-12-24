@@ -23,7 +23,7 @@ Work on ONE agreed task at a time (from `grill-me` if the task is not already cl
 
 ## Order
 1. Model → `dart run build_runner build --delete-conflicting-outputs`
-2. Endpoint path + remote repository (backend missing → stop and raise a backend question)
+2. Endpoint path + remote repository (backend missing → stop and raise a backend question); for every new or changed endpoint, run the `mdms-role-action-check` skill
 3. Repository with Isar fallback (constructor-injectable)
 4. Bloc (or `StatefulWidget` state if the screen is simple and local)
 5. Page + route → run codegen again (`*.gr.dart`)

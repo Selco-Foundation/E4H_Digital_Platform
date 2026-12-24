@@ -121,6 +121,59 @@ void main() {
     expect(await repo.hasReadyAssets(''), isFalse);
     expect(await repo.hasReadyAssets('', allowZeroAssets: true), isFalse);
   });
+  for (final system in ['AC_ON_GRID_SINGLE_PHASE', 'AC_ON_GRID_THREE_PHASE']) {
+    test('$system is ready with inverter and panel, no battery', () async {
+      final store = AssetStore();
+      store.counts.addAll(['inverter', 'panel'].map(count));
+      store.assets.addAll(['inverter', 'panel'].map(asset));
+      final repo = AssetSubmissionEligibilityRepository(store);
+      expect(await repo.hasReadyAssets('facility', systemCode: system), isTrue);
+      expect(await repo.hasReadyAssets('facility'), isFalse);
+    });
+    test('$system still needs inverter and panel', () async {
+      final store = AssetStore();
+      store.counts.addAll(['battery', 'panel'].map(count));
+      store.assets.addAll(['battery', 'panel'].map(asset));
+      final repo = AssetSubmissionEligibilityRepository(store);
+      expect(
+          await repo.hasReadyAssets('facility', systemCode: system), isFalse);
+      store.counts.add(count('inverter', quantity: 0));
+      store.assets.add(asset('inverter'));
+      expect(
+          await repo.hasReadyAssets('facility', systemCode: system), isFalse);
+    });
+  }
+  for (final system in [
+    'DC',
+    'AC_OFF_GRID',
+    'AC_OFF_GRID_THREE_PHASE',
+    'HYBRID_SINGLE_PHASE',
+    'HYBRID_THREE_PHASE',
+    null,
+  ]) {
+    test('$system still requires a battery', () async {
+      final store = AssetStore();
+      store.counts.addAll(['inverter', 'panel'].map(count));
+      store.assets.addAll(['inverter', 'panel'].map(asset));
+      expect(
+          await AssetSubmissionEligibilityRepository(store)
+              .hasReadyAssets('facility', systemCode: system),
+          isFalse);
+    });
+  }
+  test('On-Grid rectification keeps the rectification rule', () async {
+    final store = AssetStore();
+    final repo = AssetSubmissionEligibilityRepository(store);
+    expect(
+        await repo.hasReadyAssets('facility',
+            allowZeroAssets: true, systemCode: 'AC_ON_GRID_SINGLE_PHASE'),
+        isTrue);
+    store.counts.add(count('battery'));
+    expect(
+        await repo.hasReadyAssets('facility',
+            allowZeroAssets: true, systemCode: 'AC_ON_GRID_SINGLE_PHASE'),
+        isFalse);
+  });
   test('rectification sites must still complete a declared asset type',
       () async {
     final store = AssetStore();
