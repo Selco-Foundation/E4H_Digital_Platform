@@ -5,7 +5,7 @@ All `NEW_UI_` texts added by the new UI, to upload to localisation in one go at 
 from `lib/features/i18n/*.dart`: do not edit by hand, run the script after adding texts.
 Old keys the new UI reuses are not listed; they already exist.
 
-Total: 386 keys.
+Total: 392 keys.
 
 | Key | English | Used in |
 |---|---|---|
@@ -35,6 +35,7 @@ Total: 386 keys.
 | `NEW_UI_AMC_NEXT_VISIT` | Next AMC Visit | amc_text.dart |
 | `NEW_UI_AMC_NOT_SENT_BODY` | Your AMC report is saved on this phone. Nothing is lost. Try again now, or send it later from the visit. | amc_text.dart |
 | `NEW_UI_AMC_NO_PHOTOS` | No images added | amc_text.dart |
+| `NEW_UI_AMC_NO_SERVICE_YET` | No service yet | amc_text.dart |
 | `NEW_UI_AMC_PHONE` | Phone number | amc_text.dart |
 | `NEW_UI_AMC_PHOTOS_SUB` | Name board selfie | amc_text.dart |
 | `NEW_UI_AMC_PHOTO_COUNT` | {n} photos | amc_text.dart |
@@ -260,6 +261,11 @@ Total: 386 keys.
 | `NEW_UI_PICK_SELECT` | Select | report_text.dart |
 | `NEW_UI_PICK_TIME` | Select time | report_text.dart |
 | `NEW_UI_RECTIFICATION` | Rectification | report_text.dart |
+| `NEW_UI_REJECT_FAILED` | Couldn't send it back | report_text.dart |
+| `NEW_UI_REJECT_FAILED_BODY` | Check your connection and try again. | report_text.dart |
+| `NEW_UI_REJECT_REMOVE_REASON` | Remove reason | report_text.dart |
+| `NEW_UI_REJECT_SENDING` | Sending back to the field staff… | report_text.dart |
+| `NEW_UI_REJECT_SENT` | Sent back to the field staff | report_text.dart |
 | `NEW_UI_REJ_ALL_FIXED` | All fixes done | report_text.dart |
 | `NEW_UI_REJ_ALL_FIXED_BODY` | Tap Re-Submit for Approval to send your fixes to the reviewer. | report_text.dart |
 | `NEW_UI_REJ_FIX_MORE` | Fix {n} more steps to resubmit | report_text.dart |

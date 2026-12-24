@@ -126,7 +126,7 @@ re-checking fixes. P0–P5 (about 8,300 lines) took about 7 hours to build.
   - For review tab in the installations list; read-only report view with Edit / Approve / Send back; field flagging (pick a field, note in a sheet, summary + overall reason); Specification step (unit-page pattern, MDMS renderer); documents required on submit; pending approvals 10 at a time.
   - Replaces: inbox, inbox asset summary, specification, send back.
   - Done (2026-12-15), old behaviour as decided: For Review opens a read-only summary (`lib/features/report/review_page.dart`, `FieldReviewRoute`): units (make, warranty, type, each unit's serial, capacity and photo, group photos), every MDMS form as label/value rows, photo groups, warranty / handover / certificate, invoice, other documents. "Add More Details" (old key) opens the report hub as supervisor; its Send submits to QC as before. Approved and pending (not own) records open the same summary without the button, as the old page hid it.
-  - Not on mobile (old app had none): Approve, Send back, field flags. The old Specification page only showed the system name, so it is skipped. Videos are not listed in the summary.
+  - Not on mobile (old app had none): Approve, field flags. Send back (Reject per unit type) was in the old app's asset summary; restored 24 Dec 2026 on the review page's unit cards (`reject_sheet.dart`). The old Specification page only showed the system name, so it is skipped. Videos are not listed in the summary.
   - field_ui: `FieldPhotoTiles(readOnly:)`, `FieldFileList`.
 
 ### AMC (not in the design beyond the home counts)

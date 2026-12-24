@@ -271,6 +271,28 @@ abstract final class ReportText {
     'Check what the field staff sent. Tap Add More Details to complete the report and send it for approval.',
   );
   static const reviewUnits = UiText('NEW_UI_REVIEW_UNITS', 'Units');
+
+  // Supervisor Reject on a unit (old asset summary's send-back pop-up).
+  static const reject = UiText.direct('Reject');
+  static const rejectTitle = UiText('ASSET_SUMMARY_REJECTION_REASON', 'Rejection Reason');
+  static const rejectReason = UiText('ASSET_SUMMARY_REASON', 'Reason');
+  static const rejectDetails = UiText('ASSET_SUMMARY_ADDITIONAL_DETAILS', 'Additional Details');
+  static const rejectDetailsHint = UiText('ASSET_SUMMARY_DETAILS_FOR_SELECTED_REASON', 'Details for the selected reason');
+  static const rejectAddReason = UiText('ASSET_SUMMARY_ADD_REASON', 'Add reason');
+  static const rejectBack = UiText('ASSET_SUMMARY_BACK', 'Back');
+  static const rejectSubmit = UiText('ASSET_SUMMARY_SUBMIT', 'Submit');
+  static const rejectNeedReason = UiText(
+    'ASSET_SUMMARY_SELECT_REASON_OR_ENTER_ADDITIONAL_DETAILS',
+    'Select a reason or enter additional details',
+  );
+  static const rejectRemove = UiText('NEW_UI_REJECT_REMOVE_REASON', 'Remove reason');
+  static const rejectSending = UiText('NEW_UI_REJECT_SENDING', 'Sending back to the field staff…');
+  static const rejectSent = UiText('NEW_UI_REJECT_SENT', 'Sent back to the field staff');
+  static const rejectFailed = UiText('NEW_UI_REJECT_FAILED', "Couldn't send it back");
+  static const rejectFailedBody = UiText(
+    'NEW_UI_REJECT_FAILED_BODY',
+    'Check your connection and try again.',
+  );
   static const reviewForms = UiText('NEW_UI_REVIEW_FORMS', 'Forms');
   static const reviewDocuments = UiText('NEW_UI_REVIEW_DOCUMENTS', 'Documents');
   static const reviewNone = UiText('NEW_UI_REVIEW_NONE', 'Nothing added yet');

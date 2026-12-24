@@ -9,6 +9,7 @@ import 'package:isar_community/isar.dart';
 import '../../blocs/activity_facility/activity_facility.dart';
 import '../../blocs/activity_facility_bom/activity_facility_bom.dart';
 import '../../blocs/app_init/app_init.dart';
+import '../../blocs/asset_rejection/asset_rejection.dart';
 import '../../blocs/cache_activity_facility_asset/cache_activity_facility_asset.dart';
 import '../../blocs/cache_asset/cache_asset.dart';
 import '../../blocs/overall_asset_summary/overall_asset_summary.dart';
@@ -17,13 +18,16 @@ import '../../blocs/selected_activity_facility/selected_activity_facility.dart';
 import '../../blocs/user_type/user_type.dart';
 import '../../data/nosql/cache_activity_facility_asset.dart';
 import '../../model/activity_facility_workflow/activity_facility_workflow.dart';
+import '../../model/appconfig/mdmsRequest.dart';
 import '../../model/mdms/mdms.dart';
 import '../../model/solution_design_type/solution_design_type.dart';
 import '../../model/solution_design_type_bom/solution_design_type_bom.dart';
 import '../../repositories/activity_facility_workflow_repo.dart';
+import '../../repositories/app_init_repo.dart';
 import '../../repositories/dynamic_form_repo.dart';
 import '../../router/app_router.dart';
 import '../../utils/app_logger.dart';
+import '../../utils/envConfig.dart' as env;
 import '../../utils/extensions.dart';
 import '../../utils/i18_key_constants.dart' as i18;
 import '../../utils/utils.dart';
@@ -42,6 +46,7 @@ import 'form_schema.dart';
 import 'form_store.dart';
 import 'form_values_view.dart';
 import 'photo_store.dart';
+import 'reject_sheet.dart';
 import '../installations/installation_card_view.dart';
 import '../installations/report_download.dart' show kReportPdfType;
 import 'rejection.dart';
@@ -339,6 +344,90 @@ class _ReviewPageState extends State<ReviewPage> {
     if (mounted) _load();
   }
 
+  /// Old send-back (asset summary's Reject): a supervisor reviewing a field
+  /// staff report sends it back for one unit type, with reasons.
+  bool get _canReject => widget.canEdit && _userType == USER_TYPES.SUPERVISOR.name;
+  bool _rejecting = false;
+
+  Future<List<(String, String)>> _rejectReasons() async {
+    try {
+      final docs = await AppInitRepo().searchRejectionReasons(
+        MdmsRequestModel(
+          mdmsCriteria: MdmsCriteriaModel(
+            tenantId: env.envConfig.variables.tenantId,
+            schemaCode: 'Installation.RejectionReasons',
+            moduleDetails: [],
+          ),
+        ),
+        useCacheRead: true,
+      );
+      if (!mounted) return const [];
+      return [
+        for (final d in docs)
+          if (d.isActive && d.data.name.trim().isNotEmpty) (d.data.name, context.translate(d.data.name)),
+      ];
+    } catch (e) {
+      AppLogger.instance.info('Rejection reasons failed: $e');
+      return const [];
+    }
+  }
+
+  Future<void> _reject(String unitCode) async {
+    if (_rejecting || _wf == null) return;
+    final reasons = await _rejectReasons();
+    if (!mounted) return;
+    final picked = await showRejectSheet(context, unitTitle: context.ui(_unitTitle(unitCode)), reasons: reasons);
+    if (picked == null || picked.isEmpty || !mounted) return;
+    final tx = rejectTransaction(activityFacilityId: _id, unitCode: unitCode, reasons: picked);
+    await _sendRejection(tx);
+  }
+
+  /// Sends through the old RejectionBloc (background service), with a
+  /// loading box until it ends; on failure, Try again or Back.
+  Future<void> _sendRejection(Map<String, dynamic> tx, {bool retry = false}) async {
+    final bloc = context.read<RejectionBloc>();
+    setState(() => _rejecting = true);
+    final done = bloc.stream.firstWhere((st) => st.maybeWhen(success: () => true, failure: (_) => true, orElse: () => false));
+    bloc.add(RejectionEvent.submitRejection(activityFacilityId: _id, userType: _userType, transactions: [tx], isRetry: retry));
+    final navigator = Navigator.of(context, rootNavigator: true);
+    unawaited(
+      showFieldModal<void>(
+        context,
+        dismissible: false,
+        builder: (_) => PopScope(canPop: false, child: FieldLoadingModal(text: context.ui(ReportText.rejectSending))),
+      ),
+    );
+    final result = await done;
+    navigator.pop();
+    bloc.add(const RejectionEvent.dismiss());
+    if (!mounted) return;
+    setState(() => _rejecting = false);
+    final ok = result.maybeWhen(success: () => true, orElse: () => false);
+    if (ok) {
+      showFieldToast(context, title: context.ui(ReportText.rejectSent), tone: FieldTone.success);
+      await context.router.maybePop();
+      return;
+    }
+    final again = await showFieldModal<bool>(
+      context,
+      builder: (dialogContext) => FieldModal(
+        icon: FieldModalIcon.warning,
+        iconName: FieldIcons.alert,
+        title: context.ui(ReportText.rejectFailed),
+        body: context.ui(ReportText.rejectFailedBody),
+        actions: [
+          FieldButton(
+            label: context.ui(ReportText.rejectBack),
+            variant: FieldButtonVariant.secondary,
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+          ),
+          FieldButton(label: context.ui(InstallationsText.retry), onPressed: () => Navigator.of(dialogContext).pop(true)),
+        ],
+      ),
+    );
+    if (again == true && mounted) await _sendRejection(tx, retry: true);
+  }
+
   // ---- Sections ----
 
   String _none() => context.ui(ReportText.reviewNone);
@@ -380,12 +469,12 @@ class _ReviewPageState extends State<ReviewPage> {
       collapsible: true,
       initiallyOpen: false,
       trailing: FieldChip(unitCountText(context, u.code, d.units.length), tone: FieldChipTone.count),
-      child: d.units.isEmpty
+      child: d.units.isEmpty && !_canReject
           ? _empty()
           : Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              FieldKeyValues(shared),
+              if (d.units.isEmpty) _empty() else FieldKeyValues(shared),
               for (var i = 0; i < d.units.length; i++) ...[
                 const SizedBox(height: FieldSpace.s3),
                 Text(context.uiArgs(_unitN(u.code), {'n': i + 1}), style: FieldText.body10),
@@ -418,6 +507,17 @@ class _ReviewPageState extends State<ReviewPage> {
                 Text(context.ui(_groupPhotosTitle(u.code)), style: FieldText.body10),
                 const SizedBox(height: FieldSpace.s2),
                 _tiles(u.groupPhotos),
+              ],
+              if (_canReject) ...[
+                const SizedBox(height: FieldSpace.s4),
+                FieldButton(
+                  label: context.ui(ReportText.reject),
+                  variant: FieldButtonVariant.secondary,
+                  size: FieldButtonSize.md,
+                  fullWidth: true,
+                  processing: _rejecting,
+                  onPressed: _rejecting ? null : () => _reject(u.code),
+                ),
               ],
             ],
           ),

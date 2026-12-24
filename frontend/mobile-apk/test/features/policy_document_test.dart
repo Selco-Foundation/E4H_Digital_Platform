@@ -61,22 +61,30 @@ void main() {
     expect(parsePolicyDoc({'header': 'T', 'contents': []}), isNull);
   });
 
-  test('sends the login token when there is one (UAT refuses MDMS without it)', () async {
+  test('reads the v1 search (open before login), and sends the token when there is one', () async {
     SharedPreferences.setMockInitialValues({});
     await envConfig.initialize();
     final sent = <Object?>[];
+    final paths = <String>[];
     Dio fake() => Dio()
       ..interceptors.add(InterceptorsWrapper(onRequest: (o, h) {
         sent.add((o.data as Map)['RequestInfo']);
+        paths.add(o.path);
         h.resolve(Response(requestOptions: o, data: {
-          'mdms': [
-            {'data': terms()},
-          ],
+          'MdmsRes': {
+            'commonUiConfig': {
+              'TermsOfUse': [
+                {'module': 'OTHER', 'active': true, 'header': 'X', 'contents': []},
+                {...terms(), 'module': 'E4H'},
+              ],
+            },
+          },
         }));
       }));
 
     final doc = await PolicyDocumentStore(dio: fake(), token: () async => 'tok-1').load(PolicyKind.terms);
     expect(doc, isNotNull);
+    expect(paths.last, endsWith('egov-mdms-service/v1/_search'));
     expect((sent.last as Map)['authToken'], 'tok-1');
 
     await PolicyDocumentStore(dio: fake(), token: () async => null).load(PolicyKind.terms);

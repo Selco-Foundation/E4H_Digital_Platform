@@ -13,8 +13,18 @@ import '../../utils/envConfig.dart';
 /// `rainmaker-common` module the app already loads.
 enum PolicyKind { privacy, terms }
 
-String policySchemaCode(PolicyKind kind) =>
-    kind == PolicyKind.privacy ? 'commonUiConfig.PrivacyPolicy' : 'commonUiConfig.TermsOfUse';
+String policySchemaCode(PolicyKind kind) => 'commonUiConfig.${policyMaster(kind)}';
+
+String policyMaster(PolicyKind kind) => kind == PolicyKind.privacy ? 'PrivacyPolicy' : 'TermsOfUse';
+
+/// The record the web portal shows (`usePolicyDocument.js`): the one for
+/// module E4H, else the active one, else the first.
+Map<String, dynamic>? pickPolicyRecord(List<Object?> records) {
+  final maps = records.whereType<Map>().map((m) => Map<String, dynamic>.from(m)).toList();
+  return maps.where((m) => m['module'] == 'E4H').firstOrNull ??
+      maps.where((m) => m['active'] == true).firstOrNull ??
+      maps.firstOrNull;
+}
 
 /// One description line of the MDMS record, still as keys.
 class PolicyLineKeys {
@@ -133,9 +143,9 @@ class PolicyDocumentStore {
   String get _base => envConfig.variables.baseUrl;
   String _docCacheKey(PolicyKind kind) => 'new_ui_policy_doc_${kind.name}';
 
-  /// Sends the login token when there is one: UAT refuses an MDMS search
-  /// without it ("You are not authorized"), dev does not. Before login there
-  /// is none, so the page then shows the copy saved on the phone, if any.
+  /// Sends the login token when there is one. The v1 search answers without
+  /// one too, so the login screen's links work on a phone that never logged
+  /// in.
   Map<String, dynamic> _requestInfo(String? authToken) => {
     'RequestInfo': {
       'apiId': 'Rainmaker',
@@ -149,17 +159,33 @@ class PolicyDocumentStore {
     final prefs = await _prefs();
     Map<String, dynamic>? data;
     try {
+      // The v1 search, as the web portal's page uses: UAT refuses the v2
+      // search without a login ("You are not authorized"), but answers v1.
+      final tenantId = envConfig.variables.tenantId;
       final resp = await _dio.post(
-        '${_base}egov-mdms-service/v2/_search',
+        '${_base}egov-mdms-service/v1/_search',
+        queryParameters: {'tenantId': tenantId},
         data: {
           ..._requestInfo(await _token()),
-          'MdmsCriteria': {'tenantId': envConfig.variables.tenantId, 'schemaCode': policySchemaCode(kind), 'limit': 10},
+          'MdmsCriteria': {
+            'tenantId': tenantId,
+            'moduleDetails': [
+              {
+                'moduleName': 'commonUiConfig',
+                'masterDetails': [
+                  {'name': policyMaster(kind)},
+                ],
+              },
+            ],
+          },
         },
       );
-      final list = (resp.data is Map ? resp.data['mdms'] : null) as List?;
-      final record = list?.whereType<Map>().where((r) => r['isActive'] != false).firstOrNull;
-      if (record != null && record['data'] is Map) {
-        data = Map<String, dynamic>.from(record['data'] as Map);
+      final res = resp.data is Map ? resp.data['MdmsRes'] : null;
+      final module = res is Map ? res['commonUiConfig'] : null;
+      final list = module is Map ? module[policyMaster(kind)] : null;
+      final record = list is List ? pickPolicyRecord(list) : null;
+      if (record != null) {
+        data = record;
         await prefs.setString(_docCacheKey(kind), jsonEncode(data));
       }
     } catch (_) {
