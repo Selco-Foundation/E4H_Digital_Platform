@@ -62,12 +62,13 @@ def test_every_bom_row_reaches_its_own_key():
     assert output["gi_strip_lightning_arrestor_make"] == "GI Strip for Lightning Arrestor make"
     assert output["lt_ht_panel_make"] == "LT/HT Panel make"
     assert output["net_meter_capacity"] == "Net Meter capacity"
-    assert output["consumables_qty"] == 25
-    assert "solar_battery_make" not in output
+    assert output["solar_battery_make"] == "Solar Battery make"
+    assert output["solar_battery_qty"] == 2
+    assert output["consumables_qty"] == 26
 
 
 @pytest.mark.parametrize("change", [
-    lambda labels: [labels[0], "Solar Battery", *labels[1:]],
+    lambda labels: [labels[0], *labels[2:]],
     lambda labels: labels[:-1],
     lambda labels: [labels[1], labels[0], *labels[2:]],
 ])
@@ -76,14 +77,17 @@ def test_a_form_with_other_bom_rows_is_rejected(change):
         validate_icc_report(_workbook(change(_bom_labels())), "AC_ON_GRID_THREE_PHASE")
 
 
-def test_battery_is_not_mandatory():
+def test_fully_filled_bom_is_accepted():
     validate_bom_editable_fields_filled(_workbook(_bom_labels()), "ac_on_grid")
 
 
-def test_module_and_inverter_stay_mandatory():
-    wb = _workbook(_bom_labels())
-    wb["ICC Report"].cell(row=3, column=1).value = None  # Solar On-Grid PCU/Inverter - Make
-    with pytest.raises(ICCValidationError, match="1 Make missing"):
+@pytest.mark.parametrize("component", ["Solar Module", "Solar Battery", "Solar On-Grid PCU/Inverter"])
+@pytest.mark.parametrize("column, role", [(1, "Make"), (2, "Capacity"), (3, "Quantity")])
+def test_module_battery_and_inverter_are_mandatory(component, column, role):
+    labels = _bom_labels()
+    wb = _workbook(labels)
+    wb["ICC Report"].cell(row=labels.index(component) + 1, column=column).value = None
+    with pytest.raises(ICCValidationError, match=f"1 {role} missing"):
         validate_bom_editable_fields_filled(wb, "ac_on_grid")
 
 
