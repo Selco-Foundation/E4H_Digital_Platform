@@ -4,6 +4,7 @@ import { createRoute, notFound, Outlet, redirect } from "@tanstack/react-router"
 import { ClipboardList, FolderKanban } from "lucide-react";
 import { PmKpis, PmOverviewActions } from "./components/PmOverview";
 import { PM_ROUTES } from "./constants/routes";
+import { CreateProjectPage } from "./pages/employee/CreateProjectPage";
 import { FacilityActivityDetailsPage } from "./pages/employee/FacilityActivityDetailsPage";
 import { FieldPlanFacilitiesPage } from "./pages/employee/FieldPlanFacilitiesPage";
 import { FieldPlansPage } from "./pages/employee/FieldPlansPage";
@@ -38,6 +39,13 @@ export interface FieldPlanFacilitiesRouteSearch {
   block?: string[];
   /** Status filter codes (`FACILITY_STATUS_FILTER_CODES`). */
   status?: string[];
+}
+
+export interface CreateProjectRouteSearch {
+  /** Set once the project is saved, which happens on leaving the geography step. */
+  projectId?: string;
+  /** The wizard step, 1 to 3. */
+  step: number;
 }
 
 const SORT_FIELDS: ProjectSortField[] = ["startDate", "endDate"];
@@ -80,6 +88,7 @@ export function createPmRoutes(employeeLayoutRoute: AnyRoute) {
   const basePath = contextPath();
   const pmRootPath = `/${basePath}${PM_ROUTES.pmRoot}`;
   const projectsPath = `/${basePath}${PM_ROUTES.projects}`;
+  const createProjectPath = `/${basePath}${PM_ROUTES.createProject}`;
   const projectPrefix = `/${basePath}${PM_ROUTES.project}`;
   const fieldPlansPath = `/${basePath}${PM_ROUTES.fieldPlans}`;
 
@@ -120,6 +129,17 @@ export function createPmRoutes(employeeLayoutRoute: AnyRoute) {
       sortDir: search.sortDir === "ASC" ? "ASC" : "DESC",
     }),
     component: MyProjectsPage,
+  });
+
+  // The project wizard; Edit on a project's details page reopens it on a step.
+  const createProjectRoute = createRoute({
+    getParentRoute: () => pmParentRoute,
+    path: createProjectPath,
+    validateSearch: (search: Record<string, unknown>): CreateProjectRouteSearch => ({
+      projectId: toOptionalString(search.projectId),
+      step: Math.min(3, Math.max(1, Math.trunc(toFiniteNumber(search.step, 1)))),
+    }),
+    component: CreateProjectPage,
   });
 
   // `$projectId` is the project's id: its plans' page, as installation-ui opens a project.
@@ -175,6 +195,7 @@ export function createPmRoutes(employeeLayoutRoute: AnyRoute) {
       fieldPlansRoute,
       fieldPlanFacilitiesRoute,
       facilityActivityDetailsRoute,
+      createProjectRoute,
     ],
     navItems: [
       {

@@ -88,7 +88,7 @@ describe("toProjectDetail", () => {
         id: "p1",
         name: "JUS-1",
         additionalDetails: {
-          geographyDetails: { state: { code: "BR" }, districts: [{}, {}], blocks: [{}] },
+          geographyDetails: { state: { code: "BR" }, districts: [{ code: "D1" }, { code: "D2" }], blocks: [{ code: "B1" }] },
           justificationCode: "J-1",
         },
       },

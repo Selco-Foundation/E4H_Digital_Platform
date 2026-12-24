@@ -9,6 +9,11 @@ export function projectStateLabel(t: Translate, stateCode?: string): string {
   return stateCode ? translateOr(t, `Boundary_${stateCode}`, stateCode) : "-";
 }
 
+/** Any boundary's name from its `Boundary_` key; the code while that key is missing. */
+export function boundaryLabel(t: Translate, code: string): string {
+  return translateOr(t, `Boundary_${code}`, code);
+}
+
 export function projectStatusLabel(t: Translate, status: string): string {
   return translateOr(t, `PM_PROJECT_STATUS_${status}`, humanizeStatus(status));
 }

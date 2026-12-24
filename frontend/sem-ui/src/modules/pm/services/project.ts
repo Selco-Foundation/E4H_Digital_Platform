@@ -1,6 +1,12 @@
 import { apiClient, type AuthUser } from "@/shared";
 import { createRequestInfo } from "@/shared/api/request-info";
-import type { ProjectSearchResponse, ProjectSortField, SortDirection } from "../types/project";
+import type {
+  ProjectSearchResponse,
+  ProjectSortField,
+  ProjectUpsertRequest,
+  ProjectUpsertResponse,
+  SortDirection,
+} from "../types/project";
 
 /** The body of `/project/v2/_search` besides RequestInfo. */
 export interface ProjectSearchCriteria {
@@ -42,5 +48,47 @@ export async function searchProjects(
     },
   );
 
+  return data;
+}
+
+export async function createProject(
+  request: ProjectUpsertRequest,
+  accessToken: string,
+  user?: AuthUser | null,
+): Promise<ProjectUpsertResponse> {
+  const { data } = await apiClient.post<ProjectUpsertResponse>("/project/v1/_create", {
+    RequestInfo: createRequestInfo(accessToken, user),
+    ...request,
+  });
+  return data;
+}
+
+export async function updateProject(
+  request: ProjectUpsertRequest,
+  accessToken: string,
+  user?: AuthUser | null,
+): Promise<ProjectUpsertResponse> {
+  const { data } = await apiClient.post<ProjectUpsertResponse>("/project/v1/_update", {
+    RequestInfo: createRequestInfo(accessToken, user),
+    ...request,
+  });
+  return data;
+}
+
+/** The body of `/project/v1/project/workflow/update` besides RequestInfo. */
+export interface ProjectWorkflowRequest {
+  projectId: string;
+  workflow: { action: string; comment?: string };
+}
+
+export async function updateProjectWorkflow(
+  request: ProjectWorkflowRequest,
+  accessToken: string,
+  user?: AuthUser | null,
+): Promise<ProjectUpsertResponse> {
+  const { data } = await apiClient.post<ProjectUpsertResponse>("/project/v1/project/workflow/update", {
+    RequestInfo: createRequestInfo(accessToken, user),
+    ...request,
+  });
   return data;
 }
