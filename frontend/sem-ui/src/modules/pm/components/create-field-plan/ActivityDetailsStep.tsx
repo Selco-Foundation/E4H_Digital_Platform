@@ -21,7 +21,7 @@ import type {
   AssignmentRow,
   Organisation,
 } from "../../types/field-plan";
-import { assignableUserLabel, usersForRow } from "../../utils/field-plan-wizard";
+import { ASSIGNMENT_FIELDS, assignableUserLabel, usersForRow } from "../../utils/field-plan-wizard";
 import { STEP_TITLE_CLASS } from "../create-project/step-styles";
 
 interface ActivityDetailsStepProps {
@@ -39,10 +39,25 @@ interface ActivityDetailsStepProps {
   onChange: (key: string, field: AssignmentField, value: string) => void;
   onAdd: (activityCode: string) => void;
   onRemove: (row: AssignmentRow) => void;
-  onSave: () => void;
+  /** Saves the table on its own; without it there is no Save button and the wizard's submit sends it. */
+  onSave?: () => void;
   saving?: boolean;
   disabled?: boolean;
+  /** The columns shown, in this order; every field by default. */
+  fields?: AssignmentField[];
+  /** The card's own title and description in place of the field plan's. */
+  text?: { title: string; description: string };
 }
+
+/** Each column's least width in the table, so its field stays usable. */
+const FIELD_MIN_WIDTH: Record<AssignmentField, string> = {
+  startDate: "min-w-[180px]",
+  endDate: "min-w-[180px]",
+  poNumber: "min-w-[160px]",
+  organizationId: "min-w-[200px]",
+  roleCode: "min-w-[180px]",
+  userUuid: "min-w-[260px]",
+};
 
 // The style guide's table header; rows are taller than its 40px so the fields fit, and stay one
 // height whatever is picked, as errors show as a red border and an icon rather than text below.
@@ -215,12 +230,11 @@ function TableRow({
   return (
     <tr className={cn(index % 2 === 0 && "bg-primary-50")}>
       {activityCell}
-      <td className={cn(BODY_CELL, "min-w-[180px]")}>{fields.startDate}</td>
-      <td className={cn(BODY_CELL, "min-w-[180px]")}>{fields.endDate}</td>
-      <td className={cn(BODY_CELL, "min-w-[160px]")}>{fields.poNumber}</td>
-      <td className={cn(BODY_CELL, "min-w-[200px]")}>{fields.organizationId}</td>
-      <td className={cn(BODY_CELL, "min-w-[180px]")}>{fields.roleCode}</td>
-      <td className={cn(BODY_CELL, "min-w-[260px]")}>{fields.userUuid}</td>
+      {(props.fields ?? ASSIGNMENT_FIELDS).map((field) => (
+        <td key={field} className={cn(BODY_CELL, FIELD_MIN_WIDTH[field])}>
+          {fields[field]}
+        </td>
+      ))}
       <td className={cn(BODY_CELL, "w-14 px-2")}>
         <RowAction row={row} onlyNewRow={onlyNewRow} props={props} />
       </td>
@@ -230,30 +244,54 @@ function TableRow({
 
 function RowCard({ row, onlyNewRow, props }: Readonly<{ row: AssignmentRow; onlyNewRow: boolean; props: ActivityDetailsStepProps }>) {
   const fields = useRowFields({ row, rowErrors: props.errors[row.key] ?? {}, props, withLabels: true });
+  const shown = props.fields ?? ASSIGNMENT_FIELDS;
+  const withDates = shown.includes("startDate") && shown.includes("endDate");
   return (
     <li className="space-y-3 rounded-lg border border-border bg-neutral-25 p-4">
       <div className="flex justify-end">
         <RowAction row={row} onlyNewRow={onlyNewRow} props={props} />
       </div>
-      <div className="grid gap-3 sm:grid-cols-2">
-        {fields.startDate}
-        {fields.endDate}
-      </div>
-      {fields.poNumber}
-      {fields.organizationId}
-      {fields.roleCode}
-      {fields.userUuid}
+      {withDates ? (
+        <div className="grid gap-3 sm:grid-cols-2">
+          {fields.startDate}
+          {fields.endDate}
+        </div>
+      ) : null}
+      {shown
+        .filter((field) => !withDates || (field !== "startDate" && field !== "endDate"))
+        .map((field) => (
+          <Fragment key={field}>{fields[field]}</Fragment>
+        ))}
     </li>
   );
 }
 
 /**
- * Step 4: who does each activity, one row per person: dates, PO number, organisation, role and the
- * organisation's user holding that role. On a phone the rows are cards.
+ * Who does each activity, one row per person: dates, PO number, organisation, role and the
+ * organisation's user holding that role, or the subset `fields` names. On a phone the rows are cards.
  */
 export function ActivityDetailsStep(props: Readonly<ActivityDetailsStepProps>) {
   const { t } = useTranslate();
-  const { rows, activityCodes, activities, loading = false, onAdd, onSave, saving = false, disabled = false } = props;
+  const {
+    rows,
+    activityCodes,
+    activities,
+    loading = false,
+    onAdd,
+    onSave,
+    saving = false,
+    disabled = false,
+    fields = ASSIGNMENT_FIELDS,
+    text,
+  } = props;
+  const columnLabels: Record<AssignmentField, string> = {
+    startDate: translateOr(t, "PM_FP_START_DATE", "Start Date"),
+    endDate: translateOr(t, "PM_FP_END_DATE", "End Date"),
+    poNumber: translateOr(t, "PM_FP_PO_NUMBER", "PO Number"),
+    organizationId: translateOr(t, "PM_FP_ORGANIZATION", "Organization"),
+    roleCode: translateOr(t, "PM_FP_ROLE", "Role"),
+    userUuid: translateOr(t, "PM_FP_EMAIL", "Email"),
+  };
 
   const groups = activityCodes.map((activityCode) => {
     const visible = rows.filter((row) => row.activityCode === activityCode && !row.removed);
@@ -284,12 +322,11 @@ export function ActivityDetailsStep(props: Readonly<ActivityDetailsStepProps>) {
             <thead>
               <tr>
                 <th className={HEADER_CELL}>{translateOr(t, "PM_FP_ACTIVITY", "Activity")}</th>
-                <th className={HEADER_CELL}>{translateOr(t, "PM_FP_START_DATE", "Start Date")}</th>
-                <th className={HEADER_CELL}>{translateOr(t, "PM_FP_END_DATE", "End Date")}</th>
-                <th className={HEADER_CELL}>{translateOr(t, "PM_FP_PO_NUMBER", "PO Number")}</th>
-                <th className={HEADER_CELL}>{translateOr(t, "PM_FP_ORGANIZATION", "Organization")}</th>
-                <th className={HEADER_CELL}>{translateOr(t, "PM_FP_ROLE", "Role")}</th>
-                <th className={HEADER_CELL}>{translateOr(t, "PM_FP_EMAIL", "Email")}</th>
+                {fields.map((field) => (
+                  <th key={field} className={HEADER_CELL}>
+                    {columnLabels[field]}
+                  </th>
+                ))}
                 <th className={HEADER_CELL}>
                   <span className="sr-only">{translateOr(t, "CS_COMMON_ACTIONS", "Actions")}</span>
                 </th>
@@ -347,20 +384,25 @@ export function ActivityDetailsStep(props: Readonly<ActivityDetailsStepProps>) {
     <FormSectionCard
       icon={UserIcon}
       titleClassName={STEP_TITLE_CLASS}
-      title={translateOr(t, "PM_CREATE_FIELD_PLAN_HEAD_ACTIVITY_DETAILS", "Activity Details")}
-      description={translateOr(
-        t,
-        "ES_PM_ACTIVITY_DETAILS_DESC",
-        "Assign who does each activity. Every role the activity needs must be given to someone.",
-      )}
+      title={text?.title ?? translateOr(t, "PM_CREATE_FIELD_PLAN_HEAD_ACTIVITY_DETAILS", "Activity Details")}
+      description={
+        text?.description ??
+        translateOr(
+          t,
+          "ES_PM_ACTIVITY_DETAILS_DESC",
+          "Assign who does each activity. Every role the activity needs must be given to someone.",
+        )
+      }
     >
       <div className="space-y-4">
         {body}
-        <div className="flex justify-end">
-          <Button type="button" variant="outline" size="lg" onClick={onSave} disabled={disabled || loading} loading={saving}>
-            {translateOr(t, "CORE_COMMON_SAVE", "Save")}
-          </Button>
-        </div>
+        {onSave ? (
+          <div className="flex justify-end">
+            <Button type="button" variant="outline" size="lg" onClick={onSave} disabled={disabled || loading} loading={saving}>
+              {translateOr(t, "CORE_COMMON_SAVE", "Save")}
+            </Button>
+          </div>
+        ) : null}
       </div>
     </FormSectionCard>
   );

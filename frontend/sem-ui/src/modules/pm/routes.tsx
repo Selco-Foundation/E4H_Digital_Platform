@@ -4,6 +4,7 @@ import { createRoute, notFound, Outlet, redirect } from "@tanstack/react-router"
 import { ClipboardList, FolderKanban } from "lucide-react";
 import { PmKpis, PmOverviewActions } from "./components/PmOverview";
 import { PM_ROUTES } from "./constants/routes";
+import { CreateAssessmentPlanPage } from "./pages/employee/CreateAssessmentPlanPage";
 import { CreateFieldPlanPage } from "./pages/employee/CreateFieldPlanPage";
 import { CreateProjectPage } from "./pages/employee/CreateProjectPage";
 import { FacilityActivityDetailsPage } from "./pages/employee/FacilityActivityDetailsPage";
@@ -53,6 +54,13 @@ export interface CreateFieldPlanRouteSearch {
   /** Set once the plan is saved, which happens on leaving the details step. */
   fieldPlanId?: string;
   /** The wizard step, 1 to 4. */
+  step: number;
+}
+
+export interface CreateAssessmentPlanRouteSearch {
+  /** Set once the plan is saved, which happens on leaving the details step. */
+  assessmentId?: string;
+  /** The wizard step, 1 to 3. */
   step: number;
 }
 
@@ -168,6 +176,17 @@ export function createPmRoutes(employeeLayoutRoute: AnyRoute) {
     component: CreateFieldPlanPage,
   });
 
+  // The assessment plan wizard; a plan's details page reopens it here to edit the plan.
+  const createAssessmentPlanRoute = createRoute({
+    getParentRoute: () => pmParentRoute,
+    path: `${projectPrefix}/$projectId/assessment/create`,
+    validateSearch: (search: Record<string, unknown>): CreateAssessmentPlanRouteSearch => ({
+      assessmentId: toOptionalString(search.assessmentId),
+      step: Math.min(3, Math.max(1, Math.trunc(toFiniteNumber(search.step, 1)))),
+    }),
+    component: CreateAssessmentPlanPage,
+  });
+
   const projectDetailsRoute = createRoute({
     getParentRoute: () => pmParentRoute,
     path: `${projectPrefix}/$projectId/details`,
@@ -216,6 +235,7 @@ export function createPmRoutes(employeeLayoutRoute: AnyRoute) {
       facilityActivityDetailsRoute,
       createProjectRoute,
       createFieldPlanRoute,
+      createAssessmentPlanRoute,
     ],
     navItems: [
       {

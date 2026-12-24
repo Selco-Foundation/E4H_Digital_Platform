@@ -130,6 +130,73 @@ export async function uploadFieldPlanFacilityData(
   );
 }
 
+/** The body of the assessment plan's facility template download besides RequestInfo. */
+export interface AssessmentFacilityTemplateRequest {
+  boundary_data: unknown;
+  projectId: string;
+  planId: string;
+  tenantId: string;
+}
+
+/** The facility template for an assessment plan: the project's facilities in the plan's places. */
+export async function downloadAssessmentFacilityTemplate(
+  request: AssessmentFacilityTemplateRequest,
+  accessToken: string,
+  user?: AuthUser | null,
+): Promise<AxiosResponse<Blob>> {
+  return apiClient.post<Blob>(
+    "/ingestion-service/template/assessmentPlanIncludeTemplate",
+    { RequestInfo: createRequestInfo(accessToken, user), ...request },
+    { responseType: "blob" },
+  );
+}
+
+function assessmentFacilityForm(
+  file: Blob,
+  planId: string,
+  projectId: string,
+  accessToken: string,
+  user?: AuthUser | null,
+) {
+  const form = new FormData();
+  form.append("include_file", file);
+  form.append("plan_id", planId);
+  form.append("project_id", projectId);
+  form.append("tenant_id", "in");
+  form.append("request_info", JSON.stringify(createRequestInfo(accessToken, user)));
+  return form;
+}
+
+/** Checks an assessment plan's filled-in facility template, as {@link validateProjectFacilityData} does. */
+export async function validateAssessmentFacilityData(
+  file: Blob,
+  planId: string,
+  projectId: string,
+  accessToken: string,
+  user?: AuthUser | null,
+): Promise<AxiosResponse<Blob>> {
+  return apiClient.post<Blob>(
+    "/ingestion-service/ingest/assessmentPlanIncludeValidateData",
+    assessmentFacilityForm(file, planId, projectId, accessToken, user),
+    { headers: multipartHeaders(accessToken), responseType: "blob" },
+  );
+}
+
+/** Includes the facilities of a checked file in the assessment plan. */
+export async function applyAssessmentFacilityData(
+  file: Blob,
+  planId: string,
+  projectId: string,
+  accessToken: string,
+  user?: AuthUser | null,
+): Promise<AxiosResponse<Blob>> {
+  return apiClient.post<Blob>(
+    "/ingestion-service/ingest/assessmentPlanIncludeApply",
+    assessmentFacilityForm(file, planId, projectId, accessToken, user),
+    { headers: multipartHeaders(accessToken), responseType: "blob" },
+  );
+}
+
 function iccReportForm(items: IccReportItem[], files: Blob[], accessToken: string, user?: AuthUser | null) {
   const form = new FormData();
   form.append("items", JSON.stringify(items));
