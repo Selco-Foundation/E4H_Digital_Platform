@@ -1,6 +1,7 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { DateField } from "./date-field";
+import { TooltipProvider } from "./ui/tooltip";
 
 describe("DateField", () => {
   it("shows the picked day, named by its label", () => {
@@ -30,5 +31,15 @@ describe("DateField", () => {
     render(<DateField label="End Date" value="" error="Start date cannot be after End date." onChange={vi.fn()} />);
 
     expect(screen.getByText("Start date cannot be after End date.")).toBeInTheDocument();
+  });
+
+  it("takes its name from ariaLabel without a visible label, and keeps the error out of the flow", () => {
+    render(<DateField ariaLabel="Start Date" value="" error="Required" errorAsTooltip onChange={vi.fn()} />, {
+      wrapper: TooltipProvider,
+    });
+
+    expect(screen.getByRole("button", { name: "Start Date" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Required" })).toBeInTheDocument();
+    expect(screen.queryByText("Required")).not.toBeInTheDocument();
   });
 });

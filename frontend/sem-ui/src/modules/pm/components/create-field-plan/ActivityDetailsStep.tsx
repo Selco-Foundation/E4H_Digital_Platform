@@ -1,0 +1,367 @@
+import { translateOr, useTranslate } from "@/shared";
+import {
+  Button,
+  CircleCheckBigIcon,
+  cn,
+  DateField,
+  FormSectionCard,
+  Input,
+  PlusIcon,
+  SearchableSelect,
+  Skeleton,
+  Trash2Icon,
+  UserIcon,
+} from "@/ui";
+import { Fragment, useId, type ReactNode } from "react";
+import type {
+  ActivityMaster,
+  AssignableUser,
+  AssignmentErrors,
+  AssignmentField,
+  AssignmentRow,
+  Organisation,
+} from "../../types/field-plan";
+import { assignableUserLabel, usersForRow } from "../../utils/field-plan-wizard";
+import { STEP_TITLE_CLASS } from "../create-project/step-styles";
+
+interface ActivityDetailsStepProps {
+  rows: AssignmentRow[];
+  errors: AssignmentErrors;
+  /** The plan's activities, in order. */
+  activityCodes: string[];
+  activities: ActivityMaster[];
+  organisations: Organisation[];
+  users: AssignableUser[];
+  loading?: boolean;
+  /** The plan's dates, `yyyy-MM-dd`: an assignment's must fall inside them. */
+  planStartDate: string;
+  planEndDate: string;
+  onChange: (key: string, field: AssignmentField, value: string) => void;
+  onAdd: (activityCode: string) => void;
+  onRemove: (row: AssignmentRow) => void;
+  onSave: () => void;
+  saving?: boolean;
+  disabled?: boolean;
+}
+
+// The style guide's table header; rows are taller than its 40px so the fields fit, and stay one
+// height whatever is picked, as errors show as a red border and an icon rather than text below.
+const HEADER_CELL = "h-10 px-5 py-0 text-left text-body-13 whitespace-nowrap text-neutral-950";
+const BODY_CELL = "h-16 px-5 py-0 align-middle";
+
+interface RowFieldsProps {
+  row: AssignmentRow;
+  rowErrors: Partial<Record<AssignmentField, true>>;
+  props: ActivityDetailsStepProps;
+  /** In the phone cards fields carry their own label; in the table the column header names them. */
+  withLabels: boolean;
+}
+
+/** One assignment's fields, laid out by whoever renders them. */
+function useRowFields({ row, rowErrors, props, withLabels }: RowFieldsProps) {
+  const { t } = useTranslate();
+  const poId = useId();
+  const { activities, organisations, users, planStartDate, planEndDate, onChange, disabled } = props;
+  const required = translateOr(t, "CORE_COMMON_REQUIRED", "Required");
+  const errorOf = (field: AssignmentField) => (rowErrors[field] ? required : undefined);
+  const labels = {
+    startDate: translateOr(t, "PM_FP_START_DATE", "Start Date"),
+    endDate: translateOr(t, "PM_FP_END_DATE", "End Date"),
+    poNumber: translateOr(t, "PM_FP_PO_NUMBER", "PO Number"),
+    organizationId: translateOr(t, "PM_FP_ORGANIZATION", "Organization"),
+    roleCode: translateOr(t, "PM_FP_ROLE", "Role"),
+    userUuid: translateOr(t, "PM_FP_EMAIL", "Email"),
+  };
+  const labelProps = (field: AssignmentField) =>
+    withLabels ? { label: labels[field], required: true } : { ariaLabel: labels[field] };
+
+  const roleOptions = activities.find((activity) => activity.code === row.activityCode)?.roles ?? [];
+  const organisationOptions = organisations.map((organisation) => ({
+    code: organisation.id,
+    name: organisation.name ?? organisation.id,
+  }));
+  const candidates = usersForRow(row, users);
+  const picked = users.find((user) => user.uuid === row.userUuid);
+  const userOptions = [...candidates, ...(picked && !candidates.includes(picked) ? [picked] : [])].map((user) => ({
+    code: user.uuid,
+    name: assignableUserLabel(user),
+  }));
+
+  return {
+    startDate: (
+      <DateField
+        {...labelProps("startDate")}
+        value={row.startDate}
+        min={planStartDate || undefined}
+        max={row.endDate || planEndDate || undefined}
+        disabled={disabled}
+        error={errorOf("startDate")}
+        errorAsTooltip={!withLabels}
+        onChange={(value) => onChange(row.key, "startDate", value)}
+      />
+    ),
+    endDate: (
+      <DateField
+        {...labelProps("endDate")}
+        value={row.endDate}
+        min={row.startDate || planStartDate || undefined}
+        max={planEndDate || undefined}
+        disabled={disabled}
+        error={errorOf("endDate")}
+        errorAsTooltip={!withLabels}
+        onChange={(value) => onChange(row.key, "endDate", value)}
+      />
+    ),
+    poNumber: (
+      <div className="min-w-0 space-y-1.5">
+        {withLabels ? (
+          <label htmlFor={poId} className="text-sm font-medium text-foreground">
+            {labels.poNumber}
+            <span className="text-destructive" aria-hidden="true">*</span>
+            <span className="sr-only"> (required)</span>
+          </label>
+        ) : null}
+        <Input
+          id={poId}
+          value={row.poNumber}
+          disabled={disabled}
+          aria-label={withLabels ? undefined : labels.poNumber}
+          aria-invalid={rowErrors.poNumber ? true : undefined}
+          title={rowErrors.poNumber ? required : undefined}
+          // A PO number has no spaces, as installation-ui keeps it.
+          onChange={(event) => onChange(row.key, "poNumber", event.target.value.replace(/\s/g, ""))}
+        />
+        {withLabels && rowErrors.poNumber ? <p className="text-xs text-destructive">{required}</p> : null}
+      </div>
+    ),
+    organizationId: (
+      <SearchableSelect
+        {...labelProps("organizationId")}
+        value={row.organizationId}
+        options={organisationOptions}
+        disabled={disabled}
+        error={errorOf("organizationId")}
+        errorAsTooltip={!withLabels}
+        onChange={(option) => onChange(row.key, "organizationId", option?.code ?? "")}
+      />
+    ),
+    roleCode: (
+      <SearchableSelect
+        {...labelProps("roleCode")}
+        value={row.roleCode}
+        options={roleOptions}
+        keepOrder
+        disabled={disabled}
+        error={errorOf("roleCode")}
+        errorAsTooltip={!withLabels}
+        onChange={(option) => onChange(row.key, "roleCode", option?.code ?? "")}
+      />
+    ),
+    userUuid: (
+      <SearchableSelect
+        {...labelProps("userUuid")}
+        value={row.userUuid}
+        options={userOptions}
+        disabled={disabled || !row.organizationId}
+        error={errorOf("userUuid")}
+        errorAsTooltip={!withLabels}
+        onChange={(option) => onChange(row.key, "userUuid", option?.code ?? "")}
+      />
+    ),
+  };
+}
+
+function RowAction({ row, onlyNewRow, props }: Readonly<{ row: AssignmentRow; onlyNewRow: boolean; props: ActivityDetailsStepProps }>) {
+  const { t } = useTranslate();
+  if (row.isEmailSent) {
+    const sent = translateOr(t, "ES_PM_ASSIGNMENT_EMAIL_SENT", "The user has been told by email");
+    return (
+      <span className="inline-flex size-9 items-center justify-center" title={sent}>
+        <CircleCheckBigIcon className="text-success-100" aria-hidden="true" />
+        <span className="sr-only">{sent}</span>
+      </span>
+    );
+  }
+  return (
+    <Button
+      type="button"
+      variant="ghost"
+      size="icon"
+      className="text-black"
+      disabled={props.disabled || onlyNewRow}
+      onClick={() => props.onRemove(row)}
+      aria-label={translateOr(t, "ES_PM_REMOVE_ASSIGNMENT", "Remove assignment")}
+      title={translateOr(t, "ES_PM_REMOVE_ASSIGNMENT", "Remove assignment")}
+    >
+      <Trash2Icon className="size-5" aria-hidden="true" />
+    </Button>
+  );
+}
+
+function TableRow({
+  row,
+  index,
+  activityCell,
+  onlyNewRow,
+  props,
+}: Readonly<{
+  row: AssignmentRow;
+  index: number;
+  activityCell: ReactNode;
+  onlyNewRow: boolean;
+  props: ActivityDetailsStepProps;
+}>) {
+  const fields = useRowFields({ row, rowErrors: props.errors[row.key] ?? {}, props, withLabels: false });
+  return (
+    <tr className={cn(index % 2 === 0 && "bg-primary-50")}>
+      {activityCell}
+      <td className={cn(BODY_CELL, "min-w-[180px]")}>{fields.startDate}</td>
+      <td className={cn(BODY_CELL, "min-w-[180px]")}>{fields.endDate}</td>
+      <td className={cn(BODY_CELL, "min-w-[160px]")}>{fields.poNumber}</td>
+      <td className={cn(BODY_CELL, "min-w-[200px]")}>{fields.organizationId}</td>
+      <td className={cn(BODY_CELL, "min-w-[180px]")}>{fields.roleCode}</td>
+      <td className={cn(BODY_CELL, "min-w-[260px]")}>{fields.userUuid}</td>
+      <td className={cn(BODY_CELL, "w-14 px-2")}>
+        <RowAction row={row} onlyNewRow={onlyNewRow} props={props} />
+      </td>
+    </tr>
+  );
+}
+
+function RowCard({ row, onlyNewRow, props }: Readonly<{ row: AssignmentRow; onlyNewRow: boolean; props: ActivityDetailsStepProps }>) {
+  const fields = useRowFields({ row, rowErrors: props.errors[row.key] ?? {}, props, withLabels: true });
+  return (
+    <li className="space-y-3 rounded-lg border border-border bg-neutral-25 p-4">
+      <div className="flex justify-end">
+        <RowAction row={row} onlyNewRow={onlyNewRow} props={props} />
+      </div>
+      <div className="grid gap-3 sm:grid-cols-2">
+        {fields.startDate}
+        {fields.endDate}
+      </div>
+      {fields.poNumber}
+      {fields.organizationId}
+      {fields.roleCode}
+      {fields.userUuid}
+    </li>
+  );
+}
+
+/**
+ * Step 4: who does each activity, one row per person: dates, PO number, organisation, role and the
+ * organisation's user holding that role. On a phone the rows are cards.
+ */
+export function ActivityDetailsStep(props: Readonly<ActivityDetailsStepProps>) {
+  const { t } = useTranslate();
+  const { rows, activityCodes, activities, loading = false, onAdd, onSave, saving = false, disabled = false } = props;
+
+  const groups = activityCodes.map((activityCode) => {
+    const visible = rows.filter((row) => row.activityCode === activityCode && !row.removed);
+    return {
+      activityCode,
+      name: activities.find((activity) => activity.code === activityCode)?.name ?? activityCode,
+      rows: visible,
+      onlyNewRow: (row: AssignmentRow) => !row.saved && visible.length === 1,
+    };
+  });
+
+  const addButton = (activityCode: string) => (
+    <Button type="button" variant="link" size="sm" className="h-auto px-0" disabled={disabled} onClick={() => onAdd(activityCode)}>
+      <PlusIcon aria-hidden="true" />
+      {translateOr(t, "PM_ACTION_ADD_ROLE", "Add Role")}
+    </Button>
+  );
+
+  let body;
+  if (loading) {
+    body = <Skeleton className="h-48 w-full" />;
+  } else {
+    let rowIndex = 0;
+    body = (
+      <>
+        <div className="hidden overflow-x-auto md:block">
+          <table className="w-full border-collapse">
+            <thead>
+              <tr>
+                <th className={HEADER_CELL}>{translateOr(t, "PM_FP_ACTIVITY", "Activity")}</th>
+                <th className={HEADER_CELL}>{translateOr(t, "PM_FP_START_DATE", "Start Date")}</th>
+                <th className={HEADER_CELL}>{translateOr(t, "PM_FP_END_DATE", "End Date")}</th>
+                <th className={HEADER_CELL}>{translateOr(t, "PM_FP_PO_NUMBER", "PO Number")}</th>
+                <th className={HEADER_CELL}>{translateOr(t, "PM_FP_ORGANIZATION", "Organization")}</th>
+                <th className={HEADER_CELL}>{translateOr(t, "PM_FP_ROLE", "Role")}</th>
+                <th className={HEADER_CELL}>{translateOr(t, "PM_FP_EMAIL", "Email")}</th>
+                <th className={HEADER_CELL}>
+                  <span className="sr-only">{translateOr(t, "CS_COMMON_ACTIONS", "Actions")}</span>
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {groups.map((group) => (
+                <Fragment key={group.activityCode}>
+                  {group.rows.map((row, index) => (
+                    <TableRow
+                      key={row.key}
+                      row={row}
+                      index={rowIndex++}
+                      onlyNewRow={group.onlyNewRow(row)}
+                      props={props}
+                      activityCell={
+                        index === 0 ? (
+                          <td
+                            rowSpan={group.rows.length}
+                            className="min-w-[160px] border-r border-border bg-neutral-25 px-5 py-3 align-top"
+                          >
+                            <div className="flex flex-col items-start gap-1">
+                              <span className="text-body-12 text-neutral-950">{group.name}</span>
+                              {addButton(group.activityCode)}
+                            </div>
+                          </td>
+                        ) : null
+                      }
+                    />
+                  ))}
+                </Fragment>
+              ))}
+            </tbody>
+          </table>
+        </div>
+
+        <div className="space-y-6 md:hidden">
+          {groups.map((group) => (
+            <section key={group.activityCode} className="space-y-3">
+              <h3 className="text-body-10 text-neutral-950">{group.name}</h3>
+              <ul className="space-y-3">
+                {group.rows.map((row) => (
+                  <RowCard key={row.key} row={row} onlyNewRow={group.onlyNewRow(row)} props={props} />
+                ))}
+              </ul>
+              {addButton(group.activityCode)}
+            </section>
+          ))}
+        </div>
+      </>
+    );
+  }
+
+  return (
+    <FormSectionCard
+      icon={UserIcon}
+      titleClassName={STEP_TITLE_CLASS}
+      title={translateOr(t, "PM_CREATE_FIELD_PLAN_HEAD_ACTIVITY_DETAILS", "Activity Details")}
+      description={translateOr(
+        t,
+        "ES_PM_ACTIVITY_DETAILS_DESC",
+        "Assign who does each activity. Every role the activity needs must be given to someone.",
+      )}
+    >
+      <div className="space-y-4">
+        {body}
+        <div className="flex justify-end">
+          <Button type="button" variant="outline" size="lg" onClick={onSave} disabled={disabled || loading} loading={saving}>
+            {translateOr(t, "CORE_COMMON_SAVE", "Save")}
+          </Button>
+        </div>
+      </div>
+    </FormSectionCard>
+  );
+}

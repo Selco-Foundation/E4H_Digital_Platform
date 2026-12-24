@@ -5,13 +5,24 @@ vi.mock("@/shared", async (importOriginal) => ({
   apiClient: { post: vi.fn() },
 }));
 
-import { apiClient } from "@/shared";
-import { downloadProjectFacilityTemplate, uploadProjectFacilityData, validateProjectFacilityData } from "./ingestion";
+import { apiClient, useAuthStore } from "@/shared";
+import {
+  downloadFieldPlanFacilityTemplate,
+  downloadProjectFacilityTemplate,
+  updateIccReports,
+  uploadFieldPlanFacilityData,
+  uploadIccReports,
+  uploadProjectFacilityData,
+  validateFieldPlanFacilityData,
+  validateProjectFacilityData,
+} from "./ingestion";
 
 const post = vi.mocked(apiClient.post);
+const initialAuthState = useAuthStore.getState();
 
 afterEach(() => {
   post.mockReset();
+  useAuthStore.setState(initialAuthState, true);
 });
 
 describe("ingestion services", () => {
@@ -45,7 +56,79 @@ describe("ingestion services", () => {
     expect(body.get("project_id")).toBe("p1");
     expect(JSON.parse(body.get("request_info") as string)).toEqual(expect.any(Object));
     expect(config).toEqual({
-      headers: { "Content-Type": "multipart/form-data", "auth-token": "token" },
+      headers: { "Content-Type": "multipart/form-data", "auth-token": "token", tenantId: "in" },
+      responseType: "blob",
+    });
+    expect(result).toBe(response);
+  });
+
+  it("asks for a field plan's facility template with the plan's id", async () => {
+    const response = { data: new Blob(["x"]), headers: {} };
+    post.mockResolvedValue(response);
+
+    const result = await downloadFieldPlanFacilityTemplate(
+      { boundary_data: { boundaryCode: "India" }, project_id: "p1", fieldplan_id: "fp1" },
+      "token",
+    );
+
+    expect(post).toHaveBeenCalledWith(
+      "/ingestion-service/template/fieldplanFacilityIngestionTemplate",
+      expect.objectContaining({ project_id: "p1", fieldplan_id: "fp1", RequestInfo: expect.anything() }),
+      { responseType: "blob" },
+    );
+    expect(result).toBe(response);
+  });
+
+  it.each([
+    ["checks", validateFieldPlanFacilityData, "/ingestion-service/ingest/fieldPlanfacilitiesValidateData"],
+    ["uploads", uploadFieldPlanFacilityData, "/ingestion-service/ingest/createFieldPlanFacility"],
+  ])("%s a field plan's facility data as multipart", async (_, call, url) => {
+    const response = { data: new Blob(["y"]), headers: {} };
+    post.mockResolvedValue(response);
+
+    const result = await call(new File(["rows"], "facilities.xlsx"), "fp1", "token");
+
+    const [calledUrl, body, config] = post.mock.calls[0] as [string, FormData, { headers: Record<string, string> }];
+    expect(calledUrl).toBe(url);
+    expect(body.get("facility_file")).toBeInstanceOf(Blob);
+    expect(body.get("fieldplan_id")).toBe("fp1");
+    expect(config.headers["auth-token"]).toBe("token");
+    expect(result).toBe(response);
+  });
+
+  it("sends the signed-in employee's tenant in the tenantId header the gateway checks", async () => {
+    useAuthStore.setState({ employeeTenantId: "in.district" });
+    post.mockResolvedValue({ data: new Blob(["y"]), headers: {} });
+
+    await validateFieldPlanFacilityData(new File(["rows"], "facilities.xlsx"), "fp1", "token");
+
+    const [, , config] = post.mock.calls[0] as [string, FormData, { headers: Record<string, string> }];
+    expect(config.headers.tenantId).toBe("in.district");
+  });
+
+  it.each([
+    ["stores", uploadIccReports, "/ingestion-service/ingest/icc-reports"],
+    ["replaces", updateIccReports, "/ingestion-service/ingest/icc-reports/_update"],
+  ])("%s ICC templates, items paired with files", async (_, call, url) => {
+    const response = { data: new Blob(["z"]), headers: {} };
+    post.mockResolvedValue(response);
+    const item = {
+      id: "",
+      systemType: "SPV",
+      totalSystemCapacity: "3",
+      rectificationSite: false,
+      fieldPlanId: "fp1",
+      tenantId: "in",
+    };
+
+    const result = await call([item], [new File(["icc"], "icc.xlsx")], "token");
+
+    const [calledUrl, body, config] = post.mock.calls[0] as [string, FormData, { headers: Record<string, string>; responseType: string }];
+    expect(calledUrl).toBe(url);
+    expect(JSON.parse(body.get("items") as string)).toEqual([item]);
+    expect(body.getAll("icc_files")).toHaveLength(1);
+    expect(config).toEqual({
+      headers: { "Content-Type": "multipart/form-data", "auth-token": "token", tenantId: "in" },
       responseType: "blob",
     });
     expect(result).toBe(response);

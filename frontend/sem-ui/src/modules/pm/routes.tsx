@@ -4,6 +4,7 @@ import { createRoute, notFound, Outlet, redirect } from "@tanstack/react-router"
 import { ClipboardList, FolderKanban } from "lucide-react";
 import { PmKpis, PmOverviewActions } from "./components/PmOverview";
 import { PM_ROUTES } from "./constants/routes";
+import { CreateFieldPlanPage } from "./pages/employee/CreateFieldPlanPage";
 import { CreateProjectPage } from "./pages/employee/CreateProjectPage";
 import { FacilityActivityDetailsPage } from "./pages/employee/FacilityActivityDetailsPage";
 import { FieldPlanFacilitiesPage } from "./pages/employee/FieldPlanFacilitiesPage";
@@ -45,6 +46,13 @@ export interface CreateProjectRouteSearch {
   /** Set once the project is saved, which happens on leaving the geography step. */
   projectId?: string;
   /** The wizard step, 1 to 3. */
+  step: number;
+}
+
+export interface CreateFieldPlanRouteSearch {
+  /** Set once the plan is saved, which happens on leaving the details step. */
+  fieldPlanId?: string;
+  /** The wizard step, 1 to 4. */
   step: number;
 }
 
@@ -149,6 +157,17 @@ export function createPmRoutes(employeeLayoutRoute: AnyRoute) {
     component: ProjectPage,
   });
 
+  // The field plan wizard; a plan opened from its project's page comes back to it here.
+  const createFieldPlanRoute = createRoute({
+    getParentRoute: () => pmParentRoute,
+    path: `${projectPrefix}/$projectId/field-plan/create`,
+    validateSearch: (search: Record<string, unknown>): CreateFieldPlanRouteSearch => ({
+      fieldPlanId: toOptionalString(search.fieldPlanId),
+      step: Math.min(4, Math.max(1, Math.trunc(toFiniteNumber(search.step, 1)))),
+    }),
+    component: CreateFieldPlanPage,
+  });
+
   const projectDetailsRoute = createRoute({
     getParentRoute: () => pmParentRoute,
     path: `${projectPrefix}/$projectId/details`,
@@ -196,6 +215,7 @@ export function createPmRoutes(employeeLayoutRoute: AnyRoute) {
       fieldPlanFacilitiesRoute,
       facilityActivityDetailsRoute,
       createProjectRoute,
+      createFieldPlanRoute,
     ],
     navItems: [
       {

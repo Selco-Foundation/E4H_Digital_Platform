@@ -27,14 +27,18 @@ interface FacilityDataStepProps {
   onRemove: () => void;
   /** A draft project needs its facilities before it can be submitted. */
   required?: boolean;
+  /** The file types the template may come back as; a field plan's takes only .xlsx. */
+  fileTypes?: string[];
+  /** Step and upload headings when the step is a field plan's rather than a project's. */
+  text?: { title: string; description: string; uploadTitle: string; uploadDescription: string };
 }
 
-function hasAcceptedType(file: File) {
+function hasAcceptedType(file: File, fileTypes: string[]) {
   const name = file.name.toLowerCase();
-  return FACILITY_DATA_FILE_TYPES.some((extension) => name.endsWith(extension));
+  return fileTypes.some((extension) => name.endsWith(extension));
 }
 
-/** Step 3: download the template with the project's places in it, fill it in, upload it back. */
+/** Download the template with the project's (or field plan's) places in it, fill it in, upload it back. */
 export function FacilityDataStep({
   onDownloadTemplate,
   downloading = false,
@@ -44,6 +48,8 @@ export function FacilityDataStep({
   file,
   onRemove,
   required = false,
+  fileTypes = FACILITY_DATA_FILE_TYPES,
+  text,
 }: Readonly<FacilityDataStepProps>) {
   const { t } = useTranslate();
   const inputRef = useRef<HTMLInputElement>(null);
@@ -52,7 +58,7 @@ export function FacilityDataStep({
 
   function pick(picked: File | undefined) {
     if (!picked) return;
-    if (hasAcceptedType(picked)) onUpload(picked);
+    if (hasAcceptedType(picked, fileTypes)) onUpload(picked);
     else onInvalidFile();
   }
 
@@ -67,12 +73,11 @@ export function FacilityDataStep({
   return (
     <FormSectionCard
       icon={FileSpreadsheetIcon}
-      title={translateOr(t, "PM_CREATE_PROJECT_HEAD_FACILITY_DATA", "Facility Data")}
-      description={translateOr(
-        t,
-        "ES_PM_FACILITY_DATA_DESC",
-        "Download the facility template, fill it in, and upload it back",
-      )}
+      title={text?.title ?? translateOr(t, "PM_CREATE_PROJECT_HEAD_FACILITY_DATA", "Facility Data")}
+      description={
+        text?.description ??
+        translateOr(t, "ES_PM_FACILITY_DATA_DESC", "Download the facility template, fill it in, and upload it back")
+      }
       titleClassName={STEP_TITLE_CLASS}
       action={
         <Button type="button" variant="outline" size="lg" onClick={onDownloadTemplate} disabled={busy} loading={downloading}>
@@ -85,7 +90,8 @@ export function FacilityDataStep({
         <section className="space-y-3">
           <div className="space-y-1">
             <h3 className={STEP_TITLE_CLASS}>
-              {translateOr(t, "PM_CREATE_PROJECT_HEAD_UPLOAD_FACILITY_DATA", "Upload Facility Data")}
+              {text?.uploadTitle ??
+                translateOr(t, "PM_CREATE_PROJECT_HEAD_UPLOAD_FACILITY_DATA", "Upload Facility Data")}
               {required ? (
                 <>
                   <span className="text-destructive" aria-hidden="true">*</span>
@@ -94,11 +100,12 @@ export function FacilityDataStep({
               ) : null}
             </h3>
             <p className="text-body-9 text-muted-foreground">
-              {translateOr(
-                t,
-                "PM_CREATE_PROJECT_HEAD_UPLOAD_FACILITY_DATA_DESC",
-                "Upload the filled-in template. Every row is checked before any facility is added.",
-              )}
+              {text?.uploadDescription ??
+                translateOr(
+                  t,
+                  "PM_CREATE_PROJECT_HEAD_UPLOAD_FACILITY_DATA_DESC",
+                  "Upload the filled-in template. Every row is checked before any facility is added.",
+                )}
             </p>
           </div>
 
@@ -128,12 +135,12 @@ export function FacilityDataStep({
                 </>
               )}
             </span>
-            <span className="text-xs text-muted-foreground">{FACILITY_DATA_FILE_TYPES.join(", ")}</span>
+            <span className="text-xs text-muted-foreground">{fileTypes.join(", ")}</span>
           </button>
           <input
             ref={inputRef}
             type="file"
-            accept={FACILITY_DATA_FILE_TYPES.join(",")}
+            accept={fileTypes.join(",")}
             className="hidden"
             data-testid="facility-data-input"
             onChange={(event) => {

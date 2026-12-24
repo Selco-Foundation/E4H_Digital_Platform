@@ -1,6 +1,7 @@
-import { apiClient, type AuthUser } from "@/shared";
+import { apiClient, tenantId, useAuthStore, type AuthUser } from "@/shared";
 import { createRequestInfo } from "@/shared/api/request-info";
 import type { AxiosResponse } from "axios";
+import type { IccReportItem } from "../types/field-plan";
 
 /**
  * The ingestion service answers with a file, and says what it found in the headers
@@ -36,10 +37,14 @@ function facilityDataForm(file: Blob, projectId: string, accessToken: string, us
   return form;
 }
 
-// The ingestion service reads the token from `auth-token`, not from Authorization.
+// The ingestion service reads the token from `auth-token`, not from Authorization. A multipart
+// body has no RequestInfo the gateway can read, so its access check takes the tenant from a
+// `tenantId` header instead and refuses the call (401) without it. The value matches the
+// X-Tenant-Id that apiClient sends.
 const multipartHeaders = (accessToken: string) => ({
   "Content-Type": "multipart/form-data",
   "auth-token": accessToken,
+  tenantId: useAuthStore.getState().employeeTenantId ?? tenantId(),
 });
 
 /** Checks a filled-in template. The answer is the same file with each failing row marked, and
@@ -67,6 +72,99 @@ export async function uploadProjectFacilityData(
   return apiClient.post<Blob>(
     "/ingestion-service/ingest/createFacilityAndUpdateProject",
     facilityDataForm(file, projectId, accessToken, user),
+    { headers: multipartHeaders(accessToken), responseType: "blob" },
+  );
+}
+
+/** The body of the field plan's facility template download besides RequestInfo. */
+export interface FieldPlanFacilityTemplateRequest extends FacilityTemplateRequest {
+  fieldplan_id: string;
+}
+
+/** The facility template for a field plan: the project's facilities in the plan's places. */
+export async function downloadFieldPlanFacilityTemplate(
+  request: FieldPlanFacilityTemplateRequest,
+  accessToken: string,
+  user?: AuthUser | null,
+): Promise<AxiosResponse<Blob>> {
+  return apiClient.post<Blob>(
+    "/ingestion-service/template/fieldplanFacilityIngestionTemplate",
+    { RequestInfo: createRequestInfo(accessToken, user), ...request },
+    { responseType: "blob" },
+  );
+}
+
+function fieldPlanFacilityForm(file: Blob, fieldPlanId: string, accessToken: string, user?: AuthUser | null) {
+  const form = new FormData();
+  form.append("facility_file", file);
+  form.append("fieldplan_id", fieldPlanId);
+  form.append("request_info", JSON.stringify(createRequestInfo(accessToken, user)));
+  return form;
+}
+
+/** Checks a field plan's filled-in facility template, as {@link validateProjectFacilityData} does. */
+export async function validateFieldPlanFacilityData(
+  file: Blob,
+  fieldPlanId: string,
+  accessToken: string,
+  user?: AuthUser | null,
+): Promise<AxiosResponse<Blob>> {
+  return apiClient.post<Blob>(
+    "/ingestion-service/ingest/fieldPlanfacilitiesValidateData",
+    fieldPlanFacilityForm(file, fieldPlanId, accessToken, user),
+    { headers: multipartHeaders(accessToken), responseType: "blob" },
+  );
+}
+
+/** Adds the facilities of a checked file to the field plan. */
+export async function uploadFieldPlanFacilityData(
+  file: Blob,
+  fieldPlanId: string,
+  accessToken: string,
+  user?: AuthUser | null,
+): Promise<AxiosResponse<Blob>> {
+  return apiClient.post<Blob>(
+    "/ingestion-service/ingest/createFieldPlanFacility",
+    fieldPlanFacilityForm(file, fieldPlanId, accessToken, user),
+    { headers: multipartHeaders(accessToken), responseType: "blob" },
+  );
+}
+
+function iccReportForm(items: IccReportItem[], files: Blob[], accessToken: string, user?: AuthUser | null) {
+  const form = new FormData();
+  form.append("items", JSON.stringify(items));
+  for (const file of files) form.append("icc_files", file);
+  form.append("request_info", JSON.stringify(createRequestInfo(accessToken, user)));
+  return form;
+}
+
+/**
+ * Stores filled-in ICC templates, `items[i]` describing `files[i]`. A file that fails the checks
+ * comes back marked, with `x-error-count` set, and nothing is stored; otherwise the body is the
+ * stored templates as JSON.
+ */
+export async function uploadIccReports(
+  items: IccReportItem[],
+  files: Blob[],
+  accessToken: string,
+  user?: AuthUser | null,
+): Promise<AxiosResponse<Blob>> {
+  return apiClient.post<Blob>("/ingestion-service/ingest/icc-reports", iccReportForm(items, files, accessToken, user), {
+    headers: multipartHeaders(accessToken),
+    responseType: "blob",
+  });
+}
+
+/** Replaces saved ICC templates (each item carries its template's id), as {@link uploadIccReports}. */
+export async function updateIccReports(
+  items: IccReportItem[],
+  files: Blob[],
+  accessToken: string,
+  user?: AuthUser | null,
+): Promise<AxiosResponse<Blob>> {
+  return apiClient.post<Blob>(
+    "/ingestion-service/ingest/icc-reports/_update",
+    iccReportForm(items, files, accessToken, user),
     { headers: multipartHeaders(accessToken), responseType: "blob" },
   );
 }

@@ -64,6 +64,7 @@ import {
   User as LucideUser,
   Video as LucideVideo,
   X as LucideX,
+  createLucideIcon,
   type LucideIcon,
   type LucideProps,
 } from "lucide-react";
@@ -98,6 +99,14 @@ export const CircleHelpIcon = defineIcon(LucideCircleHelp, "CircleHelpIcon");
 export const CirclePlayIcon = defineIcon(LucideCirclePlay, "CirclePlayIcon");
 export const ClipboardListIcon = defineIcon(LucideClipboardList, "ClipboardListIcon");
 export const ClockIcon = defineIcon(LucideClock, "ClockIcon");
+// The style guide's bare arrow (lucide's upload arrow without the tray), turned to point down.
+export const DownloadArrowIcon = defineIcon(
+  createLucideIcon("download-arrow", [
+    ["path", { d: "M12 21V9", key: "shaft" }],
+    ["path", { d: "m7 16 5 5 5-5", key: "head" }],
+  ]),
+  "DownloadArrowIcon",
+);
 export const DownloadIcon = defineIcon(LucideDownload, "DownloadIcon");
 export const EyeIcon = defineIcon(LucideEye, "EyeIcon");
 export const EyeOffIcon = defineIcon(LucideEyeOff, "EyeOffIcon");

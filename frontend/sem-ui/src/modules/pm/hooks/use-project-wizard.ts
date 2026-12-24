@@ -159,7 +159,8 @@ export function useDownloadFacilityTemplate() {
 /** The service could not read the file as the template: the message says why. */
 export class FacilityTemplateError extends Error {}
 
-function toIngestedFile(response: { data: Blob; headers: Record<string, unknown> }, fallbackName: string) {
+/** An ingestion service answer as a file, with the failing row count its header gives. */
+export function toIngestedFile(response: { data: Blob; headers: Record<string, unknown> }, fallbackName: string) {
   const headers = response.headers as Record<string, string | undefined>;
   const errorCount = Number.parseInt(headers["x-error-count"] ?? "0", 10);
   return {

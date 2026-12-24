@@ -170,6 +170,7 @@ export { FormSectionCard } from "./components/form-section-card";
 export { WizardProgress } from "./components/wizard-progress";
 export { DateField } from "./components/date-field";
 export { SuccessDialog } from "./components/success-dialog";
+export { FileField } from "./components/file-field";
 export { TopBar } from "./components/top-bar";
 export { LanguageSwitcher } from "./components/language-switcher";
 export { FilterPanel } from "./components/filter-panel";

@@ -5,6 +5,7 @@ import { PM_ROUTES } from "./constants/routes";
 import {
   createPmModule,
   createPmRoutes,
+  type CreateFieldPlanRouteSearch,
   type CreateProjectRouteSearch,
   type FieldPlanFacilitiesRouteSearch,
   type FieldPlansRouteSearch,
@@ -26,6 +27,7 @@ const [
   fieldPlanFacilitiesRoute,
   facilityActivityDetailsRoute,
   createProjectRoute,
+  createFieldPlanRoute,
 ] = routes;
 
 const pmRootPath = `/sem-ui${PM_ROUTES.pmRoot}`;
@@ -73,6 +75,19 @@ describe("createPmRoutes", () => {
     expect(validateSearch({})).toEqual({ projectId: undefined, step: 1 });
     expect(validateSearch({ step: "9" })).toEqual({ projectId: undefined, step: 3 });
     expect(validateSearch({ step: "zero" })).toEqual({ projectId: undefined, step: 1 });
+  });
+
+  it("reads the field plan wizard's plan and step from the URL, keeping the step within 1 to 4", () => {
+    expect((createFieldPlanRoute.options as { path?: string }).path).toBe(
+      `/sem-ui${PM_ROUTES.project}/$projectId/field-plan/create`,
+    );
+    const validateSearch = createFieldPlanRoute.options.validateSearch as (
+      search: Record<string, unknown>,
+    ) => CreateFieldPlanRouteSearch;
+
+    expect(validateSearch({ fieldPlanId: "fp1", step: "4" })).toEqual({ fieldPlanId: "fp1", step: 4 });
+    expect(validateSearch({})).toEqual({ fieldPlanId: undefined, step: 1 });
+    expect(validateSearch({ step: "9" })).toEqual({ fieldPlanId: undefined, step: 4 });
   });
 
   it("reads the field plans list's search and page from the URL", () => {
