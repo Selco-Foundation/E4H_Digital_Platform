@@ -67,8 +67,6 @@ class ActivityServiceDeleteTest {
     @Mock private AmcSchedulerService amcSchedulerService;
     @Mock private ActivityAnalyticsService analyticsService;
     @Mock private BomPdfService bomPdfService;
-    @Mock private ActivityFacilityUserFanoutService fanoutService;
-    @Mock private ReviewerActionGuard reviewerActionGuard;
 
     private ActivityService service;
 
@@ -81,7 +79,7 @@ class ActivityServiceDeleteTest {
         service = spy(new ActivityService(activityFacilityRepository, enrichment, config, validator, producer,
                 workflowService, serviceUtil, serviceRequestRepository, jdbcTemplate, facilityUsersService,
                 new ObjectMapper(), assignmentRepository, boundaryUtil, amcSchedulerService, analyticsService,
-                bomPdfService, fanoutService, reviewerActionGuard));
+                bomPdfService));
     }
 
     private static ActivityFacility stored(String id, String status) {
@@ -90,7 +88,7 @@ class ActivityServiceDeleteTest {
 
     private void storedRows(ActivityFacility... rows) {
         doReturn(Arrays.asList(rows)).when(service).searchActivityFacility(any(), anyInt(), anyInt(), anyString(),
-                anyBoolean(), isNull(), anyBoolean());
+                anyBoolean(), isNull());
     }
 
     private static ActivityFacilityBulkRequest deleteRequest(String... ids) {
