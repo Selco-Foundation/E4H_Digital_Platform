@@ -724,8 +724,8 @@ def validate_icc_report(wb, requested_system_type):
 def _validate_on_grid_bom_rows(instances):
     """Rejects an AC_ON_GRID workbook whose BOM rows are not the ones of the bundled template.
 
-    align_bom_rows() pairs rows by position, so a workbook of the previous form (LT Panel with
-    Net-Meter, Isolator MCBs rows) would convert without any error but with every value stored under
+    align_bom_rows() pairs rows by position, so a workbook of the previous form (Solar Battery,
+    ACDB, Isolator MCBs rows) would convert without any error but with every value stored under
     its neighbour's key.
     """
     with open(os.path.join(TEMPLATE_DIR, TEMPLATE_BY_TYPE["ac_on_grid"])) as f:
@@ -1148,6 +1148,7 @@ BRAND_SCHEMA_CODE = "asset-registry.BrandSchema"
 # type, and which asset_type_code (from BRAND_SCHEMA_CODE) it must be validated against. Mirrors
 # FieldPlannerService.INVERTER_KEY_CANDIDATES on the Java side: DC has no dedicated inverter (the
 # CCU serves that role), HYBRID's is the "hybrid PCU", AC_OFF_GRID/AC_ON_GRID call it "inverter".
+# AC_ON_GRID has no battery bank at all, so it has no BATTERY entry.
 BOM_BRAND_FIELDS_BY_TYPE = {
     "dc": {
         "solar_module_make": "PANEL",
@@ -1166,7 +1167,6 @@ BOM_BRAND_FIELDS_BY_TYPE = {
     },
     "ac_on_grid": {
         "solar_module_make": "PANEL",
-        "solar_battery_make": "BATTERY",
         "solar_on_grid_pcu_inverter_make": "INVERTER",
     },
 }
