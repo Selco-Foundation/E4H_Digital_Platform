@@ -9,8 +9,17 @@ const getSystemTypeConfig = (criterion = {}, systemType) => {
   ));
 };
 
-export const getInstallationImageCriteriaBySystemType = (criteria = [], systemType) => (
+const hasSubmittedPhoto = (documents, code) => (
+  documents?.some((document) => {
+    const documentType = normalizeCode(document?.documentType);
+    return documentType?.includes("INSTALLATION_IMAGE") && documentType.split("-")[1] === normalizeCode(code);
+  })
+);
+
+// An inactive image is kept only when the report already has photos for it, so they stay visible.
+export const getInstallationImageCriteriaBySystemType = (criteria = [], systemType, documents) => (
   criteria
+    .filter((criterion) => criterion?.active !== false || hasSubmittedPhoto(documents, criterion.code))
     .map((criterion) => {
       const systemTypeConfig = getSystemTypeConfig(criterion, systemType);
       if (!systemTypeConfig) return null;
