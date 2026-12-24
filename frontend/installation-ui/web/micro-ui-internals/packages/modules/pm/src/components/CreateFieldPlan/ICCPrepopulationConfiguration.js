@@ -475,6 +475,20 @@ const getRowsFromSystemTypeCapacities = (systemTypeCapacities = [], systemTypeMa
 
 const hasSystemCapacityRows = (rows = []) => rows.some((row) => row.systemType || row.totalSystemCapacity);
 
+// Keep this outside the component: defined inside, every re-render remounts the file input, and a file
+// picked while the dialog was open is silently lost.
+const FieldWrapper = ({ children, className = "" }) => (
+  <div
+    className={`icc-prepopulation-field ${className}`}
+    style={{
+      display: "flex",
+      flexDirection: "column",
+    }}
+  >
+    {children}
+  </div>
+);
+
 const ICCPrepopulationConfiguration = ({ data = {}, setValue, props }) => {
 
   const { t, name, uploadFacilityData, iccTemplates = [], validationAttempt = 0, fieldPlanId, fieldPlanStatus, setToast, setBlockUI } = props;
@@ -931,18 +945,6 @@ const ICCPrepopulationConfiguration = ({ data = {}, setValue, props }) => {
       {t(label)}
       {isMandatory && <span className={"mandatory-span"}>*</span>}
     </CardLabel>
-  );
-
-  const FieldWrapper = ({ children, className = "" }) => (
-    <div
-      className={`icc-prepopulation-field ${className}`}
-      style={{
-        display: "flex",
-        flexDirection: "column",
-      }}
-    >
-      {children}
-    </div>
   );
 
   const ReadOnlyField = ({ value, suffix = null }) => (

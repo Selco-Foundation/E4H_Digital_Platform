@@ -40,8 +40,9 @@ public class Asset {
     @NotNull
     private String facilityID = null;
 
+    // Required on create for every asset except legacy ones; enforced in AssetValidator rather than
+    // with @NotNull, which would reject legacy assets before the validator could tell them apart.
     @JsonProperty("activityFacilityID")
-    @NotNull
     private String activityFacilityID = null;
 
     @JsonProperty("assetTypeID")
