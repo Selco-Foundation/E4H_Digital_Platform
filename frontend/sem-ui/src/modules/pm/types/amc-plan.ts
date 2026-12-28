@@ -91,5 +91,8 @@ export interface AmcVendorUsers {
 /** `/asset-amc/v1/configuration/_search`'s criteria. */
 export interface AmcConfigurationSearchCriteria {
   tenantId: string;
+  ids?: string[];
   amcPlanIds?: string[];
+  /** Partial, case-insensitive match on the facility's name or the project's name or number. */
+  searchText?: string;
 }

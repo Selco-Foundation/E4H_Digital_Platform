@@ -10,7 +10,7 @@ vi.mock("../services/amc", async (importOriginal) => ({
 
 import { PROJECT_MANAGER_ROLE, useAuthStore } from "@/shared";
 import { searchAmcConfigurations } from "../services/amc";
-import { useAmcConfigurations } from "./use-amc-configurations";
+import { useAmcConfigurationItem, useAmcConfigurations } from "./use-amc-configurations";
 
 const initialAuth = useAuthStore.getState();
 
@@ -54,6 +54,15 @@ describe("useAmcConfigurations", () => {
     });
   });
 
+  it("sends the search text when there is one", async () => {
+    vi.mocked(searchAmcConfigurations).mockResolvedValue({});
+
+    const { result } = renderHook(() => useAmcConfigurations({ searchText: "Hosur" }), { wrapper });
+
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(vi.mocked(searchAmcConfigurations).mock.calls[0][0]).toEqual({ tenantId: "in", searchText: "Hosur" });
+  });
+
   it("counts nothing when the response has no rows", async () => {
     vi.mocked(searchAmcConfigurations).mockResolvedValue({});
 
@@ -69,5 +78,33 @@ describe("useAmcConfigurations", () => {
     renderHook(() => useAmcConfigurations(), { wrapper });
 
     expect(searchAmcConfigurations).not.toHaveBeenCalled();
+  });
+});
+
+describe("useAmcConfigurationItem", () => {
+  it("finds one configuration by id as a list row", async () => {
+    vi.mocked(searchAmcConfigurations).mockResolvedValue({
+      AmcConfigurations: [{ id: "c1", facility: { facility_name: "PHC Hosur" } }],
+    });
+
+    const { result } = renderHook(() => useAmcConfigurationItem("c1"), { wrapper });
+
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(searchAmcConfigurations).toHaveBeenCalledWith(
+      { tenantId: "in", ids: ["c1"] },
+      { limit: 1, offset: 0 },
+      "token",
+      expect.anything(),
+    );
+    expect(result.current.data).toMatchObject({ id: "c1", facilityName: "PHC Hosur" });
+  });
+
+  it("is null when no configuration has that id", async () => {
+    vi.mocked(searchAmcConfigurations).mockResolvedValue({ AmcConfigurations: [] });
+
+    const { result } = renderHook(() => useAmcConfigurationItem("missing"), { wrapper });
+
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(result.current.data).toBeNull();
   });
 });

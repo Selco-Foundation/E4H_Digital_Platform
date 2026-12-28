@@ -91,12 +91,18 @@ describe("AmcConfigurationsPage", () => {
     }
   });
 
-  it("asks for the URL's page, 10 at a time", () => {
-    mockSearch = { pageOffset: 10 };
+  it("searches with the URL's text and page, 10 at a time", () => {
+    mockSearch = { search: "KA-2626", pageOffset: 10 };
 
     render(<AmcConfigurationsPage />);
 
-    expect(useAmcConfigurations).toHaveBeenCalledWith({ pageOffset: 10, pageSize: 10 });
+    expect(useAmcConfigurations).toHaveBeenCalledWith({ searchText: "KA-2626", pageOffset: 10, pageSize: 10 });
+    expect(screen.getByRole("searchbox", { name: "Search Facility or Project" })).toHaveValue("KA-2626");
+  });
+
+  it("enables Clear Search only once there is text", () => {
+    render(<AmcConfigurationsPage />);
+    expect(screen.getByRole("button", { name: "Clear Search" })).toBeDisabled();
   });
 
   it("moves to the next page in the URL", () => {

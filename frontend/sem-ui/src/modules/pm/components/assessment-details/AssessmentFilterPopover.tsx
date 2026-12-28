@@ -2,35 +2,40 @@ import { translateOr, useTranslate } from "@/shared";
 import { cn, FilterPanel, Popover, PopoverTrigger } from "@/ui";
 import { ChevronDown, Filter } from "lucide-react";
 import { useState } from "react";
-import type { AssessmentFilterKey, AssessmentFilters } from "../../types/assessment-details";
+import type { AssessmentFilterKey } from "../../types/assessment-details";
 
 export interface AssessmentFilterOption {
   code: string;
   label: string;
 }
 
-export interface AssessmentFilterCategory {
-  key: AssessmentFilterKey;
+/** `K` is the list's filter keys: the assessment facility list's by default; other PM lists pass their own. */
+export interface AssessmentFilterCategory<K extends string = AssessmentFilterKey> {
+  key: K;
   label: string;
   options: AssessmentFilterOption[];
   /** Shown instead of "No options found" while nothing is picked in the category it depends on. */
   emptyHint?: string;
 }
 
-interface AssessmentFilterPopoverProps {
-  categories: AssessmentFilterCategory[];
-  filters: AssessmentFilters;
-  onChange: (key: AssessmentFilterKey, codes: string[]) => void;
+interface AssessmentFilterPopoverProps<K extends string> {
+  categories: AssessmentFilterCategory<K>[];
+  filters: Record<K, string[]>;
+  onChange: (key: K, codes: string[]) => void;
 }
 
 /**
  * The facility list's "Filters" button, as the installation lists' one: the categories on the left
  * and the chosen one's options on the right. Every tick applies at once.
  */
-export function AssessmentFilterPopover({ categories, filters, onChange }: AssessmentFilterPopoverProps) {
+export function AssessmentFilterPopover<K extends string = AssessmentFilterKey>({
+  categories,
+  filters,
+  onChange,
+}: AssessmentFilterPopoverProps<K>) {
   const { t } = useTranslate();
   const [open, setOpen] = useState(false);
-  const [activeKey, setActiveKey] = useState<AssessmentFilterKey>(categories[0]?.key ?? "category");
+  const [activeKey, setActiveKey] = useState<K | undefined>(categories[0]?.key);
   const [query, setQuery] = useState("");
 
   const active = categories.find((category) => category.key === activeKey) ?? categories[0];
@@ -81,7 +86,7 @@ export function AssessmentFilterPopover({ categories, filters, onChange }: Asses
         }))}
         activeKey={active.key}
         onActiveChange={(key) => {
-          setActiveKey(key as AssessmentFilterKey);
+          setActiveKey(key as K);
           setQuery("");
         }}
         query={query}

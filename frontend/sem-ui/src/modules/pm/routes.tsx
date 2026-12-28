@@ -5,6 +5,7 @@ import { ClipboardList, FolderKanban, Wrench } from "lucide-react";
 import { PmKpis, PmOverviewActions } from "./components/PmOverview";
 import { PM_ROUTES } from "./constants/routes";
 import { AmcConfigurationsPage } from "./pages/employee/AmcConfigurationsPage";
+import { AmcVisitsPage } from "./pages/employee/AmcVisitsPage";
 import { AssessmentFacilityDetailsPage } from "./pages/employee/AssessmentFacilityDetailsPage";
 import { AssessmentPlanDetailsPage } from "./pages/employee/AssessmentPlanDetailsPage";
 import { CreateAmcPage } from "./pages/employee/CreateAmcPage";
@@ -36,7 +37,17 @@ export interface FieldPlansRouteSearch {
 }
 
 export interface AmcConfigurationsRouteSearch {
+  /** Text typed into the search box: a facility's name, or a project's name or number. */
+  search?: string;
   pageOffset: number;
+}
+
+export interface AmcVisitsRouteSearch {
+  /** Text typed into the search box. */
+  search?: string;
+  pageOffset: number;
+  /** Status filter codes (`AMC_VISIT_STATUS_FILTER_CODES`); absent means every visit. */
+  status?: string[];
 }
 
 export interface FieldPlanFacilitiesRouteSearch {
@@ -300,9 +311,22 @@ export function createPmRoutes(employeeLayoutRoute: AnyRoute) {
     getParentRoute: () => pmParentRoute,
     path: amcConfigurationsPath,
     validateSearch: (search: Record<string, unknown>): AmcConfigurationsRouteSearch => ({
+      search: toOptionalString(search.search),
       pageOffset: Math.max(0, toFiniteNumber(search.pageOffset, 0)),
     }),
     component: AmcConfigurationsPage,
+  });
+
+  // `$configurationId` is one facility's AMC: its visits.
+  const amcVisitsRoute = createRoute({
+    getParentRoute: () => pmParentRoute,
+    path: `${amcConfigurationsPath}/$configurationId/visits`,
+    validateSearch: (search: Record<string, unknown>): AmcVisitsRouteSearch => ({
+      search: toOptionalString(search.search),
+      pageOffset: Math.max(0, toFiniteNumber(search.pageOffset, 0)),
+      status: toCodeList(search.status),
+    }),
+    component: AmcVisitsPage,
   });
 
   return {
@@ -322,6 +346,7 @@ export function createPmRoutes(employeeLayoutRoute: AnyRoute) {
       assessmentFacilityDetailsRoute,
       createAmcRoute,
       amcConfigurationsRoute,
+      amcVisitsRoute,
     ],
     navItems: [
       {

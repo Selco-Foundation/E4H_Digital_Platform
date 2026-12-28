@@ -63,6 +63,11 @@ export function pmAmcVisitsPath(configurationId: string) {
   return `${pmAmcConfigurationsPath()}/${configurationId}/visits`;
 }
 
+/** One AMC visit: its facts, report and history. */
+export function pmAmcVisitDetailsPath(configurationId: string, visitId: string) {
+  return `${pmAmcVisitsPath(configurationId)}/${visitId}/details`;
+}
+
 /** One facility of an assessment plan: its assessments, their answers and its result. */
 export function pmAssessmentFacilityPath(projectId: string, assessmentPlanId: string, planFacilityId: string) {
   return `${pmProjectPath(projectId)}/assessment/${assessmentPlanId}/facilities/${planFacilityId}/details`;

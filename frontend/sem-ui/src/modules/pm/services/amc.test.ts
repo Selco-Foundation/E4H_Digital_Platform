@@ -6,7 +6,7 @@ vi.mock("@/shared", async (importOriginal) => ({
 }));
 
 import { apiClient } from "@/shared";
-import { searchAmcConfigurations } from "./amc";
+import { searchAmcConfigurations, searchAmcVisits } from "./amc";
 
 const post = vi.mocked(apiClient.post);
 
@@ -29,6 +29,21 @@ describe("AMC services", () => {
       "/asset-amc/v1/configuration/_search",
       { RequestInfo: expect.anything(), searchCriteria: { tenantId: "in", amcPlanIds: ["amc1"] } },
       { params: { tenantId: "in", offset: 0, limit: 1 } },
+    );
+    expect(result).toBe(data);
+  });
+
+  it("searches a facility's AMC visits and returns the response as sent", async () => {
+    const data = { ScheduledVisits: [{ id: "v1" }], TotalCount: 1 };
+    post.mockResolvedValue({ data });
+    const criteria = { tenantId: "in", amcConfigurationIds: ["c1"], statuses: ["APPROVED"], searchText: "PHC" };
+
+    const result = await searchAmcVisits(criteria, { offset: 10, limit: 10 }, "token");
+
+    expect(post).toHaveBeenCalledWith(
+      "/asset-amc/v1/visit/_search",
+      { RequestInfo: expect.anything(), searchCriteria: criteria },
+      { params: { tenantId: "in", offset: 10, limit: 10 } },
     );
     expect(result).toBe(data);
   });

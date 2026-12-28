@@ -1,6 +1,7 @@
 import { employeeHomePath, translateOr, useAuthStore, useTranslate } from "@/shared";
 import { Pagination, Skeleton, TopBar } from "@/ui";
 import { useNavigate, useSearch } from "@tanstack/react-router";
+import { ListSearch } from "../../components/ListSearch";
 import { AmcConfigurationCardList } from "../../components/amc-configurations/AmcConfigurationCardList";
 import { AmcConfigurationTable } from "../../components/amc-configurations/AmcConfigurationTable";
 import { useAmcConfigurations } from "../../hooks/use-amc-configurations";
@@ -12,7 +13,10 @@ const PAGE_SIZE = 10;
 // Pagination is unchanged.
 const NO_PAGE_SIZE = "[&_div:has(>label[for=pagination-page-size])]:hidden [&>div]:justify-end";
 
-/** Every facility under AMC, one row each; a row opens its visits. */
+/**
+ * Every facility under AMC, one row each, searchable by facility or project (installation-ui's list
+ * has no search); a row opens its visits.
+ */
 export function AmcConfigurationsPage() {
   const { t } = useTranslate();
   const user = useAuthStore((state) => state.user);
@@ -26,7 +30,11 @@ export function AmcConfigurationsPage() {
   }) => Promise<void>;
 
   const { pageOffset } = search;
-  const { data, isLoading, isError } = useAmcConfigurations({ pageOffset, pageSize: PAGE_SIZE });
+  const { data, isLoading, isError } = useAmcConfigurations({
+    searchText: search.search,
+    pageOffset,
+    pageSize: PAGE_SIZE,
+  });
 
   if (!hasPmAccess(user?.roles)) {
     return null;
@@ -34,9 +42,10 @@ export function AmcConfigurationsPage() {
 
   const configurations = data?.configurations ?? [];
   const title = translateOr(t, "PM_LABEL_AMCS", "AMCs");
-  const goToOffset = (offset: number) => {
-    void navigate({ search: (prev) => ({ ...prev, pageOffset: offset }), replace: true });
+  const updateSearch = (next: Partial<AmcConfigurationsRouteSearch>) => {
+    void navigate({ search: (prev) => ({ ...prev, ...next }), replace: true });
   };
+  const goToOffset = (offset: number) => updateSearch({ pageOffset: offset });
 
   const emptyMessage = (text: string) => (
     <div className="rounded-xl bg-neutral-25 px-6 py-16 text-center text-body-9 text-neutral-500 shadow-default">
@@ -77,6 +86,19 @@ export function AmcConfigurationsPage() {
           { label: translateOr(t, "CORE_COMMON_OVERVIEW", "Overview"), to: employeeHomePath() },
           { label: title },
         ]}
+      />
+
+      {/* A facility's name, or a project's name or number; searches 500ms after typing stops, as the
+          other PM lists. */}
+      <ListSearch
+        label={translateOr(t, "ES_PM_SEARCH_AMC", "Search Facility or Project")}
+        debounceMs={500}
+        search={search.search ?? ""}
+        onSearchChange={(value) => {
+          // A new search starts again from the first page.
+          updateSearch({ search: value || undefined, pageOffset: 0 });
+        }}
+        onClear={() => updateSearch({ search: undefined, pageOffset: 0 })}
       />
 
       {list}

@@ -6,6 +6,7 @@ import {
   createPmModule,
   createPmRoutes,
   type AmcConfigurationsRouteSearch,
+  type AmcVisitsRouteSearch,
   type AssessmentPlanDetailsRouteSearch,
   type CreateAmcRouteSearch,
   type CreateAssessmentPlanRouteSearch,
@@ -37,6 +38,7 @@ const [
   assessmentFacilityDetailsRoute,
   createAmcRoute,
   amcConfigurationsRoute,
+  amcVisitsRoute,
 ] = routes;
 
 const pmRootPath = `/sem-ui${PM_ROUTES.pmRoot}`;
@@ -220,15 +222,29 @@ describe("createPmRoutes", () => {
     });
   });
 
-  it("reads the AMCs list's page from the URL, never below the first", () => {
+  it("reads the AMCs list's search and page from the URL, never below the first page", () => {
     expect((amcConfigurationsRoute.options as { path?: string }).path).toBe(amcConfigurationsPath);
     const validateSearch = amcConfigurationsRoute.options.validateSearch as (
       search: Record<string, unknown>,
     ) => AmcConfigurationsRouteSearch;
 
-    expect(validateSearch({ pageOffset: "20" })).toEqual({ pageOffset: 20 });
-    expect(validateSearch({ pageOffset: "-5" })).toEqual({ pageOffset: 0 });
-    expect(validateSearch({})).toEqual({ pageOffset: 0 });
+    expect(validateSearch({ search: "Hosur", pageOffset: "20" })).toStrictEqual({ search: "Hosur", pageOffset: 20 });
+    expect(validateSearch({ pageOffset: "-5" })).toStrictEqual({ search: undefined, pageOffset: 0 });
+    expect(validateSearch({ search: "" })).toStrictEqual({ search: undefined, pageOffset: 0 });
+  });
+
+  it("reads a facility's AMC visits search, page and statuses from the URL, dropping empty ones", () => {
+    expect((amcVisitsRoute.options as { path?: string }).path).toBe(`${amcConfigurationsPath}/$configurationId/visits`);
+    const validateSearch = amcVisitsRoute.options.validateSearch as (
+      search: Record<string, unknown>,
+    ) => AmcVisitsRouteSearch;
+
+    expect(validateSearch({ search: "PHC", pageOffset: "10", status: ["APPROVED", ""] })).toEqual({
+      search: "PHC",
+      pageOffset: 10,
+      status: ["APPROVED"],
+    });
+    expect(validateSearch({ status: [] })).toEqual({ search: undefined, pageOffset: 0, status: undefined });
   });
 
   it("shows My Projects, Field Plans and AMCs in the sidebar for the project manager, each kept active on its pages", () => {
