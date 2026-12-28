@@ -75,6 +75,8 @@ export function buildWorkflowDetailsData(
     currentInstance.nextActions?.map((action) => ({
       action: action.action ?? "",
       roles: action.roles,
+      // A limited action (send-back) says how much of its allowance is used, for "1 of 3".
+      ...(action.limit !== undefined ? { used: action.used ?? 0, limit: action.limit } : {}),
     })) ?? [];
 
   const actionState = currentState

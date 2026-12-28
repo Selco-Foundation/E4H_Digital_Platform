@@ -16,4 +16,5 @@ export const ACTION_REASON_MASTERS = {
   rejectOutOfScope: "RejectOutOfScopeReasons",
   sendBack: "SendBackReasons",
   outOfScope: "OutOfScopeReasons",
+  resolvedBy: "ResolvedBy",
 } as const;
