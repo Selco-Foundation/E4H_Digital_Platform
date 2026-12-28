@@ -1,0 +1,16 @@
+{
+  "tenantId": "in",
+  "code": "Incident.ResolvedBy",
+  "description": "Options of the CRM Resolve 'Resolved By' dropdown (#3374 FR-8). sem-ui lists the active codes (label = the localized code); im-services accepts only an active code.",
+  "definition": {
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "type": "object",
+    "properties": {
+      "code": {"type": "string", "pattern": "^[A-Z0-9_]+$"},
+      "active": {"type": "boolean"}
+    },
+    "required": ["code", "active"],
+    "x-unique": ["code"]
+  },
+  "isActive": true
+}
