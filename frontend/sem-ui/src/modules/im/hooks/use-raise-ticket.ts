@@ -27,14 +27,11 @@ import {
   buildRaiseTicketPayload,
   hfInstallationWorking,
   installationPreset,
-  issueTypeOf,
   needsFirUpload,
   serviceDefsForReporter,
   toComponentOptions,
   toExistingTickets,
   toFacilityChoices,
-  toFacilityComponentOptions,
-  toFacilityObservationOptions,
   toLocationOptions,
   toObservationOptions,
   toWorkingOptions,
@@ -87,7 +84,7 @@ export function useRaiseTicket(layout: RaiseTicketLayout = "wizard") {
     enabled: Boolean(accessToken),
     staleTime: 5 * 60_000,
     queryFn: () =>
-      fetchMdmsMasters(tenantId(), "Incident", ["ServiceDefs", "SystemFunctionality", "Component"], accessToken!, user),
+      fetchMdmsMasters(tenantId(), "Incident", ["ServiceDefs", "SystemFunctionality"], accessToken!, user),
   });
   const facilitiesQuery = useQuery({
     queryKey: ["im-complainant-facilities", employeeTenantId],
@@ -120,15 +117,8 @@ export function useRaiseTicket(layout: RaiseTicketLayout = "wizard") {
   const working = preset?.systemFunctional ?? hfInstallationWorking(observation) ?? picks.working;
 
   const serviceDefs = serviceDefsForReporter(masters.data?.ServiceDefs, facilityUser);
-  // Facility users pick an Incident.Component and the ticket goes under their observation's menuPath;
-  // CRM picks the menuPath itself.
-  const issueType = facilityUser ? issueTypeOf(serviceDefs, observation) : component;
-  const components = facilityUser
-    ? toFacilityComponentOptions(masters.data?.Component, serviceDefs, t)
-    : toComponentOptions(serviceDefs, t);
-  let observations = facilityUser
-    ? toFacilityObservationOptions(serviceDefs, component, t)
-    : toObservationOptions(serviceDefs, component, t);
+  const components = toComponentOptions(serviceDefs, t);
+  let observations = toObservationOptions(serviceDefs, component, t);
   if (preset && !observations.some((option) => option.value === preset.observation)) {
     observations = [
       ...observations,
@@ -143,7 +133,7 @@ export function useRaiseTicket(layout: RaiseTicketLayout = "wizard") {
 
   const canContinue: Record<RaiseTicketStep, boolean> = {
     1: Boolean(facility && district && block && component && working),
-    2: Boolean(observation && issueType),
+    2: Boolean(observation),
     3: !uploads.isUploading && comments.length <= MAX_COMMENT_LENGTH && (!firRequired || uploads.hasFir),
     4: true,
   };
@@ -157,7 +147,7 @@ export function useRaiseTicket(layout: RaiseTicketLayout = "wizard") {
           districtName: englishBoundaryName(district),
           blockName: englishBoundaryName(block),
           facility: facility!,
-          component: issueType!,
+          component: component!,
           observation: observation!,
           working: working!,
           comments,
@@ -188,7 +178,7 @@ export function useRaiseTicket(layout: RaiseTicketLayout = "wizard") {
 
   /** Looks for an open ticket that makes this one a duplicate before going on. */
   const checkDuplicatesThenContinue = async () => {
-    const filters = buildDuplicateCheckFilters(facility!, issueType!, observation!, facilityUser, component);
+    const filters = buildDuplicateCheckFilters(facility!, component!, observation!, facilityUser);
     if (!filters) {
       proceedPastDuplicateCheck();
       return;

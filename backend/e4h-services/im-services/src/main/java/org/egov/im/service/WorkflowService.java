@@ -28,6 +28,7 @@ import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.stream.Collectors;
 
 import static org.egov.im.util.IMConstants.*;
@@ -78,18 +79,30 @@ public class WorkflowService {
         this.vendorOrganisationUtil = vendorOrganisationUtil;
     }
 
-    /*
-     *
-     * Should return the applicable BusinessService for the given request
-     *
-     * */
+    /**
+     * The BusinessService of the request's ticket. A ticket already in the workflow keeps the one it was
+     * raised on, as egov-workflow-v2 does, even when the priority of its issue has changed since. The
+     * priority decides for a new ticket, and for an old one still on the single "Incident" service.
+     */
     public BusinessService getBusinessService(IncidentRequest incidentRequest, Priority priority) {
         log.trace("WorkflowService::getBusinessService method invoked");
         String tenantId = incidentRequest.getIncident().getTenantId();
-        String businessService = PRIORITY_BUSINESS_SERVICE_MAP.getOrDefault(priority, IM_BUSINESSSERVICE);
+        String businessService = currentBusinessService(incidentRequest)
+                .orElseGet(() -> PRIORITY_BUSINESS_SERVICE_MAP.getOrDefault(priority, IM_BUSINESSSERVICE));
         log.info("Fetching business service for tenant: {}, priority: {}, businessService: {}",
                 tenantId, priority, businessService);
         return getBusinessServiceByName(incidentRequest.getRequestInfo(), tenantId, businessService);
+    }
+
+    /** The priority business service the ticket is on in the workflow, if any. */
+    private Optional<String> currentBusinessService(IncidentRequest incidentRequest) {
+        Incident incident = incidentRequest.getIncident();
+        if (incident.getIncidentId() == null) {
+            return Optional.empty();
+        }
+        return findLatestProcessInstance(incident.getTenantId(), incident.getIncidentId(), incidentRequest.getRequestInfo())
+                .map(ProcessInstance::getBusinessService)
+                .filter(PRIORITY_BUSINESS_SERVICE_MAP::containsValue);
     }
 
     /**
@@ -756,6 +769,13 @@ public class WorkflowService {
      */
     public ProcessInstance getLatestProcessInstance(String tenantId, String incidentId, RequestInfo requestInfo) {
         log.trace("WorkflowService::getLatestProcessInstance method invoked");
+        return findLatestProcessInstance(tenantId, incidentId, requestInfo).orElseThrow(() -> {
+            log.error("No process instance found for incidentId: {}", incidentId);
+            return new CustomException("WORKFLOW_NOT_FOUND", "The workflow object is not found for incidentId " + incidentId);
+        });
+    }
+
+    private Optional<ProcessInstance> findLatestProcessInstance(String tenantId, String incidentId, RequestInfo requestInfo) {
         RequestInfoWrapper requestInfoWrapper = RequestInfoWrapper.builder().requestInfo(requestInfo).build();
         StringBuilder searchUrl = getprocessInstanceSearchURL(tenantId, incidentId);
         Object result = repository.fetchResult(searchUrl, requestInfoWrapper);
@@ -769,11 +789,10 @@ public class WorkflowService {
         }
 
         if (processInstanceResponse == null || CollectionUtils.isEmpty(processInstanceResponse.getProcessInstances())) {
-            log.error("No process instance found for incidentId: {}", incidentId);
-            throw new CustomException("WORKFLOW_NOT_FOUND", "The workflow object is not found for incidentId " + incidentId);
+            return Optional.empty();
         }
 
-        return processInstanceResponse.getProcessInstances().get(0);
+        return Optional.of(processInstanceResponse.getProcessInstances().get(0));
     }
 
     /** The ticket's process instances in its latest cycle (since the last PENDINGFORASSIGNMENT), oldest first. */
