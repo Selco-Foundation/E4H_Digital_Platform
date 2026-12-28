@@ -177,6 +177,8 @@ export { FilterPanel } from "./components/filter-panel";
 export type { FilterPanelCategory, FilterPanelOption } from "./components/filter-panel";
 export { SplitButton, splitButtonClasses } from "./components/split-button";
 export type { SplitButtonProps } from "./components/split-button";
+export { UnderlineTabs } from "./components/underline-tabs";
+export type { UnderlineTab } from "./components/underline-tabs";
 export { PasswordField } from "./components/password-field";
 export { PAGE_SIZE_OPTIONS, Pagination } from "./components/pagination";
 export type { PaginationProps } from "./components/pagination";

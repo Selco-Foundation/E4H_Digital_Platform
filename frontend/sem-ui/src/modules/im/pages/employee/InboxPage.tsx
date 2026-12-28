@@ -5,10 +5,9 @@ import {
   useAuthStore,
   useTranslate,
 } from "@/shared";
-import { Button, PAGE_SIZE_OPTIONS, Pagination, Skeleton, TopBar } from "@/ui";
+import { Button, PAGE_SIZE_OPTIONS, Pagination, Skeleton, TopBar, UnderlineTabs } from "@/ui";
 import { Link, useNavigate, useSearch } from "@tanstack/react-router";
 import { Plus } from "lucide-react";
-import { UnderlineTabs } from "../../components/common/UnderlineTabs";
 import { InboxFilterPopover } from "../../components/inbox/InboxFilterPopover";
 import { InboxToolbar } from "../../components/inbox/InboxToolbar";
 import { TicketCardList } from "../../components/inbox/TicketCardList";

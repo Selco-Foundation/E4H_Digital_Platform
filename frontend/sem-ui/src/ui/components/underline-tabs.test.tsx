@@ -1,7 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
-import { UnderlineTabs } from "./UnderlineTabs";
+import { UnderlineTabs } from "./underline-tabs";
 
 const TABS = [
   { value: "ME", label: "Assigned to me" },

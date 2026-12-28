@@ -1,4 +1,4 @@
-import { Tabs, TabsList, TabsTrigger } from "@/ui";
+import { Tabs, TabsList, TabsTrigger } from "@/ui/components/ui/tabs";
 
 export interface UnderlineTab<T extends string> {
   value: T;
