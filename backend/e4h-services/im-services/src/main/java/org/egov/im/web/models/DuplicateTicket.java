@@ -16,8 +16,11 @@ public class DuplicateTicket {
         @JsonProperty("incidentId")
         private String incidentId;
 
-        @JsonProperty("component")
-        private String component;
+        @JsonProperty("incidentType")
+        private String incidentType;
+
+        @JsonProperty("incidentSubType")
+        private String incidentSubType;
 
         @JsonProperty("applicationStatus")
         private String applicationStatus;
