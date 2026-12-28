@@ -6,6 +6,7 @@ import { PmKpis, PmOverviewActions } from "./components/PmOverview";
 import { PM_ROUTES } from "./constants/routes";
 import { AssessmentFacilityDetailsPage } from "./pages/employee/AssessmentFacilityDetailsPage";
 import { AssessmentPlanDetailsPage } from "./pages/employee/AssessmentPlanDetailsPage";
+import { CreateAmcPage } from "./pages/employee/CreateAmcPage";
 import { CreateAssessmentPlanPage } from "./pages/employee/CreateAssessmentPlanPage";
 import { CreateFieldPlanPage } from "./pages/employee/CreateFieldPlanPage";
 import { CreateProjectPage } from "./pages/employee/CreateProjectPage";
@@ -56,6 +57,13 @@ export interface CreateFieldPlanRouteSearch {
   /** Set once the plan is saved, which happens on leaving the details step. */
   fieldPlanId?: string;
   /** The wizard step, 1 to 4. */
+  step: number;
+}
+
+export interface CreateAmcRouteSearch {
+  /** An AMC plan opened from its project: the upload adds facilities to it. */
+  amcPlanId?: string;
+  /** The wizard step, 1 to 3. */
   step: number;
 }
 
@@ -198,6 +206,17 @@ export function createPmRoutes(employeeLayoutRoute: AnyRoute) {
     component: CreateFieldPlanPage,
   });
 
+  // The AMC wizard; an AMC plan opened from its project's page comes back to it here.
+  const createAmcRoute = createRoute({
+    getParentRoute: () => pmParentRoute,
+    path: `${projectPrefix}/$projectId/amc/create`,
+    validateSearch: (search: Record<string, unknown>): CreateAmcRouteSearch => ({
+      amcPlanId: toOptionalString(search.amcPlanId),
+      step: Math.min(3, Math.max(1, Math.trunc(toFiniteNumber(search.step, 1)))),
+    }),
+    component: CreateAmcPage,
+  });
+
   // The assessment plan wizard; a plan's details page reopens it here to edit the plan.
   const createAssessmentPlanRoute = createRoute({
     getParentRoute: () => pmParentRoute,
@@ -285,6 +304,7 @@ export function createPmRoutes(employeeLayoutRoute: AnyRoute) {
       createAssessmentPlanRoute,
       assessmentPlanDetailsRoute,
       assessmentFacilityDetailsRoute,
+      createAmcRoute,
     ],
     navItems: [
       {

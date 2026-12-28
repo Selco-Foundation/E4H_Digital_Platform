@@ -1,6 +1,7 @@
 import { apiClient, tenantId, useAuthStore, type AuthUser } from "@/shared";
 import { createRequestInfo } from "@/shared/api/request-info";
 import type { AxiosResponse } from "axios";
+import type { AmcVendorUsers } from "../types/amc-plan";
 import type { AssessmentFacilityFilterQuery } from "../types/assessment-details";
 import type { IccReportItem } from "../types/field-plan";
 
@@ -196,6 +197,72 @@ export async function applyAssessmentFacilityData(
     assessmentFacilityForm(file, planId, projectId, accessToken, user),
     { headers: multipartHeaders(accessToken), responseType: "blob" },
   );
+}
+
+/** The body of the AMC facility template download besides RequestInfo. */
+export interface AmcFacilityTemplateRequest extends FacilityTemplateRequest {
+  user_info_list: AmcVendorUsers[];
+}
+
+/** The AMC facility template: the project's facilities in the AMC's places. */
+export async function downloadAmcFacilityTemplate(
+  request: AmcFacilityTemplateRequest,
+  accessToken: string,
+  user?: AuthUser | null,
+): Promise<AxiosResponse<Blob>> {
+  return apiClient.post<Blob>(
+    "/ingestion-service/template/amcConfigurationTemplate",
+    { RequestInfo: createRequestInfo(accessToken, user), ...request },
+    { responseType: "blob" },
+  );
+}
+
+/** Checks a filled-in AMC template, and that every assigned user carries the same PO number. */
+export async function validateAmcFacilityData(
+  file: Blob,
+  projectId: string,
+  userInfoList: AmcVendorUsers[],
+  accessToken: string,
+  user?: AuthUser | null,
+): Promise<AxiosResponse<Blob>> {
+  const form = new FormData();
+  form.append("amc_file", file);
+  form.append("project_id", projectId);
+  form.append("user_info_list", JSON.stringify(userInfoList));
+  form.append("request_info", JSON.stringify(createRequestInfo(accessToken, user)));
+  return apiClient.post<Blob>("/ingestion-service/ingest/amcConfigurationValidateData", form, {
+    headers: multipartHeaders(accessToken),
+    responseType: "blob",
+  });
+}
+
+/** The body of the AMC ingestion besides the file and RequestInfo. */
+export interface AmcIngestRequest {
+  projectId: string;
+  /** An existing AMC plan to add the facilities to; without it a new plan is made. */
+  amcPlanId?: string;
+  userInfoList: AmcVendorUsers[];
+  geographyDetails: { state: string; districts: string[]; blocks: string[] };
+}
+
+/** Creates the AMC of every facility in a checked file. */
+export async function uploadAmcFacilityData(
+  file: Blob,
+  request: AmcIngestRequest,
+  accessToken: string,
+  user?: AuthUser | null,
+): Promise<AxiosResponse<Blob>> {
+  const form = new FormData();
+  form.append("amc_file", file);
+  form.append("project_id", request.projectId);
+  if (request.amcPlanId) form.append("amc_plan_id", request.amcPlanId);
+  form.append("user_info_list", JSON.stringify(request.userInfoList));
+  form.append("geography_details", JSON.stringify(request.geographyDetails));
+  form.append("request_info", JSON.stringify(createRequestInfo(accessToken, user)));
+  return apiClient.post<Blob>("/ingestion-service/ingest/amcConfigurationBulkIngest", form, {
+    headers: multipartHeaders(accessToken),
+    responseType: "blob",
+  });
 }
 
 /** An assessment plan's facilities as a spreadsheet, narrowed by the same filters as its list. */

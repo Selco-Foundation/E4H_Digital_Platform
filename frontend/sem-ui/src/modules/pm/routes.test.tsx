@@ -6,6 +6,7 @@ import {
   createPmModule,
   createPmRoutes,
   type AssessmentPlanDetailsRouteSearch,
+  type CreateAmcRouteSearch,
   type CreateAssessmentPlanRouteSearch,
   type CreateFieldPlanRouteSearch,
   type CreateProjectRouteSearch,
@@ -33,6 +34,7 @@ const [
   createAssessmentPlanRoute,
   assessmentPlanDetailsRoute,
   assessmentFacilityDetailsRoute,
+  createAmcRoute,
 ] = routes;
 
 const pmRootPath = `/sem-ui${PM_ROUTES.pmRoot}`;
@@ -106,6 +108,15 @@ describe("createPmRoutes", () => {
     expect(validateSearch({ assessmentId: "ap1", step: "3" })).toEqual({ assessmentId: "ap1", step: 3 });
     expect(validateSearch({})).toEqual({ assessmentId: undefined, step: 1 });
     expect(validateSearch({ step: "9" })).toEqual({ assessmentId: undefined, step: 3 });
+  });
+
+  it("reads the AMC wizard's plan and step from the URL, keeping the step within 1 to 3", () => {
+    expect((createAmcRoute.options as { path?: string }).path).toBe(`/sem-ui${PM_ROUTES.project}/$projectId/amc/create`);
+    const validateSearch = createAmcRoute.options.validateSearch as (search: Record<string, unknown>) => CreateAmcRouteSearch;
+
+    expect(validateSearch({ amcPlanId: "amc1", step: "2" })).toEqual({ amcPlanId: "amc1", step: 2 });
+    expect(validateSearch({ step: "9" })).toEqual({ amcPlanId: undefined, step: 3 });
+    expect(validateSearch({})).toEqual({ amcPlanId: undefined, step: 1 });
   });
 
   it("registers one assessment facility's details under its plan", () => {

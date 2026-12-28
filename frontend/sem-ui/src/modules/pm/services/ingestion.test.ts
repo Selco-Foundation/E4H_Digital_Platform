@@ -8,14 +8,17 @@ vi.mock("@/shared", async (importOriginal) => ({
 import { apiClient, useAuthStore } from "@/shared";
 import {
   applyAssessmentFacilityData,
+  downloadAmcFacilityTemplate,
   downloadAssessmentFacilityTemplate,
   downloadFieldPlanFacilityTemplate,
   downloadProjectFacilityTemplate,
   exportAssessmentPlanFacilities,
   updateIccReports,
+  uploadAmcFacilityData,
   uploadFieldPlanFacilityData,
   uploadIccReports,
   uploadProjectFacilityData,
+  validateAmcFacilityData,
   validateAssessmentFacilityData,
   validateFieldPlanFacilityData,
   validateProjectFacilityData,
@@ -128,6 +131,60 @@ describe("ingestion services", () => {
       { responseType: "blob" },
     );
     expect(result).toBe(response);
+  });
+
+  it("asks for the AMC facility template with its users and returns the whole response", async () => {
+    const response = { data: new Blob(["x"]), headers: {} };
+    post.mockResolvedValue(response);
+    const request = { boundary_data: { boundaryCode: "India" }, project_id: "p1", user_info_list: [] };
+
+    const result = await downloadAmcFacilityTemplate(request, "token");
+
+    expect(post).toHaveBeenCalledWith(
+      "/ingestion-service/template/amcConfigurationTemplate",
+      { RequestInfo: expect.anything(), ...request },
+      { responseType: "blob" },
+    );
+    expect(result).toBe(response);
+  });
+
+  const amcUsers = [{ vendorId: "o1", vendor: "Org One", activityCode: "AMC", users: [] }];
+
+  it("checks an AMC template with its users as multipart", async () => {
+    const response = { data: new Blob(["y"]), headers: {} };
+    post.mockResolvedValue(response);
+
+    const result = await validateAmcFacilityData(new File(["rows"], "amc.xlsx"), "p1", amcUsers, "token");
+
+    const [calledUrl, body, config] = post.mock.calls[0] as [string, FormData, { headers: Record<string, string> }];
+    expect(calledUrl).toBe("/ingestion-service/ingest/amcConfigurationValidateData");
+    expect(body.get("amc_file")).toBeInstanceOf(Blob);
+    expect(body.get("project_id")).toBe("p1");
+    expect(JSON.parse(body.get("user_info_list") as string)).toEqual(amcUsers);
+    expect(JSON.parse(body.get("request_info") as string)).toEqual(expect.any(Object));
+    expect(config.headers).toEqual({ "Content-Type": "multipart/form-data", "auth-token": "token", tenantId: "in" });
+    expect(result).toBe(response);
+  });
+
+  it("creates the AMC of a checked file, naming the plan only when adding to one", async () => {
+    post.mockResolvedValue({ data: new Blob(["z"]), headers: {} });
+    const request = {
+      projectId: "p1",
+      userInfoList: amcUsers,
+      geographyDetails: { state: "KA", districts: ["D1"], blocks: ["B1"] },
+    };
+
+    await uploadAmcFacilityData(new Blob(["rows"]), request, "token");
+    await uploadAmcFacilityData(new Blob(["rows"]), { ...request, amcPlanId: "amc1" }, "token");
+
+    const [calledUrl, newPlan] = post.mock.calls[0] as [string, FormData];
+    expect(calledUrl).toBe("/ingestion-service/ingest/amcConfigurationBulkIngest");
+    expect(newPlan.get("amc_file")).toBeInstanceOf(Blob);
+    expect(newPlan.get("project_id")).toBe("p1");
+    expect(newPlan.has("amc_plan_id")).toBe(false);
+    expect(JSON.parse(newPlan.get("user_info_list") as string)).toEqual(amcUsers);
+    expect(JSON.parse(newPlan.get("geography_details") as string)).toEqual(request.geographyDetails);
+    expect((post.mock.calls[1][1] as FormData).get("amc_plan_id")).toBe("amc1");
   });
 
   it.each([
