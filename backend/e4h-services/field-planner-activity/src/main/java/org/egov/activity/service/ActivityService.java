@@ -25,11 +25,15 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 
 import java.sql.Array;
+import org.apache.commons.lang3.StringUtils;
+import org.springframework.util.CollectionUtils;
+
 import java.util.*;
 import java.util.stream.Collectors;
 
 import static org.egov.activity.util.ActivityConstants.APPROVED_BY_QC_SPOC;
 import static org.egov.activity.util.ActivityConstants.INSTALLATION_REPORT_PART_B_EDITOR;
+import static org.egov.activity.util.ActivityConstants.REMOVABLE_ACTIVITY_FACILITY_STATUSES;
 import static org.egov.activity.util.ActivityConstants.SUBMITTED_BY_SUPERVISOR;
 import static org.egov.common.utils.CommonUtils.populateErrorDetails;
 
@@ -129,9 +133,28 @@ public class ActivityService {
             Map<String, Activity> activityByCode = activityFacilityRepository.getActivitiesByCodes(activityCodes).stream()
                     .collect(Collectors.toMap(Activity::getCode, activity -> activity, (a, b) -> a));
 
+            // A facility removed from a scheduled installation plan keeps its row, soft-deleted. When it is
+            // linked to the same plan again, that row is brought back instead of inserting a new one: the
+            // (tenant, facility, activity, plan) unique index counts deleted rows, and a duplicate insert
+            // would fail the whole persister batch, taking every other new facility down with it.
+            Map<String, ActivityFacility> softDeletedByKey = findSoftDeletedActivityFacilities(activityFacilities, request.getRequestInfo());
+            List<ActivityFacility> toCreate = new ArrayList<>();
+            List<ActivityFacility> toRevive = new ArrayList<>();
+
             for (ActivityFacility activityFacility : activityFacilities) {
-                log.trace("Enriching activity facility with id: {}", activityFacility.getId());
-                activityEnrichment.enrichActivityFacilityRequestOnCreate(activityFacility, request.getRequestInfo(), activityByCode);
+                Activity activity = activityByCode.get(activityFacility.getActivityId());
+                ActivityFacility softDeleted = activity == null ? null
+                        : softDeletedByKey.get(activityFacilityKey(activityFacility.getFacilityId(), activity.getId(), activityFacility.getFieldPlanId()));
+                if (softDeleted != null) {
+                    log.info("Reviving soft-deleted activity facility {} for facility {} on installation plan {}",
+                            softDeleted.getId(), activityFacility.getFacilityId(), activityFacility.getFieldPlanId());
+                    enrichActivityFacilityOnRevive(activityFacility, softDeleted, request.getRequestInfo());
+                    toRevive.add(activityFacility);
+                } else {
+                    log.trace("Enriching activity facility with id: {}", activityFacility.getId());
+                    activityEnrichment.enrichActivityFacilityRequestOnCreate(activityFacility, request.getRequestInfo(), activityByCode);
+                    toCreate.add(activityFacility);
+                }
                 List<ActivityFacilityUser> usersFacility = new ArrayList<>();
                 // Get reviewer users. Can see facility activity on UI directly by getting installation plan first
                 if(activityFacility.getReviewerUser() != null && !activityFacility.getReviewerUser().isEmpty()){
@@ -192,14 +215,89 @@ public class ActivityService {
                 facilityUsersService.createMissingActivityFacilityUsers(activityFacilityUserBulkRequest);
             }
 
-            log.debug("Pushing activity facilities to topic: {}", activityConfiguration.getCreateActivityFacilityTopic());
-            pushActivityFacilitiesInSizeBatches(activityFacilities, request.getRequestInfo());
-            log.info("Successfully created {} activity facilities", facilityCount);
+            if (!toCreate.isEmpty()) {
+                log.debug("Pushing activity facilities to topic: {}", activityConfiguration.getCreateActivityFacilityTopic());
+                pushActivityFacilitiesInSizeBatches(toCreate, request.getRequestInfo());
+            }
+            if (!toRevive.isEmpty()) {
+                // The delete topic is the one that writes isDeleted; with isDeleted=false it un-deletes.
+                // No create-topic push, so the auto SCHEDULED -> ASSIGN_FIELD_STAFF workflow run is not
+                // repeated: the row keeps the workflow state it had when it was removed, and removal is
+                // only allowed in SCHEDULED / ASSIGNED_TO_FIELD_STAFF / ASSIGNED_TO_FIELD_SUPERVISOR.
+                log.debug("Pushing {} revived activity facilities to topic: {}", toRevive.size(), activityConfiguration.getDeleteActivityFacilityTopic());
+                producer.push(activityConfiguration.getDeleteActivityFacilityTopic(), ActivityFacilityBulkRequest.builder()
+                        .requestInfo(request.getRequestInfo())
+                        .activityFacilities(toRevive)
+                        .build());
+            }
+            log.info("Successfully created {} and revived {} activity facilities", toCreate.size(), toRevive.size());
         } catch (Exception exception) {
             log.error("Error occurred while creating activity facilities, count: {}", facilityCount, exception);
         }
 
         return activityFacilities;
+    }
+
+    /**
+     * The soft-deleted activity facilities of the requested installation plans and facilities, keyed by
+     * {@link #activityFacilityKey}. Unscoped and with deleted rows included: an internal existence check,
+     * not a listing.
+     */
+    private Map<String, ActivityFacility> findSoftDeletedActivityFacilities(List<ActivityFacility> requested, RequestInfo requestInfo) {
+        List<String> fieldPlanIds = requested.stream().map(ActivityFacility::getFieldPlanId)
+                .filter(StringUtils::isNotBlank).distinct().toList();
+        List<String> facilityIds = requested.stream().map(ActivityFacility::getFacilityId)
+                .filter(StringUtils::isNotBlank).distinct().toList();
+        if (fieldPlanIds.isEmpty() || facilityIds.isEmpty()) {
+            return Collections.emptyMap();
+        }
+
+        String tenantId = activityConfiguration.getTenantId();
+        int limit = activityConfiguration.getMaxLimit();
+        Map<String, ActivityFacility> softDeletedByKey = new HashMap<>();
+        for (int offset = 0; ; offset += limit) {
+            ActivityFacilitySearchRequest searchRequest = ActivityFacilitySearchRequest.builder()
+                    .criteria(ActivityFacilitySearchCriteria.builder()
+                            .fieldPlanId(fieldPlanIds)
+                            .facilityId(facilityIds)
+                            .tenantId(tenantId)
+                            .build())
+                    .requestInfo(requestInfo)
+                    .build();
+            List<ActivityFacility> page = activityFacilityRepository.getActivitiesFacilityUnscoped(
+                    searchRequest, limit, offset, tenantId, true, null);
+            if (page == null || page.isEmpty()) {
+                break;
+            }
+            for (ActivityFacility stored : page) {
+                if (Boolean.TRUE.equals(stored.getIsDeleted())) {
+                    softDeletedByKey.putIfAbsent(activityFacilityKey(stored.getFacilityId(), stored.getActivityId(), stored.getFieldPlanId()), stored);
+                }
+            }
+            if (page.size() < limit) {
+                break;
+            }
+        }
+        return softDeletedByKey;
+    }
+
+    private static String activityFacilityKey(String facilityId, String activityId, String fieldPlanId) {
+        return facilityId + "|" + activityId + "|" + fieldPlanId;
+    }
+
+    /**
+     * Turns a create request item into the un-delete of its stored row: the stored id, activity uuid and
+     * workflow status, the request's (current) additional details, and update audit details.
+     */
+    private void enrichActivityFacilityOnRevive(ActivityFacility activityFacility, ActivityFacility softDeleted, RequestInfo requestInfo) {
+        activityFacility.setId(softDeleted.getId());
+        activityFacility.setActivityId(softDeleted.getActivityId());
+        activityFacility.setStatus(softDeleted.getStatus());
+        activityFacility.setIsDeleted(false);
+        if (activityFacility.getAdditionalDetails() == null) {
+            activityFacility.setAdditionalDetails(softDeleted.getAdditionalDetails());
+        }
+        activityEnrichment.enrichActivityFacilityRequestOnUpdate(activityFacility, softDeleted, requestInfo);
     }
 
     /**
@@ -305,6 +403,32 @@ public class ActivityService {
         }
 
         return activityAssignments;
+    }
+
+    /**
+     * Turns the Filter sheet's projectIds into a fieldPlanId filter (their installation plans, from
+     * field-planner), intersected with any fieldPlanId already in the request. When nothing is left
+     * the criteria is marked noProjectMatch so the search returns nothing. Called once per /_search,
+     * before both the page and the count queries.
+     */
+    public void applyProjectFilter(ActivityFacilitySearchRequest request, String urlTenantId) {
+        ActivityFacilitySearchCriteria criteria = request != null ? request.getCriteria() : null;
+        if (criteria == null || CollectionUtils.isEmpty(criteria.getProjectIds())) {
+            return;
+        }
+        String tenantId = StringUtils.isNotBlank(criteria.getTenantId()) ? criteria.getTenantId() : urlTenantId;
+        List<String> projectIds = criteria.getProjectIds().stream().filter(StringUtils::isNotBlank).distinct().toList();
+        List<String> fieldPlanIds = projectIds.isEmpty() ? List.of()
+                : new ArrayList<>(activityValidator.getFieldPlanIdsByProjectIds(request.getRequestInfo(), projectIds, tenantId));
+        if (!CollectionUtils.isEmpty(criteria.getFieldPlanId())) {
+            fieldPlanIds.retainAll(criteria.getFieldPlanId());
+        }
+        log.debug("Project filter {} resolved to {} installation plans", projectIds, fieldPlanIds.size());
+        if (fieldPlanIds.isEmpty()) {
+            criteria.setNoProjectMatch(true);
+        } else {
+            criteria.setFieldPlanId(fieldPlanIds);
+        }
     }
 
     public List<ActivityFacility> searchActivityFacility(ActivityFacilitySearchRequest request, Integer limit, Integer offset, String tenantId, Boolean includeDeleted, Long lastChangedSince) {
@@ -452,6 +576,120 @@ public class ActivityService {
     }
 
     /**
+     * Approved installation reports (APPROVED_BY_QC_SPOC) matching the technician's download filters,
+     * scoped like every activity facility search to the caller's own assignments.
+     */
+    public int countApprovedInstallationReports(InstallationReportFilterRequest request, String tenantId) {
+        String resolvedTenantId = resolveTenantId(tenantId);
+        ActivityFacilitySearchCriteria criteria = buildApprovedInstallationReportCriteria(request, resolvedTenantId);
+        if (criteria == null) {
+            return 0;
+        }
+        Integer count = countAllFacilityActivities(ActivityFacilitySearchRequest.builder()
+                .requestInfo(request.getRequestInfo()).criteria(criteria).build(), resolvedTenantId, null, false);
+        return count != null ? count : 0;
+    }
+
+    /**
+     * The INSTALLATION_REPORT_BOM document of each report _count counts, read page by page up to
+     * installation.report.download.max. An approved facility without a generated report is
+     * counted in missingReportCount instead of listed.
+     */
+    public InstallationReportDownloadResponse downloadApprovedInstallationReports(InstallationReportFilterRequest request, String tenantId) {
+        String resolvedTenantId = resolveTenantId(tenantId);
+        ActivityFacilitySearchCriteria criteria = buildApprovedInstallationReportCriteria(request, resolvedTenantId);
+        if (criteria == null) {
+            return InstallationReportDownloadResponse.builder().reports(Collections.emptyList()).build();
+        }
+        ActivityFacilitySearchRequest searchRequest = ActivityFacilitySearchRequest.builder()
+                .requestInfo(request.getRequestInfo()).criteria(criteria).build();
+
+        Integer totalCount = countAllFacilityActivities(searchRequest, resolvedTenantId, null, false);
+        int total = totalCount != null ? totalCount : 0;
+        int max = activityConfiguration.getInstallationReportDownloadMax();
+        int pageSize = activityConfiguration.getMaxLimit();
+
+        List<InstallationReportDownloadItem> reports = new ArrayList<>();
+        int missing = 0;
+        int read = 0;
+        while (read < Math.min(total, max)) {
+            List<ActivityFacility> page = searchActivityFacility(searchRequest,
+                    Math.min(pageSize, max - read), read, resolvedTenantId, false, null);
+            if (page == null || page.isEmpty()) {
+                break;
+            }
+            read += page.size();
+            for (ActivityFacility activityFacility : page) {
+                Document report = findLatestInstallationReportDocument(activityFacility, request.getRequestInfo());
+                if (report == null) {
+                    log.warn("No {} document found for approved activityFacilityId: {}",
+                            INSTALLATION_REPORT_BOM_DOCUMENT_TYPE, activityFacility.getId());
+                    missing++;
+                    continue;
+                }
+                reports.add(InstallationReportDownloadItem.builder()
+                        .activityFacilityId(activityFacility.getId())
+                        .facilityName(activityFacility.getFacility() != null
+                                ? activityFacility.getFacility().getFacilityName() : null)
+                        .filestoreId(report.getFileStoreId())
+                        .projectId(resolveProjectId(activityFacility))
+                        .projectName(resolveProjectName(activityFacility))
+                        .approvedAt(activityFacility.getCompletedAt())
+                        .build());
+            }
+        }
+        log.info("Installation report download: {} reports listed, {} without report, {} matching in total",
+                reports.size(), missing, total);
+        return InstallationReportDownloadResponse.builder()
+                .reports(reports)
+                .totalCount(total)
+                .missingReportCount(missing)
+                .truncated(total > read)
+                .build();
+    }
+
+    /**
+     * Search criteria for approved reports, or null when the projects asked for have no
+     * installation plan, so nothing can match. "Approved in" is completed_at: it is set on every
+     * workflow transition, so for a row in APPROVED_BY_QC_SPOC it is the approval time.
+     */
+    ActivityFacilitySearchCriteria buildApprovedInstallationReportCriteria(InstallationReportFilterRequest request, String tenantId) {
+        InstallationReportFilterCriteria filters = request.getCriteria() != null
+                ? request.getCriteria() : new InstallationReportFilterCriteria();
+        if (filters.getApprovedFrom() != null && filters.getApprovedTo() != null
+                && filters.getApprovedFrom() > filters.getApprovedTo()) {
+            throw new CustomException("INVALID_DATE_RANGE", "approvedFrom must not be after approvedTo");
+        }
+
+        List<String> fieldPlanIds = null;
+        List<String> projectIds = nonBlank(filters.getProjectIds());
+        if (!projectIds.isEmpty()) {
+            fieldPlanIds = activityValidator.getFieldPlanIdsByProjectIds(request.getRequestInfo(), projectIds, tenantId);
+            if (fieldPlanIds.isEmpty()) {
+                log.info("No installation plan found for projectIds: {} - no installation report matches", projectIds);
+                return null;
+            }
+        }
+        List<String> districtCodes = nonBlank(filters.getDistrictCodes());
+
+        return ActivityFacilitySearchCriteria.builder()
+                .tenantId(tenantId)
+                .statuses(List.of(APPROVED_BY_QC_SPOC))
+                .fieldPlanId(fieldPlanIds)
+                .boundaryCodes(districtCodes.isEmpty() ? null : districtCodes)
+                .completedFrom(filters.getApprovedFrom())
+                .completedTo(filters.getApprovedTo())
+                .build();
+    }
+
+    private static List<String> nonBlank(List<String> values) {
+        if (values == null) {
+            return Collections.emptyList();
+        }
+        return values.stream().filter(value -> value != null && !value.isBlank()).map(String::trim).distinct().toList();
+    }
+
+    /**
      * The most recent INSTALLATION_REPORT_BOM document carried by the activity facility's workflow
      * history. A re-submitted report leaves one such document per submission, and only the last one
      * reflects the facility as approved.
@@ -589,44 +827,67 @@ public class ActivityService {
         log.info("Received request to delete bulk activity facilities");
         activityValidator.validateActivityFacilityDeleteRequest(request);
         List<ActivityFacility> validEntities = request.getActivityFacilities();
-        int deleteCount = validEntities != null ? validEntities.size() : 0;
+        int deleteCount = validEntities.size();
         log.debug("Processing {} activity facilities for deletion", deleteCount);
-        try {
-            if (!validEntities.isEmpty()) {
-                for (ActivityFacility activityFacility : validEntities) {
-                    log.trace("Deleting activity facility with id: {}", activityFacility.getId());
-                    // 1. Fetch the existing facility
-                    ActivityFacilitySearchCriteria searchCriteria = ActivityFacilitySearchCriteria.builder()
-                            .ids(List.of(activityFacility.getId()))
-                            .tenantId(activityConfiguration.getTenantId())
-                            .build();
 
-                    ActivityFacilitySearchRequest searchRequest = ActivityFacilitySearchRequest.builder()
-                            .criteria(searchCriteria)
-                            .requestInfo(request.getRequestInfo())
-                            .build();
+        // Look up and check every row before deleting any, and let a failure reach the caller: the
+        // installation plan unlink relies on this to refuse removing a facility whose installation
+        // has already started, so a swallowed error would read as a successful removal.
+        List<String> ids = validEntities.stream().map(ActivityFacility::getId).distinct().toList();
+        ActivityFacilitySearchRequest searchRequest = ActivityFacilitySearchRequest.builder()
+                .criteria(ActivityFacilitySearchCriteria.builder()
+                        .ids(ids)
+                        .tenantId(activityConfiguration.getTenantId())
+                        .build())
+                .requestInfo(request.getRequestInfo())
+                .build();
+        // Existence check before a delete, not a listing - unscoped, so a missing
+        // assignment row cannot masquerade as "this facility does not exist".
+        List<ActivityFacility> fromDb = searchActivityFacility(searchRequest, Math.max(ids.size(), activityConfiguration.getMaxLimit()),
+                activityConfiguration.getDefaultOffset(), activityConfiguration.getTenantId(), false, null, false);
+        Map<String, ActivityFacility> fromDbById = fromDb == null ? Collections.emptyMap()
+                : fromDb.stream().collect(Collectors.toMap(ActivityFacility::getId, af -> af, (a, b) -> a));
 
-                    // Existence check before a delete, not a listing - unscoped, so a missing
-                    // assignment row cannot masquerade as "this facility does not exist".
-                    List<ActivityFacility> activityFacilities = searchActivityFacility(searchRequest, activityConfiguration.getMaxLimit(), activityConfiguration.getDefaultOffset(),
-                            activityConfiguration.getTenantId(), false, null, false);
-                    if(activityFacilities == null || activityFacilities.isEmpty()){
-                        log.error("Activity facility not found for deletion, id: {}", activityFacility.getId());
-                        throw new CustomException("Activity Facility Delete", "Activity Facility ID do not exist");
-                    }
-                    activityFacility.setIsDeleted(true);
-                    activityEnrichment.enrichActivityFacilityRequestOnUpdate(activityFacility, activityFacilities.get(0), request.getRequestInfo());
-                    log.debug("Pushing delete request to topic: {}", activityConfiguration.getDeleteActivityFacilityTopic());
-                    producer.push(activityConfiguration.getDeleteActivityFacilityTopic(), request);
-                    log.info("successfully updated bulk project staff");
-                }
-                log.info("Successfully marked {} activity facilities as deleted", deleteCount);
+        for (ActivityFacility activityFacility : validEntities) {
+            ActivityFacility existing = fromDbById.get(activityFacility.getId());
+            if (existing == null) {
+                log.error("Activity facility not found for deletion, id: {}", activityFacility.getId());
+                throw new CustomException("ACTIVITY_FACILITY_DELETE", "Activity Facility ID do not exist: " + activityFacility.getId());
             }
+            if (!isRemovableStatus(existing.getStatus())) {
+                log.warn("Refusing to delete activity facility {} in status {}", existing.getId(), existing.getStatus());
+                throw new CustomException("ACTIVITY_FACILITY_DELETE_NOT_ALLOWED",
+                        "Facility " + existing.getFacilityId() + " cannot be removed - installation already in progress (status: " + existing.getStatus() + ")");
+            }
+        }
+
+        for (ActivityFacility activityFacility : validEntities) {
+            activityFacility.setIsDeleted(true);
+            activityEnrichment.enrichActivityFacilityRequestOnUpdate(activityFacility, fromDbById.get(activityFacility.getId()), request.getRequestInfo());
+        }
+        // Once, outside the loop: pushing inside it published the whole N-row request N times.
+        log.debug("Pushing delete request to topic: {}", activityConfiguration.getDeleteActivityFacilityTopic());
+        producer.push(activityConfiguration.getDeleteActivityFacilityTopic(), request);
+        log.info("Successfully marked {} activity facilities as deleted", deleteCount);
+
+        // Drop the facility from every assignee's list. Best-effort: the activity facility itself is
+        // already deleted, and a leftover user row only points at a deleted facility.
+        try {
+            facilityUsersService.softDeleteByActivityFacilityIds(request.getRequestInfo(), ids, activityConfiguration.getTenantId());
         } catch (Exception exception) {
-            log.error("Error occurred while deleting activity facilities, count: {}", deleteCount, exception);
+            log.error("Activity facilities {} deleted but their user rows could not be removed", ids, exception);
         }
 
         return validEntities;
+    }
+
+    /**
+     * Whether an activity facility can still be removed from its installation plan: only before any
+     * installation work has been recorded - scheduled, or assigned to field staff or a field supervisor
+     * but nothing submitted yet.
+     */
+    private static boolean isRemovableStatus(String status) {
+        return StringUtils.isBlank(status) || REMOVABLE_ACTIVITY_FACILITY_STATUSES.contains(status.trim().toUpperCase());
     }
 
     public List<ActivityAssignment> searchAssignedActivity(ActivityAssignmentSearchRequest request, Integer limit, Integer offset, String tenantId, Boolean includeDeleted, Long lastChangedSince) {
@@ -692,6 +953,10 @@ public class ActivityService {
         // workflow-v2 checks the caller's role, never whether they are the assigned reviewer.
         reviewerActionGuard.requireAssignedReviewer(request.getRequestInfo(), existingActivityFacitlity,
                 request.getWorkflow().getAction());
+
+        // Stored before the PDF is generated so the report header can print it; persisted with the
+        // rest of additionalDetails in step 6.
+        storeInvoiceNumber(request.getInvoiceNumber(), existingActivityFacitlity);
 
         // On every (re)submission, the BOM installation report PDF is regenerated and attached to
         // the workflow's documents BEFORE the transition call - that call is the only place
@@ -779,6 +1044,21 @@ public class ActivityService {
 
         log.info("Workflow update completed for activity facility: {}, new status: {}", request.getActivityFacilityId(), updatedWorkflow.getState().getState());
         return new FacilityStatusWrapper(updatedActivityFacility, updatedWorkflow.getState().getState(), null, null);
+    }
+
+    /**
+     * Puts the manufacturer invoice number on the activity facility's additionalDetails under
+     * {@code invoiceNumber}. A null or blank value leaves any previously stored number untouched.
+     */
+    static void storeInvoiceNumber(String invoiceNumber, ActivityFacility activityFacility) {
+        if (invoiceNumber == null || invoiceNumber.isBlank()) {
+            return;
+        }
+        Map<String, Object> additionalDetails = activityFacility.getAdditionalDetails() != null
+                ? new HashMap<>(activityFacility.getAdditionalDetails())
+                : new HashMap<>();
+        additionalDetails.put(BomPdfService.INVOICE_NUMBER_KEY, invoiceNumber.trim());
+        activityFacility.setAdditionalDetails(additionalDetails);
     }
 
     /**

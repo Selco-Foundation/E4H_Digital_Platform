@@ -129,6 +129,30 @@ class ActivityFacilityUsersServiceTest {
     }
 
     @Test
+    @DisplayName("removing activity facilities soft-deletes every user row on them, in one push")
+    void softDeleteByActivityFacilityIdsRemovesAllUsers() throws Exception {
+        existingRows(row("fa-1", "u1"), row("fa-1", "u2"), row("fa-2", "u3"));
+
+        List<ActivityFacilityUser> removed = service.softDeleteByActivityFacilityIds(new RequestInfo(), List.of("fa-1", "fa-2"), "in");
+
+        assertEquals(3, removed.size());
+        ArgumentCaptor<ActivityFacilityUserBulkRequest> published =
+                ArgumentCaptor.forClass(ActivityFacilityUserBulkRequest.class);
+        verify(producer, times(1)).push(eq(UPDATE_TOPIC), published.capture());
+        assertEquals(3, published.getValue().getActivityFacilityUsers().stream()
+                .filter(ActivityFacilityUser::getIsDeleted).count());
+    }
+
+    @Test
+    @DisplayName("removing activity facilities with no user rows publishes nothing")
+    void softDeleteByActivityFacilityIdsNoRows() throws Exception {
+        existingRows();
+
+        assertEquals(List.of(), service.softDeleteByActivityFacilityIds(new RequestInfo(), List.of("fa-1"), "in"));
+        verify(producer, times(0)).push(eq(UPDATE_TOPIC), any());
+    }
+
+    @Test
     @DisplayName("a bulk update publishes once too")
     void updatePublishesOnce() {
         service.update(bulk(row("fa-1", "u1"), row("fa-2", "u1")));

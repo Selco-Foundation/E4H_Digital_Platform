@@ -41,6 +41,11 @@ import static org.egov.activity.util.ActivityConstants.INSTALLATION_IMAGE_DOCUME
 public class BomPdfService {
 
     private static final String SYSTEM_TYPE_KEY = "systemType";
+    /**
+     * Manufacturer invoice number: the key on activityFacility.additionalDetails (set by the
+     * workflow update) and the variable the BOM report templates print in their header.
+     */
+    public static final String INVOICE_NUMBER_KEY = "invoiceNumber";
     private static final DateTimeFormatter PROJECT_DATE_FORMATTER = DateTimeFormatter.ofPattern("yyyy-MM-dd");
 
     /**
@@ -79,11 +84,13 @@ public class BomPdfService {
             "ASSET_HANDOVER_DOCUMENT", "WARRANTY_CARD", "INSTALLATION_COMPLETION_CERTIFICATE"
     );
 
-    /** facility_category value of Anganwadi facilities (any other category is a health facility). */
-    private static final String FACILITY_CATEGORY_ANGANWADI = "ANGANWADI";
-    private static final String ANGANWADI_LABEL = "Anganwadi";
-    private static final String ANGANWADI_SECTION_TITLE = "Anganwadi Name & Address";
-    private static final String HEALTH_FACILITY_SECTION_TITLE = "Health Facility Name & Address";
+    /** Report label of each non-health facility_category; any other category (HEALTH, or none) is a health facility. */
+    private static final Map<String, String> NON_HEALTH_CATEGORY_LABELS = Map.of(
+            "ANGANWADI", "Anganwadi",
+            "RAITHA_SAMPARKA_KENDRA", "Raitha Samparka Kendra"
+    );
+    private static final String SECTION_TITLE_SUFFIX = " Name & Address";
+    private static final String HEALTH_FACILITY_SECTION_TITLE = "Health Facility" + SECTION_TITLE_SUFFIX;
 
     private static final String SR_NO_KEY = "srNo";
     private static final String SERIAL_NUMBER_KEY = "serialNumber";
@@ -193,13 +200,14 @@ public class BomPdfService {
         String projectName = activityFacility.getFieldPlan() != null && activityFacility.getFieldPlan().getProject() != null
                 ? (activityFacility.getFieldPlan().getProject().getName() != null ? activityFacility.getFieldPlan().getProject().getName() : null) : null;
 
-        boolean anganwadi = isAnganwadi(facility);
+        String categoryLabel = nonHealthCategoryLabel(facility);
         data.put("health_facility_name", facility != null ? facility.getFacilityName() : null);
-        data.put("facility_section_title", anganwadi ? ANGANWADI_SECTION_TITLE : HEALTH_FACILITY_SECTION_TITLE);
+        data.put("facility_section_title", categoryLabel != null
+                ? categoryLabel + SECTION_TITLE_SUFFIX : HEALTH_FACILITY_SECTION_TITLE);
         data.put("vendor_name", activityFacility.getStaffVendorName());
         data.put("project_number", activityFacility.getFieldPlan() != null && activityFacility.getFieldPlan().getProject() != null
                 ? (activityFacility.getFieldPlan().getProject().getProjectNumber() != null ? activityFacility.getFieldPlan().getProject().getProjectNumber() : null) : null);
-        data.put("facility_type", anganwadi ? ANGANWADI_LABEL : (facility != null ? facility.getFacilityType() : null));
+        data.put("facility_type", categoryLabel != null ? categoryLabel : (facility != null ? facility.getFacilityType() : null));
         data.put("project_state", boundary != null
                 ? boundaryLocalizationUtil.localizedNameOrCode(boundaryNames, boundary.getState()) : null);
         data.put("project_district", boundary != null
@@ -209,6 +217,8 @@ public class BomPdfService {
         data.put("project_date", resolveProjectDate(requestInfo, activityFacility).format(PROJECT_DATE_FORMATTER));
         data.put("po_wo_number", activityFacility.getFieldPlan() != null
                 ? activityFacility.getFieldPlan().getPocNumber() : null);
+        data.put(INVOICE_NUMBER_KEY, activityFacility.getAdditionalDetails() != null
+                ? activityFacility.getAdditionalDetails().get(INVOICE_NUMBER_KEY) : null);
         data.put("report_title", buildReportTitle((String) data.get("health_facility_name"), projectName));
         for (String timeKey : RECORDING_TIME_KEYS) {
             if (data.containsKey(timeKey)) {
@@ -220,12 +230,14 @@ public class BomPdfService {
     }
 
     /**
-     * Anganwadi facilities carry facility_category ANGANWADI; every other category (HEALTH, or none)
-     * is reported as a health facility.
+     * The report label of a non-health facility (ANGANWADI, RAITHA_SAMPARKA_KENDRA); null for every
+     * other category (HEALTH, or none), which is reported as a health facility.
      */
-    private boolean isAnganwadi(Facility facility) {
-        return facility != null && facility.getFacilityCategory() != null
-                && FACILITY_CATEGORY_ANGANWADI.equalsIgnoreCase(facility.getFacilityCategory().trim());
+    static String nonHealthCategoryLabel(Facility facility) {
+        if (facility == null || facility.getFacilityCategory() == null) {
+            return null;
+        }
+        return NON_HEALTH_CATEGORY_LABELS.get(facility.getFacilityCategory().trim().toUpperCase(Locale.ROOT));
     }
 
     /**

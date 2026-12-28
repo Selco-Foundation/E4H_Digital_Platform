@@ -71,6 +71,13 @@ const FacilityForm = ({ t, createdFacility = {}, onFormSubmit, wrapperStyle = {}
   }
 
   const solarSolutionDesignTypes = sortMenu(mdmsResponse?.facility?.SolarSolutionDesignType || []);
+  // A design type scoped to categories (MDMS facilityCategory / facilityCategories, e.g. RSK - Ongrid System)
+  // is offered only for them; a category without scoped design types gets the unscoped ones.
+  const designTypeCategories = (designType) => [].concat(designType?.facilityCategories || designType?.facilityCategory || []);
+  const designTypesForCategory = (categoryCode) => {
+    const scoped = solarSolutionDesignTypes.filter((designType) => designTypeCategories(designType).includes(categoryCode));
+    return scoped.length ? scoped : solarSolutionDesignTypes.filter((designType) => designTypeCategories(designType).length === 0);
+  };
   const facilityTypes = sortMenu(mdmsResponse?.facility?.FacilityType || []);
   const facilityCategories = sortMenu(mdmsResponse?.facility?.FacilityCategory || []);
 
@@ -186,7 +193,7 @@ const FacilityForm = ({ t, createdFacility = {}, onFormSubmit, wrapperStyle = {}
               error: t("CORE_COMMON_REQUIRED"),
               optionsKey: "name",
               required: true,
-              options: solarSolutionDesignTypes,
+              options: designTypesForCategory(selectedFacilityCategory?.code),
             },
           },
           // Add only: vendor edits belong to the facility's Vendor Details.
@@ -397,10 +404,14 @@ const FacilityForm = ({ t, createdFacility = {}, onFormSubmit, wrapperStyle = {}
 
     if (CommonUtils.isNotEqual(formData?.facilityCategory, selectedFacilityCategory)) {
       setSelectedFacilityCategory(formData?.facilityCategory);
-      if (formData?.facilityType?.facilityCategory !== formData?.facilityCategory?.code) {
+      const facilityTypeMismatch = formData?.facilityType?.facilityCategory !== formData?.facilityCategory?.code;
+      const designTypeMismatch = !!formData?.solarSolutionDesignType
+        && !designTypesForCategory(formData?.facilityCategory?.code).some((designType) => designType.code === formData.solarSolutionDesignType.code);
+      if (facilityTypeMismatch || designTypeMismatch) {
         setDefaultValues({
           ...formData,
-          facilityType: undefined,
+          ...(facilityTypeMismatch ? { facilityType: undefined } : {}),
+          ...(designTypeMismatch ? { solarSolutionDesignType: undefined } : {}),
         })
       }
     }
