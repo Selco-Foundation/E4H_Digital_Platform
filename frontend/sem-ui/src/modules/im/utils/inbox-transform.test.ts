@@ -158,3 +158,17 @@ describe("sumStatusCounts", () => {
     expect(sumStatusCounts(undefined, ["OPEN"])).toBe(0);
   });
 });
+
+describe("an employee's own SLA once it has run out", () => {
+  it("shows Overdue instead of negative days", () => {
+    const techPoc = { uuid: "u-tech", roles: [{ code: "COMPLAINT_FACILITATOR_2" }] } as AuthUser;
+    const pooled = makeItem({ status: "RMS_DEVICE_PENDING_TECH_POC", slaRemaining: -2 * SLA_MS_PER_DAY });
+    expect(combineInboxResponses([pooled], techPoc)[0].sla).toBe("OVERDUE");
+
+    const assigned = makeItem({ assigneeUuid: "u-vendor", slaRemaining: -1 });
+    expect(combineInboxResponses([assigned], VENDOR_USER)[0].sla).toBe("OVERDUE");
+
+    const onTime = makeItem({ status: "RMS_DEVICE_PENDING_TECH_POC", slaRemaining: 5 * SLA_MS_PER_DAY });
+    expect(combineInboxResponses([onTime], techPoc)[0].sla).toBe("5");
+  });
+});

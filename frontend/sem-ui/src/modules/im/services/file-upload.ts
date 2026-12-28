@@ -1,4 +1,5 @@
 import { apiClient } from "@/shared";
+import type { AxiosProgressEvent } from "axios";
 
 interface FileStoreResponse {
   files?: Array<{
@@ -11,6 +12,8 @@ export async function uploadIncidentFile(
   file: File,
   tenantId: string,
   accessToken: string,
+  /** Called as the file is sent, so the caller can show how far it has got. */
+  onUploadProgress?: (event: AxiosProgressEvent) => void,
 ): Promise<{ fileStoreId: string; masterFileStoreId?: string }> {
   const formData = new FormData();
   formData.append("file", file, file.name);
@@ -25,6 +28,7 @@ export async function uploadIncidentFile(
         "Content-Type": "multipart/form-data",
         Authorization: `Bearer ${accessToken}`,
       },
+      onUploadProgress,
     },
   );
 
@@ -43,6 +47,8 @@ export async function uploadIncidentVideo(
   file: File,
   tenantId: string,
   accessToken: string,
+  /** Called as the file is sent, so the caller can show how far it has got. */
+  onUploadProgress?: (event: AxiosProgressEvent) => void,
 ): Promise<{ fileStoreId: string; masterFileStoreId?: string }> {
   const formData = new FormData();
   formData.append("file", file, file.name);
@@ -58,6 +64,7 @@ export async function uploadIncidentVideo(
         Authorization: `Bearer ${accessToken}`,
       },
       timeout: 600_000,
+      onUploadProgress,
     },
   );
 
