@@ -253,7 +253,8 @@ describe("AssessmentPlanDetailsPage", () => {
   it("opens the wizard on the plan to edit it", () => {
     render(<AssessmentPlanDetailsPage />);
 
-    fireEvent.click(screen.getAllByRole("button", { name: "Edit Assessment Plan" })[0]);
+    const cardHeader = screen.getByRole("heading", { name: "Assessment Plan Details" }).parentElement!;
+    fireEvent.click(within(cardHeader).getByRole("button", { name: "Edit" }));
 
     expect(mockNavigate).toHaveBeenCalledWith({
       to: "/sem-ui/employee/pm/project/p1/assessment/create",
@@ -265,7 +266,7 @@ describe("AssessmentPlanDetailsPage", () => {
     withPlan({ ...activePlan, status: "CLOSED" });
     render(<AssessmentPlanDetailsPage />);
 
-    expect(screen.getAllByRole("button", { name: "Edit Assessment Plan" })[0]).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Edit" })).toBeDisabled();
     expect(within(table()).queryByRole("checkbox")).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Mark Eligible" })).not.toBeInTheDocument();
   });

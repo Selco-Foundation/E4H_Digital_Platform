@@ -33,4 +33,11 @@ describe("PlanInfoCard", () => {
     expect(screen.getAllByText("-")).toHaveLength(4);
     expect(screen.getByText("0%")).toBeInTheDocument();
   });
+
+  it("puts its action beside the card's title", () => {
+    render(<PlanInfoCard plan={undefined} action={<button type="button">Download Reports</button>} />);
+
+    const header = screen.getByRole("heading", { name: "Installation Plan Details" }).parentElement!;
+    expect(header).toContainElement(screen.getByRole("button", { name: "Download Reports" }));
+  });
 });

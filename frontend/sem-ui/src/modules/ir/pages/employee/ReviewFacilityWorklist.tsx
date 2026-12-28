@@ -303,7 +303,12 @@ export function ReviewFacilityWorklist() {
           { label: plansTitle, to: irInstallationPlansPath() },
           { label: plan?.name ?? planId },
         ]}
-        actions={
+      />
+
+      <PlanInfoCard
+        plan={plan}
+        action={
+          // Sits on the plan's card, as the PM project details card's Download Reports.
           <Button
             type="button"
             variant="outline"
@@ -319,8 +324,6 @@ export function ReviewFacilityWorklist() {
           </Button>
         }
       />
-
-      <PlanInfoCard plan={plan} />
 
       <FacilityToolbar
         filters={

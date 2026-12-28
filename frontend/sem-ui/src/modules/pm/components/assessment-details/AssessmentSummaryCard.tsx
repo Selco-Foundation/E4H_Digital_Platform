@@ -1,14 +1,20 @@
 import { translateOr, useTranslate } from "@/shared";
 import { cn } from "@/ui";
+import type { ReactNode } from "react";
 import type { AssessmentSummary } from "../../types/assessment-details";
 
 interface AssessmentSummaryCardProps {
   /** Absent while the plan loads. */
   summary: AssessmentSummary | undefined;
+  /** Shown at the card's top right, beside its title (the plan's Edit button). */
+  action?: ReactNode;
 }
 
-/** The plan's facility count, assessment progress and results, above its facilities. */
-export function AssessmentSummaryCard({ summary }: AssessmentSummaryCardProps) {
+/**
+ * The plan's facility count, assessment progress and results, above its facilities. Titled like
+ * the project's details card, with the plan's own actions at its top right.
+ */
+export function AssessmentSummaryCard({ summary, action }: AssessmentSummaryCardProps) {
   const { t } = useTranslate();
   const show = (value: string | number) => (summary ? value : "-");
 
@@ -44,13 +50,22 @@ export function AssessmentSummaryCard({ summary }: AssessmentSummaryCardProps) {
 
   return (
     // The installation plan's info card: style guide shadow-xs and a 0.5px Neutral_200 border.
-    <div className="grid grid-cols-2 gap-6 rounded-xl border-[0.5px] border-neutral-200 bg-neutral-25 px-6 py-5 shadow-xs sm:grid-cols-3 lg:grid-cols-5">
-      {items.map((item) => (
-        <div key={item.key}>
-          <p className="text-body-9 text-neutral-700">{item.label}</p>
-          <p className={cn("text-body-10 text-neutral-950 tabular-nums", item.className)}>{item.value}</p>
-        </div>
-      ))}
-    </div>
+    <section className="space-y-6 rounded-xl border-[0.5px] border-neutral-200 bg-neutral-25 px-6 py-5 shadow-xs">
+      {/* The project details card's header: 16px semibold title, actions on the right. */}
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <h2 className="text-body-8 text-neutral-950">
+          {translateOr(t, "ES_PM_ASSESSMENT_PLAN_DETAILS", "Assessment Plan Details")}
+        </h2>
+        {action}
+      </div>
+      <div className="grid grid-cols-2 gap-6 sm:grid-cols-3 lg:grid-cols-5">
+        {items.map((item) => (
+          <div key={item.key}>
+            <p className="text-body-9 text-neutral-700">{item.label}</p>
+            <p className={cn("text-body-10 text-neutral-950 tabular-nums", item.className)}>{item.value}</p>
+          </div>
+        ))}
+      </div>
+    </section>
   );
 }

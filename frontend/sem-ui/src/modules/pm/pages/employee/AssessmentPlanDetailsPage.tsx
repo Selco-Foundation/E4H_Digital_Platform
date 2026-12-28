@@ -10,7 +10,7 @@ import {
 } from "@/shared";
 import { Button, FacilityToolbar, Pagination, Skeleton, TopBar, toast } from "@/ui";
 import { useNavigate, useParams, useSearch } from "@tanstack/react-router";
-import { Download } from "lucide-react";
+import { Download, Pencil } from "lucide-react";
 import { useState } from "react";
 import {
   AssessmentActionDialog,
@@ -417,7 +417,12 @@ export function AssessmentPlanDetailsPage() {
           { label: project?.name ?? projectId, to: pmProjectFieldPlansPath(projectId) },
           { label: plan?.name ?? assessmentId },
         ]}
-        actions={
+      />
+
+      <AssessmentSummaryCard
+        summary={plan ? toAssessmentSummary(plan) : undefined}
+        action={
+          // As the project details card's Edit: Secondary Small button with a pencil.
           <Button
             type="button"
             variant="outline"
@@ -430,12 +435,11 @@ export function AssessmentPlanDetailsPage() {
               });
             }}
           >
-            {translateOr(t, "PM_ACTION_EDIT_ASSESSMENT_PLAN", "Edit Assessment Plan")}
+            <Pencil aria-hidden="true" />
+            {translateOr(t, "ES_PM_EDIT", "Edit")}
           </Button>
         }
       />
-
-      <AssessmentSummaryCard summary={plan ? toAssessmentSummary(plan) : undefined} />
 
       <FacilityToolbar
         filters={<AssessmentFilterPopover categories={filterCategories} filters={filters} onChange={changeFilter} />}
@@ -459,7 +463,7 @@ export function AssessmentPlanDetailsPage() {
         />
       </div>
 
-      {/* Download and Proceed sit under the list; Edit stays in the top bar beside the language switcher. */}
+      {/* Download and Proceed sit under the list; Edit sits on the plan's details card. */}
       <div className="flex flex-wrap items-center justify-end gap-3">
         <Button
           type="button"
