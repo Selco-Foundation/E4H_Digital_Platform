@@ -109,8 +109,8 @@ public class IMConstants {
             RESOLVED_BY, RESOLVE_RESPONSES, SPC_RESPONSES, OOW_RESPONSES, QUOTATION_REVISIONS, ACTION_RESPONSES);
 
     /** Actions whose form has the assessed issue field (#3374 FR-18: Resolve and Assign, not Decline; vendor forms). */
-    public static final Set<String> ASSESSED_ISSUE_ACTIONS = Set.of("RESOLVE", "ASSIGN", "SPARE_PART_NEEDED",
-            "OUT_OF_WARRANTY", "SUBMIT");
+    public static final Set<String> ASSESSED_ISSUE_ACTIONS = Set.of(IMConstants.IM_WF_RESOLVE, IMConstants.ASSIGN,
+            "SPARE_PART_NEEDED", IMConstants.OUT_OF_WARRANTY_ACTION, IMConstants.SUBMIT_ACTION);
 
     public static final String ASSESSED_ISSUE_NOT_ALLOWED = "ASSESSED_ISSUE_NOT_ALLOWED";
     public static final String ASSESSED_ISSUE_NOT_EDITABLE = "ASSESSED_ISSUE_NOT_EDITABLE";
