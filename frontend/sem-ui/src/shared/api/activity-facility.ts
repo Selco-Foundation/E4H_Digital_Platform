@@ -9,6 +9,8 @@ export interface ActivityFacilitySearchCriteria {
   /** Only installations the user acts on through these roles, not ones they see through another role. */
   assignedRoles?: string[];
   ids?: string[];
+  /** Registry facility ids: every activity carried out at those facilities. */
+  facilityIds?: string[];
   fieldPlanIds?: string[];
   activityCodes?: string[];
   /** Block codes. */

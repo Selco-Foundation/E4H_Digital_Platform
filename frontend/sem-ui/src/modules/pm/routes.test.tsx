@@ -13,6 +13,7 @@ import {
   type CreateFieldPlanRouteSearch,
   type CreateProjectRouteSearch,
   type FacilitiesRouteSearch,
+  type FacilityDetailsRouteSearch,
   type FieldPlanFacilitiesRouteSearch,
   type FieldPlansRouteSearch,
   type ProjectsRouteSearch,
@@ -42,6 +43,7 @@ const [
   amcVisitsRoute,
   amcVisitDetailsRoute,
   facilitiesRoute,
+  facilityDetailsRoute,
 ] = routes;
 
 const pmRootPath = `/sem-ui${PM_ROUTES.pmRoot}`;
@@ -255,6 +257,17 @@ describe("createPmRoutes", () => {
     expect((amcVisitDetailsRoute.options as { path?: string }).path).toBe(
       `${amcConfigurationsPath}/$configurationId/visits/$visitId/details`,
     );
+  });
+
+  it("registers a facility's details under the facilities list, reading a known tab from the URL", () => {
+    expect((facilityDetailsRoute.options as { path?: string }).path).toBe(`${facilitiesPath}/$facilityId/details`);
+    const validateSearch = facilityDetailsRoute.options.validateSearch as (
+      search: Record<string, unknown>,
+    ) => FacilityDetailsRouteSearch;
+
+    expect(validateSearch({ tab: "asset" })).toEqual({ tab: "asset" });
+    expect(validateSearch({ tab: "activity" })).toEqual({ tab: undefined });
+    expect(validateSearch({ tab: "other" })).toEqual({ tab: undefined });
   });
 
   it("reads the facilities list's search, page and picked places from the URL, dropping empty ones", () => {

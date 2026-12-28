@@ -17,7 +17,11 @@ export interface RegistryAsset {
   modelNumber?: string;
   warrantyStartDate?: number;
   warrantyDuration?: number | string;
+  isOperational?: boolean;
   assetDetails?: {
+    /** A battery's voltage, with its unit in `voltageUnit`. */
+    batteryVoltage?: number | string;
+    voltageUnit?: string;
     panelCapacity?: number | string;
     batteryCapacity?: number | string;
     inverterCapacity?: number | string;

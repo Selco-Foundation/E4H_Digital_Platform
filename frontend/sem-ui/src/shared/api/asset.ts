@@ -7,7 +7,9 @@ import type { AssetSearchResponse } from "../types/asset";
 export interface AssetSearchCriteria {
   tenantId: string;
   /** The activity facility the assets were installed for. */
-  activityFacilityID: string;
+  activityFacilityID?: string;
+  /** The registry facility the assets stand at, whichever activity installed them. */
+  facilityID?: string;
 }
 
 export async function searchAssets(

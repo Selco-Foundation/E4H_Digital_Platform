@@ -36,6 +36,13 @@ export interface AmcConfiguration {
   configurationStartDate?: number | null;
   /** ACTIVE, EXPIRED or CANCELLED. */
   status?: string | null;
+  /** The organisation doing the visits. */
+  vendor?: { name?: string | null } | null;
+  /** How many visits the AMC has in all, and how many are approved. */
+  totalVisits?: number | null;
+  completedVisits?: number | null;
+  /** The assets the AMC covers. */
+  assetsAmc?: Array<{ asset?: { serialNumber?: string | null } | null }> | null;
 }
 
 /** One row of the AMCs list, as installation-ui shows it. */
@@ -93,6 +100,8 @@ export interface AmcConfigurationSearchCriteria {
   tenantId: string;
   ids?: string[];
   amcPlanIds?: string[];
+  /** Registry facility ids: the AMCs of those facilities. */
+  facilityIds?: string[];
   /** Partial, case-insensitive match on the facility's name or the project's name or number. */
   searchText?: string;
 }

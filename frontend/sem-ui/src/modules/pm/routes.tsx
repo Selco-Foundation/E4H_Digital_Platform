@@ -14,14 +14,17 @@ import { CreateAssessmentPlanPage } from "./pages/employee/CreateAssessmentPlanP
 import { CreateFieldPlanPage } from "./pages/employee/CreateFieldPlanPage";
 import { CreateProjectPage } from "./pages/employee/CreateProjectPage";
 import { FacilitiesPage } from "./pages/employee/FacilitiesPage";
+import { FacilityDetailsPage } from "./pages/employee/FacilityDetailsPage";
 import { FacilityActivityDetailsPage } from "./pages/employee/FacilityActivityDetailsPage";
 import { FieldPlanFacilitiesPage } from "./pages/employee/FieldPlanFacilitiesPage";
 import { FieldPlansPage } from "./pages/employee/FieldPlansPage";
 import { MyProjectsPage } from "./pages/employee/MyProjectsPage";
 import { ProjectDetailsPage } from "./pages/employee/ProjectDetailsPage";
 import { ProjectPage } from "./pages/employee/ProjectPage";
+import type { FacilityDetailsTab } from "./types/facility-details";
 import type { ProjectSortField, SortDirection } from "./types/project";
 import { hasPmAccess, PM_ROLES } from "./utils/access";
+import { toFacilityDetailsTab } from "./utils/facility-details";
 
 export interface ProjectsRouteSearch {
   /** Text typed into the search box: a project's name, type or state. The page size is fixed at 10,
@@ -64,6 +67,11 @@ export interface FacilitiesRouteSearch {
   block?: string[];
   /** Facility boundary codes. */
   facility?: string[];
+}
+
+export interface FacilityDetailsRouteSearch {
+  /** The open tab; absent means Activity. */
+  tab?: FacilityDetailsTab;
 }
 
 export interface FieldPlanFacilitiesRouteSearch {
@@ -368,6 +376,17 @@ export function createPmRoutes(employeeLayoutRoute: AnyRoute) {
     component: FacilitiesPage,
   });
 
+  // `$facilityId` is a registry facility's id, encoded into one segment ("FAC%2F2026%2F53308").
+  const facilityDetailsRoute = createRoute({
+    getParentRoute: () => pmParentRoute,
+    path: `${facilitiesPath}/$facilityId/details`,
+    validateSearch: (search: Record<string, unknown>): FacilityDetailsRouteSearch => {
+      const tab = toFacilityDetailsTab(search.tab);
+      return { tab: tab === "activity" ? undefined : tab };
+    },
+    component: FacilityDetailsPage,
+  });
+
   return {
     routes: [
       pmParentRoute,
@@ -388,6 +407,7 @@ export function createPmRoutes(employeeLayoutRoute: AnyRoute) {
       amcVisitsRoute,
       amcVisitDetailsRoute,
       facilitiesRoute,
+      facilityDetailsRoute,
     ],
     navItems: [
       {

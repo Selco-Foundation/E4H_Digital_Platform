@@ -35,6 +35,10 @@ export interface ActivityFacilityRecord {
   staffVendorName?: string;
   activityType?: string;
   canAct?: boolean;
+  /** Epoch millis the activity started; 0 or absent while it hasn't. */
+  activatedAt?: number | null;
+  /** Epoch millis the activity finished; 0 or absent while it hasn't. */
+  completedAt?: number | null;
   additionalDetails?: Record<string, unknown> | null;
   facility?: {
     facility_name?: string;
@@ -42,8 +46,11 @@ export interface ActivityFacilityRecord {
     boundary?: ActivityFacilityBoundary;
   };
   fieldPlan?: {
+    id?: string;
     name?: string;
-    project?: { name?: string };
+    /** Epoch millis the plan is due to end. */
+    endDate?: number | null;
+    project?: { id?: string; name?: string };
   };
 }
 
