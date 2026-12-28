@@ -18,6 +18,8 @@ import org.springframework.jdbc.core.ResultSetExtractor;
 import org.springframework.stereotype.Repository;
 
 import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -193,6 +195,34 @@ public class IMRepository {
 			return uuid == null || uuid.isEmpty() ? null : uuid;
 		};
 		return jdbcTemplate.query(query, extractor, id);
+	}
+
+	/**
+	 * Number of tickets at the facility, of any of the given sub-types, that are not in a terminal
+	 * workflow state (resolved, rejected or closed).
+	 */
+	public int countOpenIncidentsAtFacility(String tenantId, String facilityId, Collection<String> incidentSubTypes) {
+		log.trace("IMRepository::countOpenIncidentsAtFacility method invoked");
+		if (incidentSubTypes == null || incidentSubTypes.isEmpty()) {
+			return 0;
+		}
+
+		String subTypePlaceholders = String.join(",", Collections.nCopies(incidentSubTypes.size(), "?"));
+		String query = "SELECT count(*) FROM {schema}.eg_incident_v2 WHERE facilityid = ? "
+				+ "AND incidentsubtype IN (" + subTypePlaceholders + ") "
+				+ "AND applicationstatus NOT IN (?,?,?,?)";
+		query = replaceSchema(query, tenantId, "PGR_REQUEST_COUNT_ERROR");
+
+		List<Object> params = new ArrayList<>();
+		params.add(facilityId);
+		params.addAll(incidentSubTypes);
+		params.add(IMConstants.RESOLVED);
+		params.add(IMConstants.REJECTED);
+		params.add(IMConstants.CLOSED_AFTER_RESOLUTION);
+		params.add(IMConstants.CLOSED_AFTER_REJECTION);
+
+		Integer count = jdbcTemplate.queryForObject(query, Integer.class, params.toArray());
+		return count == null ? 0 : count;
 	}
 
 	/**

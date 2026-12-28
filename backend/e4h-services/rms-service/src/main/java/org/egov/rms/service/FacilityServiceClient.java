@@ -4,12 +4,14 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.egov.rms.config.RMSConfiguration;
+import org.egov.rms.model.Alert;
 import org.egov.rms.model.FacilityDetails;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
+import org.springframework.util.StringUtils;
 import org.springframework.web.client.RestTemplate;
 import org.springframework.web.util.UriComponentsBuilder;
 
@@ -49,6 +51,41 @@ public class FacilityServiceClient {
             return null;
         }
         return searchByIdentifier("ninId", ninId, tenantId);
+    }
+
+    /**
+     * Registry facility id for the alert's identifier, looked up once per alert and remembered on it so
+     * the pause and open-ticket checks for the same alert share a single registry lookup.
+     *
+     * @return the registry facility id, or null when the alert has no identifier or it matches no facility
+     */
+    public String resolveRegistryFacilityId(Alert alert) {
+        if (!StringUtils.hasText(alert.getRegistryFacilityId()) && StringUtils.hasText(alert.getHfrId())) {
+            alert.setRegistryFacilityId(resolveRegistryFacilityId(alert.getHfrId(), config.getDefaultTenantId()));
+        }
+        return alert.getRegistryFacilityId();
+    }
+
+    /**
+     * Resolves the registry facility id for the identifier RMS reports in its HFRID field. For some
+     * facilities that value is actually a NIN, so an unmatched identifier is retried as a NIN.
+     *
+     * @return the registry facility id, or null when neither lookup matches
+     */
+    public String resolveRegistryFacilityId(String identifier, String tenantId) {
+        FacilityDetails byHfr = getFacilityByHfrId(identifier, tenantId);
+        if (byHfr != null && StringUtils.hasText(byHfr.getFacilityId())) {
+            return byHfr.getFacilityId().trim();
+        }
+
+        FacilityDetails byNin = getFacilityByNinId(identifier, tenantId);
+        if (byNin != null && StringUtils.hasText(byNin.getFacilityId())) {
+            log.info("Facility identifier {} resolved as a NIN, not an HFR id", identifier);
+            return byNin.getFacilityId().trim();
+        }
+
+        log.warn("Could not resolve registry facility id for identifier {} as either hfrId or ninId", identifier);
+        return null;
     }
 
     private FacilityDetails searchByIdentifier(String paramName, String identifier, String tenantId) {
