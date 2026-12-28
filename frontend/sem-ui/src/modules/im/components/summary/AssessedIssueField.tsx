@@ -16,7 +16,8 @@ interface AssessedIssueFieldProps {
   onChange: (value: AssessedIssue) => void;
 }
 
-const BLANK: AssessedIssue = { type: "", subType: "" };
+/** Radix Select reserves "" for "nothing picked", so the blank option carries this stand-in. */
+const BLANK_OPTION = "__blank__";
 
 /** Below the field, never over it, and scrolling past 288px, as Raise Ticket's dropdowns do. */
 const DROPDOWN = { position: "popper", sideOffset: 4, className: "max-h-72" } as const;
@@ -32,9 +33,9 @@ export function AssessedIssueField({ rule, prompt, value, onChange }: AssessedIs
   const ids = useId();
   const type = rule.typeLocked ?? value.type;
   const options = useAssessedIssueOptions(type || undefined);
-  const placeholder = options.isLoading
-    ? translateOr(t, "CS_COMMON_LOADING", "Loading...")
-    : translateOr(t, "IM_SELECT", "Select");
+  const loading = options.isLoading ? translateOr(t, "CS_COMMON_LOADING", "Loading...") : undefined;
+  const typePlaceholder = loading ?? translateOr(t, "IM_SELECT_ISSUE_TYPE", "Select issue type");
+  const subTypePlaceholder = loading ?? translateOr(t, "IM_SELECT_ISSUE_SUB_TYPE", "Select issue sub-type");
   const lockedLabel = rule.typeLocked
     ? (options.types.find((option) => option.value === rule.typeLocked)?.label ?? rule.typeLocked)
     : undefined;
@@ -47,22 +48,16 @@ export function AssessedIssueField({ rule, prompt, value, onChange }: AssessedIs
   return (
     <div role="group" aria-labelledby={`${ids}-title`} className="space-y-3">
       <div className="space-y-1">
-        <div className="flex items-baseline justify-between gap-3">
+        <div>
           <p id={`${ids}-title`} className="text-body-8 text-neutral-950">
             {translateOr(t, "IM_ASSESSED_ISSUE", "Assessed issue")}{" "}
             <span className="text-body-9 text-neutral-500">({translateOr(t, "IM_OPTIONAL", "optional")})</span>
           </p>
-          {value.type || value.subType ? (
-            <button type="button" className="text-body-12 text-primary-600 underline" onClick={() => onChange(BLANK)}>
-              {translateOr(t, "IM_CLEAR", "Clear")}
-            </button>
-          ) : null}
         </div>
         <p className="text-body-12 text-neutral-500">{prompt}</p>
       </div>
 
-      {/* Indented under the title, so both dropdowns read as part of this one optional answer. */}
-      <div className="space-y-3 border-l-2 border-neutral-200 pl-3">
+      <div className="space-y-3">
         <Field label={translateOr(t, "IM_ASSESSED_ISSUE_TYPE", "Issue Type")} htmlFor={`${ids}-type`}>
           {lockedLabel ? (
             <Select value={rule.typeLocked} disabled>
@@ -75,13 +70,20 @@ export function AssessedIssueField({ rule, prompt, value, onChange }: AssessedIs
             <Select
               value={value.type}
               onValueChange={(picked) =>
-                onChange({ type: picked, subType: installationPreset(picked)?.observation ?? "" })
+                onChange(
+                  picked === BLANK_OPTION
+                    ? { type: "", subType: "" }
+                    : { type: picked, subType: installationPreset(picked)?.observation ?? "" },
+                )
               }
             >
               <SelectTrigger id={`${ids}-type`} className={SELECT_TRIGGER}>
-                <SelectValue placeholder={placeholder} />
+                <SelectValue placeholder={typePlaceholder} />
               </SelectTrigger>
               <SelectContent {...DROPDOWN}>
+                <SelectItem value={BLANK_OPTION} className="text-body-9 text-neutral-500">
+                  {typePlaceholder}
+                </SelectItem>
                 {options.types.map((option) => (
                   <SelectItem key={option.value} value={option.value} className="text-body-9">
                     {option.label}
@@ -104,12 +106,17 @@ export function AssessedIssueField({ rule, prompt, value, onChange }: AssessedIs
             <Select
               value={value.subType}
               disabled={!type}
-              onValueChange={(picked) => onChange({ type: rule.typeLocked ?? value.type, subType: picked })}
+              onValueChange={(picked) =>
+                onChange({ type: rule.typeLocked ?? value.type, subType: picked === BLANK_OPTION ? "" : picked })
+              }
             >
               <SelectTrigger id={`${ids}-sub-type`} className={SELECT_TRIGGER}>
-                <SelectValue placeholder={placeholder} />
+                <SelectValue placeholder={subTypePlaceholder} />
               </SelectTrigger>
               <SelectContent {...DROPDOWN}>
+                <SelectItem value={BLANK_OPTION} className="text-body-9 text-neutral-500">
+                  {subTypePlaceholder}
+                </SelectItem>
                 {options.subTypes.map((option) => (
                   <SelectItem key={option.value} value={option.value} className="text-body-9">
                     {option.label}

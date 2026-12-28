@@ -11,7 +11,7 @@ export function SlaBadge({ value }: { value: string }) {
 
   return (
     // 32x20, as the design; no taller than a line of text, so it never changes a row's height.
-    <span className="sem-sla-badge-warning h-5 py-0 align-middle text-body-12">
+    <span className="sem-sla-badge-urgent h-5 py-0 align-middle text-body-12">
       {value === SLA_OVERDUE_MARKER ? translateOr(t, "SLA_OVERDUE", "Overdue") : value}
     </span>
   );

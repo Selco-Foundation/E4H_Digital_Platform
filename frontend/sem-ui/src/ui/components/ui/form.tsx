@@ -80,7 +80,7 @@ function FormItem({ className, ...props }: React.ComponentProps<"div">) {
     <FormItemContext.Provider value={{ id }}>
       <div
         data-slot="form-item"
-        className={cn("grid gap-2", className)}
+        className={cn("group/form-item grid gap-2", className)}
         {...props}
       />
     </FormItemContext.Provider>
@@ -97,7 +97,9 @@ function FormLabel({
     <Label
       data-slot="form-label"
       data-error={!!error}
-      className={cn("data-[error=true]:text-destructive", className)}
+      // Style guide "Input Field": the label keeps its colour in the error state (only the border
+      // and message turn red) and turns Neutral_400 when the field is disabled.
+      className={cn("group-has-[input:disabled]/form-item:text-neutral-400", className)}
       htmlFor={formItemId}
       {...props}
     />

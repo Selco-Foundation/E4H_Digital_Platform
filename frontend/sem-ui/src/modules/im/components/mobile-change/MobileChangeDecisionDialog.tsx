@@ -7,7 +7,6 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-  cn,
 } from "@/ui";
 import { useId, useState } from "react";
 import {
@@ -123,15 +122,15 @@ export function MobileChangeDecisionDialog({
               setComment(event.target.value);
               setShowError(false);
             }}
-            className={cn(TEXTAREA_CLASS, "aria-invalid:border-destructive")}
+            className={TEXTAREA_CLASS}
           />
         </Field>
 
         <DialogFooter className="flex-row justify-end gap-3 pt-1">
-          <Button type="button" variant="outline" className={DIALOG_FOOTER_BUTTON} onClick={onClose}>
+          <Button type="button" variant="outline" size="lg" className={DIALOG_FOOTER_BUTTON} onClick={onClose}>
             {translateOr(t, "MOBILE_CHANGE_GO_BACK", "Go Back")}
           </Button>
-          <Button type="button" className={DIALOG_FOOTER_BUTTON} onClick={confirm} disabled={isSubmitting}>
+          <Button type="button" size="lg" className={DIALOG_FOOTER_BUTTON} onClick={confirm} loading={isSubmitting}>
             {isReject
               ? translateOr(t, "MOBILE_CHANGE_CONFIRM_REJECT", "Reject")
               : translateOr(t, "MOBILE_CHANGE_CONFIRM_APPROVE", "Approve")}

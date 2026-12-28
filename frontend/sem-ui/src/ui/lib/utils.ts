@@ -14,6 +14,9 @@ const twMerge = extendTailwindMerge({
         "pretitle-md",
         "pretitle-sm",
       ],
+      // Style guide shadows (globals.css). Without this, "shadow-floating" was kept next to a
+      // shadcn default such as "shadow-md" instead of replacing it, and CSS order picked the winner.
+      shadow: ["default", "active", "floating"],
     },
   },
 });

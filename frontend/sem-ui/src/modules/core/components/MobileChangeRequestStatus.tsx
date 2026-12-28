@@ -131,7 +131,7 @@ export function MobileChangeRequestStatus({
         </StatusTile>
 
         <AlertDialog open={isCancelConfirmOpen} onOpenChange={setIsCancelConfirmOpen}>
-          <AlertDialogContent className="gap-4 rounded-xl border-0 bg-card p-6 shadow-(--shadow-floating) sm:max-w-md">
+          <AlertDialogContent className="gap-4 rounded-xl border-0 bg-card p-6 shadow-floating sm:max-w-md">
             <AlertDialogHeader className="text-left">
               <AlertDialogTitle className="text-base leading-6 font-semibold text-foreground">
                 {translateOr(t, "MOBILE_CHANGE_CANCEL_CONFIRM_TITLE", "Cancel this request?")}

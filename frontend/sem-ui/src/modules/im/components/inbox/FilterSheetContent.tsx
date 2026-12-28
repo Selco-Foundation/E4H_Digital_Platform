@@ -62,13 +62,14 @@ export function FilterSheetContent({
           <Button
             type="button"
             variant="outline"
-            className="h-8 flex-1 text-body-10"
+            size="sm"
+            className="flex-1"
             disabled={clearDisabled}
             onClick={onClear}
           >
             {translateOr(t, "IM_CLEAR", "Clear")}
           </Button>
-          <Button type="button" className="h-8 flex-1 text-body-10" onClick={onApply}>
+          <Button type="button" size="sm" className="flex-1" onClick={onApply}>
             {translateOr(t, "IM_APPLY_FILTERS", "Apply filters")}
           </Button>
         </SheetFooter>
