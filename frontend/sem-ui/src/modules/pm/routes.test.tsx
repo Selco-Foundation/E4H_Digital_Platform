@@ -12,6 +12,7 @@ import {
   type CreateAssessmentPlanRouteSearch,
   type CreateFieldPlanRouteSearch,
   type CreateProjectRouteSearch,
+  type FacilitiesRouteSearch,
   type FieldPlanFacilitiesRouteSearch,
   type FieldPlansRouteSearch,
   type ProjectsRouteSearch,
@@ -40,12 +41,14 @@ const [
   amcConfigurationsRoute,
   amcVisitsRoute,
   amcVisitDetailsRoute,
+  facilitiesRoute,
 ] = routes;
 
 const pmRootPath = `/sem-ui${PM_ROUTES.pmRoot}`;
 const projectsPath = `/sem-ui${PM_ROUTES.projects}`;
 const fieldPlansPath = `/sem-ui${PM_ROUTES.fieldPlans}`;
 const amcConfigurationsPath = `/sem-ui${PM_ROUTES.amcConfigurations}`;
+const facilitiesPath = `/sem-ui${PM_ROUTES.facilities}`;
 
 type BeforeLoad = (ctx: { location: { pathname: string } }) => void;
 type ValidateSearch = (search: Record<string, unknown>) => ProjectsRouteSearch;
@@ -254,7 +257,40 @@ describe("createPmRoutes", () => {
     );
   });
 
-  it("shows My Projects, Field Plans and AMCs in the sidebar for the project manager, each kept active on its pages", () => {
+  it("reads the facilities list's search, page and picked places from the URL, dropping empty ones", () => {
+    expect((facilitiesRoute.options as { path?: string }).path).toBe(facilitiesPath);
+    const validateSearch = facilitiesRoute.options.validateSearch as (
+      search: Record<string, unknown>,
+    ) => FacilitiesRouteSearch;
+
+    expect(
+      validateSearch({
+        search: "PHC",
+        pageOffset: "10",
+        state: ["KA"],
+        district: ["KA_BLR", ""],
+        block: [],
+        facility: ["F1"],
+      }),
+    ).toEqual({
+      search: "PHC",
+      pageOffset: 10,
+      state: ["KA"],
+      district: ["KA_BLR"],
+      block: undefined,
+      facility: ["F1"],
+    });
+    expect(validateSearch({ pageOffset: "-5" })).toEqual({
+      search: undefined,
+      pageOffset: 0,
+      state: undefined,
+      district: undefined,
+      block: undefined,
+      facility: undefined,
+    });
+  });
+
+  it("shows My Projects, Field Plans, AMCs and Facilities in the sidebar for the project manager, each kept active on its pages", () => {
     expect(navItems).toEqual([
       expect.objectContaining({
         id: "pm-my-projects",
@@ -275,6 +311,13 @@ describe("createPmRoutes", () => {
         to: amcConfigurationsPath,
         roles: [...PM_ROLES],
         matchPrefixes: [amcConfigurationsPath],
+      }),
+      expect.objectContaining({
+        id: "pm-facilities",
+        labelKey: "FACILITIES",
+        to: facilitiesPath,
+        roles: [...PM_ROLES],
+        matchPrefixes: [facilitiesPath],
       }),
     ]);
   });

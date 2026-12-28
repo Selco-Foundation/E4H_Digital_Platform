@@ -4,3 +4,6 @@ import { isProjectManager, PROJECT_MANAGER_ROLE } from "@/shared";
 export const PM_ROLES = [PROJECT_MANAGER_ROLE] as const;
 
 export const hasPmAccess = isProjectManager;
+
+/** The role PM screens act as where the server scopes results per role, e.g. facility search. */
+export const PM_ACTING_ROLE = PROJECT_MANAGER_ROLE;

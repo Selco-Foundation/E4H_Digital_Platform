@@ -68,6 +68,16 @@ export function pmAmcVisitDetailsPath(configurationId: string, visitId: string) 
   return `${pmAmcVisitsPath(configurationId)}/${visitId}/details`;
 }
 
+/** Every registered facility in the user's area. */
+export function pmFacilitiesPath() {
+  return `/${contextPath()}${PM_ROUTES.facilities}`;
+}
+
+/** One registered facility; its id holds slashes ("FAC/2026/53308"), so it is encoded into one segment. */
+export function pmFacilityDetailsPath(facilityId: string) {
+  return `${pmFacilitiesPath()}/${encodeURIComponent(facilityId)}/details`;
+}
+
 /** One facility of an assessment plan: its assessments, their answers and its result. */
 export function pmAssessmentFacilityPath(projectId: string, assessmentPlanId: string, planFacilityId: string) {
   return `${pmProjectPath(projectId)}/assessment/${assessmentPlanId}/facilities/${planFacilityId}/details`;

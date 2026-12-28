@@ -1,7 +1,7 @@
 import { contextPath, employeeHomePath, translateOr, useAuthStore, useModuleI18n, useTranslate } from "@/shared";
 import type { AnyRoute } from "@tanstack/react-router";
 import { createRoute, notFound, Outlet, redirect } from "@tanstack/react-router";
-import { ClipboardList, FolderKanban, Wrench } from "lucide-react";
+import { Building2, ClipboardList, FolderKanban, Wrench } from "lucide-react";
 import { PmKpis, PmOverviewActions } from "./components/PmOverview";
 import { PM_ROUTES } from "./constants/routes";
 import { AmcConfigurationsPage } from "./pages/employee/AmcConfigurationsPage";
@@ -13,6 +13,7 @@ import { CreateAmcPage } from "./pages/employee/CreateAmcPage";
 import { CreateAssessmentPlanPage } from "./pages/employee/CreateAssessmentPlanPage";
 import { CreateFieldPlanPage } from "./pages/employee/CreateFieldPlanPage";
 import { CreateProjectPage } from "./pages/employee/CreateProjectPage";
+import { FacilitiesPage } from "./pages/employee/FacilitiesPage";
 import { FacilityActivityDetailsPage } from "./pages/employee/FacilityActivityDetailsPage";
 import { FieldPlanFacilitiesPage } from "./pages/employee/FieldPlanFacilitiesPage";
 import { FieldPlansPage } from "./pages/employee/FieldPlansPage";
@@ -49,6 +50,20 @@ export interface AmcVisitsRouteSearch {
   pageOffset: number;
   /** Status filter codes (`AMC_VISIT_STATUS_FILTER_CODES`); absent means every visit. */
   status?: string[];
+}
+
+export interface FacilitiesRouteSearch {
+  /** Text typed into the search box: a facility's name, HFR ID, NIN ID or PoC username. */
+  search?: string;
+  pageOffset: number;
+  /** State codes. */
+  state?: string[];
+  /** District codes. */
+  district?: string[];
+  /** Block codes. */
+  block?: string[];
+  /** Facility boundary codes. */
+  facility?: string[];
 }
 
 export interface FieldPlanFacilitiesRouteSearch {
@@ -155,6 +170,7 @@ export function createPmRoutes(employeeLayoutRoute: AnyRoute) {
   const projectPrefix = `/${basePath}${PM_ROUTES.project}`;
   const fieldPlansPath = `/${basePath}${PM_ROUTES.fieldPlans}`;
   const amcConfigurationsPath = `/${basePath}${PM_ROUTES.amcConfigurations}`;
+  const facilitiesPath = `/${basePath}${PM_ROUTES.facilities}`;
 
   // Gates the whole PM subtree behind the project manager role before any PM page renders, so a
   // user without it lands back on Overview instead of a blank page.
@@ -337,6 +353,21 @@ export function createPmRoutes(employeeLayoutRoute: AnyRoute) {
     component: AmcVisitDetailsPage,
   });
 
+  // Every registered facility in the user's area, as installation-ui's Facilities list.
+  const facilitiesRoute = createRoute({
+    getParentRoute: () => pmParentRoute,
+    path: facilitiesPath,
+    validateSearch: (search: Record<string, unknown>): FacilitiesRouteSearch => ({
+      search: toOptionalString(search.search),
+      pageOffset: Math.max(0, toFiniteNumber(search.pageOffset, 0)),
+      state: toCodeList(search.state),
+      district: toCodeList(search.district),
+      block: toCodeList(search.block),
+      facility: toCodeList(search.facility),
+    }),
+    component: FacilitiesPage,
+  });
+
   return {
     routes: [
       pmParentRoute,
@@ -356,6 +387,7 @@ export function createPmRoutes(employeeLayoutRoute: AnyRoute) {
       amcConfigurationsRoute,
       amcVisitsRoute,
       amcVisitDetailsRoute,
+      facilitiesRoute,
     ],
     navItems: [
       {
@@ -387,6 +419,16 @@ export function createPmRoutes(employeeLayoutRoute: AnyRoute) {
         roles: [...PM_ROLES],
         // A facility's AMC visits keep AMCs highlighted.
         matchPrefixes: [amcConfigurationsPath],
+      },
+      {
+        id: "pm-facilities",
+        label: "Facilities",
+        labelKey: "FACILITIES",
+        to: facilitiesPath,
+        icon: Building2,
+        roles: [...PM_ROLES],
+        // A facility's details keep Facilities highlighted.
+        matchPrefixes: [facilitiesPath],
       },
     ],
   };

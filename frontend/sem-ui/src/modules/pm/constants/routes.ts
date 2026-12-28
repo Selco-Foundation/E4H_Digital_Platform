@@ -6,4 +6,5 @@ export const PM_ROUTES = {
   project: "/employee/pm/project",
   fieldPlans: "/employee/pm/field-plans",
   amcConfigurations: "/employee/pm/amc-configurations",
+  facilities: "/employee/pm/facilities",
 } as const;
