@@ -78,7 +78,8 @@ public class RmsInactiveIncidentService {
         return IMConstants.RESOLVED.equals(status)
                 || IMConstants.CLOSED_AFTER_RESOLUTION.equals(status)
                 || IMConstants.CLOSED_AFTER_REJECTION.equals(status)
-                || IMConstants.REJECTED.equals(status);
+                || IMConstants.REJECTED.equals(status)
+                || IMConstants.RMS_DEVICE_REJECTED.equals(status);
     }
 
     private boolean isReopenAction(String action) {

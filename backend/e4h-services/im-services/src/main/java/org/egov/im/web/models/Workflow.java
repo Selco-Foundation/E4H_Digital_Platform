@@ -59,6 +59,14 @@ public class Workflow   {
         @Valid
         private OnHoldReason onHoldReason;
 
+        /**
+         * The action's own fields (issue observed, costs, Resolved By, assessed issue...), validated
+         * against action-rules.json (Q-11). im-services records them on the incident itself; clients
+         * no longer edit incident.additionalDetail for this.
+         */
+        @JsonProperty("additionalDetail")
+        private Object additionalDetail = null;
+
         public Workflow addAssignesItem(String assignesItem) {
             if (this.assignes == null) {
             this.assignes = new ArrayList<>();
