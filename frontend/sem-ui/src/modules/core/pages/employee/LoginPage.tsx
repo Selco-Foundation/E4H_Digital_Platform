@@ -51,6 +51,10 @@ function createLoginSchema(t: (key: string) => string) {
   });
 }
 
+// Design: 29px tab, 4px/16px padding, Medium grey label, SemiBold primary label when selected.
+const loginTabTriggerClass =
+  "h-[29px] px-4 py-1 text-neutral-400 after:bg-primary data-[state=active]:font-semibold data-[state=active]:text-primary";
+
 type LoginFormValues = z.infer<ReturnType<typeof createLoginSchema>>;
 
 function extractOAuthErrorDescription(error: unknown): string | undefined {
@@ -186,15 +190,15 @@ export function LoginPage() {
   const passwordForm = (
     <Form {...form}>
       <form onSubmit={form.handleSubmit(onSubmit)} className="flex w-full flex-col gap-4">
-        {/* Design: 12px between the fields and to Remember me, 16px from there to the button. */}
+        {/* Design: 16px between the fields, 12px to Remember me, 16px from there to the button. */}
         <div className="flex flex-col gap-3">
-          <div className="flex flex-col gap-3">
+          <div className="flex flex-col gap-4">
             <FormField
               control={form.control}
               name="username"
               render={({ field }) => (
-                <FormItem>
-                  <FormLabel className="text-sm leading-[21px] font-medium text-foreground">
+                <FormItem className="gap-1">
+                  <FormLabel className="gap-0.5 text-sm leading-[21px] font-medium text-foreground">
                     {translateOr(t, "CORE_LOGIN_USERNAME_LABEL", "Username")}{" "}
                     <span className="text-destructive">*</span>
                   </FormLabel>
@@ -207,7 +211,7 @@ export function LoginPage() {
                         "CORE_LOGIN_USERNAME_PLACEHOLDER",
                         "Enter your username",
                       )}
-                      className="h-9 rounded border-input px-3 py-2 text-sm leading-[21px] text-foreground placeholder:text-neutral-400"
+                      className="h-9 rounded border-input px-3 py-2 text-sm leading-[21px] text-foreground"
                       {...field}
                     />
                   </FormControl>
@@ -222,6 +226,8 @@ export function LoginPage() {
               label={translateOr(t, "CORE_LOGIN_PASSWORD_LABEL", "Password")}
               placeholder={translateOr(t, "CORE_LOGIN_PASSWORD_PLACEHOLDER", "Enter your password")}
               autoComplete="current-password"
+              className="gap-1"
+              labelClassName="gap-0.5"
               headerExtra={
                 <Link
                   to={employeeForgotPasswordPath()}
@@ -238,6 +244,7 @@ export function LoginPage() {
               checked={rememberMe}
               onCheckedChange={(checked) => setRememberMe(checked === true)}
               disabled={isResolvingQr}
+              className="border-[1.5px] border-primary"
             />
             <Label
               htmlFor="login-remember-me"
@@ -252,7 +259,8 @@ export function LoginPage() {
           type="submit"
           size="lg"
           disabled={isSubmitting || isResolvingQr}
-          className="w-full"
+          loading={isSubmitting}
+          className="w-full text-base leading-6"
         >
           {isSubmitting
             ? translateOr(t, "CORE_LOGIN_BUTTON_LOADING", "Logging in...")
@@ -278,16 +286,16 @@ export function LoginPage() {
 
       {otpLoginEnabled ? (
         <Tabs defaultValue="username" className="w-full gap-3">
-          <TabsList variant="line" className="w-full gap-0 border-b border-border p-0">
+          <TabsList variant="line" className="w-full gap-0">
             <TabsTrigger
               value="username"
-              className="text-neutral-400 after:bg-primary data-[state=active]:text-primary"
+              className={loginTabTriggerClass}
             >
               {translateOr(t, "CORE_LOGIN_TAB_USERNAME", "Username")}
             </TabsTrigger>
             <TabsTrigger
               value="mobile"
-              className="text-neutral-400 after:bg-primary data-[state=active]:text-primary"
+              className={loginTabTriggerClass}
             >
               {translateOr(t, "CORE_LOGIN_TAB_MOBILE", "Mobile number")}
             </TabsTrigger>

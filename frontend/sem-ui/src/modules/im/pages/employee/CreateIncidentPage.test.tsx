@@ -150,13 +150,14 @@ describe("CreateIncidentPage", () => {
     expect(ticket.next).toHaveBeenCalled();
   });
 
-  it("lists the observations as one-pick checkboxes on step 2", async () => {
+  it("lists the observations as radios on step 2", async () => {
     const user = userEvent.setup();
     const ticket = mockTicket({ step: 2 });
     render(<CreateIncidentPage />);
 
-    expect(screen.getByRole("checkbox", { name: "Not charging" })).toBeChecked();
-    await user.click(screen.getByRole("checkbox", { name: "Leakage" }));
+    expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
+    expect(screen.getByRole("radio", { name: "Not charging" })).toBeChecked();
+    await user.click(screen.getByRole("radio", { name: "Leakage" }));
     expect(ticket.set.observation).toHaveBeenCalledWith("Leakage");
   });
 

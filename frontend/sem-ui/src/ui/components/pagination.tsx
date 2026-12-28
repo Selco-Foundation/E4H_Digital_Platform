@@ -2,7 +2,7 @@ import { translateOr, useTranslate } from "@/shared";
 import { cn } from "@/ui/lib/utils";
 import { ArrowLeftIcon, ArrowRightIcon, ChevronDownIcon } from "./icons";
 
-const PAGE_SIZE_OPTIONS = [10, 20, 50];
+export const PAGE_SIZE_OPTIONS = [10, 20, 50];
 
 type PageNumber = number | "start-ellipsis" | "end-ellipsis";
 
@@ -56,14 +56,15 @@ export function Pagination({
 
   return (
     <div className="flex flex-wrap items-center justify-between gap-4 px-1">
-      <div className="flex items-center gap-2 text-sm text-muted-foreground">
+      {/* The design's picker: a 64x32 grey box like the page buttons, 16px text, grey chevron. */}
+      <div className="flex items-center gap-3 text-base text-neutral-950">
         <label htmlFor="pagination-page-size">
           {translateOr(t, "ES_COMMON_ITEMS_PER_PAGE", "Items per Page")}
         </label>
         <div className="relative">
           <select
             id="pagination-page-size"
-            className="sem-filter-select h-8 w-auto pr-7"
+            className="h-8 w-16 cursor-pointer appearance-none rounded-lg border border-neutral-300 bg-neutral-100 pr-8 pl-3 text-base font-medium text-neutral-700"
             value={pageSizeLimit}
             onChange={(event) => onPageSizeChange(Number(event.target.value))}
           >
@@ -73,7 +74,7 @@ export function Pagination({
               </option>
             ))}
           </select>
-          <ChevronDownIcon className="pointer-events-none absolute top-1/2 right-2 size-3.5 -translate-y-1/2 text-muted-foreground" />
+          <ChevronDownIcon className="pointer-events-none absolute top-1/2 right-3 size-4 -translate-y-1/2 text-neutral-400" strokeWidth={1.5} />
         </div>
       </div>
       {showPageNavigation ? (
@@ -82,7 +83,7 @@ export function Pagination({
             type="button"
             disabled={!canGoPrev}
             onClick={onPrevPage}
-            className="inline-flex h-8 shrink-0 cursor-pointer items-center gap-2 rounded-lg px-3 py-1 text-base font-medium text-ink-950 transition-colors disabled:pointer-events-none disabled:opacity-40"
+            className="inline-flex h-8 shrink-0 cursor-pointer items-center gap-2 rounded-lg px-3 py-1 text-base font-medium text-ink-950 transition-colors disabled:pointer-events-none disabled:text-neutral-500"
           >
             <ArrowLeftIcon className="size-6" strokeWidth={1.5} />
             {translateOr(t, "CS_COMMON_PREVIOUS", "Previous")}
@@ -102,7 +103,7 @@ export function Pagination({
                 className={cn(
                   "flex h-8 w-[34px] shrink-0 cursor-pointer items-center justify-center rounded-lg text-base font-medium transition-colors",
                   page === currentPage
-                    ? "bg-primary-700 text-neutral-25"
+                    ? "bg-primary-500 text-neutral-25"
                     : "border border-neutral-300 bg-neutral-100 text-neutral-700 hover:border-primary-200 hover:bg-primary-100",
                 )}
               >
@@ -115,7 +116,7 @@ export function Pagination({
             type="button"
             disabled={!canGoNext}
             onClick={onNextPage}
-            className="inline-flex h-8 shrink-0 cursor-pointer items-center gap-2 rounded-lg px-3 py-1 text-base font-medium text-ink-950 transition-colors disabled:pointer-events-none disabled:opacity-40"
+            className="inline-flex h-8 shrink-0 cursor-pointer items-center gap-2 rounded-lg px-3 py-1 text-base font-medium text-ink-950 transition-colors disabled:pointer-events-none disabled:text-neutral-500"
           >
             {translateOr(t, "CS_COMMON_NEXT", "Next")}
             <ArrowRightIcon className="size-6" strokeWidth={1.5} />

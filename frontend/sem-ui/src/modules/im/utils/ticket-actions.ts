@@ -320,6 +320,7 @@ export function getActionForm(action: TicketAction, currentState?: string): Acti
     // Photos or videos of the faulty part, no PDF; one file of either kind is enough.
     documents = {
       label: { key: "IM_FAULTY_PART_MEDIA", fallback: "Photos or videos of the faulty part" },
+      hint: { key: "IM_FAULTY_PART_MEDIA_PROMPT", fallback: "Add a photo or video of the faulty part." },
       required: true,
       min: 1,
       max: 5,
@@ -467,6 +468,12 @@ const outOfLength = (value: string, min: number, max: number) => {
 };
 const TEXT_LENGTH_10_500: LocalizedText = { key: "IM_TEXT_LENGTH_10_500", fallback: "Enter 10 to 500 characters" };
 const COST_INVALID: LocalizedText = { key: "IM_COST_INVALID", fallback: "Enter a whole rupee amount greater than 0" };
+/** micro-ui's cap on its single solution cost, kept for the total of the two costs: ₹1 crore. */
+export const MAX_TOTAL_COST = 10_000_000;
+export const TOTAL_COST_TOO_HIGH: LocalizedText = {
+  key: "IM_TOTAL_COST_TOO_HIGH",
+  fallback: "The total cost can't be more than ₹1,00,00,000",
+};
 
 /** A cost as a whole number of rupees, at least 1; nothing for blank, 0, negative, decimal or non-numeric text. */
 export function parseCost(value: string): number | undefined {
@@ -518,6 +525,7 @@ export function validateAction(form: ActionForm, values: ActionValues, currentSt
     [form.outOfWarranty && outOfLength(oow.fixRequired, 10, 500), TEXT_LENGTH_10_500],
     [asksCosts && parseCost(oow.componentCost) === undefined, COST_INVALID],
     [asksCosts && parseCost(oow.transportCost) === undefined, COST_INVALID],
+    [asksCosts && (costTotal(oow.componentCost, oow.transportCost) ?? 0) > MAX_TOTAL_COST, TOTAL_COST_TOO_HIGH],
     [isRejectOutOfScope && Boolean(comments) && comments.length < 50, { key: "REJECT_OOS_TICKET_COMMENT_MANDATORY", fallback: "Comments must be at least 50 characters" }],
     [isAssignOutOfScope && comments.length < 50, { key: "ASSIGN_OOS_TICKET_COMMENT_MANDATORY", fallback: "Comments must be at least 50 characters" }],
     [asksCosts && count === 0, { key: "IM_QUOTATION_REQUIRED", fallback: "Upload the quotation" }],

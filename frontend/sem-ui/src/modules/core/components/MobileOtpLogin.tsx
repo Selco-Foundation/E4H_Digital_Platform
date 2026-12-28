@@ -348,7 +348,7 @@ export function MobileOtpLogin({ onAuthenticated }: MobileOtpLoginProps) {
     <button
       type="button"
       onClick={handleChangeNumber}
-      className="self-center cursor-pointer text-body-10 text-primary hover:underline"
+      className="self-center cursor-pointer text-body-10 text-primary hover:underline active:text-primary-800 active:underline"
     >
       {translateOr(t, "CORE_LOGIN_CHANGE_MOBILE_NUMBER", "Change mobile number")}
     </button>
@@ -367,7 +367,7 @@ export function MobileOtpLogin({ onAuthenticated }: MobileOtpLoginProps) {
             name="mobileNumber"
             render={({ field }) => (
               <FormItem>
-                <FormLabel className="text-sm leading-[21px] font-medium text-foreground">
+                <FormLabel className="gap-0.5 text-sm leading-[21px] font-medium text-foreground">
                   {translateOr(t, "CORE_LOGIN_MOBILE_NUMBER", "Mobile number")}{" "}
                   <span className="text-destructive">*</span>
                 </FormLabel>
@@ -387,7 +387,7 @@ export function MobileOtpLogin({ onAuthenticated }: MobileOtpLoginProps) {
                         "CORE_LOGIN_MOBILE_PLACEHOLDER",
                         "Enter your mobile number",
                       )}
-                      className="h-9 rounded border-input py-2 pr-3 pl-11 text-sm leading-[21px] text-foreground placeholder:text-neutral-400"
+                      className="h-9 rounded border-input py-2 pr-3 pl-11 text-sm leading-[21px] text-foreground"
                       {...field}
                       onChange={(event) => field.onChange(sanitizeMobileInput(event.target.value))}
                     />
@@ -398,7 +398,7 @@ export function MobileOtpLogin({ onAuthenticated }: MobileOtpLoginProps) {
             )}
           />
 
-          <Button type="submit" size="lg" disabled={Boolean(pending)} className="w-full">
+          <Button type="submit" size="lg" disabled={Boolean(pending)} loading={pending === "send"} className="w-full">
             {pending === "send"
               ? translateOr(t, "CORE_LOGIN_SENDING_OTP", "Sending OTP...")
               : translateOr(t, "CORE_LOGIN_SEND_OTP", "Send OTP")}
@@ -419,15 +419,15 @@ export function MobileOtpLogin({ onAuthenticated }: MobileOtpLoginProps) {
               : null}
           </p>
           <span className="text-body-10 text-foreground">
-            {translateOr(t, "CORE_LOGIN_ENTER_OTP", "Enter OTP")}{" "}
-            <span className="text-destructive">*</span>
+            {translateOr(t, "CORE_LOGIN_ENTER_OTP", "Enter OTP")}
+            <span className="ml-0.5 text-destructive">*</span>
           </span>
           <OtpInput value={otp} onChange={setOtp} length={OTP_LENGTH} />
           <button
             type="button"
             onClick={() => void handleResendOtp()}
             disabled={resendSecondsLeft > 0 || Boolean(pending)}
-            className="self-start cursor-pointer text-body-10 text-primary hover:underline disabled:cursor-not-allowed disabled:text-neutral-400 disabled:no-underline"
+            className="self-start cursor-pointer text-body-10 text-primary hover:underline active:text-primary-800 active:underline disabled:cursor-not-allowed disabled:text-neutral-300 disabled:no-underline"
           >
             {resendSecondsLeft > 0
               ? `${translateOr(t, "CORE_LOGIN_RESEND_OTP_IN", "Resend OTP in")} ${resendSecondsLeft}s`
@@ -441,6 +441,7 @@ export function MobileOtpLogin({ onAuthenticated }: MobileOtpLoginProps) {
           type="submit"
           size="lg"
           disabled={Boolean(pending) || !isCompleteOtp(otp)}
+          loading={pending === "verify" || pending === "login"}
           className="w-full"
         >
           {pending === "verify" || pending === "login"
@@ -490,7 +491,7 @@ export function MobileOtpLogin({ onAuthenticated }: MobileOtpLoginProps) {
                 value={account.key}
                 checked={isSelected}
                 onChange={() => setSelectedKey(account.key)}
-                className="mt-1 shrink-0 accent-primary"
+                className="sem-radio mt-1"
               />
               <span className="flex min-w-0 flex-1 flex-col gap-1">
                 {/* Names can repeat across accounts, so the username leads. */}
@@ -518,7 +519,13 @@ export function MobileOtpLogin({ onAuthenticated }: MobileOtpLoginProps) {
         </p>
       ) : null}
 
-      <Button type="submit" size="lg" disabled={Boolean(pending) || !selectedKey} className="w-full">
+      <Button
+        type="submit"
+        size="lg"
+        disabled={Boolean(pending) || !selectedKey}
+        loading={pending === "login"}
+        className="w-full"
+      >
         {pending === "login"
           ? translateOr(t, "CORE_LOGIN_LOGGING_IN", "Logging in...")
           : translateOr(t, "CORE_LOGIN_CONTINUE_AS_ACCOUNT", "Login")}

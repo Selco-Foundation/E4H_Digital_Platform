@@ -94,7 +94,7 @@ export function ComplaintDetailsPage() {
         <p className="text-body-9 text-failure-100">
           {translateOr(t, "CS_COMMON_COMPLAINT_NOT_FOUND", "Ticket not found")}
         </p>
-        <Button asChild variant="outline" className="h-9">
+        <Button asChild variant="outline" size="lg">
           <Link to={inboxPath}>{translateOr(t, "IM_VIEW_ALL_TICKETS", "View all tickets")}</Link>
         </Button>
       </div>
@@ -149,7 +149,7 @@ export function ComplaintDetailsPage() {
   let actionButton;
   if (reopenLabel) {
     actionButton = (
-      <Button className="h-10 rounded-lg px-4 text-body-7" onClick={() => setOpenAction(actions[0])}>
+      <Button size="lg" onClick={() => setOpenAction(actions[0])}>
         {translateOr(t, reopenLabel.key, reopenLabel.fallback)}
       </Button>
     );

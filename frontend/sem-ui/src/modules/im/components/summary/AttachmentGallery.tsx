@@ -79,7 +79,7 @@ function VideoCard({ src, name }: { src: string; name: string }) {
           aria-busy={downloading}
           aria-label={`${download} ${name}`}
           title={download}
-          className="flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-md text-primary-500 hover:bg-primary-50 disabled:cursor-wait disabled:opacity-60"
+          className="flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-md text-primary-500 transition-colors hover:text-primary-700 active:text-primary-800 disabled:cursor-wait"
         >
           {downloading ? (
             <Loader2Icon className="size-4 animate-spin" aria-hidden="true" />

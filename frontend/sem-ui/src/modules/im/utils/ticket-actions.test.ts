@@ -311,13 +311,18 @@ describe("validateAction", () => {
       expect(check({ fixRequired: "x".repeat(501) })).toBe("IM_TEXT_LENGTH_10_500");
     });
 
-    it("refuses a cost of 0, -1, 1.5, abc or blank, and takes any whole rupee amount with no maximum", () => {
+    it("refuses a cost of 0, -1, 1.5, abc or blank, and takes any whole rupee amount", () => {
       for (const bad of ["0", "-1", "1.5", "abc", "", "  "]) {
         expect(check({ componentCost: bad })).toBe("IM_COST_INVALID");
         expect(check({ transportCost: bad })).toBe("IM_COST_INVALID");
       }
       expect(check({ componentCost: "1", transportCost: "1" })).toBeUndefined();
-      expect(check({ componentCost: "50000000" })).toBeUndefined();
+    });
+
+    it("takes a total of up to 1 crore, and refuses one over it", () => {
+      expect(check({ componentCost: "9999000", transportCost: "1000" })).toBeUndefined();
+      expect(check({ componentCost: "9999000", transportCost: "1001" })).toBe("IM_TOTAL_COST_TOO_HIGH");
+      expect(check({ componentCost: "50000000" })).toBe("IM_TOTAL_COST_TOO_HIGH");
     });
 
     it("asks for the quotation, as a PDF", () => {

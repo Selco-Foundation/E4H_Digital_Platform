@@ -283,6 +283,7 @@ export function TicketActionDialog({ action, incident, context, isSubmitting, on
                   maxLength={100}
                   minLength={5}
                   onChange={(value) => setSpc({ ...spc, sparePartToReplace: value })}
+                  placeholder={translateOr(t, "IM_SPARE_PART_TO_REPLACE_PROMPT", "Which spare part/s have to be replaced?")}
                   className="h-[72px]"
                 />
               </Field>
@@ -400,14 +401,16 @@ export function TicketActionDialog({ action, incident, context, isSubmitting, on
         ) : null}
 
         <DialogFooter className="flex-row justify-center gap-3 pt-1 sm:justify-center">
-          <Button type="button" variant="outline" className={DIALOG_FOOTER_BUTTON} onClick={onClose} disabled={isSubmitting}>
+          <Button type="button" variant="outline" size="lg" className={DIALOG_FOOTER_BUTTON} onClick={onClose} disabled={isSubmitting}>
             {translateOr(t, "CORE_COMMON_CANCEL", "Cancel")}
           </Button>
           <Button
             type="button"
+            size="lg"
             className={DIALOG_FOOTER_BUTTON}
             onClick={submit}
             disabled={Boolean(problem) || uploads.isUploading || isSubmitting}
+            loading={isSubmitting}
           >
             {say(form.submitLabel)}
           </Button>

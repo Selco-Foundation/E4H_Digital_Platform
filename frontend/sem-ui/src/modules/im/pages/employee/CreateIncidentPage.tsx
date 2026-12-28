@@ -105,7 +105,7 @@ export function CreateIncidentPage() {
                 <Button
                   type="button"
                   variant="outline"
-                  className="h-10 rounded-lg px-4 text-body-7"
+                  size="lg"
                   onClick={ticket.step === 1 ? goToInbox : ticket.back}
                   disabled={busy}
                 >
@@ -113,9 +113,10 @@ export function CreateIncidentPage() {
                 </Button>
                 <Button
                   type="button"
-                  className="h-10 rounded-lg px-4 text-body-7"
+                  size="lg"
                   onClick={ticket.next}
                   disabled={!ticket.canContinue || busy || ticket.isLoading}
+                  loading={busy}
                 >
                   {isLastStep
                     ? translateOr(t, "IM_SUBMIT_TICKET", "Submit Ticket")
