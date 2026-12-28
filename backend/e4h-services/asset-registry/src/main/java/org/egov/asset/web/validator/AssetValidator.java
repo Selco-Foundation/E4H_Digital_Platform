@@ -43,6 +43,14 @@ public class AssetValidator {
         String assetId = request.getAssetDetail().getAsset().getAssetId();
         log.info("Validating create asset request | tenantId={} assetId={}", tenantId, assetId);
         Map<String, String> errorMap = new HashMap<>();
+        // Stands in for the @NotNull activityFacilityID used to carry, outside the MDMS block so it
+        // applies whatever MDMS returns - legacy assets are the one exception.
+        Asset asset = request.getAssetDetail().getAsset();
+        if (!isLegacyAsset(asset) && asset.getActivityFacilityID() == null) {
+            log.warn("Activity facility ID missing for non-legacy asset | tenantId={} facilityID={}",
+                    tenantId, asset.getFacilityID());
+            errorMap.put(ErrorConstants.ASSET_ACTIVITY_FACILITY_ID_REQUIRED_CODE, ErrorConstants.ASSET_ACTIVITY_FACILITY_ID_REQUIRED_MSG);
+        }
         // A duplicate brand + serial number + asset type no longer rejects the creation: the asset
         // is created and flagged instead, in AssetService.enrichPotentialDuplicate.
         Map<String, Object> mdmsData = mdmsUtil.getMDMSData(request.getRequestInfo(), tenantId);
@@ -69,7 +77,18 @@ public class AssetValidator {
         validateSystem(asset, errorMap, mdmsData.get(AssetConstants.SYSTEM_CODE));
         validateAssetDetails(asset, errorMap);
         validateFacilityId(asset, errorMap);
-        validateActivityFacilityId(request, errorMap);
+        if (isLegacyAsset(asset)) {
+            log.info("Legacy asset, skipping activity facility validation | facilityID={}", asset.getFacilityID());
+        } else {
+            validateActivityFacilityId(request, errorMap);
+        }
+    }
+
+    /* True when additionalDetails.source marks the asset as ingested for a facility installed outside the app. */
+    static boolean isLegacyAsset(Asset asset) {
+        Map<String, Object> additionalDetails = asset.getAdditionalDetails();
+        return additionalDetails != null
+                && LEGACY_INGESTION_SOURCE.equals(additionalDetails.get(ASSET_SOURCE));
     }
 
     private void validateAssetDetails(Asset asset, Map<String, String> errorMap) {

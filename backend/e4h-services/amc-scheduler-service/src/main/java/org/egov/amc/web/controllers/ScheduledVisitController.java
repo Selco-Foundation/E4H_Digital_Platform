@@ -5,6 +5,8 @@ import io.swagger.annotations.ApiParam;
 import jakarta.validation.Valid;
 import lombok.extern.slf4j.Slf4j;
 import org.egov.amc.service.ScheduledVisitService;
+import org.egov.amc.service.ScheduledVisitSummaryService;
+import org.egov.amc.web.models.summary.VisitSummaryResponse;
 import org.egov.amc.web.models.*;
 import org.egov.common.contract.models.RequestInfoWrapper;
 import org.egov.common.contract.response.ResponseInfo;
@@ -30,10 +32,12 @@ import java.util.stream.Collectors;
 @Slf4j
 public class ScheduledVisitController {
     private final ScheduledVisitService scheduledVisitService;
+    private final ScheduledVisitSummaryService scheduledVisitSummaryService;
 
     @Autowired
-    public ScheduledVisitController(ScheduledVisitService assetAmcService) {
+    public ScheduledVisitController(ScheduledVisitService assetAmcService, ScheduledVisitSummaryService scheduledVisitSummaryService) {
         this.scheduledVisitService = assetAmcService;
+        this.scheduledVisitSummaryService = scheduledVisitSummaryService;
     }
 
     @RequestMapping(value = "/_create", method = RequestMethod.POST)
@@ -99,6 +103,22 @@ public class ScheduledVisitController {
         ResponseInfo responseInfo = ResponseInfoFactory.createResponseInfo(request.getRequestInfo(), true);
         ScheduledVisitResponse visitResponse = ScheduledVisitResponse.builder().responseInfo(responseInfo).scheduledVisits(scheduledVisits).totalCount(count).build();
         return new ResponseEntity<ScheduledVisitResponse>(visitResponse, HttpStatus.OK);
+    }
+
+    /**
+     * Counts for the mobile Home screen's AMC tab in one call: due, assigned, delayed, pending
+     * approval, pending code, rejected, approved, plus the raw per-status counts. Scoped to the
+     * caller exactly like /_search; statuses and delayed in the body are ignored.
+     * Body: {"RequestInfo": ..., "searchCriteria": {"tenantId": "in"}}, with ?tenantId=in.
+     */
+    @RequestMapping(value = "/_summary", method = RequestMethod.POST)
+    public ResponseEntity<VisitSummaryResponse> summary(
+            @ApiParam(value = "Filters of the visit search; tenantId is enough.", required = true) @RequestBody ScheduledVisitSearchRequest request,
+            @RequestParam(value = "tenantId", required = false) String tenantId
+    ) {
+        VisitSummaryResponse response = scheduledVisitSummaryService.summarize(request, tenantId);
+        response.setResponseInfo(ResponseInfoFactory.createResponseInfo(request.getRequestInfo(), true));
+        return new ResponseEntity<>(response, HttpStatus.OK);
     }
 
     @RequestMapping(value = "/amc-summary/_search", method = RequestMethod.POST)

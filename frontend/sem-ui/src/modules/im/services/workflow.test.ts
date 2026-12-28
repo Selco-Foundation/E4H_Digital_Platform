@@ -18,7 +18,7 @@ describe("searchWorkflowProcess", () => {
     await searchWorkflowProcess("tenant-1", "incident-1", "token-1");
 
     expect(apiClient.post).toHaveBeenCalledWith(
-      "/egov-workflow-v2/egov-wf/process/_search",
+      "/im-services/v2/process/_search",
       { RequestInfo: expect.objectContaining({ apiId: "Rainmaker", authToken: "token-1" }) },
       {
         params: {

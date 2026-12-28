@@ -6,6 +6,11 @@
       "active": true,
       "code": "HEALTH",
       "name": "Health"
+    },
+    {
+      "active": true,
+      "code": "RAITHA_SAMPARKA_KENDRA",
+      "name": "Raitha Samparka Kendra"
     }
   ]
 }

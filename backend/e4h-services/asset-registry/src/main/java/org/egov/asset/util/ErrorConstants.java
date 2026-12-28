@@ -40,6 +40,8 @@ public class ErrorConstants {
     public static final String ASSET_ACTIVITY_FACILITY_ID_VALIDATION_CODE = "ERR_ASSET_ACTIVITY_FACILITY_ID_VALIDATION";
     public static final String ASSET_FACILITY_ID_VALIDATION_MSG = "Provided facilityId does not exist for given tenantId.";
     public static final String ASSET_ACTIVITY_FACILITY_ID_VALIDATION_MSG = "Provided activity facilityId does not exist for given tenantId.";
+    public static final String ASSET_ACTIVITY_FACILITY_ID_REQUIRED_CODE = "ERR_ASSET_ACTIVITY_FACILITY_ID_REQUIRED";
+    public static final String ASSET_ACTIVITY_FACILITY_ID_REQUIRED_MSG = "activityFacilityID is required for non-legacy assets.";
 
     public static final String ASSET_DUPLICATE_VALIDATION_CODE = "ERR_ASSET_DUPLICATE_VALIDATION";
     public static final String ASSET_DUPLICATE_VALIDATION_MSG = "Provided assetTypeId, serialNumber, brandId and modelNumber already exist.";

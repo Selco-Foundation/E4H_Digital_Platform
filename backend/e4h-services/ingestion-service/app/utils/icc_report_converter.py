@@ -85,6 +85,16 @@ SECTION_VISIBILITY_KEYS = {
 # Field Label of the Data_Ingestion_Map row pointing at a section's Yes/No toggle cell.
 SECTION_VISIBILITY_LABEL = "Include this section"
 
+# Yes/No toggles of the optional image groups of the "Images" section, keyed by the normalized
+# Field Label of their Data_Ingestion_Map row (the group title printed next to the toggle). They
+# decide whether the mobile app asks for those images. Fixed keys, like SECTION_VISIBILITY_KEYS,
+# instead of the slugified fallback key every other "Images" row gets.
+IMAGE_SECTION_VISIBILITY_KEYS = {
+    "outdoor light images to be captured": "images_outdoor_light_applicable",
+    "rms site photo": "images_rms_applicable",
+    "lightning arrestor images to be captured": "images_lightning_arrestor_applicable",
+}
+
 SECTION_VISIBILITY_YES = "Yes"
 SECTION_VISIBILITY_NO = "No"
 
@@ -1035,6 +1045,12 @@ def convert_icc_report(wb, detected_type):
 
         if not header_text and section.strip().lower().startswith(NO_TEMPLATE_COVERAGE_PREFIXES):
             for inst in section_instances:
+                visibility_key = IMAGE_SECTION_VISIBILITY_KEYS.get(normalize_label(inst["label"]))
+                if visibility_key:
+                    row_no, col_no = inst["cells"][0]
+                    output[visibility_key] = normalize_section_visibility(
+                        ws.cell(row=row_no, column=col_no).value)
+                    continue
                 for idx, (row_no, col_no) in enumerate(inst["cells"]):
                     key = make_fallback_key(section, inst["label"], idx, len(inst["cells"]))
                     output[key] = ws.cell(row=row_no, column=col_no).value

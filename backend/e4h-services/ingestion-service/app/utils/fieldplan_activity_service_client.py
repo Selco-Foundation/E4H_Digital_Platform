@@ -18,45 +18,9 @@ class FieldPlanActivityServiceClient:
     def __init__(self, fieldPlan_activity_service_url: str):
         self.fieldPlan_activity_service_url = fieldPlan_activity_service_url
 
-    def create_facility_activity(self, request_info: RequestInfo, fieldPlan, roleToIds, facility_id: str):
-        url = f"{self.fieldPlan_activity_service_url}/activity/v1/activities/_assign-staff"
-        headers = {
-            "Content-Type": "application/json"
-        }
-
-        activityId = fieldPlan.get("activities", None)[0].get("code")
-        payload = {
-            'RequestInfo': request_info.model_dump(by_alias=True, exclude_none=True),
-            'ActivitiesFacilities': [{
-                'facilityId': facility_id,
-                'fieldPlanId': fieldPlan.get("id", None),
-                'activityId': activityId,
-                'scheduledAt': fieldPlan.get("startDate", None),
-                'activatedAt': fieldPlan.get("startDate", None),
-                'reviewerUser': roleToIds.get("INSTALLATION_REVIEWER"),
-                'spocUser': roleToIds.get("INSTALLATION_SPOC"),
-                'tenantId': 'in'
-            }]
-        }
-        logger.trace(f"Creating facility activity: facility_id={facility_id}, fieldplan_id={fieldPlan.get('id', 'unknown')}")
-        try:
-            response = requests.post(url, headers=headers, json=payload)
-            logger.info(f"Facility activity created successfully: facility_id={facility_id}")
-            logger.debug(f"Create response: {json.loads(response.text)}")
-            return response
-
-        except requests.exceptions.HTTPError as http_err:
-            logger.error(f"HTTP error creating facility activity: {http_err}", exc_info=True)
-            raise http_err
-        except requests.exceptions.ConnectionError as conn_err:
-            logger.error(f"Connection error creating facility activity: {conn_err}", exc_info=True)
-            raise conn_err
-        except requests.exceptions.Timeout as timeout_err:
-            logger.error(f"Timeout error creating facility activity: {timeout_err}", exc_info=True)
-            raise timeout_err
-        except requests.exceptions.RequestException as req_err:
-            logger.error(f"Request error creating facility activity: {req_err}", exc_info=True)
-            raise req_err
+    # ActivityFacilities are created by field-planner whenever an installation plan is saved as
+    # SCHEDULED (for facilities that have none yet), which builds the BOM and staff links - there is
+    # deliberately no create call here.
 
     def search_facility_activity(self, request_info: RequestInfo, fieldplan_id: str, facility_id:str) -> Dict[str, Any]:
         tenant_id = "in"
@@ -118,6 +82,39 @@ class FieldPlanActivityServiceClient:
         except requests.exceptions.RequestException as req_err:
             logger.error(f"Request error searching facility activity: {req_err}", exc_info=True)
             raise req_err
+
+    def search_activity_facilities_by_facility_ids(
+        self, request_info: RequestInfo, facility_ids: List[str]
+    ) -> List[Dict[str, Any]]:
+        """
+        Every live ActivityFacility of the given facilities, across all installation plans - each
+        with its installation plan (`fieldPlan`, carrying `projectId`). Raises on any failed page,
+        so a caller never acts on a partial answer.
+        """
+        if not facility_ids:
+            return []
+        tenant_id = "in"
+        limit = 1000
+        url = f"{self.fieldPlan_activity_service_url}/activity/v1/activities/_search"
+        payload = {
+            "RequestInfo": request_info.model_dump(by_alias=True, exclude_none=True),
+            "ActivityFacility": {"tenantId": tenant_id, "facilityIds": list(facility_ids)},
+        }
+        params = {"tenantId": tenant_id, "limit": limit, "offset": 0, "includeDeleted": "false"}
+
+        activity_facilities: List[Dict[str, Any]] = []
+        while True:
+            response = requests.post(url, headers={"Content-Type": "application/json"}, json=payload, params=params)
+            response.raise_for_status()
+            data = response.json()
+            rows = data.get("facility", []) or []
+            activity_facilities.extend(
+                row.get("activityFacility") for row in rows if row.get("activityFacility")
+            )
+            params["offset"] += len(rows)
+            if not rows or params["offset"] >= (data.get("totalCount") or 0):
+                break
+        return activity_facilities
 
 
     def get_installation_report_submission_dates(

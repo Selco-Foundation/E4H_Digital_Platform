@@ -15,6 +15,7 @@
     { "active": true, "code": "PHC_DELIVERY_COLDCHAIN_LAB_DENTAL_ADMIN", "name": "Delivery Room + Cold-chain + Lab + Dental Unit + Admin" },
     { "active": true, "code": "AC_HYBRID_SYSTEM", "name": "AC Hybrid System" },
     { "active": true, "code": "LIGHT_FAN_EQUIPMENT", "name": "Light + Fan + Equipment" },
-    { "active": true, "code": "ONLY_LIGHT_FAN", "name": "Only Light & Fan" }
+    { "active": true, "code": "ONLY_LIGHT_FAN", "name": "Only Light & Fan" },
+    { "active": true, "code": "RSK_ONGRID_SYSTEM", "name": "RSK - Ongrid System", "facilityCategory": "RAITHA_SAMPARKA_KENDRA" }
   ]
 }

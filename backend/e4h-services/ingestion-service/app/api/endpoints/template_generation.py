@@ -34,6 +34,7 @@ from app.utils.assessment_fieldplan_handoff import (
     restrict_to_eligible_and_linked_facilities,
 )
 from app.utils.fieldplan_service_client import FieldPlanServiceClient
+from app.utils.fieldplan_facility_removal import remove_facility_from_fieldplan
 from app.utils.file_utils import create_temp_file, cleanup_temp_file
 from app.utils.mdms_client import MDMSClient
 from app.utils.assessment_questionnaire import (
@@ -530,20 +531,21 @@ async def get_facility_ingestion_template_with_data(
                 fieldPlan_facility_data = next(
                     (pf for pf in fieldplan_facilities if pf.get("facilityId") == facility_id),
                     None)
-                fieldplan_client.unlink_fieldplan_facility(
-                    request_info=request_info,
-                    fieldplan_id=fieldplan_id,
-                    facility_id=facility_id,
-                    fieldplan_facility_data=fieldPlan_facility_data
-                )
-
-                facilities_activity_response = fieldplan_activity_client.search_facility_activity(
-                    request_info, fieldplan_id, facility_id)
-                facilities_activity = facilities_activity_response.get("FacilityActivities", [])
-                facility_activity_ids = list({fa.get("activityFacility").get("id") for fa in facilities_activity if
-                                              fa.get("activityFacility").get("id")})
-                fieldplan_activity_client.delete_facility_activity(request_info=request_info,
-                                                                   facility_activity_id=facility_activity_ids)
+                # Left linked (and out of the template) once its installation has started - the
+                # same rule the upload applies; a refusal must not fail the template download.
+                try:
+                    removed, removal_status = remove_facility_from_fieldplan(
+                        request_info=request_info,
+                        fieldplan_client=fieldplan_client,
+                        fieldplan_activity_client=fieldplan_activity_client,
+                        fieldplan_id=fieldplan_id,
+                        facility_id=facility_id,
+                        fieldplan_facility_data=fieldPlan_facility_data,
+                    )
+                    if not removed:
+                        logger.warning(f"Facility {facility_id} no longer on the project but kept on installation plan {fieldplan_id}: {removal_status}")
+                except Exception as e:
+                    logger.error(f"Error unlinking facility {facility_id} from installation plan {fieldplan_id}: {e}", exc_info=True)
             elif facility_boundary_code not in valid_boundary_codes:
                 logger.info(
                     f"Skipped installation plan facility {facility_id} - boundary code {facility_boundary_code} not in current boundary list")

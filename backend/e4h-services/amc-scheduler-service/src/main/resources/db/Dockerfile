@@ -22,7 +22,7 @@ RUN apk update && apk add --no-cache wget && \
     rm /flyway/flyway-cli/flyway-commandline-9.22.3.tar.gz && \
     rm -rf /flyway/flyway-cli/flyway-9.22.3/jre /flyway/flyway-cli/flyway-9.22.3/licenses /flyway/flyway-cli/flyway-9.22.3/assets /flyway/flyway-cli/flyway-9.22.3/README.txt
 
-FROM egovio/flyway:10.7.1
+FROM egovio/flyway:11.14.1-postgres
 
 COPY --from=builder /migrations /flyway/jars
 COPY --from=flywaydl /flyway/flyway-cli /flyway/flyway-cli

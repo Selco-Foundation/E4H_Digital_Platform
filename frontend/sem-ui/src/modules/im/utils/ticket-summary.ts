@@ -1,4 +1,4 @@
-import type { Incident, WorkflowTimelineCheckpoint } from "../types/incident-details";
+import type { ActionStamp, Incident, OutOfWarrantyResponse, WorkflowTimelineCheckpoint } from "../types/incident-details";
 import { formatEpochDdMmYyyy } from "./date-format";
 import { getAttachmentKind, getFileName } from "./file";
 
@@ -11,6 +11,8 @@ export interface SummaryField {
   label: string;
   value: string;
   valueKey?: string;
+  /** For a value of several translated parts ("Type / Sub-Type"): each part's key and fallback, joined by " / ". */
+  valueParts?: Array<{ key: string; fallback: string }>;
 }
 
 export interface TimelineDocument {
@@ -41,7 +43,19 @@ const WORKING_ANSWERS: Record<string, string> = { FUNCTIONAL: "Yes", NON_FUNCTIO
 
 const orDash = (value?: string | null) => (value && value.trim() ? value : "-");
 
-/** The Ticket Details card: the Figma's six fields, for every role. */
+/** An issue's type and sub-type, each translated as its SERVICEDEFS label; "-" when there is none. */
+function issueValue(type?: string, subType?: string): Pick<SummaryField, "value" | "valueParts"> {
+  const codes = [type, subType].filter((code): code is string => Boolean(code && code.trim()));
+  if (!codes.length) {
+    return { value: "-" };
+  }
+  return {
+    value: codes.join(" / "),
+    valueParts: codes.map((code) => ({ key: `SERVICEDEFS.${code.toUpperCase()}`, fallback: code })),
+  };
+}
+
+/** The Ticket Details card: the Figma's six fields, plus the Reported and Assessed issue (R-14), for every role. */
 export function toTicketDetailFields(incident: Incident): SummaryField[] {
   const type = incident.incidentType ?? "";
   const working = incident.systemFunctional ?? "";
@@ -66,6 +80,12 @@ export function toTicketDetailFields(incident: Incident): SummaryField[] {
       label: "Component",
       value: orDash(type),
       valueKey: type ? `SERVICEDEFS.${type.toUpperCase()}` : undefined,
+    },
+    { labelKey: "IM_REPORTED", label: "Reported", ...issueValue(incident.incidentType, incident.incidentSubType) },
+    {
+      labelKey: "IM_ASSESSED",
+      label: "Assessed",
+      ...issueValue(incident.additionalDetail?.assessedIssue?.type, incident.additionalDetail?.assessedIssue?.subType),
     },
     {
       labelKey: "IM_IS_SOLAR_SYSTEM_WORKING",
@@ -93,6 +113,37 @@ function answerFields(answers: unknown, labels: Array<[string, string, string]>)
     .map(([labelKey, label, field]) => ({ labelKey, label, value: text(record[field]) }));
 }
 
+/** An entry im-services stamped with its action and time; micro-ui's older entries have neither. */
+const isStamped = (entry: ActionStamp) => Boolean(entry.action) && entry.at !== undefined;
+
+/** A rupee amount with Indian digit grouping (12,000); anything else as it came. */
+function rupees(value: unknown): string {
+  const amount = typeof value === "number" ? value : Number(value);
+  return Number.isFinite(amount) ? amount.toLocaleString("en-IN") : text(value);
+}
+
+/** Component and transport cost, and their total (which is not stored). */
+function costFields(entry: Pick<OutOfWarrantyResponse, "componentCost" | "transportCost">): SummaryField[] {
+  const fields: SummaryField[] = [];
+  if (entry.componentCost != null) {
+    fields.push({ labelKey: "IM_COMPONENT_COST", label: "Component cost (₹)", value: rupees(entry.componentCost) });
+  }
+  if (entry.transportCost != null) {
+    fields.push({ labelKey: "IM_TRANSPORT_COST", label: "Transport cost (₹)", value: rupees(entry.transportCost) });
+  }
+  if (entry.componentCost != null && entry.transportCost != null) {
+    fields.push({
+      labelKey: "IM_TOTAL_COST",
+      label: "Total cost (₹)",
+      value: rupees(Number(entry.componentCost) + Number(entry.transportCost)),
+    });
+  }
+  return fields;
+}
+
+const ISSUE_OBSERVED: [string, string, string] = ["IM_ISSUE_OBSERVED", "Issue observed", "issueObserved"];
+const SPARE_PART_TO_REPLACE: [string, string, string] = ["IM_SPARE_PART_TO_REPLACE", "Spare part to replace", "sparePartToReplace"];
+
 function toDocuments(checkpoint: WorkflowTimelineCheckpoint): TimelineDocument[] {
   const files = (checkpoint.thumbnailsToShow?.fullImage ?? []).map((url) => ({
     url,
@@ -107,11 +158,50 @@ function toDocuments(checkpoint: WorkflowTimelineCheckpoint): TimelineDocument[]
 }
 
 /**
+ * Which timeline step each record im-services stamped with an action and a time belongs to (an
+ * assessed issue change, a Resolve's answers): the step of the same action closest in time to the
+ * record (im-services stamps it just before the workflow records the step). Matched from the record's
+ * side, so a later step of the same action can't take an earlier step's record.
+ */
+function assessedIssueSteps<T extends { action?: string; at?: number }>(
+  steps: WorkflowTimelineCheckpoint[],
+  history: T[] | undefined,
+): Map<number, T> {
+  const byStep = new Map<number, T>();
+  for (const change of history ?? []) {
+    if (!change.action || change.at === undefined) {
+      continue;
+    }
+    let nearest: number | undefined;
+    let nearestGap = Infinity;
+    steps.forEach((step, index) => {
+      const time = step.auditDetails?.lastModifiedEpoch;
+      if (step.performedAction !== change.action || time === undefined) {
+        return;
+      }
+      const gap = Math.abs(time - change.at!);
+      if (gap < nearestGap) {
+        nearest = index;
+        nearestGap = gap;
+      }
+    });
+    if (nearest !== undefined) {
+      byStep.set(nearest, change);
+    }
+  }
+  return byStep;
+}
+
+/**
  * The Ticket Summary timeline, newest first, as micro-ui builds it:
  * - a RATE replaces the CLOSE it followed;
  * - the create step's comments and files move to a "Ticket Filed" step added at the bottom;
  * - each reopen, reject, send back, out of scope, on hold, out of warranty and spare part step
- *   shows the reason or answers saved on the ticket for that time it was taken.
+ *   shows the reason or answers saved on the ticket for that time it was taken;
+ * - a Tech PoC decline shows its comment as the decline reason;
+ * - each updated quotation shows its costs, the newest marked as the current one.
+ * Answers im-services stamps (action, time) are matched to their step by time; micro-ui's older,
+ * unstamped out of warranty and spare part answers are paired in order, with their old labels.
  */
 export function buildTicketTimeline(
   checkpoints: WorkflowTimelineCheckpoint[],
@@ -142,13 +232,21 @@ export function buildTicketTimeline(
   const sendBackReasons = newestFirst(extra?.sendBackReason);
   const outOfScopeReasons = newestFirst(extra?.outOfScopeReason);
   const onHoldReasons = newestFirst(extra?.onHoldReason);
-  const oowResponses = newestFirst(extra?.oowResponses);
-  const spcResponses = newestFirst(extra?.spcResponses);
+  const oldOowResponses = newestFirst(extra?.oowResponses?.filter((entry) => !isStamped(entry)));
+  const oldSpcResponses = newestFirst(extra?.spcResponses?.filter((entry) => !isStamped(entry)));
+  const assessedByStep = assessedIssueSteps(list, extra?.assessedIssueHistory);
+  const resolutionByStep = assessedIssueSteps(list, extra?.resolveResponses);
+  const oowByStep = assessedIssueSteps(list, extra?.oowResponses);
+  const spcByStep = assessedIssueSteps(list, extra?.spcResponses);
+  // Each updated quotation's costs; the last one stored is the one being reviewed.
+  const quotationByStep = assessedIssueSteps(list, extra?.quotationRevisions);
+  const latestQuotation = extra?.quotationRevisions?.at(-1);
 
   return list.map((checkpoint, index) => {
     const action = checkpoint.performedAction ?? "";
     const status = checkpoint.status ?? "";
     const fields: SummaryField[] = [];
+    let comments = checkpoint.wfComment ?? [];
 
     switch (action) {
       case "REOPEN":
@@ -180,26 +278,95 @@ export function buildTicketTimeline(
         if (reason) fields.push({ labelKey: "WF_ON_HOLD_REASON", label: "On hold reason", value: reason, valueKey: reason });
         break;
       }
+      case "RESOLVE":
+        // The vendor's Resolve; the CRM's Resolved By is added below.
+        fields.push(
+          ...answerFields(resolutionByStep.get(index), [
+            ISSUE_OBSERVED,
+            ["IM_RESOLUTION_PROVIDED", "Resolution provided", "resolutionProvided"],
+          ]),
+        );
+        break;
       case "OUT_OF_WARRANTY":
-      case "SUBMIT":
-        fields.push(
-          ...answerFields(oowResponses.shift(), [
-            ["OOW_ACTION_ISSUE_OBSERVATION", "Issue observed", "oowIssue"],
-            ["OOW_ACTION_ISSUE_ROOT_CAUSE", "Root cause", "oowRootCause"],
-            ["OOW_ACTION_ISSUE_SOLUTION", "Recommended solution", "oowRecommendedSolution"],
-            ["OOW_ACTION_ISSUE_RESOLUTION_TIME", "Time to resolve", "oowTimeToResolve"],
-            ["OOW_ACTION_ISSUE_SOLUTION_COST", "Total cost of solution", "oowTotalCostOfSolution"],
-          ]),
-        );
+      case "SUBMIT": {
+        const answers = oowByStep.get(index);
+        if (answers) {
+          fields.push(...answerFields(answers, [ISSUE_OBSERVED, ["IM_FIX_REQUIRED", "Fix required", "fixRequired"]]), ...costFields(answers));
+        } else {
+          fields.push(
+            ...answerFields(oldOowResponses.shift(), [
+              ["OOW_ACTION_ISSUE_OBSERVATION", "Issue observed", "oowIssue"],
+              ["OOW_ACTION_ISSUE_ROOT_CAUSE", "Root cause", "oowRootCause"],
+              ["OOW_ACTION_ISSUE_SOLUTION", "Recommended solution", "oowRecommendedSolution"],
+              ["OOW_ACTION_ISSUE_RESOLUTION_TIME", "Time to resolve", "oowTimeToResolve"],
+              ["OOW_ACTION_ISSUE_SOLUTION_COST", "Total cost of solution", "oowTotalCostOfSolution"],
+            ]),
+          );
+        }
         break;
-      case "SPARE_PART_NEEDED":
-        fields.push(
-          ...answerFields(spcResponses.shift(), [
-            ["SPC_ACTION_ROOT_CAUSE_ANALYSIS", "Root cause analysis", "spcRootAnalysis"],
-            ["SPC_ACTION_SPARE_PART_TO_BE_REPLACED", "Spare part to be replaced", "spcSparePartToBeReplaced"],
-          ]),
-        );
+      }
+      case "OOW_SPARE_PART": {
+        // What the vendor sent with the spare part change before it, carried over, then the costs.
+        const sparePartIndex = list.findIndex((step, at) => at > index && step.performedAction === "SPARE_PART_NEEDED");
+        fields.push(...answerFields(spcByStep.get(sparePartIndex), [ISSUE_OBSERVED, SPARE_PART_TO_REPLACE]));
+        const answers = oowByStep.get(index);
+        if (answers) fields.push(...costFields(answers));
         break;
+      }
+      case "DECLINE": {
+        // The Tech PoC's decline reason is the step's comment: shown once, as the reason.
+        const reason = comments.join(" ").trim();
+        if (reason) {
+          fields.push({ labelKey: "WF_DECLINE_REASON_TECH_POC", label: "Decline reason", value: reason });
+          comments = [];
+        }
+        break;
+      }
+      case "OOS_SEND_BACK":
+      case "OOW_SEND_BACK": {
+        // The reviewer's comment is why the ticket went back to the vendor: shown once, as the reason.
+        const reason = comments.join(" ").trim();
+        if (reason) {
+          fields.push({ labelKey: "WF_SENDBACK_REASON", label: "Send back reason", value: reason });
+          comments = [];
+        }
+        break;
+      }
+      case "SUBMIT_UPDATED_QUOTATION": {
+        const quotation = quotationByStep.get(index);
+        if (quotation) {
+          fields.push(...costFields(quotation));
+          if (quotation === latestQuotation) {
+            fields.push({ labelKey: "IM_QUOTATION", label: "Quotation", value: "Current", valueKey: "IM_QUOTATION_CURRENT" });
+          }
+        }
+        break;
+      }
+      case "SPARE_PART_NEEDED": {
+        const answers = spcByStep.get(index);
+        if (answers) {
+          fields.push(...answerFields(answers, [ISSUE_OBSERVED, SPARE_PART_TO_REPLACE]));
+        } else {
+          fields.push(
+            ...answerFields(oldSpcResponses.shift(), [
+              ["SPC_ACTION_ROOT_CAUSE_ANALYSIS", "Root cause analysis", "spcRootAnalysis"],
+              ["SPC_ACTION_SPARE_PART_TO_BE_REPLACED", "Spare part to be replaced", "spcSparePartToBeReplaced"],
+            ]),
+          );
+        }
+        break;
+      }
+    }
+
+    // The CRM's Resolve: who resolved it, an MDMS Incident.ResolvedBy code.
+    const resolvedBy = resolutionByStep.get(index)?.resolvedBy;
+    if (resolvedBy) {
+      fields.push({ labelKey: "IM_RESOLVED_BY", label: "Resolved By", value: resolvedBy, valueKey: resolvedBy });
+    }
+
+    const assessed = assessedByStep.get(index);
+    if (assessed) {
+      fields.push({ labelKey: "IM_ASSESSED_ISSUE", label: "Assessed issue", ...issueValue(assessed.type, assessed.subType) });
     }
 
     if (checkpoint.rating) {
@@ -215,7 +382,7 @@ export function buildTicketTimeline(
       updatedBy: checkpoint.assigner?.name,
       contact: checkpoint.assigner?.mobileNumber,
       fields,
-      comments: checkpoint.wfComment ?? [],
+      comments,
       documents: toDocuments(checkpoint),
     };
   });

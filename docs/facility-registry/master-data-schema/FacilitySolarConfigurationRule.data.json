@@ -110,5 +110,19 @@
     "solutionDesignType": "ONLY_LIGHT_FAN",
     "capacityKwp": 0.25,
     "active": true
+  },
+  {
+    "facilityType": "RAITHA_SAMPARKA_KENDRA",
+    "systemType": "AC_ON_GRID",
+    "solutionDesignType": "RSK_ONGRID_SYSTEM",
+    "capacityKwp": 0.63,
+    "active": true
+  },
+  {
+    "facilityType": "RAITHA_SAMPARKA_KENDRA",
+    "systemType": "AC_ON_GRID",
+    "solutionDesignType": "RSK_ONGRID_SYSTEM",
+    "capacityKwp": 1,
+    "active": true
   }
 ]

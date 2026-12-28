@@ -1,6 +1,8 @@
-FROM egovio/flyway:10.7.1
+FROM egovio/flyway:11.14.1-postgres
 
 COPY ./migration/main /flyway/sql
+
+COPY ./migration/seed /flyway/seed
 
 COPY migrate.sh /usr/bin/migrate.sh
 

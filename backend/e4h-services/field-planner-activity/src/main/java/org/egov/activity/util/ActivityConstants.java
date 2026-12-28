@@ -41,6 +41,15 @@ public class ActivityConstants {
     public static final String INSTALLATION_REPORT_PART_A_EDITOR = "INSTALLATION_REPORT_PART_A_EDITOR";
     public static final String INSTALLATION_REPORT_PART_B_EDITOR = "INSTALLATION_REPORT_PART_B_EDITOR";
     public static final String SUBMITTED_BY_SUPERVISOR = "SUBMITTED_BY_SUPERVISOR";
+    public static final String ASSIGNED_TO_FIELD_STAFF = "ASSIGNED_TO_FIELD_STAFF";
+    public static final String ASSIGNED_TO_FIELD_SUPERVISOR = "ASSIGNED_TO_FIELD_SUPERVISOR";
+    /**
+     * Activity facility statuses in which the facility can still be removed from its installation
+     * plan - nothing has been submitted for it yet: SCHEDULED, and the two states SCHEDULED hands it
+     * to (ASSIGN_FIELD_STAFF / ASSIGN_FIELD_SUPERVISOR). Any submission moves it out of all three.
+     */
+    public static final java.util.Set<String> REMOVABLE_ACTIVITY_FACILITY_STATUSES =
+            java.util.Set.of(SCHEDULED_STATUS, ASSIGNED_TO_FIELD_STAFF, ASSIGNED_TO_FIELD_SUPERVISOR);
     /** Activity facility status once QC SPOC has approved its installation report. */
     public static final String APPROVED_BY_QC_SPOC = "APPROVED_BY_QC_SPOC";
 

@@ -64,6 +64,16 @@ public class BoundaryLocalizationUtil {
      * @return map of boundary code -> localized name; codes without a localization are absent.
      */
     public Map<String, String> localizeBoundaryCodes(Collection<String> boundaryCodes, RequestInfo requestInfo) {
+        return localizeBoundaryCodes(boundaryCodes, requestInfo, LOCALIZATION_LOCALE);
+    }
+
+    /**
+     * Same, in the given locale (e.g. hi_IN); a blank locale means the default en_IN.
+     *
+     * @return map of boundary code -> localized name; codes without a localization are absent.
+     */
+    public Map<String, String> localizeBoundaryCodes(Collection<String> boundaryCodes, RequestInfo requestInfo, String locale) {
+        String effectiveLocale = (locale == null || locale.isBlank()) ? LOCALIZATION_LOCALE : locale.trim();
         Set<String> codes = new LinkedHashSet<>();
         if (boundaryCodes != null) {
             for (String boundaryCode : boundaryCodes) {
@@ -89,7 +99,7 @@ public class BoundaryLocalizationUtil {
             String url = UriComponentsBuilder.fromHttpUrl(searchUrl)
                     .queryParam("tenantId", LOCALIZATION_TENANT_ID)
                     .queryParam("module", BOUNDARY_LOCALIZATION_MODULE)
-                    .queryParam("locale", LOCALIZATION_LOCALE)
+                    .queryParam("locale", effectiveLocale)
                     .queryParam("codes", localizationCodes)
                     .build()
                     .toUriString();

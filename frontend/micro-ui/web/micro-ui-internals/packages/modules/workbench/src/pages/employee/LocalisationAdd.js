@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useReducer, useMemo, useRef,useCallback } from "react";
+import React, { useState, useEffect, useReducer, useMemo, useRef, useCallback } from "react";
 import {
   Card,
   CustomDropdown,
@@ -11,7 +11,6 @@ import {
   LabelFieldPair,
   CardLabel,
   Header,
-  Toast,
   InfoBannerIcon,
   UploadFile,
   DeleteIconv2,
@@ -20,10 +19,13 @@ import {
   InfoIconOutline,
   UploadIcon
 } from "@egovernments/digit-ui-react-components";
+import { Toast,PopUp, Loader } from "@egovernments/digit-ui-components";
+import { Button as ButtonNew } from "@egovernments/digit-ui-components";
 import { useTranslation } from "react-i18next";
 import reducer, { intialState } from "../../utils/LocAddReducer";
 // import sampleFile from "../../utils/file.xlsx"
-import GenerateXlsx from "../../components/GenerateXlsx";
+import GenerateXlsxNew from "../../components/GenerateXlsxNew";
+import { COLOR_FILL } from "../../utils/contants";
 
 const langDropdownConfig = {
   label: "WBH_LOC_LANG",
@@ -35,10 +37,10 @@ const langDropdownConfig = {
     optionsKey: "label",
     optionsCustomStyle: { top: "2.3rem" },
     mdmsConfig: {
-      masterName: "StateInfo",
+      masterName: "Languages",
       moduleName: "common-masters",
-      // localePrefix: "WBH_LOCALE_",
-      select: "(data)=>{ return data['common-masters'].StateInfo?.[0]?.languages }",
+      // Selco: StateInfo in the Selco tenants is a list of states without languages; use the Languages master
+      select: "(data)=>{ return data['common-masters'].Languages?.map((language) => ({ label: language.label, value: language.code })) }",
     },
     styles: { width: "50%" },
   },
@@ -54,15 +56,23 @@ const localeDropdownConfig = {
     optionsKey: "label",
     optionsCustomStyle: { top: "2.3rem" },
     mdmsConfig: {
-      masterName: "StateInfo",
+      masterName: "LocalizationModules",
       moduleName: "common-masters",
-      // localePrefix: "WBH_LOCALE_",
-      select: "(data)=>{ return data['common-masters'].StateInfo?.[0]?.localizationModules }",
+      // Selco: StateInfo in the Selco tenants has no localizationModules; use the LocalizationModules master
+      select: "(data)=>{ return data['common-masters'].LocalizationModules }",
     },
     styles: { width: "50%" },
   },
 };
 
+const localeDropdownConfigForPopup = {
+  ...localeDropdownConfig,
+  populators: {
+    ...localeDropdownConfig.populators,
+    styles: { width: "100%" },
+    optionsCustomStyle: { top: "2.3rem" ,maxHeight:"200px"},
+  },
+};
 
 function convertObjectOfArraysToSingleArray(objectOfObjects) {
   const arrayOfArrays = Object.values(objectOfObjects)
@@ -99,7 +109,6 @@ function splitArrayIntoDynamicSubsetsByPropertyAndKeys(array, propertyKey, keysT
   const uniquePropertyValuesSet = new Set(array.map(item => item[propertyKey]));
   const uniquePropertyValues = Array.from(uniquePropertyValuesSet)
   const numberOfSubsets = uniquePropertyValues.length;
-  
   const subsets = Array.from({ length: numberOfSubsets }, () => []);
 
   array.forEach(item => {
@@ -151,11 +160,37 @@ const LocalisationAdd = () => {
   const [tableState, setTableState] = useState([]);
   const { t } = useTranslation();
   const [jsonResult, setJsonResult] = useState(null);
-  const [jsonResultDefault,setJsonResultDefault] = useState(null)
+  const [jsonResultDefault, setJsonResultDefault] = useState(null)
   const [state, dispatch] = useReducer(reducer, intialState);
-  const [isDeleted,setIsDeleted] = useState(null)
-  const [showBulkUploadModal,setShowBulkUploadModal] = useState(false)
+  const [isDeleted, setIsDeleted] = useState(null)
+  const [showBulkUploadModal, setShowBulkUploadModal] = useState(false);
+  const [showModuleDropdownModal, setShowModuleDropdownModal] = useState(false);
+  const [choosenModule, setChoosendModule] = useState(null);
+  const [localizationres, setLocalizationres] = useState(null);
   const inputRef = useRef(null);
+  const [isDownloadDisabled, setIsDownloadDisabled] = useState(true);
+  const [isDownloadLoading, setIsDownloadLoading] = useState(false);
+
+  // Selco: the Selco tenants' StateInfo has no languages; read the Languages master instead
+  const { data: localeData = [] } = Digit.Hooks.useCustomMDMS(stateId, "common-masters", [{ name: "Languages" }], {
+    select: (data) => {
+      const languages = (data?.["common-masters"]?.Languages || []).map((language) => ({ label: language.label, value: language.code }));
+      const defaultLanguage = {
+        label: "Message",
+        value: "default",
+      };
+      return [defaultLanguage, ...languages];
+    },
+  });
+
+  useEffect(() => {
+  if (showModuleDropdownModal) {
+    setIsDownloadDisabled(true);
+    setChoosendModule(null);
+    setJsonResult(null);
+    setJsonResultDefault(null);
+  }
+}, [showModuleDropdownModal]);
 
   useEffect(() => {
     if (selectedLang && selectedModule) {
@@ -176,17 +211,17 @@ const LocalisationAdd = () => {
     }
   }, [selectedLang, selectedModule]);
 
-  
-  
-  const handleDeleteRow =  ({row,val,col}) => {
-      dispatch({
-        type: "DELETE_ROW",
-        state: {
-          row
-        },
-      });
-      setIsDeleted(()=>!isDeleted)
-    }
+
+
+  const handleDeleteRow = ({ row, val, col }) => {
+    dispatch({
+      type: "DELETE_ROW",
+      state: {
+        row
+      },
+    });
+    setIsDeleted(() => !isDeleted)
+  }
 
   const columns = useMemo(
     () => [
@@ -213,14 +248,14 @@ const LocalisationAdd = () => {
               value={state.tableState[row.index]?.code}
               defaultValue={""}
               style={{ marginBottom: "0px" }}
-              // onBlur={(e) => {
-              //   dispatch({type:"UPDATE_ROW_KEYCODE",state:{
-              //     row,
-              //     value:e.target.value,
-              //     id:row.index
-              //   }})
+            // onBlur={(e) => {
+            //   dispatch({type:"UPDATE_ROW_KEYCODE",state:{
+            //     row,
+            //     value:e.target.value,
+            //     id:row.index
+            //   }})
 
-              // }}
+            // }}
             />
           );
         },
@@ -267,7 +302,7 @@ const LocalisationAdd = () => {
           <div class="tooltip" style={{ marginTop: "-10px" }}>
             <span class="textoverflow" style={{ "--max-width": `20ch` }}>
               {String(t("WBH_LOC_MESSAGE_VALUE"))}
-              <InfoIconOutline styles={{ marginLeft: "0.3rem",marginBottom:"-0.2rem" }}  />
+              <InfoIconOutline styles={{ marginLeft: "0.3rem", marginBottom: "-0.2rem" }} />
             </span>
             {/* check condtion - if length greater than 20 */}
             <span class="tooltiptext" style={{ whiteSpace: "normal", width: "15rem" }}>
@@ -305,8 +340,8 @@ const LocalisationAdd = () => {
         // accessor: "code",
         Cell: ({ value, col, row, ...rest }) => {
           return (
-            <span onClick={() => handleDeleteRow({row,value,col})} className="icon-wrapper">
-              <DeleteIconv2 fill={"#7a2829"} />
+            <span onClick={() => handleDeleteRow({ row, value, col })} className="icon-wrapper">
+              <DeleteIconv2 fill={COLOR_FILL} />
             </span>
           );
         },
@@ -341,11 +376,10 @@ const LocalisationAdd = () => {
     //same key validation
     const hasDuplicateKeycode = hasDuplicatesByKey(tableState, "code");
     const hasEmptyMessageOrCode = hasFalsyValueIgnoringZero(tableState);
-    
     if (hasDuplicateKeycode) {
       setShowToast({
         label: t("WBH_LOC_SAME_KEY_VALIDATION_ERR"),
-        isError: true,
+        type :"error",
       });
       closeToast()
       return;
@@ -353,7 +387,7 @@ const LocalisationAdd = () => {
     if (hasEmptyMessageOrCode) {
       setShowToast({
         label: t("WBH_LOC_EMPTY_KEY_VALUE_VALIDATION_ERR"),
-        isError: true,
+        type :"error",
       });
       closeToast()
       return;
@@ -383,19 +417,19 @@ const LocalisationAdd = () => {
           id: 0,
         },
       });
-      setIsDeleted(()=>!isDeleted)
+      setIsDeleted(() => !isDeleted)
     };
     const onError = (resp) => {
       let label = `${t("WBH_LOC_UPSERT_FAIL")}: `
-      resp?.response?.data?.Errors?.map((err,idx) => {
-        if(idx===resp?.response?.data?.Errors?.length-1){
+      resp?.response?.data?.Errors?.map((err, idx) => {
+        if (idx === resp?.response?.data?.Errors?.length - 1) {
           label = label + t(Digit.Utils.locale.getTransformedLocale(err?.code)) + '.'
-        }else{
-        label = label + t(Digit.Utils.locale.getTransformedLocale(err?.code)) + ', '
+        } else {
+          label = label + t(Digit.Utils.locale.getTransformedLocale(err?.code)) + ', '
         }
       })
-      
-      setShowToast({ label, isError: true });
+
+      setShowToast({ label,type :"error"});
       closeToast();
       // dispatch({
       //   type:"CLEAR_STATE",
@@ -421,8 +455,8 @@ const LocalisationAdd = () => {
         },
       },
       {
-        onError: () => {},
-        onSuccess: () => {},
+        onError: () => { },
+        onSuccess: () => { },
       }
     );
 
@@ -441,52 +475,89 @@ const LocalisationAdd = () => {
     );
   };
 
+  // the same code twice for one language and module (whatever the text) can't go into one upsert
+  function checkForDuplicateCombinations(messages) {
+    const seenCombinations = new Set();
+  
+    for (let message of messages) {
+      const combination = `${message.code}-${message.locale}-${message.module}`;
+      if (seenCombinations.has(combination)) {
+        return true
+      } else {
+        seenCombinations.add(combination);
+      }
+    }
+  
+    return false;
+  }
+
 
   const handleBulkSubmit = async () => {
     //same key validation
     let hasDuplicateKeycode = false;
-    jsonResult.forEach((json) => {
-      if (hasDuplicatesByKey(json, "code")) {
-        hasDuplicateKeycode = true;
-        return;
-      }
-    });
+    let hasDuplicateKeys = false;
+
+    // the uploaded rows are wrapped in an array per sheet; check the rows themselves
+    if (checkForDuplicateCombinations((jsonResult || []).flat())) {
+      hasDuplicateKeys = true;
+    }
+
+    if (hasDuplicateKeys) {
+      setShowToast({
+        label: t("WBH_LOC_DUPLICATE_KEYS", "The file has the same code more than once for one language"),
+        type: "error",
+      });
+      return;
+    }
 
     if (hasDuplicateKeycode) {
       setShowToast({
         label: "WBH_LOC_SAME_KEY_VALIDATION_ERR",
-        isError: true,
+        type :"error",
       });
       return;
     }
 
     const promises = [];
 
-    for (let i = 0; i < jsonResult.length; i++) {
-      promises.push(
-        mutation.mutateAsync(
-          {
-            params: {},
-            body: {
-              tenantId: stateId,
-              messages: jsonResult[i],
-            },
-          }
-        )
-      );
+    const groupByLocale = (data) => {
+      return data?.[0].reduce((acc, item) => {
+        const locale = item.locale;
+        if (!acc[locale]) {
+          acc[locale] = [];
+        }
+        acc[locale].push(item);
+        return acc;
+      }, {});
+    };
 
-      promises.push(
-        mutation.mutateAsync(
-          {
-            params: {},
-            body: {
-              tenantId: stateId,
-              messages: jsonResultDefault[i],
-            },
-          }
-        )
-      );
-    }
+      // Group data by locale
+  const groupedJsonResult = groupByLocale(jsonResult);
+  const groupedJsonResultDefault = groupByLocale(jsonResultDefault);
+
+  Object.entries(groupedJsonResult).forEach(([locale, messages]) => {
+    promises.push(
+      mutation.mutateAsync({
+        params: {},
+        body: {
+          tenantId: stateId,
+          messages: messages,
+        },
+      })
+    );
+  });
+
+  Object.entries(groupedJsonResultDefault).forEach(([locale, messages]) => {
+    promises.push(
+      mutation.mutateAsync({
+        params: {},
+        body: {
+          tenantId: stateId,
+          messages: messages,
+        },
+      })
+    );
+  });
 
     const onSuccess = (resp) => {
       setShowToast({ label: `${t("WBH_LOC_UPSERT_SUCCESS")}` });
@@ -496,14 +567,14 @@ const LocalisationAdd = () => {
     const onError = (resp) => {
       setShowBulkUploadModal(false)
       let label = `${t("WBH_LOC_UPSERT_FAIL")}: `
-      resp?.response?.data?.Errors?.map((err,idx) => {
-        if(idx===resp?.response?.data?.Errors?.length-1){
+      resp?.response?.data?.Errors?.map((err, idx) => {
+        if (idx === resp?.response?.data?.Errors?.length - 1) {
           label = label + t(Digit.Utils.locale.getTransformedLocale(err?.code)) + '.'
-        }else{
-        label = label + t(Digit.Utils.locale.getTransformedLocale(err?.code)) + ', '
+        } else {
+          label = label + t(Digit.Utils.locale.getTransformedLocale(err?.code)) + ', '
         }
       })
-      setShowToast({ label, isError: true });
+      setShowToast({ label, type:"error" });
       closeToast();
     };
 
@@ -528,78 +599,90 @@ const LocalisationAdd = () => {
     });
   };
 
+  const localeMap = (Array.isArray(localeData) && localeData?.length > 0 ? localeData : []).reduce((acc, { label, value }) => {
+    acc[label] = value;
+    return acc;
+  }, {});
+
   const onBulkUploadModalSubmit = async (file) => {
     try {
-     const result = await Digit.Utils.parsingUtils.parseXlsToJsonMultipleSheetsFile(file);
-     const updatedResult = convertObjectOfArraysToSingleArray(result)
-     //make result for default locale
-     const updatedResultDefault = updatedResult.map(row=> {
-       return {
-         ...row,
-         locale:"default"
-       }
-     })
- 
-     const filteredResult = [filterObjectsByKeys(updatedResult,["message","module","locale","code"])]
-     const filteredResultDefault = [filterObjectsByKeys(updatedResultDefault,["message","module","locale","code"])]
- 
-     setJsonResult(filteredResult)
-     setJsonResultDefault(filteredResultDefault)
+      const result = await Digit.Utils.parsingUtils.parseXlsToJsonMultipleSheetsFile(file);
+      const updatedResult = convertObjectOfArraysToSingleArray(result);
+      const fixedUpdatedResult = updatedResult?.flatMap((row) =>
+        Object.keys(localeMap)
+          .filter((key) => row[key] !== undefined && row[key] !== "")
+          .map((key) => ({
+            message: row[key],
+            code: row.code,
+            locale: localeMap[key],
+            module: choosenModule?.value,
+          }))
+      );
+      //make result for default locale
+      const updatedResultDefault = updatedResult.map((row) => {
+        return {
+          ...row,
+          locale: localeMap['Message'],
+          module:choosenModule?.value,
+          message:row['Message']
+        };
+      });
+
+      const filteredResult = [filterObjectsByKeys(fixedUpdatedResult, ["message", "module", "locale", "code"])];
+      const filteredResultDefault = [filterObjectsByKeys(updatedResultDefault, ["message", "module", "locale", "code"])];
+
+      setJsonResult(filteredResult);
+      setJsonResultDefault(filteredResultDefault);
     } catch (error) {
-     setShowToast({
-       label: error.message || "Invalid file type. Please upload an Excel file.",
-       isError: true,
-     });
- 
+      setShowToast({
+        label: error.message || "Invalid file type. Please upload an Excel file.",
+        type: "error",
+      });
     }
-   };
+  };
 
   const handleBulkUpload = async (event) => {
-   try {
-    const result = await Digit.Utils.parsingUtils.parseXlsToJsonMultipleSheets(event);
-    const updatedResult = convertObjectOfArraysToSingleArray(result)
-    //make result for default locale
-    const updatedResultDefault = updatedResult.map(row=> {
-      return {
-        ...row,
-        locale:"default"
-      }
-    })
+    try {
+      const result = await Digit.Utils.parsingUtils.parseXlsToJsonMultipleSheets(event);
+      const updatedResult = convertObjectOfArraysToSingleArray(result);
+      //make result for default locale
+      const updatedResultDefault = updatedResult.map((row) => {
+        return {
+          ...row,
+          locale: "default",
+        };
+      });
+      const filteredResult = [filterObjectsByKeys(updatedResult, ["message", "module", "locale", "code"])];
+      const filteredResultDefault = [filterObjectsByKeys(updatedResultDefault, ["message", "module", "locale", "code"])];
+      //commenting this code since we can upsert multiple modules in one go(reducing number of api calls)
+      // const filteredResult = splitArrayIntoDynamicSubsetsByPropertyAndKeys(updatedResult,"module",["message","module","locale","code"])
 
-    
-    const filteredResult = [filterObjectsByKeys(updatedResult,["message","module","locale","code"])]
-    const filteredResultDefault = [filterObjectsByKeys(updatedResultDefault,["message","module","locale","code"])]
-   
-    //commenting this code since we can upsert multiple modules in one go(reducing number of api calls)
-    // const filteredResult = splitArrayIntoDynamicSubsetsByPropertyAndKeys(updatedResult,"module",["message","module","locale","code"])
+      // const filteredResultDefault = splitArrayIntoDynamicSubsetsByPropertyAndKeys(updatedResultDefault,"module",["message","module","locale","code"])
 
-    // const filteredResultDefault = splitArrayIntoDynamicSubsetsByPropertyAndKeys(updatedResultDefault,"module",["message","module","locale","code"])
+      setJsonResult(filteredResult);
+      setJsonResultDefault(filteredResultDefault);
+      //here the result will contain all the sheets in an object
+    } catch (error) {
+      setShowToast({
+        label: error.message || "Invalid file type. Please upload an Excel file.",
+        type: "error",
+      });
+    }
 
-    setJsonResult(filteredResult)
-    setJsonResultDefault(filteredResultDefault)
-    //here the result will contain all the sheets in an object
-   } catch (error) {
-    setShowToast({
-      label: error.message || "Invalid file type. Please upload an Excel file.",
-      isError: true,
-    });
-
-   }
-
-  //   const result = await Digit.ParsingUtils.parseXlsToJsonMultipleSheets(event);
-  //  const updatedResult = convertObjectOfArraysToSingleArray(result)
-  //  //make result for default locale
-  //  const updatedResultDefault = updatedResult.map(row=> {
-  //   return {
-  //     ...row,
-  //     locale:"default"
-  //   }
-  //  })
-  //  const filteredResult = splitArrayIntoDynamicSubsetsByPropertyAndKeys(updatedResult,"module",["message","module","locale","code"])
-  //  const filteredResultDefault = splitArrayIntoDynamicSubsetsByPropertyAndKeys(updatedResultDefault,"module",["message","module","locale","code"])
-  //  setJsonResult(filteredResult)
-  //  setJsonResultDefault(filteredResultDefault)
-  //  //here the result will contain all the sheets in an object
+    //   const result = await Digit.ParsingUtils.parseXlsToJsonMultipleSheets(event);
+    //  const updatedResult = convertObjectOfArraysToSingleArray(result)
+    //  //make result for default locale
+    //  const updatedResultDefault = updatedResult.map(row=> {
+    //   return {
+    //     ...row,
+    //     locale:"default"
+    //   }
+    //  })
+    //  const filteredResult = splitArrayIntoDynamicSubsetsByPropertyAndKeys(updatedResult,"module",["message","module","locale","code"])
+    //  const filteredResultDefault = splitArrayIntoDynamicSubsetsByPropertyAndKeys(updatedResultDefault,"module",["message","module","locale","code"])
+    //  setJsonResult(filteredResult)
+    //  setJsonResultDefault(filteredResultDefault)
+    //  //here the result will contain all the sheets in an object
   };
 
   const callInputClick = async (event) => {
@@ -607,35 +690,148 @@ const LocalisationAdd = () => {
   };
 
   useEffect(() => {
-    if(jsonResult?.length > 0 && jsonResultDefault?.length > 0  ){
-      handleBulkSubmit()
+    if (jsonResult?.length > 0 && jsonResultDefault?.length > 0) {
+      handleBulkSubmit().catch((error) => {
+        setShowToast({ label: error?.message || t("WBH_LOC_UPSERT_FAIL"), type: "error" });
+        closeToast();
+      });
     }
-  }, [jsonResult,jsonResultDefault])
-  
+  }, [jsonResult, jsonResultDefault]);
+
   const fileValidator = (errMsg) => {
-    setShowToast({isError:true,label:t("WBH_BULK_UPLOAD_DOC_VALIDATION_MSG")})
-    closeToast()
-    setShowBulkUploadModal(false)
+    setShowToast({ type: "error", label: t("WBH_BULK_UPLOAD_DOC_VALIDATION_MSG") });
+    closeToast();
+    setShowBulkUploadModal(false);
+  };
+
+  useEffect(() => {
+    const fetchAllLocalizations = async () => {
+      if (!localeData.length) return;
+      setIsDownloadLoading(true);
+      const fetchPromises = localeData.map(async (localeItem) => {
+        try {
+          const response = await Digit.CustomService.getResponse({
+            url: `/localization/messages/v1/_search`,
+            params: {
+              tenantId: stateId,
+              locale: localeItem?.value,
+              module: choosenModule?.value,
+            },
+          });
+
+          return response?.messages || [];
+        } catch (error) {
+          console.error(`Error fetching localization details for module: ${choosenModule?.value}`, error);
+          return null;
+        }
+      });
+
+      // Wait for all requests to complete
+      const results = await Promise.all(fetchPromises);
+      // a language that failed to load would be missing from the template: don't offer it, ask to choose again
+      if (results.some((result) => result === null)) {
+        setIsDownloadLoading(false);
+        setIsDownloadDisabled(true);
+        setChoosendModule(null);
+        setShowToast({ label: t("WBH_LOC_TEMPLATE_LOAD_FAILED", "Could not load the texts of this module. Choose the module again."), type: "error" });
+        closeToast();
+        return;
+      }
+
+      // Flatten the results array and update both states
+      const combinedResults = results.flat();
+      setJsonResult(combinedResults);
+      setLocalizationres(combinedResults);
+      setIsDownloadDisabled(false);
+      setIsDownloadLoading(false);
+    };
+
+    if (choosenModule?.value && localeData.length) {
+      fetchAllLocalizations().catch(() => {
+        setIsDownloadLoading(false);
+        setIsDownloadDisabled(true);
+      });
+    }
+  }, [choosenModule?.value, localeData]);
+
+  const handleBulkUploadClick = () =>{
+    setShowModuleDropdownModal(false);
+    setShowBulkUploadModal(true);
   }
+
+  const renderModuleDropdownPopUpChildren = () => {
+      return (
+        <LabelFieldPair style={{ alignItems: "flex-start" }}>
+          <CardLabel>{t("WBH_LOC_SELECT_MODULE")}</CardLabel>
+          <CustomDropdown
+            t={t}
+            label={localeDropdownConfigForPopup?.label}
+            type={localeDropdownConfigForPopup?.type}
+            value={setChoosendModule}
+            onChange={(e) => setChoosendModule(e)}
+            config={localeDropdownConfigForPopup?.populators}
+            disable={localeDropdownConfigForPopup?.disable}
+          />
+          {isDownloadLoading &&  <Loader variant={"OverlayLoader"}></Loader>}
+        </LabelFieldPair>
+      );
+  };
 
 
   return (
     <React.Fragment>
       <div className="jk-header-btn-wrapper">
         <Header className="works-header-search">{t("WBH_LOC_ADD")}</Header>
-        <div>
+        <div className="wbh-loc-bulk-upload">
           <Button
             label={t("WBH_LOC_BULK_UPLOAD_XLS")}
             variation="secondary"
             icon={<UploadIcon styles={{ height: "2.2rem", width: "2.2rem" }} />}
             type="button"
             // onButtonClick={callInputClick}
-            onButtonClick={() => setShowBulkUploadModal(true)}
+            onButtonClick={() => setShowModuleDropdownModal(true)}
             className={"header-btn"}
           />
           <input className={"hide-input-type-file"} type="file" accept="xls xlsx" onChange={handleBulkUpload} />
         </div>
       </div>
+      {showModuleDropdownModal && (
+        <PopUp
+          className={"workbench-localization-add-popup"}
+          type={"default"}
+          heading={t("Choose Module for Bulk Upload")}
+          onClose={() => {
+            setShowModuleDropdownModal(false);
+            setIsDownloadDisabled(true);
+          }}
+          onOverlayClick={() => setShowModuleDropdownModal(false)}
+          footerChildren={[
+            <ButtonNew
+              className={""}
+              type={"button"}
+              size={"large"}
+              variation={"secondary"}
+              label={t("WBH_DOWLOAD_TEMPLATE")}
+              title={t("WBH_DOWLOAD_TEMPLATE")}
+              onClick={callInputClick}
+              isDisabled={isDownloadDisabled}
+            />,
+            <ButtonNew
+              className={""}
+              type={"button"}
+              size={"large"}
+              variation={"primary"}
+              label={t("WBH_BULK_UPLOAD")}
+              title={t("WBH_BULK_UPLOAD")}
+              onClick={handleBulkUploadClick}
+              isDisabled={isDownloadDisabled}
+            />,
+          ]}
+          sortFooterChildren={true}
+        >
+          {renderModuleDropdownPopUpChildren()}
+        </PopUp>
+      )}
       {showBulkUploadModal && (
         <FileUploadModal
           heading={"WBH_BULK_UPLOAD_HEADER"}
@@ -645,10 +841,10 @@ const LocalisationAdd = () => {
           onClose={() => setShowBulkUploadModal(false)}
           t={t}
           fileValidator={fileValidator}
-          onClickDownloadSample = {callInputClick}
+          // onClickDownloadSample={callInputClick}
         />
       )}
-      {<GenerateXlsx inputRef={inputRef}/>}
+      {<GenerateXlsxNew sheetName={choosenModule?.value} inputRef={inputRef} jsonData={jsonResult} localeData={localeData} />}
       {/* {
         <div>
           <h2>bobbyhadz.com</h2>
@@ -658,7 +854,7 @@ const LocalisationAdd = () => {
           </a>
         </div>
       } */}
-      <Card>
+      <Card className="wbh-loc-add-select">
         <LabelFieldPair style={{ alignItems: "flex-start" }}>
           <CardLabel style={{ marginBottom: "0.4rem" }}>{t("WBH_LOC_SELECT_LANG")}</CardLabel>
           <CustomDropdown
@@ -671,7 +867,7 @@ const LocalisationAdd = () => {
             onChange={(e) => setSelectedLang(e)}
             config={langDropdownConfig?.populators}
             disable={langDropdownConfig?.disable}
-            // errorStyle={errors?.[populators.name]}
+          // errorStyle={errors?.[populators.name]}
           />
         </LabelFieldPair>
 
@@ -688,7 +884,7 @@ const LocalisationAdd = () => {
           />
         </LabelFieldPair>
       </Card>
-      {showToast && <Toast label={showToast.label} error={showToast?.isError} isDleteBtn={true} onClose={() => setShowToast(null)}></Toast>}
+      {showToast && <Toast label={showToast?.label} type={showToast?.type} isDleteBtn={true} onClose={() => setShowToast(null)}></Toast>}
       {selectedLang && selectedModule && (
         <Card>
           {/* {selectedLang && selectedModule && (
@@ -729,7 +925,7 @@ const LocalisationAdd = () => {
               pageSizeLimit={50}
               className={"table"}
               t={t}
-              customTableWrapperClassName={"dss-table-wrapper"}
+              customTableWrapperClassName={"dss-table-wrapper wbh-loc-add-table"}
               disableSort={true}
               autoSort={false}
               data={state.tableState}
@@ -748,9 +944,9 @@ const LocalisationAdd = () => {
               }}
             />
           )}
-          <BreakLine style={{height:"0.01rem"}} />
+          <BreakLine style={{ height: "0.01rem" }} />
           {selectedLang && selectedModule && (
-            <div style={{ display: "flex",justifyContent:"space-between", marginTop: "2rem" }}>
+            <div className="wbh-loc-add-rows" style={{ display: "flex", justifyContent: "space-between", marginTop: "2rem" }}>
               <Button
                 label={t("ADD_NEW_ROW")}
                 variation="secondary"

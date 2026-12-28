@@ -11,6 +11,12 @@
       "active": true,
       "code": "SC",
       "name": "Sub Centre"
+    },
+    {
+      "active": true,
+      "code": "RAITHA_SAMPARKA_KENDRA",
+      "name": "Raitha Samparka Kendra",
+      "facilityCategory": "RAITHA_SAMPARKA_KENDRA"
     }
   ]
 }
