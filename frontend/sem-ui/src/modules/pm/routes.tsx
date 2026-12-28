@@ -4,6 +4,7 @@ import { createRoute, notFound, Outlet, redirect } from "@tanstack/react-router"
 import { ClipboardList, FolderKanban } from "lucide-react";
 import { PmKpis, PmOverviewActions } from "./components/PmOverview";
 import { PM_ROUTES } from "./constants/routes";
+import { AssessmentFacilityDetailsPage } from "./pages/employee/AssessmentFacilityDetailsPage";
 import { AssessmentPlanDetailsPage } from "./pages/employee/AssessmentPlanDetailsPage";
 import { CreateAssessmentPlanPage } from "./pages/employee/CreateAssessmentPlanPage";
 import { CreateFieldPlanPage } from "./pages/employee/CreateFieldPlanPage";
@@ -226,6 +227,13 @@ export function createPmRoutes(employeeLayoutRoute: AnyRoute) {
     component: AssessmentPlanDetailsPage,
   });
 
+  // `$planFacilityId` is one facility of the assessment plan: its assessments, answers and result.
+  const assessmentFacilityDetailsRoute = createRoute({
+    getParentRoute: () => pmParentRoute,
+    path: `${projectPrefix}/$projectId/assessment/$assessmentId/facilities/$planFacilityId/details`,
+    component: AssessmentFacilityDetailsPage,
+  });
+
   const projectDetailsRoute = createRoute({
     getParentRoute: () => pmParentRoute,
     path: `${projectPrefix}/$projectId/details`,
@@ -276,6 +284,7 @@ export function createPmRoutes(employeeLayoutRoute: AnyRoute) {
       createFieldPlanRoute,
       createAssessmentPlanRoute,
       assessmentPlanDetailsRoute,
+      assessmentFacilityDetailsRoute,
     ],
     navItems: [
       {

@@ -15,19 +15,29 @@ vi.mock("../services/assessment-plan", () => ({
 vi.mock("../services/assessment-facility", () => ({
   searchAssessmentFacilities: vi.fn(),
   bulkUpdateFacilityDecisions: vi.fn(),
+  fetchAssessmentFacilityDetail: vi.fn(),
+  updateFacilityDecision: vi.fn(),
 }));
 vi.mock("../services/ingestion", () => ({ exportAssessmentPlanFacilities: vi.fn() }));
 
 import { fetchMdmsMasters, PROJECT_MANAGER_ROLE, saveFile, useAuthStore } from "@/shared";
-import { bulkUpdateFacilityDecisions, searchAssessmentFacilities } from "../services/assessment-facility";
+import {
+  bulkUpdateFacilityDecisions,
+  fetchAssessmentFacilityDetail,
+  searchAssessmentFacilities,
+  updateFacilityDecision,
+} from "../services/assessment-facility";
 import { fetchAssessmentPlanDetail, markAssessmentPlanComplete } from "../services/assessment-plan";
 import { exportAssessmentPlanFacilities } from "../services/ingestion";
 import {
   useAssessmentFacilities,
+  useAssessmentFacilityDetail,
+  useAssessmentFormSchemas,
   useAssessmentPlanDetail,
   useBulkFacilityDecision,
   useCompleteAssessmentPlan,
   useExportAssessmentFacilities,
+  useFacilityDecision,
   useFacilityMasters,
 } from "./use-assessment-details";
 
@@ -180,5 +190,68 @@ describe("useExportAssessmentFacilities", () => {
       expect.anything(),
     );
     expect(saveFile).toHaveBeenCalledWith(data, "AP-1.xlsx");
+  });
+});
+
+describe("useAssessmentFacilityDetail", () => {
+  it("maps the facility and keeps its submissions, or gives null when there is none", async () => {
+    const submissions = [{ id: "s1", assessmentPhase: "PHONE" }];
+    vi.mocked(fetchAssessmentFacilityDetail).mockResolvedValueOnce({
+      facility: { planFacilityId: "pf1", facilityName: "PHC Arrah", remarks: "Grid is unreliable", submissions },
+    });
+    const { result } = renderHook(() => useAssessmentFacilityDetail("pf1"), { wrapper });
+
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(fetchAssessmentFacilityDetail).toHaveBeenCalledWith("pf1", "token", expect.anything());
+    expect(result.current.data).toEqual({
+      facility: expect.objectContaining({
+        id: "pf1",
+        name: "PHC Arrah",
+        remoteStatus: "NOT_INITIATED",
+        decisionReason: "Grid is unreliable",
+      }),
+      submissions,
+    });
+
+    vi.mocked(fetchAssessmentFacilityDetail).mockResolvedValueOnce({});
+    const { result: missing } = renderHook(() => useAssessmentFacilityDetail("pf2"), { wrapper });
+    await waitFor(() => expect(missing.current.isSuccess).toBe(true));
+    expect(missing.current.data).toBeNull();
+  });
+});
+
+describe("useAssessmentFormSchemas", () => {
+  it("reads the assessment form schemas, skipping rows without a form type", async () => {
+    vi.mocked(fetchMdmsMasters).mockResolvedValue({
+      AssessmentMobileFormSchema: [{ formType: "PHONE_FORM", pages: [] }, { pages: [] }],
+    });
+    const { result } = renderHook(() => useAssessmentFormSchemas(), { wrapper });
+
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(fetchMdmsMasters).toHaveBeenCalledWith(
+      expect.any(String),
+      "assessment",
+      ["AssessmentMobileFormSchema"],
+      "token",
+      expect.anything(),
+    );
+    expect(result.current.data).toEqual([{ formType: "PHONE_FORM", pages: [] }]);
+  });
+});
+
+describe("useFacilityDecision", () => {
+  it("sends the one decision", async () => {
+    vi.mocked(updateFacilityDecision).mockResolvedValue({ facility: { planFacilityId: "pf1" } });
+    const { result } = renderHook(() => useFacilityDecision(), { wrapper });
+
+    await act(async () => {
+      await result.current.mutateAsync({ planFacilityId: "pf1", assignForField: true });
+    });
+
+    expect(updateFacilityDecision).toHaveBeenCalledWith(
+      { planFacilityId: "pf1", assignForField: true },
+      "token",
+      expect.anything(),
+    );
   });
 });

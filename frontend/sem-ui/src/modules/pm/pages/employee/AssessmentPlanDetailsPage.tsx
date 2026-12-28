@@ -374,7 +374,7 @@ export function AssessmentPlanDetailsPage() {
             ) : null}
             <Button
               type="button"
-              size="lg"
+              size="sm"
               disabled={!canBulkAssignOnSite(selected)}
               onClick={() => setPending({ kind: "ASSIGN_ONSITE", ids: selectedIds })}
             >
@@ -383,7 +383,7 @@ export function AssessmentPlanDetailsPage() {
             <Button
               type="button"
               variant="outline"
-              size="lg"
+              size="sm"
               disabled={!canBulkMarkResult(selected, "ELIGIBLE")}
               onClick={() => openMarkResult("ELIGIBLE")}
             >
@@ -392,7 +392,7 @@ export function AssessmentPlanDetailsPage() {
             <Button
               type="button"
               variant="destructive"
-              size="lg"
+              size="sm"
               disabled={!canBulkMarkResult(selected, "NOT_ELIGIBLE")}
               onClick={() => openMarkResult("NOT_ELIGIBLE")}
             >

@@ -32,6 +32,7 @@ const [
   createFieldPlanRoute,
   createAssessmentPlanRoute,
   assessmentPlanDetailsRoute,
+  assessmentFacilityDetailsRoute,
 ] = routes;
 
 const pmRootPath = `/sem-ui${PM_ROUTES.pmRoot}`;
@@ -105,6 +106,12 @@ describe("createPmRoutes", () => {
     expect(validateSearch({ assessmentId: "ap1", step: "3" })).toEqual({ assessmentId: "ap1", step: 3 });
     expect(validateSearch({})).toEqual({ assessmentId: undefined, step: 1 });
     expect(validateSearch({ step: "9" })).toEqual({ assessmentId: undefined, step: 3 });
+  });
+
+  it("registers one assessment facility's details under its plan", () => {
+    expect((assessmentFacilityDetailsRoute.options as { path?: string }).path).toBe(
+      `/sem-ui${PM_ROUTES.project}/$projectId/assessment/$assessmentId/facilities/$planFacilityId/details`,
+    );
   });
 
   it("reads an assessment plan's facility search, page and filters from the URL, dropping empty ones", () => {

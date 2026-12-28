@@ -51,18 +51,17 @@ const DIALOG_FOOTER_BUTTON = "flex-1 sm:flex-none";
 
 const REASON_MAX_LENGTH = 500;
 
-function useDialogText(action: PendingAssessmentAction | null): DialogText | null {
+function useDialogText(action: PendingAssessmentAction | null, facilityName?: string): DialogText | null {
   const { t } = useTranslate();
   if (!action || action.kind === "REASON_REQUIRED") return null;
 
   const statusLabel = (code: string) => translateOr(t, `PM_ASSESSMENT_FACILITY_STATUS_${code}`, code);
   // The count is joined to translated fragments: translateOr has no interpolation.
+  // One facility is named; several are counted.
   const message = (count: number, status: string) =>
-    `${translateOr(t, "PM_ASSESSMENT_CONFIRM_ACTION_MESSAGE_PREFIX", "This will change the status of")} ${count} ${translateOr(
-      t,
-      "PM_ASSESSMENT_FACILITIES_UNIT",
-      "facilities",
-    )} ${translateOr(t, "PM_ASSESSMENT_CONFIRM_ACTION_MESSAGE_TO", "to")} '${statusLabel(status)}'.`;
+    `${translateOr(t, "PM_ASSESSMENT_CONFIRM_ACTION_MESSAGE_PREFIX", "This will change the status of")} ${
+      facilityName ?? `${count} ${translateOr(t, "PM_ASSESSMENT_FACILITIES_UNIT", "facilities")}`
+    } ${translateOr(t, "PM_ASSESSMENT_CONFIRM_ACTION_MESSAGE_TO", "to")} '${statusLabel(status)}'.`;
   const confirm = translateOr(t, "CORE_COMMON_CONFIRM", "Confirm");
 
   switch (action.kind) {
@@ -144,6 +143,8 @@ function useDialogText(action: PendingAssessmentAction | null): DialogText | nul
 
 interface AssessmentActionDialogProps {
   action: PendingAssessmentAction | null;
+  /** Names the one facility being decided on, in place of a count. */
+  facilityName?: string;
   isSubmitting: boolean;
   onCancel: () => void;
   onConfirm: () => void;
@@ -153,9 +154,15 @@ interface AssessmentActionDialogProps {
  * Asked before every decision, which can't be undone from this list; or says why the decision
  * can't be made. Not used for a decision that needs a reason.
  */
-export function AssessmentActionDialog({ action, isSubmitting, onCancel, onConfirm }: AssessmentActionDialogProps) {
+export function AssessmentActionDialog({
+  action,
+  facilityName,
+  isSubmitting,
+  onCancel,
+  onConfirm,
+}: AssessmentActionDialogProps) {
   const { t } = useTranslate();
-  const text = useDialogText(action);
+  const text = useDialogText(action, facilityName);
 
   return (
     <AlertDialog open={Boolean(text)} onOpenChange={(next) => !next && !isSubmitting && onCancel()}>

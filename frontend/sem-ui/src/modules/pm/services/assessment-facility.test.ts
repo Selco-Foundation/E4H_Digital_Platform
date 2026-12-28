@@ -6,7 +6,12 @@ vi.mock("@/shared", async (importOriginal) => ({
 }));
 
 import { apiClient } from "@/shared";
-import { bulkUpdateFacilityDecisions, searchAssessmentFacilities } from "./assessment-facility";
+import {
+  bulkUpdateFacilityDecisions,
+  fetchAssessmentFacilityDetail,
+  searchAssessmentFacilities,
+  updateFacilityDecision,
+} from "./assessment-facility";
 
 const post = vi.mocked(apiClient.post);
 
@@ -53,6 +58,37 @@ describe("assessment facility services", () => {
       RequestInfo: expect.anything(),
       planId: "ap1",
       decisions,
+    });
+    expect(result).toBe(data);
+  });
+
+  it("reads one facility's detail by its plan facility id and returns the response as sent", async () => {
+    const data = { facility: { planFacilityId: "pf1", submissions: [] } };
+    post.mockResolvedValue({ data });
+
+    const result = await fetchAssessmentFacilityDetail("pf1", "token");
+
+    expect(post).toHaveBeenCalledWith("/field-planner/assessment/v1/plan/facility/_detail", {
+      RequestInfo: expect.anything(),
+      planFacilityId: "pf1",
+    });
+    expect(result).toBe(data);
+  });
+
+  it("sends one facility's decision and returns the response as sent", async () => {
+    const data = { facility: { planFacilityId: "pf1", overallStatus: "ELIGIBLE" } };
+    post.mockResolvedValue({ data });
+
+    const result = await updateFacilityDecision(
+      { planFacilityId: "pf1", overallStatus: "ELIGIBLE", remarks: "Grid is unreliable" },
+      "token",
+    );
+
+    expect(post).toHaveBeenCalledWith("/field-planner/assessment/v1/plan/facility/decision/_update", {
+      RequestInfo: expect.anything(),
+      planFacilityId: "pf1",
+      overallStatus: "ELIGIBLE",
+      remarks: "Grid is unreliable",
     });
     expect(result).toBe(data);
   });

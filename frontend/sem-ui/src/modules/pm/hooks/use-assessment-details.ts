@@ -1,6 +1,11 @@
 import { fetchMdmsMasters, saveFile, tenantId, useAuthStore } from "@/shared";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { bulkUpdateFacilityDecisions, searchAssessmentFacilities } from "../services/assessment-facility";
+import {
+  bulkUpdateFacilityDecisions,
+  fetchAssessmentFacilityDetail,
+  searchAssessmentFacilities,
+  updateFacilityDecision,
+} from "../services/assessment-facility";
 import { fetchAssessmentPlanDetail, markAssessmentPlanComplete } from "../services/assessment-plan";
 import { exportAssessmentPlanFacilities } from "../services/ingestion";
 import type {
@@ -10,14 +15,21 @@ import type {
   FacilityDecision,
   FacilityMasterOption,
 } from "../types/assessment-details";
+import type {
+  AssessmentFacilityDetail,
+  AssessmentFormSchema,
+  AssessmentSubmission,
+} from "../types/assessment-facility-details";
 import { hasPmAccess } from "../utils/access";
 import { toAssessmentFacility } from "../utils/assessment-details";
+import { toAssessmentFacilityDetail } from "../utils/assessment-facility-details";
 import { fileNameFromDisposition } from "../utils/project-wizard";
 import { ASSESSMENT_PLAN_RECORD_QUERY_KEY } from "./use-assessment-plan-wizard";
 
 /** The plan with its counts; the wizard refreshes this key too after it saves the plan. */
 export const ASSESSMENT_PLAN_DETAIL_QUERY_KEY = "pm-assessment-plan";
 export const ASSESSMENT_FACILITIES_QUERY_KEY = "pm-assessment-facilities";
+export const ASSESSMENT_FACILITY_DETAIL_QUERY_KEY = "pm-assessment-facility";
 
 function useSession() {
   const accessToken = useAuthStore((state) => state.accessToken);
@@ -121,6 +133,55 @@ export function useBulkFacilityDecision() {
       };
       return result;
     },
+    onSuccess: () => invalidate(),
+  });
+}
+
+/** One facility of an assessment plan and its submitted forms; `null` if none has that id. */
+export function useAssessmentFacilityDetail(planFacilityId: string | undefined) {
+  const { accessToken, user, enabled } = useSession();
+
+  return useQuery({
+    queryKey: [ASSESSMENT_FACILITY_DETAIL_QUERY_KEY, planFacilityId],
+    enabled: enabled && Boolean(planFacilityId),
+    queryFn: async (): Promise<{ facility: AssessmentFacilityDetail; submissions: AssessmentSubmission[] } | null> => {
+      const data = await fetchAssessmentFacilityDetail(planFacilityId!, accessToken!, user);
+      return data.facility
+        ? { facility: toAssessmentFacilityDetail(data.facility), submissions: data.facility.submissions ?? [] }
+        : null;
+    },
+  });
+}
+
+/** MDMS `assessment.AssessmentMobileFormSchema`: the forms' pages and questions, by `formType`. */
+export function useAssessmentFormSchemas() {
+  const { accessToken, user, enabled } = useSession();
+  const stateTenantId = tenantId();
+
+  return useQuery({
+    queryKey: ["pm-assessment-form-schemas", stateTenantId],
+    enabled,
+    staleTime: 5 * 60_000,
+    queryFn: async () => {
+      const masters = await fetchMdmsMasters(stateTenantId, "assessment", ["AssessmentMobileFormSchema"], accessToken!, user);
+      return ((masters.AssessmentMobileFormSchema ?? []) as AssessmentFormSchema[]).filter((schema) =>
+        Boolean(schema?.formType),
+      );
+    },
+  });
+}
+
+/** Applies a decision to one facility, then refreshes it, the plan's list and the plan's counts. */
+export function useFacilityDecision() {
+  const { accessToken, user } = useSession();
+  const invalidate = useInvalidate([
+    ASSESSMENT_FACILITY_DETAIL_QUERY_KEY,
+    ASSESSMENT_FACILITIES_QUERY_KEY,
+    ASSESSMENT_PLAN_DETAIL_QUERY_KEY,
+  ]);
+
+  return useMutation({
+    mutationFn: (decision: FacilityDecision) => updateFacilityDecision(decision, accessToken!, user),
     onSuccess: () => invalidate(),
   });
 }
