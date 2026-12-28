@@ -61,9 +61,9 @@ export function ProjectInfoCard({ project, isDownloading, onDownloadReports }: P
         <h2 className="text-body-8 text-neutral-950">
           {translateOr(t, "PM_PROJECT_PROJECT_DETAILS", "Project Details")}
         </h2>
-        {/* Secondary Medium buttons. */}
+        {/* Secondary Small buttons. */}
         <div className="flex flex-wrap gap-3">
-          <Button asChild variant="outline" size="lg">
+          <Button asChild variant="outline" size="sm">
             <Link to={pmProjectDetailsPath(project.id)}>
               <Pencil aria-hidden="true" />
               {translateOr(t, "ES_PM_EDIT", "Edit")}
@@ -72,7 +72,7 @@ export function ProjectInfoCard({ project, isDownloading, onDownloadReports }: P
           <Button
             type="button"
             variant="outline"
-            size="lg"
+            size="sm"
             disabled={isDownloading}
             aria-busy={isDownloading}
             onClick={onDownloadReports}

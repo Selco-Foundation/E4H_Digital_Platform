@@ -80,7 +80,7 @@ export function FacilityDataStep({
       }
       titleClassName={STEP_TITLE_CLASS}
       action={
-        <Button type="button" variant="outline" size="lg" onClick={onDownloadTemplate} disabled={busy} loading={downloading}>
+        <Button type="button" variant="outline" size="sm" onClick={onDownloadTemplate} disabled={busy} loading={downloading}>
           <DownloadIcon className="size-4" aria-hidden="true" />
           {translateOr(t, "PM_ACTION_DOWNLOAD_TEMPLATE", "Download Template")}
         </Button>
@@ -168,7 +168,7 @@ export function FacilityDataStep({
                 <Button
                   type="button"
                   variant="ghost"
-                  size="icon"
+                  size="icon-sm"
                   onClick={onRemove}
                   disabled={busy}
                   aria-label={translateOr(t, "ES_PM_REMOVE_FILE", "Remove file")}

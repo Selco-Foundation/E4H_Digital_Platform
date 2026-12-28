@@ -41,8 +41,8 @@ export function ConfirmSubmitFieldPlanDialog({
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogCancel disabled={isSubmitting}>{translateOr(t, "CORE_COMMON_CANCEL", "Cancel")}</AlertDialogCancel>
-          <AlertDialogAction
+          <AlertDialogCancel size="sm" disabled={isSubmitting}>{translateOr(t, "CORE_COMMON_CANCEL", "Cancel")}</AlertDialogCancel>
+          <AlertDialogAction size="sm"
             disabled={isSubmitting}
             onClick={(event) => {
               // Stay open until the request finishes; the page closes it.
@@ -76,8 +76,8 @@ export function ConfirmRemoveAssignmentDialog({ open, onCancel, onConfirm }: Rea
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogCancel>{translateOr(t, "CORE_COMMON_CANCEL", "Cancel")}</AlertDialogCancel>
-          <AlertDialogAction onClick={onConfirm}>{translateOr(t, "ES_COMMON_REMOVE", "Remove")}</AlertDialogAction>
+          <AlertDialogCancel size="sm">{translateOr(t, "CORE_COMMON_CANCEL", "Cancel")}</AlertDialogCancel>
+          <AlertDialogAction size="sm" onClick={onConfirm}>{translateOr(t, "ES_COMMON_REMOVE", "Remove")}</AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>

@@ -30,8 +30,8 @@ export function UnsavedChangesDialog({ open, onCancel, onContinue }: Readonly<Un
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogCancel>{translateOr(t, "CORE_COMMON_CANCEL", "Cancel")}</AlertDialogCancel>
-          <AlertDialogAction onClick={onContinue}>{translateOr(t, "CORE_COMMON_CONTINUE", "Continue")}</AlertDialogAction>
+          <AlertDialogCancel size="sm">{translateOr(t, "CORE_COMMON_CANCEL", "Cancel")}</AlertDialogCancel>
+          <AlertDialogAction size="sm" onClick={onContinue}>{translateOr(t, "CORE_COMMON_CONTINUE", "Continue")}</AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>
@@ -68,8 +68,8 @@ export function ConfirmSubmitProjectDialog({
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogCancel disabled={isSubmitting}>{translateOr(t, "CORE_COMMON_CANCEL", "Cancel")}</AlertDialogCancel>
-          <AlertDialogAction
+          <AlertDialogCancel size="sm" disabled={isSubmitting}>{translateOr(t, "CORE_COMMON_CANCEL", "Cancel")}</AlertDialogCancel>
+          <AlertDialogAction size="sm"
             disabled={isSubmitting}
             onClick={(event) => {
               // Stay open until the request finishes; the page closes it.

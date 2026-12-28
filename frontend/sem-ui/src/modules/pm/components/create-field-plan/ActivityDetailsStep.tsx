@@ -201,7 +201,7 @@ function RowAction({ row, onlyNewRow, props }: Readonly<{ row: AssignmentRow; on
     <Button
       type="button"
       variant="ghost"
-      size="icon"
+      size="icon-sm"
       className="text-black"
       disabled={props.disabled || onlyNewRow}
       onClick={() => props.onRemove(row)}
@@ -411,7 +411,7 @@ export function ActivityDetailsStep(props: Readonly<ActivityDetailsStepProps>) {
         {body}
         {onSave ? (
           <div className="flex justify-end">
-            <Button type="button" variant="outline" size="lg" onClick={onSave} disabled={disabled || loading} loading={saving}>
+            <Button type="button" variant="outline" size="sm" onClick={onSave} disabled={disabled || loading} loading={saving}>
               {translateOr(t, "CORE_COMMON_SAVE", "Save")}
             </Button>
           </div>

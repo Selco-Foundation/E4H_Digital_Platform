@@ -77,8 +77,8 @@ export function PlanSection({
     <section className="space-y-4" aria-label={heading}>
       <div className="flex items-center justify-between gap-4">
         <h2 className="text-body-5 text-neutral-950">{heading}</h2>
-        {/* Secondary Medium button. */}
-        <Button type="button" variant="outline" size="lg" disabled={!canAdd} onClick={onAdd}>
+        {/* Secondary Small button. */}
+        <Button type="button" variant="outline" size="sm" disabled={!canAdd} onClick={onAdd}>
           <PlusIcon aria-hidden="true" />
           {addLabel}
         </Button>

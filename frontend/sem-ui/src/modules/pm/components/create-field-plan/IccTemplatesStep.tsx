@@ -127,7 +127,7 @@ export function IccTemplatesStep({
                   <Button
                     type="button"
                     variant="ghost"
-                    size="icon"
+                    size="icon-sm"
                     className="text-black"
                     onClick={() => onDownloadTemplate(row)}
                     disabled={downloadingKey === row.key}
@@ -139,7 +139,7 @@ export function IccTemplatesStep({
                   <Button
                     type="button"
                     variant="ghost"
-                    size="icon"
+                    size="icon-sm"
                     className="text-black"
                     onClick={() => onRemove(row)}
                     disabled={locked || busy || !fileName}

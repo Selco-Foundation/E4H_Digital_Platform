@@ -564,12 +564,12 @@ export function CreateFieldPlanPage() {
       {body}
 
       <div className="flex justify-end gap-3">
-        <Button type="button" variant="outline" size="lg" onClick={back} disabled={busy}>
+        <Button type="button" variant="outline" size="sm" onClick={back} disabled={busy}>
           {translateOr(t, "CORE_COMMON_BACK", "Back")}
         </Button>
         <Button
           type="button"
-          size="lg"
+          size="sm"
           onClick={next}
           disabled={!ready || !canContinue || busy}
           loading={saveFieldPlan.isPending && step === 1}
@@ -608,10 +608,10 @@ export function CreateFieldPlanPage() {
         actions={
           submitted ? (
             <>
-              <Button variant="outline" size="lg" onClick={() => void navigate({ to: employeeHomePath() })}>
+              <Button variant="outline" size="sm" onClick={() => void navigate({ to: employeeHomePath() })}>
                 {translateOr(t, "ES_PM_GO_TO_HOME", "Go to home")}
               </Button>
-              <Button size="lg" onClick={() => void navigate({ to: pmProjectFieldPlansPath(projectId) })}>
+              <Button size="sm" onClick={() => void navigate({ to: pmProjectFieldPlansPath(projectId) })}>
                 {translateOr(t, "PM_LABEL_GO_TO_PROJECT", "Go to Project")}
               </Button>
             </>

@@ -267,7 +267,7 @@ export function ReviewFacilityWorklist() {
       countSuffix = ` (${current.ids.length})`;
     }
     // Phones get one card per installation instead of the wide table; both share one selection.
-    // The design's table card: 24px 16px padding, the approve button (Medium) under the table on
+    // The design's table card: 24px 16px padding, the approve button (Small) under the table on
     // the right, 9px below it. Phones keep the cards on the page and the button under them.
     list = (
       <div className="flex flex-col items-end gap-[9px] md:rounded-xl md:bg-neutral-25 md:px-4 md:py-6 md:shadow-default">
@@ -279,7 +279,7 @@ export function ReviewFacilityWorklist() {
         </div>
         <Button
           type="button"
-          size="lg"
+          size="sm"
           disabled={!hasSelection}
           loading={bulkApprove.isPending}
           onClick={() => setConfirmOpen(true)}

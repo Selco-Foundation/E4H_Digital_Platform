@@ -136,7 +136,7 @@ export function RejectionReasonDialog({
             <Button
               type="button"
               variant="destructive"
-              size="lg"
+              size="sm"
               className={cn(DIALOG_FOOTER_BUTTON, "sm:mr-auto")}
               onClick={() => {
                 onDelete();
@@ -146,10 +146,10 @@ export function RejectionReasonDialog({
               {translateOr(t, "CORE_COMMON_DELETE", "Delete")}
             </Button>
           ) : null}
-          <Button type="button" variant="outline" size="lg" className={DIALOG_FOOTER_BUTTON} onClick={onClose}>
+          <Button type="button" variant="outline" size="sm" className={DIALOG_FOOTER_BUTTON} onClick={onClose}>
             {translateOr(t, "CS_COMMON_CANCEL", "Cancel")}
           </Button>
-          <Button type="button" size="lg" className={DIALOG_FOOTER_BUTTON} disabled={!reason} onClick={save}>
+          <Button type="button" size="sm" className={DIALOG_FOOTER_BUTTON} disabled={!reason} onClick={save}>
             {translateOr(t, "CS_COMMON_SAVE", "Save")}
           </Button>
         </DialogFooter>

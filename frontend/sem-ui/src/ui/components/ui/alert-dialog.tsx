@@ -113,27 +113,32 @@ function AlertDialogDescription({
   )
 }
 
+// size defaults to the Medium button; screens whose buttons are all Small pass size="sm".
+type AlertDialogButtonSize = Pick<React.ComponentProps<typeof Button>, "size">
+
 function AlertDialogAction({
   className,
+  size = "lg",
   ...props
-}: React.ComponentProps<typeof AlertDialogPrimitive.Action>) {
+}: React.ComponentProps<typeof AlertDialogPrimitive.Action> & AlertDialogButtonSize) {
   return (
     <AlertDialogPrimitive.Action asChild>
-      <Button data-slot="alert-dialog-action" size="lg" className={className} {...props} />
+      <Button data-slot="alert-dialog-action" size={size} className={className} {...props} />
     </AlertDialogPrimitive.Action>
   )
 }
 
 function AlertDialogCancel({
   className,
+  size = "lg",
   ...props
-}: React.ComponentProps<typeof AlertDialogPrimitive.Cancel>) {
+}: React.ComponentProps<typeof AlertDialogPrimitive.Cancel> & AlertDialogButtonSize) {
   return (
     <AlertDialogPrimitive.Cancel asChild>
       <Button
         data-slot="alert-dialog-cancel"
         variant="outline"
-        size="lg"
+        size={size}
         className={className}
         {...props}
       />

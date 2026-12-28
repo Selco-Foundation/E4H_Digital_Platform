@@ -17,10 +17,10 @@ export function ReviewActionBar({ hasAnyReason, isSubmitting, onApprove, onRejec
 
   return (
     <div className="flex items-center justify-end gap-3 border-t border-neutral-200 pt-4">
-      <Button type="button" variant="outline" size="lg" disabled={hasAnyReason || isSubmitting} onClick={onApprove}>
+      <Button type="button" variant="outline" size="sm" disabled={hasAnyReason || isSubmitting} onClick={onApprove}>
         {translateOr(t, "CORE_COMMON_APPROVE", "Approve")}
       </Button>
-      <Button type="button" variant="destructive" size="lg" disabled={!hasAnyReason || isSubmitting} onClick={onReject}>
+      <Button type="button" variant="destructive" size="sm" disabled={!hasAnyReason || isSubmitting} onClick={onReject}>
         {translateOr(t, "CORE_COMMON_REJECT", "Reject")}
       </Button>
     </div>

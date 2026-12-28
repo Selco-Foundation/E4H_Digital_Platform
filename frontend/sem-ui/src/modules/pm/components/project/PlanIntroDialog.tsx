@@ -83,7 +83,7 @@ export function PlanIntroDialog({ intro, onClose, onProceed }: PlanIntroDialogPr
               ))}
             </ul>
             <DialogFooter>
-              <Button type="button" size="lg" onClick={onProceed}>
+              <Button type="button" size="sm" onClick={onProceed}>
                 {translateOr(t, "PROCEED", "Proceed")}
                 <ArrowRight aria-hidden="true" />
               </Button>

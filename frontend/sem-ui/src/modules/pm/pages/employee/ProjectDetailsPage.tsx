@@ -25,8 +25,8 @@ function DetailsCard({ title, step, projectId, children }: DetailsCardProps) {
     <section className="space-y-6 rounded-xl bg-neutral-25 p-6 shadow-default">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <h2 className="text-body-8 text-neutral-950">{title}</h2>
-        {/* Secondary Medium button. */}
-        <Button asChild variant="outline" size="lg">
+        {/* Secondary Small button. */}
+        <Button asChild variant="outline" size="sm">
           <Link to={pmCreateProjectPath()} search={{ projectId, step }}>
             <Pencil aria-hidden="true" />
             {translateOr(t, "ES_PM_EDIT", "Edit")}

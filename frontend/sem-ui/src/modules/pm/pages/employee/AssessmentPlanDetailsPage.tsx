@@ -464,7 +464,7 @@ export function AssessmentPlanDetailsPage() {
         <Button
           type="button"
           variant="outline"
-          size="lg"
+          size="sm"
           disabled={!plan || exportFacilities.isPending}
           aria-busy={exportFacilities.isPending}
           onClick={runDownload}
@@ -472,7 +472,7 @@ export function AssessmentPlanDetailsPage() {
           <Download aria-hidden="true" />
           {translateOr(t, "CORE_COMMON_DOWNLOAD", "Download")}
         </Button>
-        <Button type="button" size="lg" disabled={!canCompleteAssessmentPlan(plan)} onClick={() => setCompleteOpen(true)}>
+        <Button type="button" size="sm" disabled={!canCompleteAssessmentPlan(plan)} onClick={() => setCompleteOpen(true)}>
           {translateOr(t, "PM_ACTION_PROCEED_TO_FIELD_PLAN_CREATION", "Proceed to field plan creation")}
         </Button>
       </div>

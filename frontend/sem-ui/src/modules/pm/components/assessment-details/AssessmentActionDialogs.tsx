@@ -46,7 +46,7 @@ const TEXTAREA_CLASS =
 // The destructive Button's colours, for the dialog's action button, which has no variant.
 const DESTRUCTIVE_ACTION = "bg-destructive text-white hover:bg-destructive/90 active:bg-destructive/90";
 
-// Dialog buttons (Button size="lg"): full width side by side on phones.
+// Dialog buttons (Button size="sm"): full width side by side on phones.
 const DIALOG_FOOTER_BUTTON = "flex-1 sm:flex-none";
 
 const REASON_MAX_LENGTH = 500;
@@ -179,13 +179,13 @@ export function AssessmentActionDialog({
           </AlertDialogHeader>
           <AlertDialogFooter>
             {text.informational ? (
-              <AlertDialogAction onClick={onCancel}>{text.confirmLabel}</AlertDialogAction>
+              <AlertDialogAction size="sm" onClick={onCancel}>{text.confirmLabel}</AlertDialogAction>
             ) : (
               <>
-                <AlertDialogCancel disabled={isSubmitting}>
+                <AlertDialogCancel size="sm" disabled={isSubmitting}>
                   {translateOr(t, "CORE_COMMON_CANCEL", "Cancel")}
                 </AlertDialogCancel>
-                <AlertDialogAction
+                <AlertDialogAction size="sm"
                   className={text.destructive ? DESTRUCTIVE_ACTION : undefined}
                   disabled={isSubmitting}
                   onClick={(event) => {
@@ -262,7 +262,7 @@ export function ReasonRequiredDialog({ target, isSubmitting, onCancel, onConfirm
           <Button
             type="button"
             variant="outline"
-            size="lg"
+            size="sm"
             className={DIALOG_FOOTER_BUTTON}
             disabled={isSubmitting}
             onClick={onCancel}
@@ -272,7 +272,7 @@ export function ReasonRequiredDialog({ target, isSubmitting, onCancel, onConfirm
           <Button
             type="button"
             variant={target === "NOT_ELIGIBLE" ? "destructive" : "default"}
-            size="lg"
+            size="sm"
             className={DIALOG_FOOTER_BUTTON}
             disabled={!reason.trim()}
             loading={isSubmitting}
@@ -313,8 +313,8 @@ export function CompleteAssessmentPlanDialog({ open, isSubmitting, onCancel, onC
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogCancel disabled={isSubmitting}>{translateOr(t, "CORE_COMMON_CANCEL", "Cancel")}</AlertDialogCancel>
-          <AlertDialogAction
+          <AlertDialogCancel size="sm" disabled={isSubmitting}>{translateOr(t, "CORE_COMMON_CANCEL", "Cancel")}</AlertDialogCancel>
+          <AlertDialogAction size="sm"
             disabled={isSubmitting}
             onClick={(event) => {
               // Stay open until the request finishes; the page closes it.

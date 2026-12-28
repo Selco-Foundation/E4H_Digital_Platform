@@ -49,8 +49,8 @@ export function ConfirmReviewDialog({ decision, facilityName, isSubmitting, onCa
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogCancel disabled={isSubmitting}>{translateOr(t, "CORE_COMMON_CANCEL", "Cancel")}</AlertDialogCancel>
-          <AlertDialogAction
+          <AlertDialogCancel size="sm" disabled={isSubmitting}>{translateOr(t, "CORE_COMMON_CANCEL", "Cancel")}</AlertDialogCancel>
+          <AlertDialogAction size="sm"
             disabled={isSubmitting}
             onClick={(event) => {
               // Stay open until the request finishes; the page closes it.
