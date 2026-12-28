@@ -303,8 +303,13 @@ export function ActivityDetailsStep(props: Readonly<ActivityDetailsStepProps>) {
     };
   });
 
+  // With one activity its Add Role sits under the table, outside the horizontal scroll, so it stays
+  // in view; with several, each sits under its own activity's rows to say which one it adds to.
+  const addInTable = groups.length > 1;
+
+  // The style guide's small primary button.
   const addButton = (activityCode: string) => (
-    <Button type="button" variant="link" size="sm" className="h-auto px-0" disabled={disabled} onClick={() => onAdd(activityCode)}>
+    <Button type="button" size="sm" disabled={disabled} onClick={() => onAdd(activityCode)}>
       <PlusIcon aria-hidden="true" />
       {translateOr(t, "PM_ACTION_ADD_ROLE", "Add Role")}
     </Button>
@@ -344,24 +349,32 @@ export function ActivityDetailsStep(props: Readonly<ActivityDetailsStepProps>) {
                       props={props}
                       activityCell={
                         index === 0 ? (
+                          // Spans the Add Role row under the activity's rows too, when there is one.
                           <td
-                            rowSpan={group.rows.length}
+                            rowSpan={group.rows.length + (addInTable ? 1 : 0)}
                             className="min-w-[160px] border-r border-border bg-neutral-25 px-5 py-3 align-top"
                           >
-                            <div className="flex flex-col items-start gap-1">
-                              <span className="text-body-12 text-neutral-950">{group.name}</span>
-                              {addButton(group.activityCode)}
-                            </div>
+                            <span className="text-body-12 text-neutral-950">{group.name}</span>
                           </td>
                         ) : null
                       }
                     />
                   ))}
+                  {addInTable ? (
+                    <tr>
+                      <td colSpan={fields.length + 1} className="px-5 py-3 text-right">
+                        {addButton(group.activityCode)}
+                      </td>
+                    </tr>
+                  ) : null}
                 </Fragment>
               ))}
             </tbody>
           </table>
         </div>
+        {!addInTable && groups[0] ? (
+          <div className="hidden justify-end md:flex">{addButton(groups[0].activityCode)}</div>
+        ) : null}
 
         <div className="space-y-6 md:hidden">
           {groups.map((group) => (
@@ -372,7 +385,7 @@ export function ActivityDetailsStep(props: Readonly<ActivityDetailsStepProps>) {
                   <RowCard key={row.key} row={row} onlyNewRow={group.onlyNewRow(row)} props={props} />
                 ))}
               </ul>
-              {addButton(group.activityCode)}
+              <div className="flex justify-end">{addButton(group.activityCode)}</div>
             </section>
           ))}
         </div>
