@@ -1,7 +1,7 @@
 """
 Step 1: creates or updates the entries of issue_types.json in MDMS Incident.ServiceDefs.
 
-    MDMS_URL=http://localhost:8285 AUTH_TOKEN=<token> USER_UUID=<uuid> [USER_ID=<id>] \
+    MDMS_URL=http://localhost:8285 \
         python3 1_seed_service_defs.py [--apply] [--deprecate-others] [--deactivate-components]
 
 Without --apply nothing is written: the changes are only listed. See the README for the options.

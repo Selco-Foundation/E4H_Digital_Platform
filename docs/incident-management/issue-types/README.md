@@ -35,9 +35,10 @@ Run the scripts soon after deploying: until then facility users see the old entr
 
 Both scripts only list the changes unless `--apply` is given, and can be run again safely.
 
-```sh
-export AUTH_TOKEN=<token> USER_UUID=<uuid>
+They call the services directly through a port-forward, so no token is needed. Everything is written as
+user `00000000-0000-0000-0000-000000000000`, which marks it in MDMS as added by a developer.
 
+```sh
 MDMS_URL=http://localhost:8285 python3 1_seed_service_defs.py            # review
 MDMS_URL=http://localhost:8285 python3 1_seed_service_defs.py --apply
 

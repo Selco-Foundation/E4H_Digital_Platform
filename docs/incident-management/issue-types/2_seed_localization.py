@@ -2,7 +2,7 @@
 Step 2: creates or updates the labels of issue_types.json, for issue types and sub-types:
 SERVICEDEFS.<MENUPATH> and SERVICEDEFS.<SERVICECODE>, upper case, module rainmaker-im, locale en_IN.
 
-    LOCALIZATION_URL=http://localhost:8088 AUTH_TOKEN=<token> USER_UUID=<uuid> [USER_ID=<id>] \
+    LOCALIZATION_URL=http://localhost:8088 \
         python3 2_seed_localization.py [--apply]
 
 Without --apply nothing is written: the changes are only listed.

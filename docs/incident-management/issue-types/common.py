@@ -7,6 +7,8 @@ import urllib.request
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 TENANT_ID = "in"
+# Recorded as the user on what the scripts write, so entries added by a developer can be told apart.
+SEED_USER_UUID = "00000000-0000-0000-0000-000000000000"
 APPLY = "--apply" in sys.argv
 
 
@@ -17,15 +19,9 @@ def check_arguments(allowed):
 
 
 def request_info():
-    token = os.environ.get("AUTH_TOKEN", "").strip()
-    uuid = os.environ.get("USER_UUID", "").strip()
-    if not token or not uuid:
-        sys.exit("AUTH_TOKEN and USER_UUID are required - see the README")
-    user = {"uuid": uuid, "tenantId": TENANT_ID, "type": "EMPLOYEE"}
-    user_id = os.environ.get("USER_ID", "").strip()
-    if user_id:
-        user["id"] = int(user_id) if user_id.isdigit() else user_id
-    return {"apiId": "Rainmaker", "authToken": token, "msgId": "seed-issue-types|en_IN", "userInfo": user}
+    """No token: the scripts call the services directly, through a port-forward, not through the gateway."""
+    return {"apiId": "Rainmaker", "msgId": "seed-issue-types|en_IN",
+            "userInfo": {"id": 0, "uuid": SEED_USER_UUID, "tenantId": TENANT_ID, "type": "EMPLOYEE"}}
 
 
 def load_issue_types():
