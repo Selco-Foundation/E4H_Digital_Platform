@@ -7,6 +7,7 @@ import facility.repository.ServiceRequestRepository;
 import facility.web.models.BoundaryInfo;
 import facility.web.models.Facility;
 import facility.util.FacilityAmcFieldsHelper;
+import facility.util.FacilityCategories;
 import facility.util.FacilityMappedVendorHelper;
 import facility.util.HRMSUtils;
 import facility.web.models.Employee;
@@ -31,7 +32,6 @@ import java.util.*;
 import java.nio.charset.StandardCharsets;
 import java.util.stream.Collectors;
 
-import static facility.service.FacilityService.CATEGORY_ANGANWADI;
 
 /**
  * Mapper service to transform Facility objects to Kibana index format
@@ -351,13 +351,8 @@ public class FacilityKibanaMapper {
     }
 
     private static String resolveFacilityCodeForIndex(Facility facility) {
-        String normalizedCategory = facility.getFacilityCategory() == null
-                ? ""
-                : facility.getFacilityCategory().trim().toUpperCase(Locale.ROOT);
-        boolean isAnganwadi = CATEGORY_ANGANWADI.equals(normalizedCategory);
-
         String code = "";
-        if (isAnganwadi) {
+        if (FacilityCategories.usesPocUsername(facility.getFacilityCategory())) {
             String username = facility.getFacilityPocUsername();
             if (username != null && !username.isBlank()) {
                 code = username.trim();

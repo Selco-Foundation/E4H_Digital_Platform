@@ -27,7 +27,7 @@ const InfoCard = ({ t, facilityDetails }) => {
       <RectificationCardBadge show={facilityDetails.isRectificationSite} />
       {InfoCardItem(t("CS_DISTRICT"), facilityDetails.district ? t(`Boundary_${facilityDetails.district}`) : "-")}
       {InfoCardItem(t("CS_BLOCK"), facilityDetails.block ? t(`Boundary_${facilityDetails.block}`) : "-")}
-      {InfoCardItem(t("CS_HEALTH_FACILITY_TYPE"), facilityDetails.facilityType ? facilityDetails.facilityType : "-")}
+      {InfoCardItem(t("CS_HEALTH_FACILITY_TYPE"), facilityDetails.facilityType ? t(facilityDetails.facilityType) : "-")}
       {InfoCardItem(t("CS_STATUS"), facilityDetails.status ? t(`CS_${facilityDetails.status}`) : "-")}
       {InfoCardItem(t("PM_SYSTEM_TYPE"), facilityDetails.systemType ? t(facilityDetails.systemType) : "-")}
     </div>

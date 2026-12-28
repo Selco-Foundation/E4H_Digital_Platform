@@ -52,7 +52,10 @@ export const AppModules = ({ stateCode, userType, modules, appTenants }) => {
       const stateCodes = (boundaryData.states || []).map((state) => state.code);
       const stateBoundaryInfos = window?.globalConfigs?.getStateBoundaryInfos?.(stateCodes);
       if (stateBoundaryInfos?.length === 1) {
-        dispatch(addStateLogos((stateBoundaryInfos[0].logos || []).filter((logo) => logo.category === logoCategory)));
+        const stateLogos = stateBoundaryInfos[0].logos || [];
+        const categoryLogos = stateLogos.filter((logo) => logo.category === logoCategory);
+        // A category without logos of its own (e.g. a newly added one) shows the HEALTH logos.
+        dispatch(addStateLogos(categoryLogos.length ? categoryLogos : stateLogos.filter((logo) => logo.category === "HEALTH")));
         dispatch(setCrmHelplineNumber(stateBoundaryInfos[0].crmHelplineNumber || ""));
       }
       const boundaryLanguages = [];
