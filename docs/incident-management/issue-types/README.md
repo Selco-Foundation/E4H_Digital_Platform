@@ -8,6 +8,9 @@ The issue types a ticket can be raised with, one list per reporter:
 | `CRM` | CRM users | 80 |
 | `RMS` | Nobody; rms-service raises it | 1 (`BatteryDisconnected`) |
 
+The `RMS` entry is stored in MDMS as a deprecated `CRM` entry. That hides it from users, while im-services
+still accepts RMS tickets that use it. It must stay `active`.
+
 `issue_types.json` is the source for both scripts. Priorities are read by im-services from the
 `im_services_priority` table, not from MDMS. The migration `V20261229120000__issue_type_priorities.sql`
 fills it with the same values, so a priority changed here needs a new migration too.
@@ -27,7 +30,7 @@ fills it with the same values, so a priority changed here needs a new migration 
    WHERE code = 'Incident.ServiceDefs' AND tenantid = 'in';
    ```
 
-   If `channel` is already declared with an `enum`, it must include `HF`, `CRM` and `RMS`.
+   If `channel` is already declared with an `enum`, it must include `HF` and `CRM`.
 
 Run the scripts soon after deploying: until then facility users see the old entries under the wrong types.
 

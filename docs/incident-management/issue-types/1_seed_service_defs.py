@@ -45,8 +45,8 @@ def check_schema(info):
     if missing and definition.get("additionalProperties") is False:
         sys.exit(f"Schema {SCHEMA} refuses {missing}: add them to its definition first (see the README)")
     channels = (properties.get("channel") or {}).get("enum")
-    if channels and not {"HF", "CRM", "RMS"} <= set(channels):
-        sys.exit(f"Schema {SCHEMA} only accepts the channels {channels}: add HF, CRM and RMS (see the README)")
+    if channels and not {"HF", "CRM"} <= set(channels):
+        sys.exit(f"Schema {SCHEMA} only accepts the channels {channels}: add HF and CRM (see the README)")
 
 
 def matches(row, data):
@@ -65,10 +65,14 @@ def find(row, records):
 
 
 def expected_data(row):
-    data = {k: row[k] for k in ("channel", "serviceCode", "menuPath", "name", "priority")}
+    """An RMS entry is stored as a deprecated CRM one: nobody is offered it, and im-services, which only
+    asks for an active entry, still accepts the tickets rms-service raises with it."""
+    rms_only = row["channel"] == "RMS"
+    data = {k: row[k] for k in ("serviceCode", "menuPath", "name", "priority")}
+    data["channel"] = "CRM" if rms_only else row["channel"]
     if "order" in row:
         data["order"] = row["order"]
-    return {**data, "active": True, "deprecated": False}
+    return {**data, "active": True, "deprecated": rms_only}
 
 
 def label(data):
