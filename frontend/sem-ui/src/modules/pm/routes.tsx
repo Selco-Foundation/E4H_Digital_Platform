@@ -1,9 +1,10 @@
 import { contextPath, employeeHomePath, translateOr, useAuthStore, useModuleI18n, useTranslate } from "@/shared";
 import type { AnyRoute } from "@tanstack/react-router";
 import { createRoute, notFound, Outlet, redirect } from "@tanstack/react-router";
-import { ClipboardList, FolderKanban } from "lucide-react";
+import { ClipboardList, FolderKanban, Wrench } from "lucide-react";
 import { PmKpis, PmOverviewActions } from "./components/PmOverview";
 import { PM_ROUTES } from "./constants/routes";
+import { AmcConfigurationsPage } from "./pages/employee/AmcConfigurationsPage";
 import { AssessmentFacilityDetailsPage } from "./pages/employee/AssessmentFacilityDetailsPage";
 import { AssessmentPlanDetailsPage } from "./pages/employee/AssessmentPlanDetailsPage";
 import { CreateAmcPage } from "./pages/employee/CreateAmcPage";
@@ -31,6 +32,10 @@ export interface ProjectsRouteSearch {
 export interface FieldPlansRouteSearch {
   /** Text typed into the search box: a field plan's name. */
   search?: string;
+  pageOffset: number;
+}
+
+export interface AmcConfigurationsRouteSearch {
   pageOffset: number;
 }
 
@@ -137,6 +142,7 @@ export function createPmRoutes(employeeLayoutRoute: AnyRoute) {
   const createProjectPath = `/${basePath}${PM_ROUTES.createProject}`;
   const projectPrefix = `/${basePath}${PM_ROUTES.project}`;
   const fieldPlansPath = `/${basePath}${PM_ROUTES.fieldPlans}`;
+  const amcConfigurationsPath = `/${basePath}${PM_ROUTES.amcConfigurations}`;
 
   // Gates the whole PM subtree behind the project manager role before any PM page renders, so a
   // user without it lands back on Overview instead of a blank page.
@@ -289,6 +295,16 @@ export function createPmRoutes(employeeLayoutRoute: AnyRoute) {
     component: FacilityActivityDetailsPage,
   });
 
+  // Every facility under AMC, as installation-ui's AMCs list.
+  const amcConfigurationsRoute = createRoute({
+    getParentRoute: () => pmParentRoute,
+    path: amcConfigurationsPath,
+    validateSearch: (search: Record<string, unknown>): AmcConfigurationsRouteSearch => ({
+      pageOffset: Math.max(0, toFiniteNumber(search.pageOffset, 0)),
+    }),
+    component: AmcConfigurationsPage,
+  });
+
   return {
     routes: [
       pmParentRoute,
@@ -305,6 +321,7 @@ export function createPmRoutes(employeeLayoutRoute: AnyRoute) {
       assessmentPlanDetailsRoute,
       assessmentFacilityDetailsRoute,
       createAmcRoute,
+      amcConfigurationsRoute,
     ],
     navItems: [
       {
@@ -326,6 +343,16 @@ export function createPmRoutes(employeeLayoutRoute: AnyRoute) {
         roles: [...PM_ROLES],
         // A field plan's facilities and installations keep Field Plans highlighted.
         matchPrefixes: [fieldPlansPath],
+      },
+      {
+        id: "pm-amcs",
+        label: "AMCs",
+        labelKey: "PM_LABEL_AMCS",
+        to: amcConfigurationsPath,
+        icon: Wrench,
+        roles: [...PM_ROLES],
+        // A facility's AMC visits keep AMCs highlighted.
+        matchPrefixes: [amcConfigurationsPath],
       },
     ],
   };

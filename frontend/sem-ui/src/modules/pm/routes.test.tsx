@@ -5,6 +5,7 @@ import { PM_ROUTES } from "./constants/routes";
 import {
   createPmModule,
   createPmRoutes,
+  type AmcConfigurationsRouteSearch,
   type AssessmentPlanDetailsRouteSearch,
   type CreateAmcRouteSearch,
   type CreateAssessmentPlanRouteSearch,
@@ -35,11 +36,13 @@ const [
   assessmentPlanDetailsRoute,
   assessmentFacilityDetailsRoute,
   createAmcRoute,
+  amcConfigurationsRoute,
 ] = routes;
 
 const pmRootPath = `/sem-ui${PM_ROUTES.pmRoot}`;
 const projectsPath = `/sem-ui${PM_ROUTES.projects}`;
 const fieldPlansPath = `/sem-ui${PM_ROUTES.fieldPlans}`;
+const amcConfigurationsPath = `/sem-ui${PM_ROUTES.amcConfigurations}`;
 
 type BeforeLoad = (ctx: { location: { pathname: string } }) => void;
 type ValidateSearch = (search: Record<string, unknown>) => ProjectsRouteSearch;
@@ -217,7 +220,18 @@ describe("createPmRoutes", () => {
     });
   });
 
-  it("shows My Projects and Field Plans in the sidebar for the project manager, each kept active on its pages", () => {
+  it("reads the AMCs list's page from the URL, never below the first", () => {
+    expect((amcConfigurationsRoute.options as { path?: string }).path).toBe(amcConfigurationsPath);
+    const validateSearch = amcConfigurationsRoute.options.validateSearch as (
+      search: Record<string, unknown>,
+    ) => AmcConfigurationsRouteSearch;
+
+    expect(validateSearch({ pageOffset: "20" })).toEqual({ pageOffset: 20 });
+    expect(validateSearch({ pageOffset: "-5" })).toEqual({ pageOffset: 0 });
+    expect(validateSearch({})).toEqual({ pageOffset: 0 });
+  });
+
+  it("shows My Projects, Field Plans and AMCs in the sidebar for the project manager, each kept active on its pages", () => {
     expect(navItems).toEqual([
       expect.objectContaining({
         id: "pm-my-projects",
@@ -231,6 +245,13 @@ describe("createPmRoutes", () => {
         to: fieldPlansPath,
         roles: [...PM_ROLES],
         matchPrefixes: [fieldPlansPath],
+      }),
+      expect.objectContaining({
+        id: "pm-amcs",
+        labelKey: "PM_LABEL_AMCS",
+        to: amcConfigurationsPath,
+        roles: [...PM_ROLES],
+        matchPrefixes: [amcConfigurationsPath],
       }),
     ]);
   });

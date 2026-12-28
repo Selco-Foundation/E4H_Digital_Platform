@@ -27,6 +27,35 @@ export interface AmcConfiguration {
     | string
     | null;
   assignments?: AmcConfigurationAssignment[] | null;
+  facility?: { facility_id?: string | null; facility_name?: string | null } | null;
+  project?: { name?: string | null } | null;
+  assetTypes?: Array<{ code?: string; name?: string }> | null;
+  durationMonths?: number | null;
+  visitFrequencyMonths?: number | null;
+  /** Epoch millis. */
+  configurationStartDate?: number | null;
+  /** ACTIVE, EXPIRED or CANCELLED. */
+  status?: string | null;
+}
+
+/** One row of the AMCs list, as installation-ui shows it. */
+export interface AmcConfigurationListItem {
+  id: string;
+  facilityName: string;
+  facilityId: string;
+  projectName: string;
+  assetTypes: Array<{ name: string }>;
+  durationMonths: string;
+  visitFrequencyMonths: string;
+  /** "05 January 2026", or "-". */
+  startDate: string;
+  /** The status code; empty when it has none. */
+  status: string;
+}
+
+export interface AmcConfigurationListResult {
+  configurations: AmcConfigurationListItem[];
+  totalCount: number;
 }
 
 export interface AmcConfigurationSearchResponse {

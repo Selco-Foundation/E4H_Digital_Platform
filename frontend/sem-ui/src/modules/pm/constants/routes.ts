@@ -5,4 +5,5 @@ export const PM_ROUTES = {
   /** Prefix of every page about one project: `${project}/$projectId/...`. */
   project: "/employee/pm/project",
   fieldPlans: "/employee/pm/field-plans",
+  amcConfigurations: "/employee/pm/amc-configurations",
 } as const;

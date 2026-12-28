@@ -53,6 +53,16 @@ export function pmAssessmentPlanPath(projectId: string, assessmentPlanId: string
   return `${pmProjectPath(projectId)}/assessment/${assessmentPlanId}/details`;
 }
 
+/** Every facility under AMC, as installation-ui's AMCs list. */
+export function pmAmcConfigurationsPath() {
+  return `/${contextPath()}${PM_ROUTES.amcConfigurations}`;
+}
+
+/** One facility's AMC visits. */
+export function pmAmcVisitsPath(configurationId: string) {
+  return `${pmAmcConfigurationsPath()}/${configurationId}/visits`;
+}
+
 /** One facility of an assessment plan: its assessments, their answers and its result. */
 export function pmAssessmentFacilityPath(projectId: string, assessmentPlanId: string, planFacilityId: string) {
   return `${pmProjectPath(projectId)}/assessment/${assessmentPlanId}/facilities/${planFacilityId}/details`;
