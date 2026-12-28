@@ -87,7 +87,7 @@ export function PlanTable({ kind, plans, nameLabel, statusLabel, linkFor }: Plan
                   </Link>
                 </td>
                 <td className={BODY_CELL}>
-                  <ActivityChips activities={plan.activities} />
+                  <ActivityChips activities={plan.activities} oneLine />
                 </td>
                 <td className={BODY_CELL}>{plan.startDate}</td>
                 <td className={BODY_CELL}>{plan.endDate}</td>
