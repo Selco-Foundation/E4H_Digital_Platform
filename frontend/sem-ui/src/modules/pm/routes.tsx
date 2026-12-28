@@ -5,6 +5,7 @@ import { ClipboardList, FolderKanban, Wrench } from "lucide-react";
 import { PmKpis, PmOverviewActions } from "./components/PmOverview";
 import { PM_ROUTES } from "./constants/routes";
 import { AmcConfigurationsPage } from "./pages/employee/AmcConfigurationsPage";
+import { AmcVisitDetailsPage } from "./pages/employee/AmcVisitDetailsPage";
 import { AmcVisitsPage } from "./pages/employee/AmcVisitsPage";
 import { AssessmentFacilityDetailsPage } from "./pages/employee/AssessmentFacilityDetailsPage";
 import { AssessmentPlanDetailsPage } from "./pages/employee/AssessmentPlanDetailsPage";
@@ -329,6 +330,13 @@ export function createPmRoutes(employeeLayoutRoute: AnyRoute) {
     component: AmcVisitsPage,
   });
 
+  // `$visitId` is one of the facility's AMC visits: its facts, history and report.
+  const amcVisitDetailsRoute = createRoute({
+    getParentRoute: () => pmParentRoute,
+    path: `${amcConfigurationsPath}/$configurationId/visits/$visitId/details`,
+    component: AmcVisitDetailsPage,
+  });
+
   return {
     routes: [
       pmParentRoute,
@@ -347,6 +355,7 @@ export function createPmRoutes(employeeLayoutRoute: AnyRoute) {
       createAmcRoute,
       amcConfigurationsRoute,
       amcVisitsRoute,
+      amcVisitDetailsRoute,
     ],
     navItems: [
       {

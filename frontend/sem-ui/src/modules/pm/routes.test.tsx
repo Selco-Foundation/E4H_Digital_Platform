@@ -39,6 +39,7 @@ const [
   createAmcRoute,
   amcConfigurationsRoute,
   amcVisitsRoute,
+  amcVisitDetailsRoute,
 ] = routes;
 
 const pmRootPath = `/sem-ui${PM_ROUTES.pmRoot}`;
@@ -245,6 +246,12 @@ describe("createPmRoutes", () => {
       status: ["APPROVED"],
     });
     expect(validateSearch({ status: [] })).toEqual({ search: undefined, pageOffset: 0, status: undefined });
+  });
+
+  it("registers one AMC visit's details under its facility's visits", () => {
+    expect((amcVisitDetailsRoute.options as { path?: string }).path).toBe(
+      `${amcConfigurationsPath}/$configurationId/visits/$visitId/details`,
+    );
   });
 
   it("shows My Projects, Field Plans and AMCs in the sidebar for the project manager, each kept active on its pages", () => {

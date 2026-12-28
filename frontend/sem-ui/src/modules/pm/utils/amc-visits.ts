@@ -13,14 +13,22 @@ export function toAmcVisitStatusQuery(codes: string[]): string[] {
   return codes.flatMap((code) => STATUS_GROUPS[code] ?? [code]);
 }
 
+/** A facility's boundary code, stored as the code or as an object holding it; empty when missing. */
+export function boundaryCode(value: string | { code?: string | null } | null | undefined): string {
+  if (!value) {
+    return "";
+  }
+  return typeof value === "string" ? value : (value.code ?? "");
+}
+
 /** One visit as the visits list shows it; a missing name shows as "-". */
 export function toAmcVisitListItem(visit: ScheduledVisit): AmcVisitListItem {
   const boundary = visit.facility?.additionalDetails?.boundary;
   return {
     id: visit.id,
     facilityName: visit.facility?.facility_name || "-",
-    district: boundary?.district ?? "",
-    block: boundary?.block ?? "",
+    district: boundaryCode(boundary?.district),
+    block: boundaryCode(boundary?.block),
     assignedTo: visit.assignments?.[0]?.user?.name || "-",
     status: visit.status ?? "",
   };
