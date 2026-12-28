@@ -6,7 +6,12 @@ vi.mock("@/shared", async (importOriginal) => ({
 }));
 
 import { apiClient } from "@/shared";
-import { createAssessmentPlan, updateAssessmentPlan } from "./assessment-plan";
+import {
+  createAssessmentPlan,
+  fetchAssessmentPlanDetail,
+  markAssessmentPlanComplete,
+  updateAssessmentPlan,
+} from "./assessment-plan";
 
 const post = vi.mocked(apiClient.post);
 
@@ -39,6 +44,33 @@ describe("assessment plan services", () => {
       RequestInfo: expect.anything(),
       plan: { id: "ap1", status: "ACTIVE" },
       assessors,
+    });
+    expect(result).toBe(data);
+  });
+
+  it("reads one plan's detail and returns the response as sent", async () => {
+    const data = { plan: { id: "ap1", metrics: { eligible: 2 } } };
+    post.mockResolvedValue({ data });
+
+    const result = await fetchAssessmentPlanDetail("ap1", "token");
+
+    expect(post).toHaveBeenCalledWith("/field-planner/assessment/v1/plan/_detail", {
+      RequestInfo: expect.anything(),
+      planId: "ap1",
+    });
+    expect(result).toBe(data);
+  });
+
+  it("marks a plan complete with its tenant", async () => {
+    const data = { plan: { id: "ap1", status: "CLOSED" } };
+    post.mockResolvedValue({ data });
+
+    const result = await markAssessmentPlanComplete("ap1", "in", "token");
+
+    expect(post).toHaveBeenCalledWith("/field-planner/assessment/v1/plan/_mark-complete", {
+      RequestInfo: expect.anything(),
+      planId: "ap1",
+      tenantId: "in",
     });
     expect(result).toBe(data);
   });

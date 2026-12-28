@@ -11,6 +11,7 @@ import {
   downloadAssessmentFacilityTemplate,
   downloadFieldPlanFacilityTemplate,
   downloadProjectFacilityTemplate,
+  exportAssessmentPlanFacilities,
   updateIccReports,
   uploadFieldPlanFacilityData,
   uploadIccReports,
@@ -109,6 +110,21 @@ describe("ingestion services", () => {
     expect(post).toHaveBeenCalledWith(
       "/ingestion-service/template/assessmentPlanIncludeTemplate",
       expect.objectContaining({ ...request, RequestInfo: expect.anything() }),
+      { responseType: "blob" },
+    );
+    expect(result).toBe(response);
+  });
+
+  it("exports an assessment plan's facilities with the list's filters as a file", async () => {
+    const response = { data: new Blob(["x"]), headers: {} };
+    post.mockResolvedValue(response);
+    const request = { planId: "ap1", filters: { districts: ["D1"] } };
+
+    const result = await exportAssessmentPlanFacilities(request, "token");
+
+    expect(post).toHaveBeenCalledWith(
+      "/ingestion-service/template/assessmentPlanFacilityExport",
+      { RequestInfo: expect.anything(), ...request },
       { responseType: "blob" },
     );
     expect(result).toBe(response);

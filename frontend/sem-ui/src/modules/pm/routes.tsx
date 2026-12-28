@@ -4,6 +4,7 @@ import { createRoute, notFound, Outlet, redirect } from "@tanstack/react-router"
 import { ClipboardList, FolderKanban } from "lucide-react";
 import { PmKpis, PmOverviewActions } from "./components/PmOverview";
 import { PM_ROUTES } from "./constants/routes";
+import { AssessmentPlanDetailsPage } from "./pages/employee/AssessmentPlanDetailsPage";
 import { CreateAssessmentPlanPage } from "./pages/employee/CreateAssessmentPlanPage";
 import { CreateFieldPlanPage } from "./pages/employee/CreateFieldPlanPage";
 import { CreateProjectPage } from "./pages/employee/CreateProjectPage";
@@ -62,6 +63,26 @@ export interface CreateAssessmentPlanRouteSearch {
   assessmentId?: string;
   /** The wizard step, 1 to 3. */
   step: number;
+}
+
+export interface AssessmentPlanDetailsRouteSearch {
+  /** Facility name typed into the search box. */
+  search?: string;
+  pageOffset: number;
+  /** Facility category codes. */
+  category?: string[];
+  /** Facility type codes. */
+  facilityType?: string[];
+  /** District codes. */
+  district?: string[];
+  /** Block codes. */
+  block?: string[];
+  /** Remote assessment status codes. */
+  remoteStatus?: string[];
+  /** On-site assessment status codes. */
+  onSiteStatus?: string[];
+  /** Result codes. */
+  result?: string[];
 }
 
 const SORT_FIELDS: ProjectSortField[] = ["startDate", "endDate"];
@@ -187,6 +208,24 @@ export function createPmRoutes(employeeLayoutRoute: AnyRoute) {
     component: CreateAssessmentPlanPage,
   });
 
+  // `$assessmentId` is the assessment plan's id: its facilities, their assessments and results.
+  const assessmentPlanDetailsRoute = createRoute({
+    getParentRoute: () => pmParentRoute,
+    path: `${projectPrefix}/$projectId/assessment/$assessmentId/details`,
+    validateSearch: (search: Record<string, unknown>): AssessmentPlanDetailsRouteSearch => ({
+      search: toOptionalString(search.search),
+      pageOffset: Math.max(0, toFiniteNumber(search.pageOffset, 0)),
+      category: toCodeList(search.category),
+      facilityType: toCodeList(search.facilityType),
+      district: toCodeList(search.district),
+      block: toCodeList(search.block),
+      remoteStatus: toCodeList(search.remoteStatus),
+      onSiteStatus: toCodeList(search.onSiteStatus),
+      result: toCodeList(search.result),
+    }),
+    component: AssessmentPlanDetailsPage,
+  });
+
   const projectDetailsRoute = createRoute({
     getParentRoute: () => pmParentRoute,
     path: `${projectPrefix}/$projectId/details`,
@@ -236,6 +275,7 @@ export function createPmRoutes(employeeLayoutRoute: AnyRoute) {
       createProjectRoute,
       createFieldPlanRoute,
       createAssessmentPlanRoute,
+      assessmentPlanDetailsRoute,
     ],
     navItems: [
       {

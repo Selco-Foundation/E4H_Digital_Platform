@@ -52,3 +52,8 @@ export function pmFacilityActivityDetailsPath(fieldPlanId: string, activityFacil
 export function pmAssessmentPlanPath(projectId: string, assessmentPlanId: string) {
   return `${pmProjectPath(projectId)}/assessment/${assessmentPlanId}/details`;
 }
+
+/** One facility of an assessment plan: its assessments, their answers and its result. */
+export function pmAssessmentFacilityPath(projectId: string, assessmentPlanId: string, planFacilityId: string) {
+  return `${pmProjectPath(projectId)}/assessment/${assessmentPlanId}/facilities/${planFacilityId}/details`;
+}

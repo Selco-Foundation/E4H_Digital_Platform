@@ -5,6 +5,7 @@ import { PM_ROUTES } from "./constants/routes";
 import {
   createPmModule,
   createPmRoutes,
+  type AssessmentPlanDetailsRouteSearch,
   type CreateAssessmentPlanRouteSearch,
   type CreateFieldPlanRouteSearch,
   type CreateProjectRouteSearch,
@@ -30,6 +31,7 @@ const [
   createProjectRoute,
   createFieldPlanRoute,
   createAssessmentPlanRoute,
+  assessmentPlanDetailsRoute,
 ] = routes;
 
 const pmRootPath = `/sem-ui${PM_ROUTES.pmRoot}`;
@@ -103,6 +105,29 @@ describe("createPmRoutes", () => {
     expect(validateSearch({ assessmentId: "ap1", step: "3" })).toEqual({ assessmentId: "ap1", step: 3 });
     expect(validateSearch({})).toEqual({ assessmentId: undefined, step: 1 });
     expect(validateSearch({ step: "9" })).toEqual({ assessmentId: undefined, step: 3 });
+  });
+
+  it("reads an assessment plan's facility search, page and filters from the URL, dropping empty ones", () => {
+    expect((assessmentPlanDetailsRoute.options as { path?: string }).path).toBe(
+      `/sem-ui${PM_ROUTES.project}/$projectId/assessment/$assessmentId/details`,
+    );
+    const validateSearch = assessmentPlanDetailsRoute.options.validateSearch as (
+      search: Record<string, unknown>,
+    ) => AssessmentPlanDetailsRouteSearch;
+
+    expect(
+      validateSearch({ search: "PHC", pageOffset: "10", category: ["HOSPITAL"], block: [], result: ["ELIGIBLE", ""] }),
+    ).toEqual({
+      search: "PHC",
+      pageOffset: 10,
+      category: ["HOSPITAL"],
+      facilityType: undefined,
+      district: undefined,
+      block: undefined,
+      remoteStatus: undefined,
+      onSiteStatus: undefined,
+      result: ["ELIGIBLE"],
+    });
   });
 
   it("reads the field plans list's search and page from the URL", () => {
