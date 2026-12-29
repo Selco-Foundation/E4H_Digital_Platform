@@ -8,6 +8,7 @@ import org.egov.field_planner.config.FieldPlannerConfiguration;
 import org.egov.field_planner.web.models.FieldPlan;
 import org.egov.field_planner.web.models.FieldPlanSearchCriteria;
 import org.egov.field_planner.util.FieldPlannerConstants;
+import org.egov.field_planner.util.SearchTextUtil;
 import org.egov.field_planner.web.models.FieldPlanSearchRequest;
 import org.springframework.stereotype.Component;
 import org.springframework.util.CollectionUtils;
@@ -40,6 +41,8 @@ public class FieldPlannerQueryBuilder {
     private static final String FIELDPLAN_COUNT_QUERY = "SELECT COUNT(*) FROM field_plans fp ";
 
     private static final String FETCH_ICC_TEMPLATE_QUERY = "SELECT * FROM icc_templates ";
+
+    private static final List<String> SEARCH_TEXT_COLUMNS = List.of("fp.name");
 
     private final String paginationWrapper = "SELECT * FROM " +
             "(SELECT *, DENSE_RANK() OVER (ORDER BY fp_lastModifiedTime DESC , fieldPlanId) offset_ FROM " +
@@ -186,6 +189,13 @@ public class FieldPlannerQueryBuilder {
             addClauseIfRequired(preparedStmtList, queryBuilder);
             queryBuilder.append(" ( fp.last_modified_by >= ? )");
             preparedStmtList.add(lastChangedSince);
+        }
+
+        // Optional "contains" search over the plan name; bracketed so it ANDs with the other filters.
+        if (StringUtils.isNotBlank(fieldPlan.getSearchText())) {
+            addClauseIfRequired(preparedStmtList, queryBuilder);
+            SearchTextUtil.appendSearchTextClause(fieldPlan.getSearchText(), SEARCH_TEXT_COLUMNS,
+                    queryBuilder, preparedStmtList);
         }
         log.trace("Exiting extracted method");
     }

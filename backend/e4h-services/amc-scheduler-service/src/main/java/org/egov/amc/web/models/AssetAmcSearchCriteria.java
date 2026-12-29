@@ -20,5 +20,6 @@ public class AssetAmcSearchCriteria {
     private Long endDateFrom;
     private Long endDateTo;
     private boolean isActive;
+    private String searchText;
     private boolean isCountQuery;
 }

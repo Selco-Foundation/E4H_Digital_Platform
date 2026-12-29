@@ -19,6 +19,7 @@ import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -50,6 +51,25 @@ public class BomService {
 
     private static final String DOCUMENTS_KEY = "documents";
     private static final String FILE_STORE_ID_KEY = "fileStoreId";
+
+    /**
+     * InstallationImages master code of each optional image -> BOM data key of the ICC Yes/No
+     * toggle deciding whether it is taken. Hard-coded for now: the master has no field for it.
+     */
+    private static final Map<String, String> IMAGE_TOGGLE_KEY_BY_MASTER_CODE = Map.of(
+            "15", "images_lightning_arrestor_applicable",
+            "38", "images_outdoor_light_applicable",
+            "39", "images_rms_applicable"
+    );
+
+    /** The optional-image toggle keys, for BomPdfService's fallback to the ICC template. */
+    static final Collection<String> IMAGE_TOGGLE_KEYS = IMAGE_TOGGLE_KEY_BY_MASTER_CODE.values();
+
+    /** ICC toggle value of an optional image the installer chose not to take. */
+    private static final String SKIPPED_TOGGLE_VALUE = "No";
+    private static final String NOT_APPLICABLE_TEXT = "N/A";
+    /** A space, not "": pdf-service prints its "NA" default in place of an empty value. */
+    private static final String NO_NOTE_TEXT = " ";
 
     private final BomRepository bomRepository;
 
@@ -268,6 +288,18 @@ public class BomService {
         List<InstallationImageMaster> installationImages =
                 installationImagesForSystem(request.getRequestInfo(), request.getSystem());
 
+        bomData.put(DOCUMENTS_KEY, groupInstallationImages(installationImages, documents, bomData));
+    }
+
+    /**
+     * Builds one positional entry per image of the system type (see the comment inside). An image
+     * whose ICC toggle (IMAGE_TOGGLE_KEY_BY_MASTER_CODE) is "No" in bomData was skipped on
+     * purpose: it carries no file, even if one was uploaded before the toggle was switched off, and
+     * its naText is "N/A" so the report prints that under the heading instead of a blank space.
+     */
+    static List<BomPdfDocument> groupInstallationImages(List<InstallationImageMaster> installationImages,
+                                                        List<Map<String, Object>> documents,
+                                                        Map<String, Object> bomData) {
         // Every image required by this system type gets an entry so its documentName always renders,
         // even when no matching upload exists — fileStoreIds is just empty in that case.
         //
@@ -288,7 +320,10 @@ public class BomService {
             String masterDocumentType = INSTALLATION_IMAGE_DOCUMENT_TYPE_PREFIX + installationImage.getCode();
             String positionalDocumentType = INSTALLATION_IMAGE_DOCUMENT_TYPE_PREFIX + position;
 
-            List<String> fileStoreIds = documents.stream()
+            boolean skipped = isSkipped(installationImage, bomData);
+            List<String> fileStoreIds = skipped
+                    ? new ArrayList<>()
+                    : documents.stream()
                     .filter(document -> masterDocumentType.equals(document.get("documentType")) && document.get(FILE_STORE_ID_KEY) != null)
                     .map(document -> String.valueOf(document.get(FILE_STORE_ID_KEY)))
                     .collect(Collectors.toList());
@@ -297,11 +332,20 @@ public class BomService {
                     .documentType(positionalDocumentType)
                     .documentName(installationImage.getDescription())
                     .fileStoreIds(fileStoreIds)
+                    .naText(skipped ? NOT_APPLICABLE_TEXT : NO_NOTE_TEXT)
                     .build());
             position++;
         }
+        return groupedDocuments;
+    }
 
-        bomData.put(DOCUMENTS_KEY, groupedDocuments);
+    private static boolean isSkipped(InstallationImageMaster installationImage, Map<String, Object> bomData) {
+        String applicableKey = IMAGE_TOGGLE_KEY_BY_MASTER_CODE.get(installationImage.getCode());
+        if (applicableKey == null || bomData == null) {
+            return false;
+        }
+        Object toggle = bomData.get(applicableKey);
+        return toggle != null && SKIPPED_TOGGLE_VALUE.equalsIgnoreCase(String.valueOf(toggle).trim());
     }
 
     /**

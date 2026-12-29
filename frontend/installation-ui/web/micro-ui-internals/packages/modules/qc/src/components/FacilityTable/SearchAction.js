@@ -5,6 +5,8 @@ import useInstallationReport from "../../hooks/useInstallationReport";
 import CommonUtils from "../../utilities/CommonUtils";
 import { ActivityService } from "../../services/Activity";
 
+const DEBOUNCE_MS = 500;
+
 const saveDownload = (blob, filename) => {
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
@@ -20,6 +22,9 @@ const SearchActionCentre = ({ t, fieldPlanId, projectQueryFilter, mainCheckBox, 
 
   const [textToSearch, setTextToSearch] = useState(projectQueryFilter.facilitySearch.name || "");
   const [toast, setToast] = useState(null);
+  // The term the list was last searched with, so the same term is not searched twice.
+  const searchedText = useRef((projectQueryFilter.facilitySearch.name || "").trim());
+  const debounceTimer = useRef(null);
 
   const [downloading, setDownloading] = useState(false);
   const downloadInProgress = useRef(false);
@@ -49,19 +54,35 @@ const SearchActionCentre = ({ t, fieldPlanId, projectQueryFilter, mainCheckBox, 
     }
   };
 
+  // The server matches the term partially, case-insensitively (ActivityFacility.searchText).
   const handleSearch = (name) => {
+    clearTimeout(debounceTimer.current);
+    const term = name.trim();
+    if (term === searchedText.current) return;
+    searchedText.current = term;
+
     const facilitySearchQuery = {};
-    if (name) {
-      facilitySearchQuery.name = name;
+    if (term) {
+      facilitySearchQuery.searchText = term;
     }
 
     onSearch({
       facilitySearch: {
-        name,
+        name: term,
       },
       facilitySearchQuery
     })
   }
+
+  // Typing searches too, once the user pauses. The timer calls the latest handleSearch, so a
+  // filter changed while it waits is not overwritten.
+  const latestHandleSearch = useRef(handleSearch);
+  latestHandleSearch.current = handleSearch;
+
+  useEffect(() => {
+    debounceTimer.current = setTimeout(() => latestHandleSearch.current(textToSearch), DEBOUNCE_MS);
+    return () => clearTimeout(debounceTimer.current);
+  }, [textToSearch]);
 
   useEffect(() => {
     if (!toast) return;

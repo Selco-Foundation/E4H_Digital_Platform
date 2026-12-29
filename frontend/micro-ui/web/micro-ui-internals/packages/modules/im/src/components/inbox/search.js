@@ -1,24 +1,47 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { useTranslation } from "react-i18next";
 import { TextInput, Label, SubmitBar, LinkLabel, ActionBar, CloseSvg, Dropdown } from "@selco/digit-ui-react-components";
 export const isCodePresent = (array, codeToCheck) => {
   return array.some((item) => item.code === codeToCheck);
 };
+// How long typing has to pause before the inbox searches on its own.
+const SEARCH_DEBOUNCE_MS = 500;
+
 const SearchComplaint = ({ onSearch, type, onClose, searchParams }) => {
-  const [complaintNo, setComplaintNo] = useState(searchParams?.search?.applicationNumber || "");
+  // `applicationNumber` is what this box sent before it searched by "contains"; a bookmarked URL
+  // may still carry it.
+  const restoredSearch = searchParams?.search?.searchText || searchParams?.search?.applicationNumber || "";
+  const [complaintNo, setComplaintNo] = useState(restoredSearch);
   const [viewportHeight, setViewportHeight] = useState(window.innerHeight);
   const bottomPosition = window.innerHeight - viewportHeight;
   const { register, errors, handleSubmit, reset } = useForm();
   const { t } = useTranslation();
 
+  const debounceTimer = useRef(null);
+  // The text the inbox is currently filtered by, so a pause in typing that changes nothing
+  // doesn't search again.
+  const lastSearched = useRef(restoredSearch.trim());
+
+  const cancelPendingSearch = () => {
+    if (debounceTimer.current) {
+      clearTimeout(debounceTimer.current);
+      debounceTimer.current = null;
+    }
+  };
+
+  useEffect(() => cancelPendingSearch, []);
+
+  const runSearch = (value, meta) => {
+    const text = (value || "").trim();
+    lastSearched.current = text;
+    onSearch(text ? { searchText: text } : {}, meta);
+  };
+
   const onSubmitInput = (data) => {
+    cancelPendingSearch();
     if (!Object.keys(errors).filter((i) => errors[i]).length) {
-      if (data.serviceRequestId !== "") {
-        onSearch({ applicationNumber: data.serviceRequestId });
-      } else {
-        onSearch({});
-      }
+      runSearch(data.serviceRequestId);
 
       if (type === "mobile") {
         onClose();
@@ -27,10 +50,26 @@ const SearchComplaint = ({ onSearch, type, onClose, searchParams }) => {
   };
 
   function clearSearch() {
+    cancelPendingSearch();
     reset();
-    onSearch({});
+    runSearch("");
     setComplaintNo("");
   }
+
+  const searchWhileTyping = (value) => {
+    cancelPendingSearch();
+    const text = (value || "").trim();
+    if (text === lastSearched.current) return;
+    if (!text) {
+      // Emptying the box brings the full list back straight away, like Clear does.
+      runSearch("", { typing: true });
+      return;
+    }
+    debounceTimer.current = setTimeout(() => {
+      debounceTimer.current = null;
+      runSearch(text, { typing: true });
+    }, SEARCH_DEBOUNCE_MS);
+  };
 
   const clearAll = () => {
     return (
@@ -42,6 +81,7 @@ const SearchComplaint = ({ onSearch, type, onClose, searchParams }) => {
 
   function setComplaint(e) {
     setComplaintNo(e.target.value);
+    searchWhileTyping(e.target.value);
   }
 
   useEffect(() => {
@@ -85,6 +125,9 @@ const SearchComplaint = ({ onSearch, type, onClose, searchParams }) => {
                   name="serviceRequestId"
                   value={complaintNo}
                   onChange={setComplaint}
+                  // The box matches more than the ticket number (see the inbox searchText config),
+                  // so say what it searches.
+                  placeholder={t("CS_INBOX_SEARCH_PLACEHOLDER")}
                   inputRef={register({
                     pattern: /(?!^$)([^\s])/,
                   })}

@@ -4,6 +4,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 import org.egov.amc.config.AMCServiceConfiguration;
+import org.egov.amc.util.SearchTextUtil;
 import org.egov.amc.util.SystemRequestInfo;
 import org.egov.amc.web.models.ScheduledVisitSearchCriteria;
 import org.egov.amc.web.models.ScheduledVisitSearchRequest;
@@ -54,6 +55,8 @@ public class ScheduledVisitQueryBuilder {
             "LEFT JOIN scheduled_visits sv_next ON sv_next.amc_configuration_id = sv.amc_configuration_id AND sv_next.visit_number = sv.visit_number + 1 ";
     private static final String SCHEDULED_VISIT_COUNT_QUERY = "SELECT COUNT(DISTINCT sv.id) FROM scheduled_visits sv LEFT JOIN amc_configuration ac ON sv.amc_configuration_id = ac.id LEFT JOIN facility f ON sv.facility_id = f.id LEFT JOIN scheduled_visit_assignments sva ON sv.id = sva.scheduled_visit_id " +
             "LEFT JOIN scheduled_visits sv_next ON sv_next.amc_configuration_id = sv.amc_configuration_id AND sv_next.visit_number = sv.visit_number + 1 ";
+
+    static final String[] SEARCH_TEXT_COLUMNS = {"COALESCE(sv.facility_name, f.facility_name)", "f.hfr_id", "f.nin_id"};
 
     private final String paginationWrapper = "SELECT * FROM " +
             "(SELECT *, DENSE_RANK() OVER (" +
@@ -195,6 +198,18 @@ public class ScheduledVisitQueryBuilder {
             addClauseIfRequired(preparedStmtList, queryBuilder);
             queryBuilder.append(" LOWER(COALESCE(sv.facility_name, f.facility_name)) LIKE ? ");
             preparedStmtList.add("%" + criteria.getFacilityName().trim().toLowerCase() + "%");
+        }
+
+        // Free-text "contains" search over the facility name (same expression as the facilityName
+        // filter) and the facility's HFR/NIN ids. The facility join is part of both the fetch and
+        // the count query.
+        String searchPattern = SearchTextUtil.containsPattern(criteria.getSearchText());
+        if (searchPattern != null) {
+            addClauseIfRequired(preparedStmtList, queryBuilder);
+            queryBuilder.append(SearchTextUtil.ilikeAnyClause(SEARCH_TEXT_COLUMNS));
+            for (int i = 0; i < SEARCH_TEXT_COLUMNS.length; i++) {
+                preparedStmtList.add(searchPattern);
+            }
         }
 
         if (!CollectionUtils.isEmpty(criteria.getProjectsIds())) {

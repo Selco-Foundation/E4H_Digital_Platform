@@ -522,6 +522,8 @@ public class FieldPlannerService {
                     throw new CustomException("FIELDPLAN", "INSTALLATION_REVIEWER and FIELD_STAFF and FIELD_SUPERVISOR need to be assigned for the installation plan");
                 }
 
+                // Emails only assignments not emailed yet (isEmailSent), so re-sending SCHEDULED for an
+                // edited plan reaches staff assigned since and nobody twice.
                 sendActivityAssignmentEmail(request, activityAssignmentList);
 
                 SearchResponse<FieldPlanFacility> fieldPlanFacilitySearchResponse = getFieldPlanFacilities(request, fieldPlan);
@@ -529,45 +531,23 @@ public class FieldPlannerService {
                     log.error("No facility is linked to the installation plan");
                     throw new CustomException("FIELDPLAN", "No facility is linked to the installation plan");
                 }
-                // Call facility activity create with bulk facility activity
-                List<FieldPlanFacility> fieldPlanFacilities = fieldPlanFacilitySearchResponse.getResponse();
-                if (fieldPlanFacilities != null && !fieldPlanFacilities.isEmpty()){
-                    List<ActivityFacility> activityFacilities = new ArrayList();
-
-                    // On groupe par role.code et on récupère la liste des ids
-                    Map<String, List<String>> roleToIds = activityAssignmentList.stream()
-                            .filter(item -> item.getRole() != null)
-                            .collect(Collectors.groupingBy(
-                                    item -> (String) ((Map<String, Object>) item.getRole()).get("code"),
-                                    Collectors.mapping(item -> (String) item.getAssignedTo(), Collectors.toList())
-                            ));
-                    // Fetched once for the whole batch rather than once per facility/component -
-                    // asset-registry.BrandSchema doesn't change within a single scheduling run.
-                    Map<String, Map<String, String>> brandCodeByNameByAssetType =
-                            fetchBrandCodeByNameByAssetType(request.getRequestInfo());
-                    for (FieldPlanFacility fieldPlanFacility : fieldPlanFacilities){
-                        Map<String, Object> additionalDetails = buildActivityFacilityAdditionalDetails(request, fieldPlanFacility, brandCodeByNameByAssetType);
-                        for(Map<String, Object> activity : fieldPlan.getActivities()){
-                            ActivityFacility activityFacility = ActivityFacility.builder()
-                                    .tenantId("in")
-                                    .fieldPlanId(fieldPlanFacility.getFieldPlanId())
-                                    .facilityId(fieldPlanFacility.getFacilityId())
-                                    .activityId((String)activity.get("code"))
-                                    .scheduledAt(fieldPlan.getStartDate())
-                                    .activatedAt(fieldPlan.getStartDate())
-                                    .reviewerUser(roleToIds.get(INSTALLATION_REVIEWER_ROLE))
-                                    .fieldStaffUsers(roleToIds.get(FIELD_STAFF_ROLE))
-                                    .fieldSupervisorUsers(roleToIds.get(FIELD_SUPERVISOR_ROLE))
-                                    .additionalDetails(additionalDetails)
-                                    .build();
-
-                            activityFacilities.add(activityFacility);
-                        }
-                    }
-
+                // Only facilities without a live ActivityFacility: on first scheduling that is all of
+                // them, on a re-sent SCHEDULED update it is those linked since. A facility removed
+                // earlier and linked again is sent too - the activity service brings its soft-deleted
+                // row back instead of inserting a duplicate.
+                Set<String> facilityIdsWithLiveActivity = searchActivityFacilityIds(request.getRequestInfo(), fieldPlan.getId());
+                List<FieldPlanFacility> fieldPlanFacilities = withoutActivityFacility(
+                        fieldPlanFacilitySearchResponse.getResponse(), facilityIdsWithLiveActivity);
+                if (!fieldPlanFacilities.isEmpty()){
+                    log.info("Creating activity facilities for {} facilities of installation plan {}",
+                            fieldPlanFacilities.size(), fieldPlan.getId());
+                    List<ActivityFacility> activityFacilities =
+                            buildActivityFacilities(request, fieldPlan, fieldPlanFacilities, activityAssignmentList);
                     createFacilityActivity(request.getRequestInfo(), activityFacilities);
-
                 }
+            } catch (CustomException e) {
+                // Kept as is so its code and message reach the caller; wrapping it showed a bare 500.
+                throw e;
             } catch (Exception e) {
                 e.printStackTrace();
                 throw new RuntimeException(e);
@@ -584,6 +564,110 @@ public class FieldPlannerService {
          */
         log.debug("Pushing installation plan update to Kafka topic: {}", fieldPlannerConfiguration.getUpdateFieldPlanTopic());
         producer.push(fieldPlannerConfiguration.getUpdateFieldPlanTopic(), request);
+    }
+
+    /**
+     * Builds one ActivityFacility per (facility, plan activity), carrying the plan's reviewer, field
+     * staff and supervisor users and the BOM-bearing additionalDetails - the same for facilities present
+     * at the first scheduling and for facilities added to the plan after it.
+     */
+    private List<ActivityFacility> buildActivityFacilities(FieldPlanRequest request, FieldPlan fieldPlan,
+                                                           List<FieldPlanFacility> fieldPlanFacilities,
+                                                           List<ActivityAssignment> activityAssignmentList) {
+        List<ActivityFacility> activityFacilities = new ArrayList<>();
+
+        // On groupe par role.code et on récupère la liste des ids
+        Map<String, List<String>> roleToIds = activityAssignmentList.stream()
+                .filter(item -> item.getRole() != null)
+                .collect(Collectors.groupingBy(
+                        item -> (String) ((Map<String, Object>) item.getRole()).get("code"),
+                        Collectors.mapping(item -> (String) item.getAssignedTo(), Collectors.toList())
+                ));
+        // Fetched once for the whole batch rather than once per facility/component -
+        // asset-registry.BrandSchema doesn't change within a single scheduling run.
+        Map<String, Map<String, String>> brandCodeByNameByAssetType =
+                fetchBrandCodeByNameByAssetType(request.getRequestInfo());
+        for (FieldPlanFacility fieldPlanFacility : fieldPlanFacilities) {
+            Map<String, Object> additionalDetails = buildActivityFacilityAdditionalDetails(request, fieldPlanFacility, brandCodeByNameByAssetType);
+            for (Map<String, Object> activity : fieldPlan.getActivities()) {
+                ActivityFacility activityFacility = ActivityFacility.builder()
+                        .tenantId("in")
+                        .fieldPlanId(fieldPlanFacility.getFieldPlanId())
+                        .facilityId(fieldPlanFacility.getFacilityId())
+                        .activityId((String) activity.get("code"))
+                        .scheduledAt(fieldPlan.getStartDate())
+                        .activatedAt(fieldPlan.getStartDate())
+                        .reviewerUser(roleToIds.get(INSTALLATION_REVIEWER_ROLE))
+                        .fieldStaffUsers(roleToIds.get(FIELD_STAFF_ROLE))
+                        .fieldSupervisorUsers(roleToIds.get(FIELD_SUPERVISOR_ROLE))
+                        .additionalDetails(additionalDetails)
+                        .build();
+
+                activityFacilities.add(activityFacility);
+            }
+        }
+        return activityFacilities;
+    }
+
+    /**
+     * The linked facilities that have no ActivityFacility on the plan yet, one row per facility - a
+     * facility linked twice must still get a single set of ActivityFacilities.
+     */
+    private static List<FieldPlanFacility> withoutActivityFacility(List<FieldPlanFacility> linkedFacilities,
+                                                                  Set<String> facilityIdsWithActivity) {
+        Map<String, FieldPlanFacility> missingByFacilityId = new LinkedHashMap<>();
+        if (linkedFacilities != null) {
+            for (FieldPlanFacility linkedFacility : linkedFacilities) {
+                String facilityId = linkedFacility.getFacilityId();
+                if (StringUtils.isNotBlank(facilityId) && !facilityIdsWithActivity.contains(facilityId)) {
+                    missingByFacilityId.putIfAbsent(facilityId, linkedFacility);
+                }
+            }
+        }
+        return new ArrayList<>(missingByFacilityId.values());
+    }
+
+    /**
+     * Facility ids with a live (not soft-deleted) activity facility on the plan, from the activity
+     * search API, sent with the caller's own RequestInfo. The search is scoped to the caller's
+     * assignments unless they are a PROJECT_MANAGER or FACILITY_ADMIN - the roles that submit the
+     * installation plan wizard - so for any other caller this answer would be incomplete. Pages until
+     * totalCount instead of stopping on a short page, since the activity service may cap the page
+     * below the limit asked for - an incomplete answer would send existing facilities to be created
+     * again. Fails rather than returning a partial set.
+     */
+    private Set<String> searchActivityFacilityIds(RequestInfo requestInfo, String fieldPlanId) {
+        String baseUrl = fieldPlannerConfiguration.getFieldPlanActivityServiceHost() + fieldPlannerConfiguration.getFacilityActivitySearchUrl();
+        int limit = fieldPlannerConfiguration.getMaxLimit();
+
+        Map<String, Object> criteria = new HashMap<>();
+        criteria.put("tenantId", "in");
+        criteria.put("fieldPlanIds", List.of(fieldPlanId));
+        Map<String, Object> body = new HashMap<>();
+        body.put("RequestInfo", requestInfo);
+        body.put("ActivityFacility", criteria);
+
+        Set<String> facilityIds = new HashSet<>();
+        int offset = 0;
+        while (true) {
+            String url = baseUrl + "?tenantId=in&limit=" + limit + "&offset=" + offset + "&includeDeleted=false";
+            JsonNode response = mapper.valueToTree(serviceRequestRepository.fetchResult(new StringBuilder(url), body));
+            JsonNode rows = response.path("facility");
+            if (!rows.isArray() || rows.isEmpty()) {
+                break;
+            }
+            for (JsonNode row : rows) {
+                String facilityId = row.path("activityFacility").path("facilityId").asText(null);
+                if (StringUtils.isNotBlank(facilityId)) {
+                    facilityIds.add(facilityId);
+                }
+            }
+            offset += rows.size();
+            if (offset >= response.path("totalCount").asInt(0)) {
+                break;
+            }
+        }
+        return facilityIds;
     }
 
     /**

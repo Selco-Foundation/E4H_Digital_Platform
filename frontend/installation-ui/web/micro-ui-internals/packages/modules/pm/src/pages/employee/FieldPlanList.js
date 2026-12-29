@@ -5,6 +5,14 @@ import { useTranslation } from "react-i18next";
 import useFieldPlan from "../../hooks/useFieldPlan";
 import SearchCentre from "../../components/FieldPlanList/Search";
 
+// The search term is `search` (partial match). Filters saved in the URL before it kept the term as
+// `name`, which the hook still sends as an exact match, so it is moved over.
+const normalizeQueryFilter = (saved, tenantId) => {
+  if (!saved) return { tenantId, search: "" };
+  const { name, ...rest } = saved;
+  return { ...rest, search: rest.search || name || "" };
+};
+
 const FieldPlanList = () => {
 
   const { t } = useTranslation();
@@ -14,7 +22,7 @@ const FieldPlanList = () => {
   const [mobileView, setMobileView] = useState(window.innerWidth <= 640);
   const queryParams = new URLSearchParams(window.location.search);
 
-  const [queryFilter, setQueryFilter] = useState((() => {
+  const [queryFilter, setQueryFilter] = useState(normalizeQueryFilter((() => {
     try {
       const filterParam = queryParams.get("filter");
       return filterParam ? JSON.parse(filterParam) : null;
@@ -22,7 +30,7 @@ const FieldPlanList = () => {
       console.error("Failed to parse filter parameter:", error);
       return null;
     }
-  })() || { tenantId, name: "" });
+  })(), tenantId));
   const prevSearchParamsRef = useRef(JSON.stringify(queryFilter));
   const [pageSize, setPageSize] = useState(parseInt(queryParams.get("pageSize")) || 10);
   const [pageOffset, setPageOffset] = useState(parseInt(queryParams.get("pageOffset")) || 0);
@@ -58,7 +66,7 @@ const FieldPlanList = () => {
   const onSearch = (textToSearch) => {
     setQueryFilter({
       tenantId,
-      name: textToSearch
+      search: textToSearch
     });
   }
 

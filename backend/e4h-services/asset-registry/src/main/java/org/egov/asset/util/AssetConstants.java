@@ -49,4 +49,12 @@ public class AssetConstants {
      */
     public static final String DUPLICATE_FACILITY_NAME = "duplicateFacilityName";
 
+    /**
+     * additionalDetails key and value marking an asset ingested for a facility that was installed
+     * outside the app. Such an asset has no activity facility, so activityFacilityID is neither
+     * required nor validated for it.
+     */
+    public static final String ASSET_SOURCE = "source";
+    public static final String LEGACY_INGESTION_SOURCE = "LEGACY_INGESTION";
+
 }

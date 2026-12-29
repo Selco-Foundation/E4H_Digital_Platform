@@ -32,6 +32,10 @@ public class FieldPlanSearchCriteria {
     @JsonProperty("assignedToMe")
     private String assignedToMe = null;
 
+    /** Optional case-insensitive "contains" search over the plan name. */
+    @JsonProperty("searchText")
+    private String searchText;
+
     private String tenantId;
 
     private Long fromDate;

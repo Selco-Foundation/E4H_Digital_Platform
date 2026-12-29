@@ -36,6 +36,10 @@ public class BomSearchCriteria {
     @JsonProperty("assignUser")
     private String assignUser = null;
 
+    /** Free text matched (contains, case-insensitive) against the BOM name. Blank means no text filter. */
+    @JsonProperty("searchText")
+    private String searchText = null;
+
     private String tenantId;
 
     private boolean isActive;

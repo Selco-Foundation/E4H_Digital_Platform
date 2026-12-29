@@ -475,6 +475,20 @@ const getRowsFromSystemTypeCapacities = (systemTypeCapacities = [], systemTypeMa
 
 const hasSystemCapacityRows = (rows = []) => rows.some((row) => row.systemType || row.totalSystemCapacity);
 
+// Keep this outside the component: defined inside, every re-render remounts the file input, and a file
+// picked while the dialog was open is silently lost.
+const FieldWrapper = ({ children, className = "" }) => (
+  <div
+    className={`icc-prepopulation-field ${className}`}
+    style={{
+      display: "flex",
+      flexDirection: "column",
+    }}
+  >
+    {children}
+  </div>
+);
+
 const ICCPrepopulationConfiguration = ({ data = {}, setValue, props }) => {
 
   const { t, name, uploadFacilityData, iccTemplates = [], validationAttempt = 0, fieldPlanId, fieldPlanStatus, setToast, setBlockUI } = props;
@@ -694,8 +708,12 @@ const ICCPrepopulationConfiguration = ({ data = {}, setValue, props }) => {
     });
   };
 
+  // On a scheduled field plan the templates already saved are locked - their BOM was copied to the
+  // scheduled facilities. Rows without one (facilities added after scheduling) stay editable.
+  const isLockedRow = (row) => isScheduledFieldPlan(fieldPlanStatus) && isSavedFieldPlanTemplate(row, fieldPlanId);
+
   const deletePreFillingTemplate = (rowId) => {
-    if (isScheduledFieldPlan(fieldPlanStatus)) {
+    if (isLockedRow(rows.find((row) => row.id === rowId))) {
       showScheduledFieldPlanError();
       return;
     }
@@ -711,7 +729,7 @@ const ICCPrepopulationConfiguration = ({ data = {}, setValue, props }) => {
     const uploadedFile = getUploadedFile(event);
     const selectedRow = rows.find((row) => row.id === rowId);
 
-    if (isScheduledFieldPlan(fieldPlanStatus)) {
+    if (isLockedRow(selectedRow)) {
       if (event?.target) {
         event.target.value = null;
       }
@@ -927,18 +945,6 @@ const ICCPrepopulationConfiguration = ({ data = {}, setValue, props }) => {
       {t(label)}
       {isMandatory && <span className={"mandatory-span"}>*</span>}
     </CardLabel>
-  );
-
-  const FieldWrapper = ({ children, className = "" }) => (
-    <div
-      className={`icc-prepopulation-field ${className}`}
-      style={{
-        display: "flex",
-        flexDirection: "column",
-      }}
-    >
-      {children}
-    </div>
   );
 
   const ReadOnlyField = ({ value, suffix = null }) => (
@@ -1311,17 +1317,17 @@ const ICCPrepopulationConfiguration = ({ data = {}, setValue, props }) => {
               <div className={"icc-prepopulation-template-actions"}>
                 <div
                   className={`icc-prepopulation-upload icc-prepopulation-template-input ${row.file ? "has-file" : ""}`}
-                  role={isScheduledFieldPlan(fieldPlanStatus) ? "button" : undefined}
-                  tabIndex={isScheduledFieldPlan(fieldPlanStatus) ? 0 : undefined}
+                  role={isLockedRow(row) ? "button" : undefined}
+                  tabIndex={isLockedRow(row) ? 0 : undefined}
                   onClickCapture={(event) => {
-                    if (isScheduledFieldPlan(fieldPlanStatus)) {
+                    if (isLockedRow(row)) {
                       event.preventDefault();
                       event.stopPropagation();
                       showScheduledFieldPlanError();
                     }
                   }}
                   onKeyDown={(event) => {
-                    if (isScheduledFieldPlan(fieldPlanStatus) && ["Enter", " "].includes(event.key)) {
+                    if (isLockedRow(row) && ["Enter", " "].includes(event.key)) {
                       event.preventDefault();
                       showScheduledFieldPlanError();
                     }
@@ -1329,10 +1335,10 @@ const ICCPrepopulationConfiguration = ({ data = {}, setValue, props }) => {
                 >
                   {row.file ? (
                     <label
-                      className={`icc-prepopulation-saved-file-field ${isScheduledFieldPlan(fieldPlanStatus) ? "disabled" : ""}`}
+                      className={`icc-prepopulation-saved-file-field ${isLockedRow(row) ? "disabled" : ""}`}
                       title={row.file.name}
                       onClick={(event) => {
-                        if (isScheduledFieldPlan(fieldPlanStatus)) {
+                        if (isLockedRow(row)) {
                           event.preventDefault();
                           showScheduledFieldPlanError();
                         }
@@ -1344,7 +1350,7 @@ const ICCPrepopulationConfiguration = ({ data = {}, setValue, props }) => {
                       <input
                         type={"file"}
                         accept={".xlsx"}
-                        disabled={isScheduledFieldPlan(fieldPlanStatus)}
+                        disabled={isLockedRow(row)}
                         onChange={(event) => handleFileUpload(row.id, event)}
                         style={{ display: "none" }}
                       />
@@ -1419,14 +1425,14 @@ const ICCPrepopulationConfiguration = ({ data = {}, setValue, props }) => {
                   style={{
                     border: "none",
                     backgroundColor: "transparent",
-                    cursor: row.file && !isScheduledFieldPlan(fieldPlanStatus) ? "pointer" : "not-allowed",
+                    cursor: row.file && !isLockedRow(row) ? "pointer" : "not-allowed",
                     height: "40px",
                     width: "40px",
                     padding: "0px",
                     display: "flex",
                     alignItems: "center",
                     justifyContent: "center",
-                    opacity: row.file && !isScheduledFieldPlan(fieldPlanStatus) ? 1 : 0.5,
+                    opacity: row.file && !isLockedRow(row) ? 1 : 0.5,
                   }}
                   aria-label={t("CORE_COMMON_DELETE")}
                 />

@@ -40,13 +40,13 @@ public class PlanFacilitySearchService {
         int effectiveOffset = exportAll ? 0 : offset;
 
         List<PlanFacility> facilities = facilityRepository.searchByPlan(
-                planId, effectiveFilters, effectiveLimit, effectiveOffset);
+                planId, effectiveFilters, criteria.getSearchText(), effectiveLimit, effectiveOffset);
         String tenantId = request.getRequestInfo().getUserInfo().getTenantId();
         facilities.forEach(f -> {
             facilityMetadataService.enrichDisplayFields(f, request.getRequestInfo(), tenantId);
             enrichFacility(f, includeSummary, request.getRequestInfo());
         });
-        int total = facilityRepository.countByPlan(planId, effectiveFilters);
+        int total = facilityRepository.countByPlan(planId, effectiveFilters, criteria.getSearchText());
 
         return PlanFacilitySearchResponse.builder()
                 .facilities(facilities)

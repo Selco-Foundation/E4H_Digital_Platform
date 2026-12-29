@@ -57,7 +57,7 @@ const fetchFieldPlans = async (filter, limit, offset) => {
 
 const useFieldPlan = (queryFilter, pageSize, pageOffset) => {
 
-  const { tenantId, name, id } = queryFilter;
+  const { tenantId, name, search, id } = queryFilter;
 
   const filter = {
     ActivityAssignment : {
@@ -75,6 +75,11 @@ const useFieldPlan = (queryFilter, pageSize, pageOffset) => {
 
   if (name) {
     filter.ActivityAssignment.fieldPlanCode = name;
+  }
+
+  // The list's search box: a partial, case-insensitive match on the plan name, unlike `name`.
+  if (search) {
+    filter.ActivityAssignment.searchText = search;
   }
 
   if (id?.length) {
