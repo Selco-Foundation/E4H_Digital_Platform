@@ -16,6 +16,7 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.Optional;
@@ -257,6 +258,40 @@ public class QueryBuilderUtil {
         log.debug("Built bulk WHERE clause with {} parameters", params.size());
         log.trace("Exiting buildBulkWhereClause method");
         return new QueryBuilderResult(whereClause.toString(), params);
+    }
+
+    private static final String UPDATED_AT_COLUMN = "fac.updated_at";
+
+    /** The {@code sortBy} values bulk search accepts, lower-cased, with what each orders on. */
+    private static final Map<String, String> BULK_SORT_COLUMNS = Map.of(
+            "createdat", "fac.created_at",
+            "created_at", "fac.created_at",
+            "updatedat", UPDATED_AT_COLUMN,
+            "updated_at", UPDATED_AT_COLUMN,
+            "facilityname", "LOWER(fac.facility_name)",
+            "facility_name", "LOWER(fac.facility_name)");
+
+    /**
+     * Sort for bulk search, always ending in a unique tiebreaker. With no {@code sortBy}, or one not
+     * in {@link #BULK_SORT_COLUMNS}, rows come by {@code updated_at}; the direction is descending
+     * unless {@code sortOrder} is {@code asc}. The request's text never reaches the SQL: it only
+     * picks a column from the list.
+     *
+     * <p>None of the sort columns is unique — facilities loaded in the same import share a
+     * timestamp, names repeat, and rows with a null all land together under {@code NULLS LAST}.
+     * Postgres may return tied rows in any order, and it need not be the same order across the
+     * separate queries a LIMIT/OFFSET walk issues. A caller paging through the whole table would
+     * then see some facilities twice and miss others entirely, with nothing in the response to
+     * indicate it happened.
+     *
+     * <p>Appending {@code fac.id} makes the total order deterministic, so every row is returned
+     * exactly once across a full scan.
+     */
+    public static String buildBulkSearchOrderBy(FacilityBulkSearchCriteria criteria) {
+        String sortBy = criteria.getSortBy() == null ? "" : criteria.getSortBy().trim().toLowerCase(Locale.ROOT);
+        String column = BULK_SORT_COLUMNS.getOrDefault(sortBy, UPDATED_AT_COLUMN);
+        boolean asc = "asc".equalsIgnoreCase(criteria.getSortOrder());
+        return " ORDER BY " + column + (asc ? " ASC " : " DESC ") + " NULLS LAST, fac.id ASC ";
     }
 
     /**

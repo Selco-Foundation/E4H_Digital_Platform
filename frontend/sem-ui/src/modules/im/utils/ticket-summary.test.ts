@@ -36,6 +36,10 @@ describe("toTicketDetailFields", () => {
       "Ticket No.",
       "Application Status",
       "Filed Date",
+      "State",
+      "District",
+      "Block",
+      "Facility",
       "Component",
       "Reported",
       "Assessed",
@@ -48,6 +52,30 @@ describe("toTicketDetailFields", () => {
     expect(byLabel["Component"].valueKey).toBe("SERVICEDEFS.INVERTER");
     expect(byLabel["Is the Solar System Working?"]).toMatchObject({ value: "No", valueKey: "NON_FUNCTIONAL" });
     expect(byLabel["Comments"].value).toBe("-");
+  });
+
+  it("names the facility's state, district, block and facility by their boundary keys", () => {
+    const fields = toTicketDetailFields(makeIncident({ boundaryCode: "FAC_1", district: "Bidar", block: "Aurad" }), {
+      states: [{ code: "KA", parentCode: "IN" }],
+      districts: [{ code: "KA_BIDAR", parentCode: "KA" }],
+      blocks: [{ code: "KA_AURAD", parentCode: "KA_BIDAR" }],
+      facilities: [{ code: "FAC_1", parentCode: "KA_AURAD" }],
+    });
+    const keys = Object.fromEntries(fields.map((field) => [field.label, field.valueKey]));
+
+    expect(keys).toMatchObject({
+      State: "Boundary_KA",
+      District: "Boundary_KA_BIDAR",
+      Block: "Boundary_KA_AURAD",
+      Facility: "Boundary_FAC_1",
+    });
+  });
+
+  it("falls back to the stored district and block without the boundary tree", () => {
+    const fields = toTicketDetailFields(makeIncident({ district: "Bidar", block: "Aurad" }));
+    const values = Object.fromEntries(fields.map((field) => [field.label, field.value]));
+
+    expect(values).toMatchObject({ State: "-", District: "Bidar", Block: "Aurad", Facility: "-" });
   });
 
   it("shows the reported issue and the current assessed issue, each part translated", () => {

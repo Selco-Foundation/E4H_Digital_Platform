@@ -12,6 +12,18 @@ export const IM_ROLES = [
   "VIEWER",
 ] as const;
 
+/**
+ * The IM roles whose jurisdictions scope what IM shows, sent as `x-acting-role` (micro-ui's
+ * IM_SCOPE_ROLES). Grants for other products' roles must not widen anything here.
+ */
+export const IM_SCOPE_ROLES = [
+  "COMPLAINT_FACILITATOR_1",
+  "COMPLAINT_FACILITATOR_2",
+  "COMPLAINT_ASSESSOR",
+  "COMPLAINT_RESOLVER",
+  "COMPLAINANT",
+] as const;
+
 export function hasRole(
   roles: Array<{ code?: string }> | undefined,
   code: string,
