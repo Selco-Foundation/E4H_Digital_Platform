@@ -8,6 +8,14 @@ on:
       - 'v*'
     paths:
       - 'frontend/sem-ui/**'
+  pull_request:
+    branches:
+      - develop
+      - staging
+      - main
+    paths:
+      - 'frontend/sem-ui/**'
+      - '.github/workflows/sem-ui.yaml'
   workflow_dispatch:
 
 permissions:
@@ -15,6 +23,38 @@ permissions:
   contents: read
 
 jobs:
+  Build_And_Test:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v3
+
+      - name: Set up Node 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Install dependencies
+        working-directory: frontend/sem-ui
+        run: |
+          corepack enable
+          pnpm install --frozen-lockfile
+
+      - name: Test
+        working-directory: frontend/sem-ui
+        env:
+          VITE_STATE_LEVEL_TENANT_ID: in
+        run: pnpm test
+
+      - name: Build
+        working-directory: frontend/sem-ui
+        env:
+          VITE_CONTEXT_PATH: selco-ui
+        run: pnpm build
+
   Docker_Image_Build:
     if: (github.event_name == 'push' && (startsWith(github.ref, 'refs/heads/develop') || startsWith(github.ref, 'refs/heads/staging') || startsWith(github.ref, 'refs/tags/v'))) || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
