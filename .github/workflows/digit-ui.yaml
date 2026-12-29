@@ -8,6 +8,14 @@ on:
       - 'v*'
     paths:
       - 'frontend/micro-ui/**'
+  pull_request:
+    branches:
+      - develop
+      - staging
+      - main
+    paths:
+      - 'frontend/micro-ui/**'
+      - '.github/workflows/digit-ui.yaml'
   workflow_dispatch:
 
 permissions:
@@ -15,6 +23,30 @@ permissions:
   contents: read
 
 jobs:
+  Build:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v3
+
+      - name: Set up Node 14
+        uses: actions/setup-node@v4
+        with:
+          node-version: 14
+
+      - name: Build
+        working-directory: frontend/micro-ui/web
+        env:
+          NODE_OPTIONS: --max-old-space-size=8192
+          GENERATE_SOURCEMAP: 'false'
+        run: |
+          sh ./install-deps.sh
+          yarn install
+          yarn build:webpack
+
   Docker_Image_Build:
     if: (github.event_name == 'push' && (startsWith(github.ref, 'refs/heads/develop') || startsWith(github.ref, 'refs/heads/staging') || startsWith(github.ref, 'refs/tags/v'))) || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest

@@ -8,12 +8,47 @@ on:
       - 'v*'
     paths:
       - 'backend/e4h-services/ingestion-service/**'
+  pull_request:
+    branches:
+      - develop
+      - staging
+      - main
+    paths:
+      - 'backend/e4h-services/ingestion-service/**'
+      - '.github/workflows/ingestion-service.yaml'
   workflow_dispatch:
 permissions:
   security-events: write
   contents: read
 
 jobs:
+  Build_And_Test:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v3
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install dependencies
+        working-directory: backend/e4h-services/ingestion-service
+        run: |
+          sudo apt-get update && sudo apt-get install -y --no-install-recommends libpq-dev
+          pip install uv
+          uv sync --frozen
+
+      - name: Build and test
+        working-directory: backend/e4h-services/ingestion-service
+        run: |
+          uv run --frozen python -m compileall -q app
+          uv run --frozen --with pytest python -m pytest tests
+
   Docker_Image_Build:
     if: (github.event_name == 'push' && (startsWith(github.ref, 'refs/heads/develop') || startsWith(github.ref, 'refs/heads/staging') || startsWith(github.ref, 'refs/tags/v'))) || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
