@@ -8,18 +8,22 @@ from fastapi import HTTPException
 ERR_HFR_OR_NIN_REQUIRED_WHEN_HEALTH = (
     "When Facility Category is HEALTH, at least one of HFR ID or NIN ID is required."
 )
-ERR_POC_USERNAME_REQUIRED_WHEN_ANGANWADI = (
-    "PoC Username is required when Facility Category is ANGANWADI."
+# Every category other than HEALTH (ANGANWADI, RAITHA_SAMPARKA_KENDRA, ...) has no HFR / NIN: the
+# PoC username identifies the facility and becomes its PoC's login.
+ERR_POC_USERNAME_REQUIRED = "PoC Username is required when Facility Category is {category}."
+ERR_POC_USERNAME_REQUIRED_WHEN_NOT_HEALTH = (
+    "PoC Username is required when Facility Category is not HEALTH."
 )
-ERR_POC_USERNAME_COLUMN_MISSING_FOR_ANGANWADI = (
-    "PoC Username column is missing from the file; it is required for ANGANWADI facilities."
+ERR_POC_USERNAME_COLUMN_MISSING = (
+    "PoC Username column is missing from the file; it is required for {category} facilities."
 )
 
 
 def normalize_facility_category_value(row: pd.Series) -> str:
     """
     Reads facility category from common template column names.
-    Returns upper-cased value or '' when unset (IDs stay optional).
+    Returns the value as a code (upper-cased, spaces/hyphens as '_', so the name
+    'Raitha Samparka Kendra' reads as RAITHA_SAMPARKA_KENDRA) or '' when unset (IDs stay optional).
     """
     candidates = (
         "Category of Facility (Mandatory)",
@@ -33,7 +37,7 @@ def normalize_facility_category_value(row: pd.Series) -> str:
             continue
         s = str(val).strip()
         if s:
-            return s.upper()
+            return re.sub(r"[\s-]+", "_", s).upper()
     return ""
 
 
@@ -41,8 +45,9 @@ def is_health_facility_category(category: str) -> bool:
     return category == "HEALTH"
 
 
-def is_anganwadi_facility_category(category: str) -> bool:
-    return category == "ANGANWADI"
+def uses_poc_username_facility_category(category: str) -> bool:
+    """Any category that is set and is not HEALTH is identified by its PoC username."""
+    return bool(category) and category != "HEALTH"
 
 
 def resolve_spreadsheet_header_for_schema_code(
@@ -116,7 +121,7 @@ def project_facility_validation(
     validate_boundary_codes(new_rows, allowed_boundary_codes, lambda i, m: add_err(new_rows.loc[i, "index"], m))
     validate_unique_ids(df, schema, add_err)
     validate_row_constraints(new_rows, schema, lambda i, m: add_err(new_rows.loc[i, "index"], m))
-    validate_anganwadi_poc_username(new_rows, schema, lambda i, m: add_err(new_rows.loc[i, "index"], m))
+    validate_poc_username_for_category(new_rows, schema, lambda i, m: add_err(new_rows.loc[i, "index"], m))
     validate_hfr_nin(new_rows, lambda i, m: add_err(new_rows.loc[i, "index"], m), facility_client, request_info)
 
     return errors
@@ -177,7 +182,7 @@ def facility_validation(
     validate_columns(new_rows, schema, lambda i, m: add_err(new_rows.loc[i, "index"], m))
     validate_unique_ids(df, schema, add_err)
     validate_row_constraints(new_rows, schema, lambda i, m: add_err(new_rows.loc[i, "index"], m))
-    validate_anganwadi_poc_username(new_rows, schema, lambda i, m: add_err(new_rows.loc[i, "index"], m))
+    validate_poc_username_for_category(new_rows, schema, lambda i, m: add_err(new_rows.loc[i, "index"], m))
     validate_hfr_nin(new_rows, lambda i, m: add_err(new_rows.loc[i, "index"], m), facility_client, request_info,
                      check_db=False)
     # Indexed by df position, so the row numbers in the messages match the sheet.
@@ -330,7 +335,7 @@ def validate_columns(df, schema, add_err):
                 facility_cat_for_type = ""
                 if col.get("code") == "facility_type":
                     facility_cat_for_type = normalize_facility_category_value(df.iloc[i])
-                    if facility_cat_for_type in ("HEALTH", "ANGANWADI"):
+                    if facility_cat_for_type:
                         effective_mdms = [
                             v
                             for v in mdms_values
@@ -339,10 +344,7 @@ def validate_columns(df, schema, add_err):
                         ]
                 allowed_values = [v.get("name") for v in effective_mdms if v.get("name")]
                 if str_val not in allowed_values:
-                    if col.get("code") == "facility_type" and facility_cat_for_type in (
-                        "HEALTH",
-                        "ANGANWADI",
-                    ):
+                    if col.get("code") == "facility_type" and facility_cat_for_type:
                         add_err(
                             i,
                             f"{col_name} must be a facility type for Facility Category "
@@ -353,19 +355,20 @@ def validate_columns(df, schema, add_err):
                         add_err(i, f"Invalid value in column '{col_name}'")
 
 
-def validate_anganwadi_poc_username(df, schema, add_err):
-    """When facility category is ANGANWADI, PoC Username (MDMS code facility_poc_username) is mandatory."""
+def validate_poc_username_for_category(df, schema, add_err):
+    """For non-HEALTH categories, PoC Username (MDMS code facility_poc_username) is mandatory."""
     column_list = schema.get("column_list") or []
     for idx, row in df.iterrows():
-        if not is_anganwadi_facility_category(normalize_facility_category_value(row)):
+        category = normalize_facility_category_value(row)
+        if not uses_poc_username_facility_category(category):
             continue
         header = resolve_spreadsheet_header_for_schema_code(df, column_list, "facility_poc_username")
         if not header:
-            add_err(idx, ERR_POC_USERNAME_COLUMN_MISSING_FOR_ANGANWADI)
+            add_err(idx, ERR_POC_USERNAME_COLUMN_MISSING.format(category=category))
             continue
         val = row.get(header, "")
         if pd.isna(val) or str(val).strip() == "":
-            add_err(idx, ERR_POC_USERNAME_REQUIRED_WHEN_ANGANWADI)
+            add_err(idx, ERR_POC_USERNAME_REQUIRED.format(category=category))
 
 
 def validate_unique_ids(df, schema, add_err):
@@ -615,20 +618,21 @@ def collect_coordinate_errors_for_row(row: pd.Series) -> List[str]:
     return errors
 
 
-def collect_anganwadi_poc_username_errors_for_row(
+def collect_poc_username_errors_for_row(
     row: pd.Series,
     _row_idx: Any,
     df: pd.DataFrame,
     facility_schema: List[Dict[str, Any]],
 ) -> List[str]:
-    if not is_anganwadi_facility_category(normalize_facility_category_value(row)):
+    category = normalize_facility_category_value(row)
+    if not uses_poc_username_facility_category(category):
         return []
     header = resolve_spreadsheet_header_for_schema_code(df, facility_schema, "facility_poc_username")
     if not header:
-        return [ERR_POC_USERNAME_COLUMN_MISSING_FOR_ANGANWADI]
+        return [ERR_POC_USERNAME_COLUMN_MISSING.format(category=category)]
     val = row.get(header, "")
     if pd.isna(val) or str(val).strip() == "":
-        return [ERR_POC_USERNAME_REQUIRED_WHEN_ANGANWADI]
+        return [ERR_POC_USERNAME_REQUIRED.format(category=category)]
     return []
 
 
@@ -654,7 +658,7 @@ def collect_identifier_conflicts(
 
     df must be indexed by sheet position (0 = first data row); messages cite rows as index + 2.
 
-    The facility POC's HRMS username is one of these values (PoC Username for ANGANWADI,
+    The facility POC's HRMS username is one of these values (PoC Username for non-HEALTH categories,
     otherwise HFR ID, then NIN ID), and HRMS does not allow duplicate usernames, so a value must
     be unique across all three columns:
     - within the file, checked here (a row may repeat a value in its own columns), and

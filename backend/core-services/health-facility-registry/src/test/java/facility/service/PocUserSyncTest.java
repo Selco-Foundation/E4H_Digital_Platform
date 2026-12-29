@@ -137,6 +137,32 @@ class PocUserSyncTest {
     }
 
     @Test
+    void raithaSamparkaKendraUserFollowsThePocUsernameNotHfr() {
+        Facility rsk = facility("HFR1");
+        rsk.setFacilityCategory("RAITHA_SAMPARKA_KENDRA");
+        rsk.setFacilityPocUsername("RSK-USER-NEW");
+        when(hrmsUtils.getEmployeeByBoundaryCode(any(), eq(BOUNDARY))).thenReturn(employee("RSK-USER-OLD", false));
+
+        facilityService.syncPocUser(rsk, "in", REQUEST_INFO, "9876543210", false);
+
+        verify(hrmsUtils).updateHrmsUsername(any(), eq("E1"), eq("RSK-USER-NEW"), eq("in"));
+        ArgumentCaptor<FacilityUpdateRequest> push = ArgumentCaptor.forClass(FacilityUpdateRequest.class);
+        verify(facilityRepository).pushUpdateFacility(push.capture());
+        assertEquals("RSK-USER-NEW", push.getValue().getFacilityUpdate().getFacilityPocUsername());
+    }
+
+    @Test
+    void raithaSamparkaKendraWithoutPocUsernameGetsNoUser() {
+        Facility rsk = facility("HFR1");
+        rsk.setFacilityCategory("RAITHA_SAMPARKA_KENDRA");
+
+        facilityService.syncPocUser(rsk, "in", REQUEST_INFO, "9876543210", true);
+
+        verify(hrmsUtils, never()).getEmployeeByBoundaryCode(any(), anyString());
+        verify(hrmsService, never()).createFacilityPOCEmployee(any(), any());
+    }
+
+    @Test
     void staleDetailsCopyDoesNotOverrideTheFacilityColumns() {
         Facility facility = facility("HFR1");
         facility.getFacilityDetails().setPocContact("9000000001");

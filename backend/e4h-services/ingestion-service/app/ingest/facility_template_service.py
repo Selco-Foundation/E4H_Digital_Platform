@@ -72,7 +72,7 @@ ASSESSMENT_INCLUDE_EXCLUDED_NAME_FRAGMENTS = (
     "custom total system capacity",
 )
 
-FACILITY_TYPE_DROPDOWN_FALLBACK = ["Sub Center", "Primary Health Centre", "Anganwadi"]
+FACILITY_TYPE_DROPDOWN_FALLBACK = ["Sub Center", "Primary Health Centre", "Anganwadi", "Raitha Samparka Kendra"]
 SYSTEM_TYPE_DROPDOWN_FALLBACK = ["DC Off-grid", "AC Off-grid", "AC Hybrid"]
 SOLAR_CAPACITY_DROPDOWN_FALLBACK = [
     "0.25 kWp", "0.5 kWp", "1 kWp", "2 kWp", "3 kWp", "5 kWp",

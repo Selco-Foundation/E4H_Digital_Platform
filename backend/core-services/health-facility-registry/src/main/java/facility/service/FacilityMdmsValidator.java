@@ -1,5 +1,6 @@
 package facility.service;
 
+import facility.util.FacilityCategories;
 import facility.util.MdmsUtil;
 import facility.web.models.Facility;
 import facility.web.models.FacilityAddress;
@@ -21,11 +22,11 @@ public class FacilityMdmsValidator {
 
     private static final String MDMS_SOURCE = "mdmsSource";
 
-    /** MDMS code for optional column that becomes mandatory when category is ANGANWADI (ingestion-aligned). */
+    /** MDMS code for optional column that becomes mandatory for non-HEALTH categories (ingestion-aligned). */
     private static final String MDMS_CODE_FACILITY_POC_USERNAME = "facility_poc_username";
 
-    private static final String ERR_POC_USERNAME_REQUIRED_WHEN_ANGANWADI =
-            "PoC Username is required when Facility Category is ANGANWADI.";
+    private static final String ERR_POC_USERNAME_REQUIRED =
+            "PoC Username is required when Facility Category is %s.";
 
     /** Same semantics as API / ingestion when MDMS row constraint message is absent. */
     private static final String ERR_HFR_OR_NIN_REQUIRED_WHEN_HEALTH =
@@ -115,7 +116,7 @@ public class FacilityMdmsValidator {
                 throw new IllegalArgumentException("Missing required field: " + name);
             }
 
-            validateAnganwadiRequiresPocUsername(col, input, value);
+            validateCategoryRequiresPocUsername(col, input, value);
 
             if (value != null && col.containsKey("pattern")) {
                 String pattern = (String) col.get("pattern");
@@ -133,18 +134,21 @@ public class FacilityMdmsValidator {
     }
 
     /**
-     * MDMS marks {@code facility_poc_username} as optional; it is required when facility category is ANGANWADI.
+     * MDMS marks {@code facility_poc_username} as optional; it is required for non-HEALTH categories
+     * (ANGANWADI, RAITHA_SAMPARKA_KENDRA, ...).
      */
-    private void validateAnganwadiRequiresPocUsername(Map<String, Object> col, Map<String, Object> input, Object value) {
+    private void validateCategoryRequiresPocUsername(Map<String, Object> col, Map<String, Object> input, Object value) {
         if (!MDMS_CODE_FACILITY_POC_USERNAME.equals(col.get("code"))) {
             return;
         }
-        if (!"ANGANWADI".equals(normalizeFacilityCategoryForValidation(input))) {
+        String category = normalizeFacilityCategoryForValidation(input);
+        if (!FacilityCategories.usesPocUsername(category)) {
             return;
         }
         if (value == null || value.toString().isBlank()) {
-            log.error("Validation failed: {}", ERR_POC_USERNAME_REQUIRED_WHEN_ANGANWADI);
-            throw new IllegalArgumentException(ERR_POC_USERNAME_REQUIRED_WHEN_ANGANWADI);
+            String err = String.format(ERR_POC_USERNAME_REQUIRED, category);
+            log.error("Validation failed: {}", err);
+            throw new IllegalArgumentException(err);
         }
     }
 
@@ -174,9 +178,9 @@ public class FacilityMdmsValidator {
             String message = (String) constraint.get("message");
             log.trace("Validating constraint type: {} with {} fields, {} present", type, fields.size(), present);
 
-            // MDMS atLeastOneRequired on HFR ID + NIN ID applies only when category is HEALTH (ANGANWADI: optional).
+            // MDMS atLeastOneRequired on HFR ID + NIN ID applies only when category is HEALTH (other categories: optional).
             if ("atLeastOneRequired".equals(type) && isHfrNinAtLeastOneConstraint(fields)) {
-                if (!"HEALTH".equals(normalizeFacilityCategoryForValidation(input))) {
+                if (!FacilityCategories.isHealth(normalizeFacilityCategoryForValidation(input))) {
                     continue;
                 }
                 if (present < 1) {
@@ -221,8 +225,8 @@ public class FacilityMdmsValidator {
 
     /**
      * Validates values against the list of allowed MDMS values.
-     * For facility type ({@code facility_type} / {@code facility.FacilityType}), when facility category is
-     * {@code HEALTH} or {@code ANGANWADI}, only MDMS rows whose {@code facilityCategory} matches are considered.
+     * For facility type ({@code facility_type} / {@code facility.FacilityType}), when a facility category is
+     * given, only MDMS rows whose {@code facilityCategory} matches it are considered.
      */
     private void validateColumns(List<Map<String, Object>> mdmsList, Map<String, Object> col, Object value, String name,
                                  Map<String, Object> input) {
@@ -245,7 +249,7 @@ public class FacilityMdmsValidator {
             String categoryForType = "";
             if (isFacilityTypeMdmsColumn(col, schemaCode)) {
                 categoryForType = normalizeFacilityCategoryForValidation(input);
-                if ("HEALTH".equals(categoryForType) || "ANGANWADI".equals(categoryForType)) {
+                if (!categoryForType.isEmpty()) {
                     final String expectedCategory = categoryForType;
                     dataStream = dataStream.filter(d -> expectedCategory.equals(mdmsFacilityCategoryUpper(d)));
                 }
@@ -259,8 +263,7 @@ public class FacilityMdmsValidator {
             log.debug("Found {} valid values for field {} from MDMS", valid.size(), name);
             if (!valid.contains(value.toString())) {
                 log.error("Validation failed: Invalid value for field {} - value not found in allowed MDMS values", name);
-                if (isFacilityTypeMdmsColumn(col, schemaCode)
-                        && ("HEALTH".equals(categoryForType) || "ANGANWADI".equals(categoryForType))) {
+                if (isFacilityTypeMdmsColumn(col, schemaCode) && !categoryForType.isEmpty()) {
                     throw new IllegalArgumentException(
                             name + " must be a facility type for Facility Category '" + categoryForType
                                     + "' (MDMS facilityCategory); '" + value + "' is not valid for this category. Allowed: "
