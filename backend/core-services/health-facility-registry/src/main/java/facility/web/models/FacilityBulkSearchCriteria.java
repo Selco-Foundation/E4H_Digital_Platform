@@ -40,9 +40,9 @@ public class FacilityBulkSearchCriteria {
     private Integer limit = 10;
     @Builder.Default
     private Integer offset = 0;
-    /** Optional: createdAt | updatedAt — used by CO2 batch job when set to createdAt with sortOrder asc */
+    /** Optional: createdAt | updatedAt | facilityName. Anything else, or nothing, sorts by updatedAt. */
     private String sortBy;
-    /** asc | desc — default desc for updated_at in bulk search */
+    /** asc | desc — desc when not sent, whatever the sort field. */
     private String sortOrder;
     private Boolean isOnmReady;
 
