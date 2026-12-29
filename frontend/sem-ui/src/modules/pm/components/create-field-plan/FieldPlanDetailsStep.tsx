@@ -4,6 +4,7 @@ import { useMemo } from "react";
 import type { ActivityMaster, FieldPlanDetailsForm } from "../../types/field-plan";
 import type { ProjectGeographyDetails } from "../../types/project";
 import { projectBoundaryHierarchy } from "../../utils/field-plan-wizard";
+import { narrowToJurisdiction, type JurisdictionScope } from "../../utils/jurisdiction";
 import { GeographyFields } from "../create-project/GeographyDetailsStep";
 import { STEP_TITLE_CLASS } from "../create-project/step-styles";
 
@@ -20,6 +21,8 @@ interface FieldPlanDetailsStepProps {
   activitiesLoading?: boolean;
   /** Districts, blocks and activities a scheduled plan already holds. */
   locked: ReadonlySet<string>;
+  /** The user's Project Manager areas: only the project's places inside them are offered. */
+  jurisdiction?: JurisdictionScope;
 }
 
 /** Step 1: where the field plan runs (inside the project's places), when, and what work it holds. */
@@ -32,10 +35,19 @@ export function FieldPlanDetailsStep({
   activities,
   activitiesLoading = false,
   locked,
+  jurisdiction,
 }: Readonly<FieldPlanDetailsStepProps>) {
   const { t } = useTranslate();
   const stateCode = projectGeography?.state?.code ?? "";
-  const hierarchy = useMemo(() => projectBoundaryHierarchy(projectGeography), [projectGeography]);
+  const hierarchy = useMemo(
+    () =>
+      narrowToJurisdiction(
+        projectBoundaryHierarchy(projectGeography),
+        jurisdiction,
+        new Set([...value.districtCodes, ...value.blockCodes, ...locked]),
+      ),
+    [projectGeography, jurisdiction, value.districtCodes, value.blockCodes, locked],
+  );
   const lockReason = translateOr(t, "ES_PM_FIELD_PLAN_LOCKED", "Already part of the field plan");
   const lockedActivities = useMemo(
     () =>

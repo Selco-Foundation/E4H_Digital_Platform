@@ -36,7 +36,7 @@ import {
   useUploadFieldPlanFacilityData,
   useUploadIccTemplate,
 } from "../../hooks/use-field-plan-wizard";
-import { FacilityTemplateError, useProjectRecord } from "../../hooks/use-project-wizard";
+import { FacilityTemplateError, usePmJurisdictionScope, useProjectRecord } from "../../hooks/use-project-wizard";
 import type { CreateFieldPlanRouteSearch } from "../../routes";
 import type {
   AssignmentErrors,
@@ -102,6 +102,7 @@ export function CreateFieldPlanPage() {
   const step = search.step;
 
   const projectQuery = useProjectRecord(projectId);
+  const jurisdiction = usePmJurisdictionScope();
   const project = projectQuery.data?.project;
   const projectGeography = project?.additionalDetails?.geographyDetails;
   const planQuery = useFieldPlanRecord(fieldPlanId);
@@ -465,6 +466,7 @@ export function CreateFieldPlanPage() {
         value={details}
         onChange={setDetails}
         projectGeography={projectGeography}
+        jurisdiction={jurisdiction}
         projectStartDate={toDateInput(project.startDate)}
         projectEndDate={toDateInput(project.endDate)}
         activities={offeredActivities}

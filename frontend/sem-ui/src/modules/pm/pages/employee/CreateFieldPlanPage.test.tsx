@@ -25,6 +25,7 @@ vi.mock("@tanstack/react-router", () => ({
 }));
 vi.mock("../../hooks/use-project-wizard", async (importOriginal) => ({
   FacilityTemplateError: (await importOriginal<typeof import("../../hooks/use-project-wizard")>()).FacilityTemplateError,
+  usePmJurisdictionScope: vi.fn(),
   useProjectRecord: vi.fn(),
 }));
 vi.mock("../../hooks/use-field-plan-wizard", async (importOriginal) => ({
@@ -61,7 +62,7 @@ import {
   useUploadFieldPlanFacilityData,
   useUploadIccTemplate,
 } from "../../hooks/use-field-plan-wizard";
-import { useProjectRecord } from "../../hooks/use-project-wizard";
+import { usePmJurisdictionScope, useProjectRecord } from "../../hooks/use-project-wizard";
 import { CreateFieldPlanPage } from "./CreateFieldPlanPage";
 
 const initialAuth = useAuthStore.getState();
@@ -99,6 +100,7 @@ let saveAssignments: Mock;
 
 function withProject(record: ProjectWizardRecord | null) {
   vi.mocked(useProjectRecord).mockReturnValue({ data: record, isLoading: false, isError: false } as never);
+  vi.mocked(usePmJurisdictionScope).mockReturnValue({ areas: null, isLoading: false });
 }
 
 function withPlan(plan: FieldPlan | null) {

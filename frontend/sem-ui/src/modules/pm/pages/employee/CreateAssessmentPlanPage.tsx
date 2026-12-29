@@ -24,7 +24,7 @@ import {
   useUploadAssessmentFacilityData,
 } from "../../hooks/use-assessment-plan-wizard";
 import { useActivityMasters, useAssignableUsers } from "../../hooks/use-field-plan-wizard";
-import { FacilityTemplateError, useProjectRecord } from "../../hooks/use-project-wizard";
+import { FacilityTemplateError, usePmJurisdictionScope, useProjectRecord } from "../../hooks/use-project-wizard";
 import type { CreateAssessmentPlanRouteSearch } from "../../routes";
 import type { AssessmentDetailsForm } from "../../types/assessment-plan";
 import type { AssignmentErrors, AssignmentField, AssignmentRow } from "../../types/field-plan";
@@ -80,6 +80,7 @@ export function CreateAssessmentPlanPage() {
   const step = search.step;
 
   const projectQuery = useProjectRecord(projectId);
+  const jurisdiction = usePmJurisdictionScope();
   const project = projectQuery.data?.project;
   const projectGeography = project?.additionalDetails?.geographyDetails;
   const planQuery = useAssessmentPlanRecord(assessmentId);
@@ -328,6 +329,7 @@ export function CreateAssessmentPlanPage() {
         value={details}
         onChange={setDetails}
         projectGeography={projectGeography}
+        jurisdiction={jurisdiction}
         projectStartDate={toDateInput(project.startDate)}
         projectEndDate={toDateInput(project.endDate)}
         locked={lockedAssessmentCodes(plan)}

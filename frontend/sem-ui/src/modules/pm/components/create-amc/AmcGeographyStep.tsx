@@ -4,6 +4,7 @@ import { useMemo } from "react";
 import type { AmcGeographyForm } from "../../types/amc-plan";
 import type { ProjectGeographyDetails } from "../../types/project";
 import { projectBoundaryHierarchy } from "../../utils/field-plan-wizard";
+import { narrowToJurisdiction, type JurisdictionScope } from "../../utils/jurisdiction";
 import { GeographyFields } from "../create-project/GeographyDetailsStep";
 import { STEP_TITLE_CLASS } from "../create-project/step-styles";
 
@@ -12,15 +13,30 @@ interface AmcGeographyStepProps {
   onChange: (value: AmcGeographyForm) => void;
   /** The project's places: the AMC picks among them. */
   projectGeography: ProjectGeographyDetails | undefined;
+  /** The user's Project Manager areas: only the project's places inside them are offered. */
+  jurisdiction?: JurisdictionScope;
 }
 
 const NOTHING_LOCKED: ReadonlySet<string> = new Set();
 
 /** Step 1: the districts and blocks of the project's state that the AMC covers. */
-export function AmcGeographyStep({ value, onChange, projectGeography }: Readonly<AmcGeographyStepProps>) {
+export function AmcGeographyStep({
+  value,
+  onChange,
+  projectGeography,
+  jurisdiction,
+}: Readonly<AmcGeographyStepProps>) {
   const { t } = useTranslate();
   const stateCode = projectGeography?.state?.code ?? "";
-  const hierarchy = useMemo(() => projectBoundaryHierarchy(projectGeography), [projectGeography]);
+  const hierarchy = useMemo(
+    () =>
+      narrowToJurisdiction(
+        projectBoundaryHierarchy(projectGeography),
+        jurisdiction,
+        new Set([...value.districtCodes, ...value.blockCodes]),
+      ),
+    [projectGeography, jurisdiction, value.districtCodes, value.blockCodes],
+  );
 
   return (
     <FormSectionCard

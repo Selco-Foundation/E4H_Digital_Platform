@@ -35,6 +35,7 @@ import { createProject, searchProjects, updateProject, updateProjectWorkflow } f
 import {
   FacilityTemplateError,
   useDownloadFacilityTemplate,
+  usePmJurisdictionScope,
   useProjectRecord,
   useProjectTypes,
   useSaveProject,
@@ -103,15 +104,32 @@ describe("useProjectTypes", () => {
   });
 });
 
+const withGrants = (...jurisdictions: Array<{ boundary: string; roles?: Array<{ code: string }> }>) =>
+  useJurisdictionStore.setState({ hrmsUser: { jurisdictions } });
+
 describe("useWizardBoundaries", () => {
-  it("asks for the places under the user's jurisdictions", async () => {
-    useJurisdictionStore.setState({ boundaries: { district: ["PATNA"], block: ["GAYA_B1"] } });
+  it("asks for the places under the user's Project Manager grants only", async () => {
+    withGrants(
+      { boundary: "PATNA", roles: [{ code: PROJECT_MANAGER_ROLE }] },
+      { boundary: "GAYA_B1" },
+      { boundary: "NALANDA", roles: [{ code: "FACILITY_ADMIN" }] },
+    );
     vi.mocked(fetchBoundaryRelations).mockResolvedValue({ states: [] });
 
     const { result } = renderHook(() => useWizardBoundaries(), { wrapper });
 
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
     expect(fetchBoundaryRelations).toHaveBeenCalledWith(["PATNA", "GAYA_B1"], "token", expect.anything());
+  });
+
+  it("asks for every place when no grant applies to the Project Manager role", async () => {
+    withGrants({ boundary: "NALANDA", roles: [{ code: "FACILITY_ADMIN" }] });
+    vi.mocked(fetchBoundaryRelations).mockResolvedValue({ states: [] });
+
+    const { result } = renderHook(() => useWizardBoundaries(), { wrapper });
+
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(fetchBoundaryRelations).toHaveBeenCalledWith([], "token", expect.anything());
   });
 
   it("asks for every place when the user's jurisdictions aren't known", async () => {
@@ -121,6 +139,38 @@ describe("useWizardBoundaries", () => {
 
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
     expect(fetchBoundaryRelations).toHaveBeenCalledWith([], "token", expect.anything());
+  });
+});
+
+describe("usePmJurisdictionScope", () => {
+  it("gives the places under the user's Project Manager grants", async () => {
+    const areas = { districts: [{ code: "PATNA", parentCode: "BR" }] };
+    withGrants({ boundary: "PATNA", roles: [{ code: PROJECT_MANAGER_ROLE }] });
+    vi.mocked(fetchBoundaryRelations).mockResolvedValue(areas);
+
+    const { result } = renderHook(() => usePmJurisdictionScope(), { wrapper });
+
+    expect(result.current).toEqual({ areas: null, isLoading: true });
+    await waitFor(() => expect(result.current).toEqual({ areas, isLoading: false }));
+  });
+
+  it("narrows nothing when no grant applies to the Project Manager role", () => {
+    withGrants({ boundary: "NALANDA", roles: [{ code: "FACILITY_ADMIN" }] });
+    vi.mocked(fetchBoundaryRelations).mockResolvedValue({ states: [] });
+
+    const { result } = renderHook(() => usePmJurisdictionScope(), { wrapper });
+
+    expect(result.current).toEqual({ areas: null, isLoading: false });
+  });
+
+  it("narrows nothing when the areas can't be read", async () => {
+    withGrants({ boundary: "PATNA" });
+    vi.mocked(fetchBoundaryRelations).mockRejectedValue(new Error("down"));
+
+    const { result } = renderHook(() => usePmJurisdictionScope(), { wrapper });
+
+    await waitFor(() => expect(result.current).toEqual({ areas: null, isLoading: false }));
+    expect(fetchBoundaryRelations).toHaveBeenCalled();
   });
 });
 

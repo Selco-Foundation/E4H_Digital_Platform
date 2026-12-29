@@ -4,6 +4,7 @@ import { useId, useMemo } from "react";
 import type { AssessmentDetailsForm } from "../../types/assessment-plan";
 import type { ProjectGeographyDetails } from "../../types/project";
 import { projectBoundaryHierarchy } from "../../utils/field-plan-wizard";
+import { narrowToJurisdiction, type JurisdictionScope } from "../../utils/jurisdiction";
 import { GeographyFields } from "../create-project/GeographyDetailsStep";
 import { STEP_TITLE_CLASS } from "../create-project/step-styles";
 
@@ -17,6 +18,8 @@ interface AssessmentDetailsStepProps {
   projectEndDate: string;
   /** Districts and blocks a submitted plan already holds. */
   locked: ReadonlySet<string>;
+  /** The user's Project Manager areas: only the project's places inside them are offered. */
+  jurisdiction?: JurisdictionScope;
 }
 
 /** Step 1: the assessment plan's name, where it runs (inside the project's places) and when. */
@@ -27,11 +30,20 @@ export function AssessmentDetailsStep({
   projectStartDate,
   projectEndDate,
   locked,
+  jurisdiction,
 }: Readonly<AssessmentDetailsStepProps>) {
   const { t } = useTranslate();
   const nameId = useId();
   const stateCode = projectGeography?.state?.code ?? "";
-  const hierarchy = useMemo(() => projectBoundaryHierarchy(projectGeography), [projectGeography]);
+  const hierarchy = useMemo(
+    () =>
+      narrowToJurisdiction(
+        projectBoundaryHierarchy(projectGeography),
+        jurisdiction,
+        new Set([...value.districtCodes, ...value.blockCodes, ...locked]),
+      ),
+    [projectGeography, jurisdiction, value.districtCodes, value.blockCodes, locked],
+  );
   const datesError =
     value.startDate && value.endDate && value.startDate > value.endDate
       ? translateOr(t, "ES_PM_START_AFTER_END", "Start date cannot be after End date.")

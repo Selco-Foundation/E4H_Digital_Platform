@@ -14,7 +14,7 @@ import {
   useUploadAmcFacilityData,
 } from "../../hooks/use-amc-wizard";
 import { useActivityMasters, useAssignableUsers } from "../../hooks/use-field-plan-wizard";
-import { FacilityTemplateError, useProjectRecord } from "../../hooks/use-project-wizard";
+import { FacilityTemplateError, usePmJurisdictionScope, useProjectRecord } from "../../hooks/use-project-wizard";
 import type { CreateAmcRouteSearch } from "../../routes";
 import type { AmcGeographyForm } from "../../types/amc-plan";
 import type { AssignmentErrors, AssignmentField, AssignmentRow } from "../../types/field-plan";
@@ -57,6 +57,7 @@ export function CreateAmcPage() {
   const step = search.step;
 
   const projectQuery = useProjectRecord(projectId);
+  const jurisdiction = usePmJurisdictionScope();
   const project = projectQuery.data?.project;
   const projectGeography = project?.additionalDetails?.geographyDetails;
   const planQuery = useAmcPlanRecord(amcPlanId);
@@ -266,7 +267,14 @@ export function CreateAmcPage() {
       </p>
     );
   } else if (step === 1) {
-    body = <AmcGeographyStep value={geography} onChange={changeGeography} projectGeography={projectGeography} />;
+    body = (
+      <AmcGeographyStep
+        value={geography}
+        onChange={changeGeography}
+        projectGeography={projectGeography}
+        jurisdiction={jurisdiction}
+      />
+    );
   } else if (step === 2) {
     body = (
       <ActivityDetailsStep

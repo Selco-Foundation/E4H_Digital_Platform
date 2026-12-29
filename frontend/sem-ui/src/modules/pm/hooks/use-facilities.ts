@@ -25,9 +25,9 @@ export function useFacilities(options: UseFacilitiesOptions) {
   const accessToken = useAuthStore((state) => state.accessToken);
   const user = useAuthStore((state) => state.user);
   const employeeTenantId = useAuthStore((state) => state.employeeTenantId);
-  // In the key, not the request: the server scopes by the user's grants, so a changed grant must
-  // fetch again even though nothing sent changes.
-  const jurisdictions = useJurisdictionStore((state) => state.boundaries);
+  // In the key, not the request: the server scopes by the user's grants and the roles each was
+  // made for, so a changed grant must fetch again even though nothing sent changes.
+  const jurisdictions = useJurisdictionStore((state) => state.hrmsUser?.jurisdictions);
 
   return useQuery({
     queryKey: [FACILITIES_QUERY_KEY, employeeTenantId, filters, searchText, pageOffset, pageSize, jurisdictions],

@@ -1,5 +1,4 @@
 import {
-  aggregateBoundaryCodes,
   fetchBoundaryRelations,
   fetchMdmsMasters,
   saveFile,
@@ -8,6 +7,7 @@ import {
   useJurisdictionStore,
 } from "@/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMemo } from "react";
 import {
   downloadProjectFacilityTemplate,
   uploadProjectFacilityData,
@@ -23,6 +23,7 @@ import type {
   ProjectWizardRecord,
 } from "../types/project";
 import { hasPmAccess } from "../utils/access";
+import { pmJurisdictionCodes, type JurisdictionScope } from "../utils/jurisdiction";
 import { blobErrorMessage, buildFacilityTemplateRequest, fileNameFromDisposition } from "../utils/project-wizard";
 
 export const PROJECT_RECORD_QUERY_KEY = "pm-project-record";
@@ -82,15 +83,21 @@ export function useProjectTypes() {
   });
 }
 
+/** The boundary codes of the user's Project Manager grants; null when nothing is narrowed. */
+function usePmJurisdictionCodes() {
+  // The raw grants, with the roles each was made for; refreshed on every page load.
+  const grants = useJurisdictionStore((state) => state.hrmsUser?.jurisdictions);
+  return useMemo(() => pmJurisdictionCodes(grants), [grants]);
+}
+
 /**
- * The places the user may put a new project in: those under their jurisdictions, or every place
- * when they hold none (not known yet is no reason to block the wizard). It narrows what is
- * offered; it doesn't stop anything.
+ * The places the user may put new work in: those under their Project Manager grants, or every
+ * place when none applies (not known yet is no reason to block the wizard). Grants for the user's
+ * other roles don't count. It narrows what is offered; it doesn't stop anything.
  */
 export function useWizardBoundaries() {
   const { accessToken, user, enabled } = useSession();
-  const jurisdictions = useJurisdictionStore((state) => state.boundaries);
-  const codes = aggregateBoundaryCodes(jurisdictions);
+  const codes = usePmJurisdictionCodes() ?? [];
 
   return useQuery({
     queryKey: ["pm-wizard-boundaries", [...codes].sort().join(",")],
@@ -98,6 +105,21 @@ export function useWizardBoundaries() {
     staleTime: 5 * 60_000,
     queryFn: () => fetchBoundaryRelations(codes, accessToken!, user),
   });
+}
+
+/**
+ * The user's Project Manager areas, for the plan wizards to narrow a project's places by. Nothing
+ * is narrowed when no grant applies to the role, or when the areas can't be read.
+ */
+export function usePmJurisdictionScope(): JurisdictionScope {
+  const scoped = usePmJurisdictionCodes() !== null;
+  const boundaries = useWizardBoundaries();
+
+  const unscoped = !scoped || boundaries.isError;
+  const areas = unscoped ? null : (boundaries.data ?? null);
+  const isLoading = !unscoped && boundaries.isLoading;
+  // One object per answer, so the steps' narrowed lists aren't rebuilt on every render.
+  return useMemo(() => ({ areas, isLoading }), [areas, isLoading]);
 }
 
 /** Creates the project, or updates it, by the request's `apiOperation`; resolves to the saved project. */
