@@ -1,7 +1,7 @@
 import { translateOr, useTranslate } from "@/shared";
 import { Input } from "@/ui/components/ui/input";
-import { EyeIcon, EyeOffIcon, InfoIcon } from "./icons";
-import { useState } from "react";
+import { EyeIcon, EyeOffIcon } from "./icons";
+import { useId, useState } from "react";
 
 interface PasswordFieldProps {
   label: string;
@@ -17,20 +17,24 @@ interface PasswordFieldProps {
 export function PasswordField({ label, value, required, error, hint, placeholder, onChange }: PasswordFieldProps) {
   const { t } = useTranslate();
   const [visible, setVisible] = useState(false);
+  const inputId = useId();
+  const noteId = `${inputId}-note`;
 
   return (
-    <div className="min-w-0 space-y-1.5">
-      <label className="text-sm font-medium text-foreground">
+    <div className="flex min-w-0 flex-col gap-2">
+      <label htmlFor={inputId} className="text-sm font-medium text-foreground">
         {label}
         {required ? <span className="text-destructive"> *</span> : null}
       </label>
       <div className="relative">
         <Input
+          id={inputId}
           type={visible ? "text" : "password"}
           autoComplete="new-password"
           value={value}
           placeholder={placeholder}
           aria-invalid={Boolean(error)}
+          aria-describedby={error || hint ? noteId : undefined}
           className="pr-10"
           onChange={(event) => onChange(event.target.value)}
         />
@@ -42,18 +46,19 @@ export function PasswordField({ label, value, required, error, hint, placeholder
               ? translateOr(t, "CORE_LOGIN_PASSWORD_HIDE", "Hide password")
               : translateOr(t, "CORE_LOGIN_PASSWORD_SHOW", "Show password")
           }
-          className="absolute inset-y-0 right-3 flex cursor-pointer items-center text-ink-400"
+          className="absolute inset-y-0 right-3 flex cursor-pointer items-center text-neutral-400"
         >
-          {visible ? <EyeOffIcon className="size-4" /> : <EyeIcon className="size-4" />}
+          {visible ? <EyeOffIcon className="size-5" /> : <EyeIcon className="size-5" />}
         </button>
       </div>
       {error ? (
-        <p className="flex items-center gap-1 text-xs text-destructive">
-          <InfoIcon className="size-3.5 shrink-0" />
-          <span className="min-w-0 wrap-anywhere">{error}</span>
+        <p id={noteId} className="text-sm wrap-anywhere text-destructive">
+          {error}
         </p>
       ) : hint ? (
-        <p className="text-xs text-muted-foreground">{hint}</p>
+        <p id={noteId} className="text-xs text-muted-foreground">
+          {hint}
+        </p>
       ) : null}
     </div>
   );

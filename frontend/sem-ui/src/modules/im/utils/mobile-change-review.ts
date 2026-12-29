@@ -68,12 +68,7 @@ export function lastColumnHeading(t: (key: string) => string, tab: MobileChangeT
   return translateOr(t, "MOBILE_CHANGE_COL_REMARK", "Remark");
 }
 
-/** Fills micro-ui's `{{name}}` placeholders; unknown names stay as they are. */
-export function fillPlaceholders(text: string, vars: Record<string, string | number>): string {
-  return text.replace(/{{\s*(\w+)\s*}}/g, (match, name: string) =>
-    vars[name] === undefined ? match : String(vars[name]),
-  );
-}
+export { fillPlaceholders } from "@/shared";
 
 /** "09 Dec 2026", micro-ui's date format for this page; "-" without a date. */
 export function formatRequestDate(epochMillis: number | undefined): string {

@@ -1,9 +1,7 @@
 import { translateOr, useTranslate } from "@/shared";
-import { Checkbox, Sheet, SheetTrigger, cn } from "@/ui";
+import { Checkbox, type CheckboxDropdownOption, cn, OptionText, optionTitle, Sheet, SheetTrigger } from "@/ui";
 import { ChevronDown, Filter } from "lucide-react";
 import { useState } from "react";
-import type { CheckboxDropdownOption } from "../common/CheckboxDropdown";
-import { OptionText, optionTitle } from "../common/OptionText";
 import { FilterSheetContent, SHEET_CHECKBOX_CLASS, SHEET_OPTION_ROW } from "./FilterSheetContent";
 
 interface StatusFilterSheetProps {

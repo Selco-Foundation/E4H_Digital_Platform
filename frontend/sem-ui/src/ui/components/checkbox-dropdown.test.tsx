@@ -1,7 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
-import { CheckboxDropdown } from "./CheckboxDropdown";
+import { CheckboxDropdown } from "./checkbox-dropdown";
 
 const OPTIONS = [
   { value: "OOW", label: "Out of warranty" },
@@ -29,6 +29,19 @@ describe("CheckboxDropdown", () => {
     expect(onChange).toHaveBeenLastCalledWith(["OOW", "RESOLVED"]);
 
     await user.click(screen.getByText("Out of warranty"));
+    expect(onChange).toHaveBeenLastCalledWith([]);
+  });
+
+  it("replaces the pick when single, and clears it when picked again", async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    render(<CheckboxDropdown label="Status" options={OPTIONS} selected={["OOW"]} onChange={onChange} single />);
+
+    await user.click(screen.getByRole("button", { name: "Status (1)" }));
+    await user.click(screen.getByRole("radio", { name: "Resolved" }));
+    expect(onChange).toHaveBeenLastCalledWith(["RESOLVED"]);
+
+    await user.click(screen.getByRole("radio", { name: "Out of warranty" }));
     expect(onChange).toHaveBeenLastCalledWith([]);
   });
 

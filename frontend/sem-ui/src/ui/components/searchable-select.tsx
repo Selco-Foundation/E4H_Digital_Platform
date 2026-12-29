@@ -87,7 +87,7 @@ export function SearchableSelect<TOption extends SearchableSelectOption>({
   }, [sortedOptions, query]);
 
   return (
-    <div className={cn("min-w-0 space-y-1.5", errorAsTooltip && "relative")}>
+    <div className={cn("flex min-w-0 flex-col gap-2", errorAsTooltip && "relative")}>
       {label ? (
         <label id={labelId} className="text-sm font-medium text-foreground">
           {label}
@@ -120,9 +120,9 @@ export function SearchableSelect<TOption extends SearchableSelectOption>({
             aria-label={label ? undefined : ariaLabel}
             aria-describedby={error ? errorId : undefined}
             className={cn(
-              "sem-filter-select flex items-center justify-between gap-2 pr-3 text-left disabled:cursor-not-allowed disabled:opacity-50",
-              !selectedOption && "text-muted-foreground",
-              error && "border-destructive focus-visible:ring-destructive",
+              "sem-filter-select flex items-center justify-between gap-2 pr-3 text-left disabled:cursor-not-allowed disabled:text-neutral-400",
+              !selectedOption && "text-neutral-300",
+              error && "border-2 border-destructive",
             )}
           >
             <span className="truncate">{selectedOption ? selectedOption.name : resolvedPlaceholder}</span>
@@ -179,9 +179,8 @@ export function SearchableSelect<TOption extends SearchableSelectOption>({
         </Tooltip>
       ) : null}
       {error && !errorAsTooltip ? (
-        <p id={errorId} className="flex items-center gap-1 text-xs text-destructive">
-          <InfoIcon className="size-3.5 shrink-0" />
-          <span className="min-w-0 wrap-anywhere">{error}</span>
+        <p id={errorId} className="text-sm wrap-anywhere text-destructive">
+          {error}
         </p>
       ) : null}
     </div>

@@ -1,10 +1,20 @@
 import { translateOr, useTranslate } from "@/shared";
-import { Checkbox, Popover, PopoverContent, PopoverTrigger, SearchInput, Sheet, SheetTrigger, cn } from "@/ui";
+import {
+  Checkbox,
+  CHECKBOX_CLASS,
+  cn,
+  OptionText,
+  optionTitle,
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+  SearchInput,
+  Sheet,
+  SheetTrigger,
+} from "@/ui";
 import { ChevronDown, Filter } from "lucide-react";
 import { useId, useState } from "react";
 import { useInboxFilterOptions } from "../../hooks/use-inbox-filter-options";
-import { CHECKBOX_CLASS } from "../common/control-styles";
-import { OptionText, optionTitle } from "../common/OptionText";
 import { FilterSheetContent, SHEET_CHECKBOX_CLASS, SHEET_OPTION_ROW } from "./FilterSheetContent";
 import { splitCodes, type FilterOption, type InboxFilterKey } from "../../utils/inbox-filter-options";
 

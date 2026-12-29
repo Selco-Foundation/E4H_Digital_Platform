@@ -1,8 +1,7 @@
 import { translateOr, useTranslate } from "@/shared";
-import { Button, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle, cn } from "@/ui";
+import { Button, CHECKBOX_CLASS, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle, cn } from "@/ui";
 import { Dialog as SheetPrimitive } from "radix-ui";
 import type { ReactNode } from "react";
-import { CHECKBOX_CLASS } from "../common/control-styles";
 
 /** The phone design's checkbox: 14px, solid blue when ticked. */
 export const SHEET_CHECKBOX_CLASS = cn(CHECKBOX_CLASS, "size-3.5");

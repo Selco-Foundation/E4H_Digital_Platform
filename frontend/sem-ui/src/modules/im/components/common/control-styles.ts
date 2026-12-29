@@ -1,7 +1,3 @@
-/** The Figma's checkbox, for the @/ui Checkbox: 14.5px, 3px corners, a primary-600 border. */
-export const CHECKBOX_CLASS =
-  "size-[14.5px] rounded-[3px] border-primary-600 data-[state=checked]:border-primary-600 data-[state=checked]:bg-primary-600 [&_svg]:size-3";
-
 // The style guide's input field, as a text box: 4px corners, no resize handle, a faint placeholder.
 // Selected turns the border Primary_500 (no ring), error is a 2px Failure_100 border, and disabled
 // greys the text to Neutral_400 without fading.

@@ -9,6 +9,7 @@ export interface BoundaryNode {
 }
 
 export interface BoundaryHierarchy {
+  countries?: BoundaryNode[];
   states?: BoundaryNode[];
   districts?: BoundaryNode[];
   blocks?: BoundaryNode[];
@@ -90,6 +91,7 @@ export async function fetchBoundaryRelations(
   const compiled = extractBoundaries(response.data.TenantBoundary?.[0]?.boundary);
 
   return {
+    countries: compiled.Country,
     states: compiled.State,
     districts: compiled.District,
     blocks: compiled.Block,

@@ -1,4 +1,5 @@
 import type { ComponentType } from "react";
+import type { RoleLike } from "../utils/roles";
 
 export interface NavItem {
   id: string;
@@ -26,6 +27,8 @@ export interface NavItem {
    * knowing about any module's specific roles.
    */
   roles?: string[];
+  /** For a rule `roles` can't express, such as "this role, but not together with that one". Applied on top of `roles`. */
+  isVisible?: (userRoles: RoleLike[] | undefined) => boolean;
 }
 
 export interface ModuleOverview {

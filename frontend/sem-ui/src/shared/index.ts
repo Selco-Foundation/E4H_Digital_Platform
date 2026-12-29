@@ -91,6 +91,7 @@ export { queryClient } from "./query/query-client";
 export { QueryProvider } from "./query/provider";
 export { useBoundary, useBoundaryHierarchy } from "./hooks/use-boundary";
 export { useDebouncedValue } from "./hooks/use-debounced-value";
+export { useRouteFilters } from "./hooks/use-route-filters";
 export { useFacility } from "./hooks/use-facility";
 export { useLanguages } from "./hooks/use-languages";
 export { useLoginBannerImages } from "./hooks/use-login-banner-images";
@@ -104,6 +105,8 @@ export { initI18n, loadModules, reloadModule, setLocale, i18n } from "./i18n";
 export { useTranslate } from "./i18n/useTranslate";
 export { useModuleI18n } from "./i18n/useModuleI18n";
 export { translateOr } from "./i18n/translate-or";
+export { fillPlaceholders } from "./utils/fill-placeholders";
+export { EMAIL_PATTERN } from "./utils/email-pattern";
 export { persistActiveLocale, readActiveLocale } from "./i18n/locale-persistence";
 export {
   getAllKnownModules,
@@ -194,4 +197,5 @@ export {
   toMobileChangeRequestViews,
   type MobileChangeRequestView,
 } from "./utils/mobile-change-request";
+export { getPasswordRuleChecks, isValidPassword, type PasswordRuleCheck } from "./utils/password-policy";
 export type { ModuleDefinition, ModuleOverview, NavItem } from "./modules/types";

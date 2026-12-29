@@ -3,6 +3,8 @@ import {
   changePasswordInSession,
   employeeLoginPath,
   extractApiErrorMessage,
+  getPasswordRuleChecks,
+  isValidPassword,
   logoutUser,
   tenantId as stateTenantId,
   translateOr,
@@ -20,7 +22,6 @@ import { AuthLayout } from "../../components/AuthLayout";
 import { PasswordChangedDialog } from "../../components/PasswordChangedDialog";
 import { PasswordFormField } from "../../components/PasswordFormField";
 import { clearPasswordChangeCheck } from "../../utils/password-change-required";
-import { getPasswordRuleChecks, isValidPassword } from "../../utils/password-policy";
 import { classifyPasswordUpdateError } from "../../utils/password-update-error";
 
 /**

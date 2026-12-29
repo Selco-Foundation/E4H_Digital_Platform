@@ -1,7 +1,6 @@
 import { translateOr, useDebouncedValue, useTranslate } from "@/shared";
-import { SearchInput, cn } from "@/ui";
+import { CheckboxDropdown, SearchInput, cn, type CheckboxDropdownOption } from "@/ui";
 import { useEffect, useState, type ReactNode } from "react";
-import { CheckboxDropdown, type CheckboxDropdownOption } from "../common/CheckboxDropdown";
 import { StatusFilterSheet } from "./StatusFilterSheet";
 
 interface InboxToolbarProps {

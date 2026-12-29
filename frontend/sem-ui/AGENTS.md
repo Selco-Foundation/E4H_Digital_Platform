@@ -45,7 +45,8 @@ returns:
   `getModuleOverviews()`). Not every module needs all three, or any.
 - `navItems` entries may carry an optional `roles?: string[]` — omit it for
   an item visible to everyone (e.g. core's "Overview"); set it to hide the
-  item unless the signed-in user holds one of those role codes.
+  item unless the signed-in user holds one of those role codes. For a rule a
+  list can't express, set `isVisible(userRoles)` instead (see `org`).
   `getModuleNavItems(userRoles)` in `src/module-registry.ts` does the
   filtering. Each module owns its own role list in its `utils/access.ts`
   (e.g. `IR_ROLES`, `IM_ROLES`) and exports it for this purpose — don't

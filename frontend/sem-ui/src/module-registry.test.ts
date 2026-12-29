@@ -171,6 +171,15 @@ describe("getModuleNavItems", () => {
     expect(getModuleNavItems().map((item) => item.id)).toEqual(["o1", "n1"]);
   });
 
+  it("applies an item's own isVisible check", () => {
+    const isVisible = (roles?: { code?: string }[]) => roles?.length === 1;
+    setRegisteredModules([makeModule({ navItems: [makeNavItem({ id: "checked", isVisible })] })]);
+
+    expect(getModuleNavItems()).toEqual([]);
+    expect(getModuleNavItems([{ code: "A" }, { code: "B" }])).toEqual([]);
+    expect(getModuleNavItems([{ code: "A" }]).map((item) => item.id)).toEqual(["checked"]);
+  });
+
   it("preserves each module's own navItems order within the flattened list", () => {
     setRegisteredModules([
       makeModule({

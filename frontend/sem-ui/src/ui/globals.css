@@ -351,7 +351,8 @@
   }
 
   .sem-filter-select {
-    @apply h-10 w-full cursor-pointer appearance-none rounded-lg border border-input bg-card px-3 pr-9 text-body-9 text-foreground;
+    /* The same box and states as Input and SelectTrigger, so they line up in a form. */
+    @apply h-9 w-full cursor-pointer appearance-none rounded-sm border border-input bg-neutral-25 px-3 pr-9 text-body-9 text-neutral-950 outline-none focus-visible:border-ring;
   }
 
   /* The design's radio: a 16px white circle with a 1.5px Primary_500 ring that thickens to 4px

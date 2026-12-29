@@ -1,5 +1,5 @@
 import { useId, useMemo, useState } from "react";
-import { ChevronDownIcon, InfoIcon, LockIcon, XIcon } from "./icons";
+import { ChevronDownIcon, LockIcon, XIcon } from "./icons";
 import { translateOr, useTranslate } from "@/shared";
 import { cn } from "../lib/utils";
 import { SearchInput } from "./search-input";
@@ -136,7 +136,7 @@ export function MultiSelect<TOption extends MultiSelectOption>({
   }
 
   return (
-    <div className="min-w-0 space-y-1.5">
+    <div className="flex min-w-0 flex-col gap-2">
       <label id={labelId} className="text-sm font-medium text-foreground">
         {label}
         {/* The asterisk is decoration; the word carries the same meaning to assistive technology,
@@ -193,9 +193,9 @@ export function MultiSelect<TOption extends MultiSelectOption>({
             aria-labelledby={`${labelId} ${triggerId}`}
             aria-describedby={error ? errorId : undefined}
             className={cn(
-              "sem-filter-select flex items-center justify-between gap-2 pr-3 text-left disabled:cursor-not-allowed disabled:opacity-50",
-              selectedOptions.length === 0 && "text-muted-foreground",
-              error && "border-destructive focus-visible:ring-destructive",
+              "sem-filter-select flex items-center justify-between gap-2 pr-3 text-left disabled:cursor-not-allowed disabled:text-neutral-400",
+              selectedOptions.length === 0 && "text-neutral-300",
+              error && "border-2 border-destructive",
               loading && "disabled:cursor-progress",
             )}
           >
@@ -266,9 +266,8 @@ export function MultiSelect<TOption extends MultiSelectOption>({
         </PopoverContent>
       </Popover>
       {error ? (
-        <p id={errorId} className="flex items-center gap-1 text-xs text-destructive">
-          <InfoIcon className="size-3.5 shrink-0" />
-          <span className="min-w-0 wrap-anywhere">{error}</span>
+        <p id={errorId} className="text-sm wrap-anywhere text-destructive">
+          {error}
         </p>
       ) : null}
     </div>
