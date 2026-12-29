@@ -7,15 +7,15 @@ import { enabledModules, getModuleNavItems, getModuleOverviews, rootRoute } from
 // inside each module's createXModule/createXRoutes, which is covered by
 // core/im's own routes.test.tsx and index.test.ts files.
 describe("enabledModules", () => {
-  it("assembles core, im and org modules, in that order", () => {
-    expect(enabledModules.map((module) => module.id)).toEqual(["core", "im", "org"]);
+  it("assembles core, im, org and fa modules, in that order", () => {
+    expect(enabledModules.map((module) => module.id)).toEqual(["core", "im", "org", "fa"]);
   });
 
-  it("gives each module the order its own factory defines (core=0, im=1, org=3)", () => {
-    expect(enabledModules.map((module) => module.order)).toEqual([0, 1, 3]);
+  it("gives each module the order its own factory defines (core=0, im=1, org=3, fa=4)", () => {
+    expect(enabledModules.map((module) => module.order)).toEqual([0, 1, 3, 4]);
   });
 
-  it.each(["im", "org"])("wires core's employeeLayoutRoute as the parent for %s's own parent route", (id) => {
+  it.each(["im", "org", "fa"])("wires core's employeeLayoutRoute as the parent for %s's own parent route", (id) => {
     const module = enabledModules.find((entry) => entry.id === id)!;
 
     expect((module.routes[0].options as { getParentRoute?: () => { options?: { id?: string } } })
@@ -44,6 +44,6 @@ describe("module registration", () => {
     expect(getModuleNavItems([{ code: IM_ROLES[0] }])).toEqual(
       expect.arrayContaining([expect.objectContaining({ id: "im-inbox" })]),
     );
-    expect(getModuleOverviews().kpis.map((entry) => entry.moduleId)).toEqual(["im", "org"]);
+    expect(getModuleOverviews().kpis.map((entry) => entry.moduleId)).toEqual(["im", "org", "fa"]);
   });
 });

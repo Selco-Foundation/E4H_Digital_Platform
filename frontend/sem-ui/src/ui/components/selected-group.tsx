@@ -3,8 +3,7 @@ import { XIcon } from "./icons";
 import { translateOr, useTranslate } from "@/shared";
 import { LockedMark } from "./multi-select";
 
-/** Removable chip list for a "Selected" summary panel: the PM wizards' geography steps and the
- *  shared BoundaryMultiPicker. Lives in @/ui because more than one module uses it. */
+/** Removable chip list for a "Selected" summary panel: one level of BoundaryMultiPicker. */
 interface SelectedGroupProps {
   title: string;
   emptyLabel: string;
@@ -26,12 +25,12 @@ export function SelectedGroup({
 }: Readonly<SelectedGroupProps>) {
   const { t } = useTranslate();
   return (
-    <div>
-      <p className="mb-1.5 text-xs font-medium text-muted-foreground">{title}</p>
+    <div className="flex flex-col gap-2">
+      <p className="text-body-13 text-muted-foreground">{title}</p>
       {items.length === 0 ? (
-        <p className="text-sm text-muted-foreground">{emptyLabel}</p>
+        <p className="text-body-9 text-muted-foreground">{emptyLabel}</p>
       ) : (
-        <div className="flex flex-wrap gap-1.5">
+        <div className="flex flex-wrap gap-2">
           {items.map((item) => (
             <span
               key={item.code}

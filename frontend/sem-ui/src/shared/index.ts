@@ -107,6 +107,8 @@ export { useModuleI18n } from "./i18n/useModuleI18n";
 export { translateOr } from "./i18n/translate-or";
 export { fillPlaceholders } from "./utils/fill-placeholders";
 export { EMAIL_PATTERN } from "./utils/email-pattern";
+export { downloadFile, getUrlExtension, saveBlob } from "./utils/download";
+export { formatFileSize, getAttachmentKind, getFileName } from "./utils/file";
 export { persistActiveLocale, readActiveLocale } from "./i18n/locale-persistence";
 export {
   getAllKnownModules,

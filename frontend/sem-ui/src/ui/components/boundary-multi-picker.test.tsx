@@ -1,14 +1,8 @@
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { useBoundaryHierarchy } from "@/shared";
 import { BoundaryMultiPicker } from "./boundary-multi-picker";
 import { TooltipProvider } from "./ui/tooltip";
-
-vi.mock("@/shared", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("@/shared")>();
-  return { ...actual, useBoundaryHierarchy: vi.fn() };
-});
 
 const hierarchy = {
   states: [{ code: "HP", parentCode: "INDIA" }, { code: "CG", parentCode: "INDIA" }],
@@ -25,12 +19,11 @@ const hierarchy = {
 beforeEach(() => {
   Element.prototype.hasPointerCapture = Element.prototype.hasPointerCapture ?? (() => false);
   Element.prototype.scrollIntoView = Element.prototype.scrollIntoView ?? (() => {});
-  vi.mocked(useBoundaryHierarchy).mockReturnValue({ data: hierarchy, isLoading: false } as never);
 });
 
-function renderPicker(value = { states: [] as string[], districts: [] as string[], blocks: [] as string[] }) {
+function renderPicker(value = { states: [] as string[], districts: [] as string[], blocks: [] as string[] }, props = {}) {
   const onChange = vi.fn();
-  render(<BoundaryMultiPicker value={value} onChange={onChange} />, { wrapper: TooltipProvider });
+  render(<BoundaryMultiPicker value={value} onChange={onChange} hierarchy={hierarchy} {...props} />, { wrapper: TooltipProvider });
   return onChange;
 }
 
@@ -90,5 +83,21 @@ describe("BoundaryMultiPicker", () => {
       districts: ["CG_RAIPUR"],
       blocks: ["CG_RAIPUR_ABHANPUR"],
     });
+  });
+
+  it("uses the caller's field names and place names, sorted by name", async () => {
+    const user = userEvent.setup();
+    const names: Record<string, string> = { HP: "Himachal", CG: "Chhattisgarh" };
+    renderPicker(undefined, { labels: { states: "Region" }, boundaryName: (code: string) => names[code] });
+    await user.click(screen.getByRole("button", { name: /Region/ }));
+    const list = within(screen.getByRole("dialog"));
+    const first = list.getByText("Chhattisgarh");
+    expect(first.compareDocumentPosition(list.getByText("Himachal"))).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+  });
+
+  it("locks the fields and the panel while the boundaries load", () => {
+    renderPicker({ states: ["HP"], districts: [], blocks: [] }, { isLoading: true });
+    expect(screen.getByRole("button", { name: /State/ })).toBeDisabled();
+    expect(screen.queryByRole("button", { name: "Remove HP" })).not.toBeInTheDocument();
   });
 });

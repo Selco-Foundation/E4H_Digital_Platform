@@ -27,10 +27,12 @@ import {
   ChevronDown as LucideChevronDown,
   ChevronLeft as LucideChevronLeft,
   ChevronRight as LucideChevronRight,
+  CircleCheckBig as LucideCircleCheckBig,
   CircleHelp as LucideCircleHelp,
   CirclePlay as LucideCirclePlay,
   ClipboardList as LucideClipboardList,
   Clock as LucideClock,
+  Download as LucideDownload,
   Eye as LucideEye,
   EyeOff as LucideEyeOff,
   Factory as LucideFactory,
@@ -57,6 +59,7 @@ import {
   Send as LucideSend,
   Trash2 as LucideTrash2,
   TriangleAlert as LucideTriangleAlert,
+  Upload as LucideUpload,
   User as LucideUser,
   Users as LucideUsers,
   Video as LucideVideo,
@@ -90,10 +93,13 @@ export const CheckCircle2Icon = defineIcon(LucideCheckCircle2, "CheckCircle2Icon
 export const ChevronDownIcon = defineIcon(LucideChevronDown, "ChevronDownIcon");
 export const ChevronLeftIcon = defineIcon(LucideChevronLeft, "ChevronLeftIcon");
 export const ChevronRightIcon = defineIcon(LucideChevronRight, "ChevronRightIcon");
+/** The design's tick, the shape in ResolvedStatIcon: it breaks out of an open circle. */
+export const CircleCheckBigIcon = defineIcon(LucideCircleCheckBig, "CircleCheckBigIcon");
 export const CircleHelpIcon = defineIcon(LucideCircleHelp, "CircleHelpIcon");
 export const CirclePlayIcon = defineIcon(LucideCirclePlay, "CirclePlayIcon");
 export const ClipboardListIcon = defineIcon(LucideClipboardList, "ClipboardListIcon");
 export const ClockIcon = defineIcon(LucideClock, "ClockIcon");
+export const DownloadIcon = defineIcon(LucideDownload, "DownloadIcon");
 export const EyeIcon = defineIcon(LucideEye, "EyeIcon");
 export const EyeOffIcon = defineIcon(LucideEyeOff, "EyeOffIcon");
 export const FactoryIcon = defineIcon(LucideFactory, "FactoryIcon");
@@ -120,6 +126,7 @@ export const SearchIcon = defineIcon(LucideSearch, "SearchIcon");
 export const SendIcon = defineIcon(LucideSend, "SendIcon");
 export const Trash2Icon = defineIcon(LucideTrash2, "Trash2Icon");
 export const TriangleAlertIcon = defineIcon(LucideTriangleAlert, "TriangleAlertIcon");
+export const UploadIcon = defineIcon(LucideUpload, "UploadIcon");
 export const UserIcon = defineIcon(LucideUser, "UserIcon");
 export const UsersIcon = defineIcon(LucideUsers, "UsersIcon");
 export const VideoIcon = defineIcon(LucideVideo, "VideoIcon");

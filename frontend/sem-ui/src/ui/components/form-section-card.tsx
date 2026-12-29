@@ -3,7 +3,8 @@ import { type IconComponent } from "./icons";
 import type { ReactNode } from "react";
 
 interface FormSectionCardProps {
-  icon: IconComponent;
+  /** Left out on pages whose cards have a plain heading. */
+  icon?: IconComponent;
   title: string;
   description?: string;
   titleClassName?: string;
@@ -29,9 +30,11 @@ export function FormSectionCard({
     <section className={cn("sem-card p-6", className)}>
       <div className={divider ? "flex items-center gap-3" : "mb-6 flex items-center gap-3"}>
         {/* Round 40px icon badge (Primary_50 fill, Primary_100 border), centred on the title block. */}
-        <span className="flex size-10 shrink-0 items-center justify-center rounded-full border border-primary-100 bg-primary-50 text-primary-600">
-          <Icon strokeWidth={1.5} aria-hidden="true" />
-        </span>
+        {Icon ? (
+          <span className="flex size-10 shrink-0 items-center justify-center rounded-full border border-primary-100 bg-primary-50 text-primary-600">
+            <Icon strokeWidth={1.5} aria-hidden="true" />
+          </span>
+        ) : null}
         <div>
           <h2 className={titleClassName ?? "text-body-5 text-foreground"}>{title}</h2>
           {description ? (

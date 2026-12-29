@@ -183,8 +183,14 @@ export { DialogScrim } from "./components/dialog-scrim";
 export { RecordList, type RecordColumn } from "./components/record-list";
 export { LoadingCard, MessageCard } from "./components/message-card";
 export { FilterBar } from "./components/filter-bar";
+export { FilterButton } from "./components/filter-button";
+export { FilterPopover, type FilterCategory, type FilterPopoverLabels } from "./components/filter-popover";
+export { FilterSheetContent, SHEET_CHECKBOX_CLASS, SHEET_OPTION_ROW } from "./components/filter-sheet-content";
 export { TextFormField } from "./components/text-form-field";
 export { INFO_CARD, INFO_GRID, InfoItem } from "./components/info-item";
+export { Timeline, type TimelineStep } from "./components/timeline";
+export { UnderlineTabs, type UnderlineTab } from "./components/underline-tabs";
+export { SubmittingOverlay } from "./components/submitting-overlay";
 export {
   DIALOG_CONTENT,
   DIALOG_FIELDS,

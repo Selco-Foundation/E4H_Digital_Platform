@@ -35,14 +35,16 @@ const VARIANT_CLASSES = {
     label: "bg-brand-primary text-neutral-25 group-data-[disabled]:bg-neutral-300",
     trigger:
       "bg-brand-primary text-neutral-25 group-hover:bg-primary-700 group-active:bg-primary-800 group-data-[disabled]:bg-neutral-300",
-    divider: "bg-neutral-25",
+    divider: "bg-neutral-25 group-hover:hidden group-active:hidden",
   },
   outline: {
     label:
-      "border border-brand-primary border-r-transparent bg-neutral-25 text-brand-primary group-hover:border-primary-700 group-hover:text-primary-400 group-active:border-primary-800 group-active:text-primary-700 group-data-[disabled]:border-neutral-300 group-data-[disabled]:border-r-transparent group-data-[disabled]:text-neutral-300",
+      "border border-r-0 border-brand-primary bg-neutral-25 text-brand-primary group-hover:border-primary-700 group-hover:text-primary-400 group-active:border-primary-800 group-active:text-primary-700 group-data-[disabled]:border-neutral-300 group-data-[disabled]:text-neutral-300",
     trigger:
       "border border-l-0 border-brand-primary bg-neutral-25 text-neutral-400 group-hover:border-primary-700 group-hover:bg-primary-400 group-hover:text-neutral-25 group-active:border-primary-800 group-active:bg-primary-700 group-active:text-neutral-25 group-data-[disabled]:border-neutral-300 group-data-[disabled]:text-neutral-300",
-    divider: "bg-neutral-400 group-data-[disabled]:bg-neutral-300",
+    // On hover and pressed the divider becomes the full-height stroke between the segments.
+    divider:
+      "-translate-x-px bg-neutral-400 group-hover:h-full group-hover:bg-primary-700 group-active:h-full group-active:bg-primary-800 group-data-[disabled]:bg-neutral-300",
   },
 } as const
 
@@ -57,7 +59,7 @@ function splitButtonClasses(variant: SplitButtonVariant = "default", size: Split
     label: cn("inline-flex flex-1 items-center justify-center gap-2 transition-colors [&_svg]:size-5 [&_svg]:stroke-[1.5]", s.label, v.label),
     trigger: cn("relative inline-flex shrink-0 items-center justify-center transition-colors [&_svg]:size-5 [&_svg]:stroke-[1.5]", s.trigger, v.trigger),
     divider: cn(
-      "pointer-events-none absolute top-1/2 left-0 w-px -translate-x-1/2 -translate-y-1/2 group-hover:hidden group-active:hidden",
+      "pointer-events-none absolute top-1/2 left-0 w-px -translate-x-1/2 -translate-y-1/2",
       s.divider,
       v.divider,
     ),
