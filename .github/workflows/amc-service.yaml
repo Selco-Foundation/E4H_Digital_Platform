@@ -10,7 +10,6 @@ on:
       - 'backend/e4h-services/amc-scheduler-service/**'
   pull_request:
     branches:
-      - dev-build-n-test-on-pr
       - develop
       - staging
       - main
@@ -24,6 +23,7 @@ permissions:
   contents: read
 
 jobs:
+  # Pull requests only: compile and run the unit tests
   Build_And_Test:
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
