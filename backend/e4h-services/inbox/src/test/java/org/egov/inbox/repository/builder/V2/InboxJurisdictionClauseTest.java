@@ -245,6 +245,21 @@ class InboxJurisdictionClauseTest {
     }
 
     @Test
+    void onHoldTicketsAreWaitingOnTheSpocLikeAnyOtherState() {
+        // The list, its total and the status counts all come from this clause, so they agree.
+        when(roleJurisdictionScope.resolve(org.mockito.ArgumentMatchers.any()))
+                .thenReturn(singleScope("COMPLAINT_FACILITATOR_1", at("state", "S1")));
+
+        List<Map<String, Object>> clauses = build(new HashMap<>(),
+                singleScope("COMPLAINT_FACILITATOR_1",
+                        new HashSet<>(Arrays.asList("OUT_OF_WARRANTY_ON_HOLD"))),
+                true, "COMPLAINT_FACILITATOR_1");
+
+        assertEquals(Arrays.asList("OUT_OF_WARRANTY_ON_HOLD"),
+                termsIn(clauses, new HashMap<>()).get(STATUS_PATH));
+    }
+
+    @Test
     void withoutAssignedToMeTheRolePairCarriesBoundariesOnly() {
         when(roleJurisdictionScope.resolve(org.mockito.ArgumentMatchers.any()))
                 .thenReturn(singleScope("COMPLAINT_FACILITATOR_1", at("state", "S1")));

@@ -24,7 +24,7 @@ describe("searchHrmsEmployees", () => {
     await searchHrmsEmployees(criteria, "token-1", user);
 
     expect(apiClient.post).toHaveBeenCalledWith(
-      "/egov-hrms/employees/_search",
+      "/egov-hrms/v2/employees/_search",
       {
         RequestInfo: expect.objectContaining({
           apiId: "Rainmaker",

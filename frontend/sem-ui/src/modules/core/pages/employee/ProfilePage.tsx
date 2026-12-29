@@ -25,12 +25,14 @@ import {
   toast,
   UserSectionIcon,
 } from "@/ui";
+import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { ChangePasswordSection } from "../../components/ChangePasswordSection";
 import { MobileChangeRequestDialog } from "../../components/MobileChangeRequestDialog";
 import { MobileChangeRequestStatus } from "../../components/MobileChangeRequestStatus";
 import { ProfilePhotoField } from "../../components/ProfilePhotoField";
+import { CURRENT_USER_PHOTO_KEY } from "../../hooks/use-current-user-photo";
 import { useMobileChangeRequests } from "../../hooks/use-mobile-change-requests";
 import { useProfileValidationConfig } from "../../hooks/use-profile-validation-config";
 import { profilePhotoUrl } from "../../utils/profile-photo";
@@ -54,6 +56,7 @@ export function ProfilePage() {
   const accessToken = useAuthStore((state) => state.accessToken);
   const employeeTenantId = useAuthStore((state) => state.employeeTenantId);
   const setUser = useAuthStore((state) => state.setUser);
+  const queryClient = useQueryClient();
 
   const [profile, setProfile] = useState<EmployeeProfile | null>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -227,6 +230,9 @@ export function ProfilePage() {
       if (profilePhotoUrl(savedPhoto)) {
         replacePhotoPreview(undefined);
       }
+
+      // The sidebar shows the photo too.
+      void queryClient.invalidateQueries({ queryKey: [CURRENT_USER_PHOTO_KEY] });
 
       form.reset(values);
       toast.success(translateOr(t, "CORE_PROFILE_UPDATE_SUCCESS", "Profile updated successfully"));

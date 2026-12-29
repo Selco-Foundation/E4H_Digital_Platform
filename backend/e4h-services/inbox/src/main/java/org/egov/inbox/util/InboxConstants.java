@@ -153,10 +153,4 @@ public class InboxConstants {
      * - a role absent from here simply takes the assignee branch, which is the literal reading of
      * "mine" and the right answer for a vendor (COMPLAINT_RESOLVER) and a complainant alike.
      */
-
-    /**
-     * Statuses left out of the "assigned to me" inbox unless the client filters on them: the ticket is
-     * parked (e.g. funds unavailable) rather than waiting on the role that can act on it.
-     */
-    public static final List<String> ON_HOLD_STATUSES = Collections.singletonList("OUT_OF_WARRANTY_ON_HOLD");
 }
