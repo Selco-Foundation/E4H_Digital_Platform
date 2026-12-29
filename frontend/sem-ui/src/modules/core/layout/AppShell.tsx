@@ -24,6 +24,7 @@ import {
   AlertDialogTitle,
   Avatar,
   AvatarFallback,
+  AvatarImage,
   Button,
   LanguageSwitcher,
   Sheet,
@@ -53,6 +54,7 @@ import {
 import { Link, Outlet, useNavigate, useRouterState } from "@tanstack/react-router";
 import { useState } from "react";
 import { CORE_ROUTES } from "../constants/routes";
+import { useCurrentUserPhoto } from "../hooks/use-current-user-photo";
 
 function isNavItemActive(item: NavItem, pathname: string, homePath: string): boolean {
   const matchAgainst = [item.to, ...(item.matchPrefixes ?? [])];
@@ -82,6 +84,7 @@ export function AppShell() {
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
   useRefreshJurisdictions();
+  const photoUrl = useCurrentUserPhoto();
 
   const initials =
     user?.name?.slice(0, 2).toUpperCase() ??
@@ -164,6 +167,7 @@ export function AppShell() {
           >
             {/* Design: a 44px avatar with a 1.5px Neutral_300 ring drawn outside it. */}
             <Avatar className="h-11 w-11 ring-[1.5px] ring-neutral-300">
+              <AvatarImage src={photoUrl} alt="" className="object-cover" />
               <AvatarFallback className="bg-white/15 text-sidebar-foreground">
                 {initials}
               </AvatarFallback>
@@ -263,6 +267,7 @@ export function AppShell() {
                         className="flex min-w-0 items-center gap-2 transition-opacity hover:opacity-80"
                       >
                         <Avatar className="h-8 w-8 border-[1.5px] border-neutral-300">
+                          <AvatarImage src={photoUrl} alt="" className="object-cover" />
                           <AvatarFallback className="bg-white/15 text-white">
                             {initials}
                           </AvatarFallback>
