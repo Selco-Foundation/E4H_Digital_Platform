@@ -115,25 +115,32 @@ public class BomPdfService {
         this.facilityWorkflowService = facilityWorkflowService;
     }
 
+    /** Same as {@link #generateInstallationReport}, for callers that only need the fileStoreId. */
+    public String generateInstallationReportPdf(RequestInfo requestInfo, ActivityFacility activityFacility,
+                                                List<Document> workflowDocuments) {
+        return generateInstallationReport(requestInfo, activityFacility, workflowDocuments).fileStoreId();
+    }
+
     /**
      * Generates the BOM installation-report PDF via pdf-service and returns the resulting
-     * fileStoreId.
+     * fileStoreId, along with the BOM and the assets read to build it.
      *
      * @param workflowDocuments documents carried on the incoming workflow. The installation images
      *                          among them are rendered inside the report and the appendable ones are
      *                          merged onto its end, both by
      *                          {@link BomService#generateAndSaveBOMPdfToFilestore}; may be null.
      */
-    public String generateInstallationReportPdf(RequestInfo requestInfo, ActivityFacility activityFacility,
-                                                List<Document> workflowDocuments) {
-        log.trace("Entering generateInstallationReportPdf method for activityFacilityId: {}", activityFacility.getId());
+    public InstallationReportPdf generateInstallationReport(RequestInfo requestInfo, ActivityFacility activityFacility,
+                                                            List<Document> workflowDocuments) {
+        log.trace("Entering generateInstallationReport method for activityFacilityId: {}", activityFacility.getId());
         String tenantId = activityFacility.getTenantId();
 
         String systemType = resolveSystemType(activityFacility);
         BillOfMaterial bom = findBomForActivityFacility(requestInfo, activityFacility, tenantId);
         Map<String, Object> bomData = buildBomData(requestInfo, activityFacility, bom);
         bomData.put(DOCUMENTS_KEY, toPdfDocuments(workflowDocuments));
-        bomData.putAll(buildSerialNumbersByAssetType(requestInfo, activityFacility.getId(), tenantId));
+        List<Asset> assets = searchAssets(requestInfo, activityFacility.getId(), tenantId);
+        bomData.putAll(buildSerialNumbersByAssetType(assets, activityFacility.getId()));
 
         GenerateBOMPdfRequest pdfRequest = GenerateBOMPdfRequest.builder()
                 .requestInfo(requestInfo)
@@ -144,7 +151,7 @@ public class BomPdfService {
         String fileStoreId = bomService.generateAndSaveBOMPdfToFilestore(pdfRequest, tenantId);
         log.info("BOM installation report PDF generated for activityFacilityId: {}, filestoreId: {}",
                 activityFacility.getId(), fileStoreId);
-        return fileStoreId;
+        return new InstallationReportPdf(fileStoreId, bom, assets);
     }
 
     private String resolveSystemType(ActivityFacility activityFacility) {
@@ -335,13 +342,13 @@ public class BomPdfService {
      * </pre>
      * srNo restarts at 1 for each type and follows the order asset-registry returns.
      */
-    private Map<String, Object> buildSerialNumbersByAssetType(RequestInfo requestInfo, String activityFacilityId, String tenantId) {
+    private Map<String, Object> buildSerialNumbersByAssetType(List<Asset> assets, String activityFacilityId) {
         Map<String, List<Map<String, Object>>> serialNumbersByKey = new LinkedHashMap<>();
         for (String bomDataKey : SERIAL_NUMBER_KEY_BY_ASSET_TYPE.values()) {
             serialNumbersByKey.put(bomDataKey, new ArrayList<>());
         }
 
-        for (Asset asset : searchAssets(requestInfo, activityFacilityId, tenantId)) {
+        for (Asset asset : assets) {
             if (asset == null || asset.getAssetTypeID() == null) {
                 continue;
             }

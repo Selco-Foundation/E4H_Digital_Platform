@@ -16,6 +16,7 @@ import org.egov.activity.repository.ActivityFacilityRepository;
 import org.egov.activity.service.enrichment.ActivityEnrichment;
 import org.egov.activity.validator.ActivityValidator;
 import org.egov.activity.web.models.*;
+import org.egov.activity.web.models.reportversion.ActivityFacilityReportVersion;
 import org.egov.common.models.core.SearchResponse;
 import org.egov.tracer.model.CustomException;
 import org.egov.tracer.model.ServiceCallException;
@@ -60,6 +61,7 @@ public class ActivityService {
     private final ActivityFacilityUserFanoutService facilityUserFanoutService;
     private final BomPdfService bomPdfService;
     private final ReviewerActionGuard reviewerActionGuard;
+    private final ReportVersionService reportVersionService;
 
     @Qualifier("objectMapper")
     private final ObjectMapper mapper;
@@ -67,7 +69,7 @@ public class ActivityService {
     @Autowired
     public ActivityService(
             ActivityFacilityRepository activityFacilityRepository, ActivityEnrichment activityEnrichment, ActivityConfiguration activityConfiguration, ActivityValidator activityValidator,
-            Producer producer, FacilityWorkflowService workflowService, ActivityServiceUtil activityServiceUtil, ServiceRequestRepository serviceRequest, JdbcTemplate jdbcTemplate, ActivityFacilityUsersService facilityUsersService, @Qualifier("objectMapper") ObjectMapper mapper, ActivityAssignmentRepository activityAssignmentRepository, BoundaryUtil boundaryUtil, AmcSchedulerService amcSchedulerService, ActivityAnalyticsService activityAnalyticsService, BomPdfService bomPdfService, ActivityFacilityUserFanoutService facilityUserFanoutService, ReviewerActionGuard reviewerActionGuard) {
+            Producer producer, FacilityWorkflowService workflowService, ActivityServiceUtil activityServiceUtil, ServiceRequestRepository serviceRequest, JdbcTemplate jdbcTemplate, ActivityFacilityUsersService facilityUsersService, @Qualifier("objectMapper") ObjectMapper mapper, ActivityAssignmentRepository activityAssignmentRepository, BoundaryUtil boundaryUtil, AmcSchedulerService amcSchedulerService, ActivityAnalyticsService activityAnalyticsService, BomPdfService bomPdfService, ActivityFacilityUserFanoutService facilityUserFanoutService, ReviewerActionGuard reviewerActionGuard, ReportVersionService reportVersionService) {
             this.producer = producer;
             this.activityConfiguration = activityConfiguration;
             this.activityFacilityRepository = activityFacilityRepository;
@@ -86,6 +88,7 @@ public class ActivityService {
             this.facilityUserFanoutService = facilityUserFanoutService;
             this.bomPdfService = bomPdfService;
             this.reviewerActionGuard = reviewerActionGuard;
+            this.reportVersionService = reportVersionService;
     }
 
     public List<Activity> createActivity(ActivityBulkRequest request) {
@@ -698,8 +701,9 @@ public class ActivityService {
         // documents travel to workflow-v2. Regenerating every time (rather than skipping when one
         // is already present) is required so project_date and any BOM/serial-number changes stay
         // current across a reject-then-resubmit cycle.
+        ActivityFacilityReportVersion reportSnapshot = null;
         if ("SUBMIT_REPORT_A".equalsIgnoreCase(request.getWorkflow().getAction()) || "SUBMIT_REPORT_B".equalsIgnoreCase(request.getWorkflow().getAction())) {
-            attachBomInstallationReportDocument(request, existingActivityFacitlity);
+            reportSnapshot = attachBomInstallationReportDocument(request, existingActivityFacitlity);
         }
 
         // 2. Call workflow transition
@@ -719,6 +723,9 @@ public class ActivityService {
             throw new CustomException("WORKFLOW_TRANSITION_FAILED",
                     "Failed to transition workflow for facility: " + request.getActivityFacilityId());
         }
+
+        // Only now: a failed transition must not leave a version that was never submitted.
+        reportVersionService.publish(reportSnapshot, updatedWorkflow);
 
         if(request.getTransactions() != null && !request.getTransactions().isEmpty()) {
             log.debug("Processing {} transactions for workflow update", request.getTransactions().size());
@@ -794,25 +801,29 @@ public class ActivityService {
                 && INSTALLATION_REPORT_BOM_DOCUMENT_TYPE.equalsIgnoreCase(document.getDocumentType()));
     }
 
-    private void attachBomInstallationReportDocument(FacilityWorkflowRequest request, ActivityFacility activityFacility) {
+    /** @return the snapshot of the submitted report, to publish once the transition succeeds; may be null */
+    private ActivityFacilityReportVersion attachBomInstallationReportDocument(FacilityWorkflowRequest request, ActivityFacility activityFacility) {
         log.trace("Entering attachBomInstallationReportDocument method for activityFacilityId: {}", activityFacility.getId());
         // Regenerate on every (re)submission so project_date and any BOM/serial-number changes stay
         // current - drop any stale BOM report document before generating the fresh one.
         removeExistingBomInstallationReportDocument(request.getWorkflow());
         // Read before addDocumentsItem below, so the report never carries its own previous output.
         List<Document> workflowDocuments = request.getWorkflow().getDocuments();
-        String fileStoreId = bomPdfService.generateInstallationReportPdf(request.getRequestInfo(), activityFacility, workflowDocuments);
+        InstallationReportPdf report = bomPdfService.generateInstallationReport(request.getRequestInfo(), activityFacility, workflowDocuments);
+        ActivityFacilityReportVersion reportSnapshot = reportVersionService.buildSnapshot(request.getRequestInfo(),
+                activityFacility, request.getWorkflow().getAction(), report, workflowDocuments);
         AuditDetails auditDetails = activityServiceUtil.getAuditDetails(request.getRequestInfo().getUserInfo().getUuid(), null, true);
 
         Document pdfDocument = Document.builder()
                 .documentType(INSTALLATION_REPORT_BOM_DOCUMENT_TYPE)
-                .fileStoreId(fileStoreId)
+                .fileStoreId(report.fileStoreId())
                 .documentUid("BOM-" + activityFacility.getId() + "-" + System.currentTimeMillis())
                 .auditDetails(auditDetails)
                 .build();
 
         request.getWorkflow().addDocumentsItem(pdfDocument);
         log.info("BOM installation report document attached to workflow for activityFacilityId: {}", activityFacility.getId());
+        return reportSnapshot;
     }
 
     private void handleTransactionsAndComment(FacilityWorkflowRequest request, ProcessInstance updatedWorkflow) {
