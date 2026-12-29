@@ -168,7 +168,7 @@ export function ComplaintDetailsPage() {
         actions={actions}
         onSelect={setOpenAction}
         currentState={actionContext.currentState}
-        usage={actionUsage(workflowDetails.nextActions)}
+        usage={actionUsage(workflowDetails.nextActions, actionContext.currentState)}
       />
     );
   }

@@ -209,7 +209,7 @@ describe("ComplaintDetailsPage", () => {
     render(<ComplaintDetailsPage />);
 
     await user.click(screen.getByRole("button", { name: "Take action" }));
-    await user.click(screen.getByRole("menuitem", { name: "Revise" }));
+    await user.click(screen.getByRole("menuitem", { name: /^Revise/ }));
     const dialog = screen.getByRole("dialog");
     await user.type(within(dialog).getByLabelText(/Comments/), "Please revise the quotation with the correct spare part cost.");
     await user.click(within(dialog).getByRole("button", { name: "Submit" }));
