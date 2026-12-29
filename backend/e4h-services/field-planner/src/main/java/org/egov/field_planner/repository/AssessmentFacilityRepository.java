@@ -105,18 +105,19 @@ public class AssessmentFacilityRepository {
         return facilities.isEmpty() ? Optional.empty() : Optional.of(facilities.get(0));
     }
 
-    public List<PlanFacility> searchByPlan(String planId, PlanFacilityFilters filters, int limit, int offset) {
+    public List<PlanFacility> searchByPlan(String planId, PlanFacilityFilters filters, String searchText,
+                                           int limit, int offset) {
         List<Object> params = new ArrayList<>();
-        String query = queryBuilder.getPlanFacilitySearchQuery(params, planId, filters);
+        String query = queryBuilder.getPlanFacilitySearchQuery(params, planId, filters, searchText);
         query += " LIMIT ? OFFSET ? ";
         params.add(limit);
         params.add(offset);
         return jdbcTemplate.query(query, facilityRowMapper, params.toArray());
     }
 
-    public int countByPlan(String planId, PlanFacilityFilters filters) {
+    public int countByPlan(String planId, PlanFacilityFilters filters, String searchText) {
         List<Object> params = new ArrayList<>();
-        String query = queryBuilder.getPlanFacilityCountQuery(params, planId, filters);
+        String query = queryBuilder.getPlanFacilityCountQuery(params, planId, filters, searchText);
         Integer count = jdbcTemplate.queryForObject(query, Integer.class, params.toArray());
         return count != null ? count : 0;
     }

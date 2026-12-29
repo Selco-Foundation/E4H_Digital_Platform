@@ -110,7 +110,8 @@ public class AssessmentPlanRepository {
                 params,
                 criteria.getTenantId(),
                 criteria.getProjectId(),
-                criteria.getIds()
+                criteria.getIds(),
+                criteria.getSearchText()
         );
         String paginated = baseQuery + " LIMIT ? OFFSET ?";
         params.add(limit);
@@ -124,7 +125,8 @@ public class AssessmentPlanRepository {
                 params,
                 criteria.getTenantId(),
                 criteria.getProjectId(),
-                criteria.getIds()
+                criteria.getIds(),
+                criteria.getSearchText()
         );
         Integer count = jdbcTemplate.queryForObject(query, Integer.class, params.toArray());
         return count != null ? count : 0;

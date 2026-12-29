@@ -1021,6 +1021,11 @@ public class FacilityService {
             facility.setBoundaryCode(existingFacility.getBoundaryCode());
         }
 
+        // The Facility node in the boundary tree backs the facility pickers, so an inactive facility
+        // must not have one. Runs after the block move so it acts on the final code, and throws before the push.
+        syncFacilityBoundaryWithActiveStatus(existingFacility, facility.getIsActive(), update.getTenantId(),
+                request.getRequestInfo());
+
         // If POC details are updated AND facility is isOnmReady=true
         boolean isPocDetailsUpdated = checkPOCDetailsUpdated(existingFacility, facility);
         if(isPocDetailsUpdated){
@@ -1514,7 +1519,7 @@ public class FacilityService {
                         "FROM facility fac");
         query.append(" LEFT JOIN facility_address fa ON fac.addressid = fa.id ");
         query.append(result.getWhereClause());
-        query.append(buildBulkSearchOrderBy(request.getFacilityBulkSearchCriteria()));
+        query.append(QueryBuilderUtil.buildBulkSearchOrderBy(request.getFacilityBulkSearchCriteria()));
 
         List<Object> allParams = new ArrayList<>(result.getParams());
         if (!Boolean.TRUE.equals(request.getFacilityBulkSearchCriteria().getSendNonPaginatedResponse())) {
@@ -2615,6 +2620,7 @@ public class FacilityService {
         String sql =
                 "SELECT f.id, f.tenant_id, f.boundary_code FROM facility f " +
                 "WHERE f.boundary_code IS NOT NULL " +
+                "AND f.is_active IS NOT FALSE " +
                 "AND NOT EXISTS ( " +
                 "  SELECT 1 FROM boundary_relationship br " +
                 "  WHERE br.tenantid = ? " +
@@ -2702,6 +2708,55 @@ public class FacilityService {
             }
             throw e;
         }
+    }
+
+    /**
+     * Removes the facility's boundary node when it is deactivated and recreates it when it is
+     * reactivated, so inactive facilities don't show up in boundary-tree based pickers (#3365).
+     * Does nothing when the active status doesn't change.
+     */
+    void syncFacilityBoundaryWithActiveStatus(Facility existingFacility, Boolean requestedIsActive,
+                                              String tenantId, RequestInfo requestInfo) {
+        boolean wasActive = !Boolean.FALSE.equals(existingFacility.getIsActive());
+        boolean isActive = !Boolean.FALSE.equals(requestedIsActive);
+        String boundaryCode = existingFacility.getBoundaryCode();
+        if (wasActive == isActive || boundaryCode == null || boundaryCode.isBlank()) {
+            return;
+        }
+
+        if (!isActive) {
+            log.info("Facility {} deactivated; removing boundary {}", sanitizeForLog(existingFacility.getFacilityId()), boundaryCode);
+            removeFacilityBoundary(boundaryCode, tenantId, requestInfo);
+            return;
+        }
+
+        String parentBlock = deriveParentBlockBoundaryCode(boundaryCode, existingFacility.getFacilityId());
+        if (parentBlock == null || parentBlock.isBlank()) {
+            log.warn("Facility {} reactivated but boundary code {} has no block prefix; boundary not recreated",
+                    sanitizeForLog(existingFacility.getFacilityId()), boundaryCode);
+            return;
+        }
+        log.info("Facility {} reactivated; recreating boundary {}", sanitizeForLog(existingFacility.getFacilityId()), boundaryCode);
+        ensureFacilityBoundaryExists(boundaryCode, parentBlock, tenantId, requestInfo);
+    }
+
+    /**
+     * Deletes the Facility boundary-relationship. boundary-service also deletes the boundary entity
+     * once no relationship is left, and treats a missing relationship as already deleted.
+     */
+    private void removeFacilityBoundary(String facilityBoundaryCode, String tenantId, RequestInfo requestInfo) {
+        BoundaryRelationshipRequest deleteRelationshipRequest = BoundaryRelationshipRequest.builder()
+                .requestInfo(requestInfo)
+                .boundaryRelationship(
+                        BoundaryRelation.builder()
+                                .tenantId(tenantId)
+                                .hierarchyType("SELCO")
+                                .boundaryType("Facility")
+                                .code(facilityBoundaryCode)
+                                .build()
+                )
+                .build();
+        boundaryService.deleteBoundaryRelationship(deleteRelationshipRequest);
     }
 
     private void cleanupOldFacilityBoundaryIfUnused(String oldFacilityBoundaryCode, String tenantId, RequestInfo requestInfo) {
@@ -2792,26 +2847,6 @@ public class FacilityService {
         }
         String[] segments = newBlockBoundaryCode.split("_");
         return segments[segments.length - 1];
-    }
-
-    /**
-     * Sort for bulk search, always ending in a unique tiebreaker.
-     *
-     * <p>{@code created_at} / {@code updated_at} are not unique — facilities loaded in the same
-     * import share a timestamp, and rows with a null timestamp all land together under
-     * {@code NULLS LAST}. Postgres may return tied rows in any order, and it need not be the same
-     * order across the separate queries a LIMIT/OFFSET walk issues. A caller paging through the
-     * whole table would then see some facilities twice and miss others entirely, with nothing in
-     * the response to indicate it happened.
-     *
-     * <p>Appending {@code fac.id} makes the total order deterministic, so every row is returned
-     * exactly once across a full scan.
-     */
-    private String buildBulkSearchOrderBy(FacilityBulkSearchCriteria criteria) {
-        String sortBy = criteria.getSortBy() != null ? criteria.getSortBy().trim().toLowerCase() : "updated_at";
-        String column = ("created_at".equals(sortBy) || "createdat".equals(sortBy)) ? "fac.created_at" : "fac.updated_at";
-        boolean asc = "asc".equalsIgnoreCase(criteria.getSortOrder());
-        return " ORDER BY " + column + (asc ? " ASC " : " DESC ") + " NULLS LAST, fac.id ASC ";
     }
 
 }

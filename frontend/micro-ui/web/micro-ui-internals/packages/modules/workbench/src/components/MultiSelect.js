@@ -1,7 +1,14 @@
-import React from "react";
-import Select from "react-select";
+import React, { useState, useEffect, useRef } from "react";
+import Select, { components } from "react-select";
 import { useTranslation } from "react-i18next";
-import { Loader } from "@egovernments/digit-ui-react-components";
+import { useHistory } from "react-router-dom";
+import {  InfoBannerIcon, Button, Close } from "@egovernments/digit-ui-react-components";
+import MDMSSearchv2Popup from "../pages/employee/MDMSSearchv2Popup";
+import { COLOR_FILL } from "../utils/contants";
+import { Loader } from "@egovernments/digit-ui-components";
+import { onEnterOrSpace } from "../utils/a11y";
+import _ from "lodash";
+
 
 const customStyles = {
   control: (provided, state) => ({
@@ -12,11 +19,20 @@ const customStyles = {
       borderColor: "#7a2829",
     },
   }),
+  option: (provided, state) => ({
+    ...provided,
+    backgroundColor: state.isSelected ? "#7a2829" : "white", // Background color for selected options
+    color: state.isSelected ? "white" : "black", // Text color for selected options
+    "&:hover": {
+      backgroundColor: "#ffe6cc", // Very light orange background color on hover
+    },
+  }),
 };
 
 /* Multiple support not added TODO jagan to fix this issue */
 const CustomSelectWidget = (props) => {
   const { t } = useTranslation();
+  const history = useHistory();
   const { moduleName, masterName } = Digit.Hooks.useQueryParams();
   const {
     options,
@@ -30,8 +46,12 @@ const CustomSelectWidget = (props) => {
     multiple = false,
     schema = { schemaCode: "", fieldPath: "" },
   } = props;
-  const { schemaCode = `${moduleName}.${masterName}`, tenantId, fieldPath } = schema;
-  const handleChange = (selectedValue) => onChange(multiple ? selectedValue?.value : selectedValue?.value);
+  const { schemaCode = `${moduleName}.${masterName}`, tenantId: schemaTenantId, fieldPath } = schema;
+  // Selco: the schema usually has no tenantId; without one the gateway cannot authorise the search (401)
+  const tenantId = schemaTenantId || Digit.ULBService.getStateId();
+  const [showTooltipFlag, setShowTooltipFlag] = useState(false);
+
+  const [mainData, setMainData] = useState([]);
   /*
   logic added to fetch data of schemas in each component itself
   */
@@ -42,7 +62,7 @@ const CustomSelectWidget = (props) => {
       MdmsCriteria: {
         tenantId: tenantId,
         schemaCode: schemaCode,
-        limit: 200,
+        limit: 1000,
         offset: 0
       },
     },
@@ -58,39 +78,263 @@ const CustomSelectWidget = (props) => {
             respData?.map((e) => e.value)
           );
         }
+        setMainData(data?.mdms);
         return respData;
       },
     },
     changeQueryName: `data-${schemaCode}`,
   };
-
   const { isLoading, data } = Digit.Hooks.useCustomAPIHook(reqCriteriaForData);
   const optionsList = data || options?.enumOptions || options || [];
-
+  const optionsLimit = 10;
   const formattedOptions = React.useMemo(
     () => optionsList.map((e) => ({ label: t(Digit.Utils.locale.getTransformedLocale(`${schemaCode}_${e?.label}`)), value: e.value })),
-    [optionsList, schemaCode, data]
+    [optionsList, schemaCode, data, t]
   );
-  const selectedOption = formattedOptions?.filter((obj) => (multiple ? value?.includes(obj.value) : obj.value == value));
+  const [formattedOptions2, setFormattedOptions2] = useState([]);
+  const [limitedOptions, setLimitedOptions] = useState([]);
+  const [selectedDetails, setSelectedDetails] = useState(null);
+  const [showDetails, setShowDetails] = useState(null);
+  const [isSelect, setIsSelect] = useState(false);
+  const [showModal, setShowModal] = useState(false);
+  const [isSeeAll, setIsSeeAll] = useState(false);
+
+  // Selco: the field stores the record's uniqueIdentifier, so search by that (filters.id searched a field inside the
+  // record); ignore an answer that arrives after the user picked another record, and an empty answer. While the user
+  // is choosing another record (not yet confirmed), the answer updates only the stored record's details, not the
+  // details of the choice on screen.
+  const currentValue = useRef(value);
+  currentValue.current = value;
+  const isChoosing = useRef(false);
+  isChoosing.current = isSelect;
+  const fetchDetailsForSelectedOption = async (requested) => {
+    const result = await Digit.CustomService.getResponse({
+      url: `/${Digit.Hooks.workbench.getMDMSContextPath()}/v2/_search`,
+      body: {
+        MdmsCriteria: {
+          tenantId,
+          schemaCode,
+          uniqueIdentifiers: [requested],
+        },
+      },
+      params: {},
+    });
+    const record = result?.mdms?.[0];
+    if (!record || currentValue.current !== requested) return;
+    setSelectedDetails([record]);
+    if (!isChoosing.current) setShowDetails([record]);
+  };
+
+  const handleSeeAll = () => {
+    setShowModal(true);
+  }
+  const handleCloseModal = () => {
+    setShowModal(false);
+  };
+  const SelectMenuButton = (props) => {
+    return (
+      <div>
+        <components.MenuList  {...props}>
+          {props.children}
+        </components.MenuList>
+        <div className="link-container">
+          <div role="button" tabIndex={0} onClick={handleSeeAll} onKeyDown={onEnterOrSpace(handleSeeAll)} className="view-all-link">
+            View All
+          </div>
+        </div>
+      </div>
+    )
+  }
+  const selectedOption = formattedOptions2?.filter((obj) => (multiple ? value?.includes(obj.value) : obj.value == value));
+  const handleChange = (selectedValue) => {
+    setShowTooltipFlag(true);
+    isChoosing.current = true;
+    setIsSelect(true);
+    setShowDetails(mainData?.filter((obj) => (multiple ? selectedValue.value?.includes(obj.uniqueIdentifier) : obj.uniqueIdentifier == selectedValue.value)))
+  };
+  const handleSelect = (detail) => {
+    setShowTooltipFlag(false);
+    setIsSelect(false);
+    onChange(data ? detail.uniqueIdentifier : detail.value);
+    setSelectedDetails([detail])
+  }
+
+  useEffect(() => {
+    setLimitedOptions(formattedOptions.slice(0, optionsLimit));
+    if (optionsLimit < formattedOptions.length) {
+      setIsSeeAll(true);
+    }
+    setSelectedDetails(mainData?.filter((obj) => (multiple ? value?.includes(obj.uniqueIdentifier) : obj.uniqueIdentifier == value)));
+    // Update formattedOptions2
+    let newFormattedOptions2 = [...formattedOptions];
+    if (value && value !== "") {
+      const existingOption = formattedOptions.find((option) => option.value === value);
+      if (!existingOption) {
+        const formattedLabel = `${schemaCode}_${value}`.replace(/[-.]/g, "_");
+        newFormattedOptions2.push({ value, label: formattedLabel });
+        fetchDetailsForSelectedOption(value).catch((error) => console.error("MDMS record details failed:", error));
+      }
+    }
+    setFormattedOptions2(newFormattedOptions2);
+  }, [formattedOptions, optionsLimit, value]);
+  const onClickSelect = (selectedValue) => {
+    selectedValue = { ...selectedValue, "value": selectedValue.uniqueIdentifier, "label": selectedValue.description };
+    onChange(selectedValue.uniqueIdentifier);
+    setSelectedDetails(mainData?.filter((obj) => (multiple ? selectedValue.value?.includes(obj.uniqueIdentifier) : obj.uniqueIdentifier == selectedValue.value)))
+    setShowModal(false);
+  };
+  const handleViewMoreClick = (detail) => {
+    const schemaCode = detail?.schemaCode;
+    const [moduleName, masterName] = (schemaCode || "").split(".");
+    const uniqueIdentifier = detail?.uniqueIdentifier;
+    history.push(`/${window.contextPath}/employee/workbench/mdms-view?moduleName=${moduleName}&masterName=${masterName}&uniqueIdentifier=${uniqueIdentifier}`);
+  };
+  const OptionWithInfo = (props) => {
+    const { data } = props;
+
+    // Find the index of the selected option within limitedOptions
+    const index = limitedOptions.findIndex(option => option.value === data.value);
+
+    const handleInfoBannerClick = () => {
+      // Create a singleton array with the selected detail
+      const selectedDetail = mainData[index];
+      setSelectedDetails([selectedDetail]);
+      setShowTooltipFlag(true);
+    };
+
+    return (
+      <components.Option {...props}>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+          <span>{data.label}</span>
+          {/* <span
+            style={{ cursor: "pointer" }}
+            onClick={handleInfoBannerClick} // Add the click event handler
+          >
+            <InfoBannerIcon fill={"#7a2829"} style={{ marginLeft: "10px" }} />
+          </span> */}
+        </div>
+      </components.Option>
+    );
+  };
+
   if (isLoading) {
-    return <Loader />;
+    return <Loader page={false} variant={"Basic"} />;
   }
   return (
-    <Select
-      className="form-control form-select"
-      classNamePrefix="digit"
-      options={formattedOptions}
-      isDisabled={disabled || readonly}
-      placeholder={placeholder}
-      onBlur={onBlur}
-      onFocus={onFocus}
-      closeMenuOnScroll={true}
-      value={selectedOption}
-      onChange={handleChange}
-      isSearchable={true}
-      isMulti={multiple}
-      styles={customStyles}
-    />
+    <div className="multiselect">
+      <Select
+        className="form-control form-select"
+        classNamePrefix="digit"
+        options={data ? limitedOptions : formattedOptions}
+        isDisabled={disabled || readonly}
+        placeholder={placeholder}
+        onBlur={onBlur}
+        onFocus={onFocus}
+        closeMenuOnScroll={true}
+        value={selectedOption}
+        onChange={data ? handleChange : handleSelect}
+        isSearchable={true}
+        isMulti={multiple}
+        styles={customStyles}
+        components={isSeeAll ? { MenuList: SelectMenuButton, Option: OptionWithInfo } : { Option: OptionWithInfo }}
+      />
+
+      <div className="info-icon-container">
+        <div className="info-icon"
+          role="button"
+          tabIndex={0}
+          onClick={() => { setShowTooltipFlag(true) }}
+          onKeyDown={onEnterOrSpace(() => setShowTooltipFlag(true))}
+        >
+          {(selectedDetails && selectedDetails.length > 0 && data) && (
+            <span >
+              <InfoBannerIcon fill={COLOR_FILL} />
+            </span>
+          )}
+
+        </div>
+
+      </div>
+      {showTooltipFlag && (
+        <div className="option-details">
+          {isSelect &&
+            <div>
+              {showDetails?.map((detail) => (
+                <div>
+                  <div className="detail-container" key={detail.id}>
+                    {Object.keys(detail.data).map((key) => {
+                      const value = detail.data[key];
+                      if (typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean') {
+                        return (
+                          <div className="detail-item" key={key}>
+                            <div className="key">{t(Digit.Utils.locale.getTransformedLocale(`${schemaCode}_${key}`))}</div>
+                            <div className="value">{String(value)}</div>
+                          </div>
+                        );
+                      }
+                      return null;
+                    })}
+                  </div>
+                  <div className="select">
+                    <Button label={t("WORKBENCH_LABEL_SELECT")} onButtonClick={() => handleSelect(detail)} />
+                  </div>
+                </div>
+              ))}
+            </div>
+          }
+          {!isSelect &&
+            <div>
+              {selectedDetails?.map((detail) => (
+                <div>
+                  <div className="detail-container" key={detail.id}>
+                    {Object.keys(detail.data).map((key) => {
+                      const value = detail.data[key];
+                      if (typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean') {
+                        return (
+                          <div className="detail-item" key={key}>
+                            <div className="key">{t(Digit.Utils.locale.getTransformedLocale(`${schemaCode}_${key}`))}</div>
+                            <div className="value">{String(value)}</div>
+                          </div>
+                        );
+                      }
+                      return null;
+                    })}
+                  </div>
+                  <div className="view-more">
+                    <Button label={t("WORKBENCH_LABEL_VIEW_MORE")} onButtonClick={() => handleViewMoreClick(detail)} />
+                  </div>
+                </div>
+              ))}
+            </div>
+          }
+          <div
+            className="close-button"
+            role="button"
+            tabIndex={0}
+            onClick={() => { setShowTooltipFlag(false); setIsSelect(false); }}
+            onKeyDown={onEnterOrSpace(() => { setShowTooltipFlag(false); setIsSelect(false); })}
+          >
+            <Close />
+          </div>
+        </div>
+      )
+      }
+
+
+      {
+        showModal && (
+          <div className="modal-wrapper">
+            <div className="modal-content">
+              <div className="modal-inner">
+                <MDMSSearchv2Popup masterNameInherited={schema?.schemaCode?.split(".")[1] || schemaCode?.split(".")[1]} moduleNameInherited={schema?.schemaCode?.split(".")[0] || schemaCode?.split(".")[0]} onClickSelect={onClickSelect} />
+              </div>
+              <Button label={"Close"} onButtonClick={handleCloseModal}></Button>
+            </div>
+          </div>
+        )
+      }
+    </div >
+
   );
 };
 export default CustomSelectWidget;

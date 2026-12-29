@@ -6,6 +6,14 @@ import { Link, useHistory, useLocation, useRouteMatch } from "react-router-dom";
 import { useDispatch } from "react-redux";
 import useFieldPlan from "../../hooks/useFieldPlan";
 
+// The search term is `search` (partial match). Filters saved in the URL before it kept the term as
+// `name`, which the hook still sends as an exact match, so it is moved over.
+const normalizeQueryFilter = (saved) => {
+  if (!saved) return { projectTypeId: "FieldPlan", search: "" };
+  const { name, ...rest } = saved;
+  return { ...rest, search: rest.search || name || "" };
+};
+
 const FieldPlanTable = ({ t }) => {
 
   const [fetchedData, setData] = useState([]);
@@ -14,7 +22,7 @@ const FieldPlanTable = ({ t }) => {
   const history = useHistory();
   const location = useLocation();
   const queryParams = new URLSearchParams(window.location.search);
-  const [queryFilter, setQueryFilter] = useState((() => {
+  const [queryFilter, setQueryFilter] = useState(normalizeQueryFilter((() => {
     try {
       const filterParam = queryParams.get("filter");
       return filterParam ? JSON.parse(filterParam) : null;
@@ -22,10 +30,7 @@ const FieldPlanTable = ({ t }) => {
       console.error("Failed to parse filter parameter:", error);
       return null;
     }
-  })() || {
-    projectTypeId: "FieldPlan",
-    name: ""
-  });
+  })()));
   const prevSearchParamsRef = useRef(JSON.stringify(queryFilter));
   const [pageSize, setPageSize] = useState(parseInt(queryParams.get("pageSize")) || 10);
   const [pageOffset, setPageOffset] = useState(parseInt(queryParams.get("pageOffset")) || 0);
@@ -54,7 +59,7 @@ const FieldPlanTable = ({ t }) => {
   const onSearch = (textToSearch) => {
     setQueryFilter({
       projectTypeId: "FieldPlan",
-      name: textToSearch
+      search: textToSearch
     });
   }
 

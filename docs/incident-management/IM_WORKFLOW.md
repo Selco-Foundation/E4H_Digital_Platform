@@ -79,9 +79,9 @@ Each role is measured only on the states it holds. In the diagram, these states 
 | L0 | 70% of the SLA used | Included in the daily escalation e-mail |
 | L1 | SLA breached | Included in the daily escalation e-mail |
 | L2 | 16 hours after breach | Escalated to the Senior Program Manager |
-| L3 | 48 hours after L2, if the ticket's status has not changed | Escalated to Procurement (vendor-held tickets) |
+| L3 | 48 hours after L2, if the ticket's status has not changed | Escalated to Central O&M (vendor-held tickets) |
 
-The daily e-mail goes out Monday to Saturday. A weekly summary goes to the Senior Program Manager, Procurement and Leadership.
+The daily e-mail goes out Monday to Saturday. A weekly summary goes to the Senior Program Manager, Central O&M and Leadership.
 
 ### Where SLA is configured
 

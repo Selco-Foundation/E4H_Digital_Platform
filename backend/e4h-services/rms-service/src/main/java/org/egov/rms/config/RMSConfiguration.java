@@ -74,6 +74,10 @@ public class RMSConfiguration {
     @Value("${rms.rule.panel.idle.max.hours:72}")
     private int panelIdleMaxHours;
 
+    /** When true, no tickets are created for the Inverter - Shutdown type/sub-type. */
+    @Value("${rms.ticket.inverter.shutdown.paused:false}")
+    private boolean inverterShutdownTicketPaused;
+
     @Value("${rms.rule.inverter.no.signal.days:2}")
     private Integer inverterNoSignalDays;
 
@@ -136,12 +140,6 @@ public class RMSConfiguration {
     // Default Tenant
     @Value("${rms.default.tenant.id:in}")
     private String defaultTenantId;
-
-    // Send the ticket component (MDMS Incident.Component) so im-services can check duplicates by
-    // facility + component. Enable only once Incident.Component is seeded in MDMS: im-services
-    // rejects a ticket whose component is not in MDMS.
-    @Value("${rms.ticket.component.enabled:false}")
-    private boolean ticketComponentEnabled;
 
     // Scheduler Configuration
     @Value("${rms.scheduler.data.collector.enabled:true}")

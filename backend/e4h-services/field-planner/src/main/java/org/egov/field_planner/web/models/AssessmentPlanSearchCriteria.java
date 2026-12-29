@@ -22,4 +22,8 @@ public class AssessmentPlanSearchCriteria {
 
     @JsonProperty("ids")
     private List<String> ids;
+
+    /** Optional case-insensitive "contains" search over the plan name. */
+    @JsonProperty("searchText")
+    private String searchText;
 }

@@ -147,7 +147,7 @@ public class PrioritySLAService {
             return;
         }
         boolean isAClosedTicket = state.equals(CLOSED_AFTER_REJECTION) || state.equals(CLOSED_AFTER_RESOLUTION)
-                || state.equals(REJECTED) || state.equals(RESOLVED);
+                || state.equals(REJECTED) || state.equals(RMS_DEVICE_REJECTED) || state.equals(RESOLVED);
 
         String incidentId = incidentIdObj.toString();
         if (transform) {
@@ -370,33 +370,8 @@ public class PrioritySLAService {
             }
         }
         String currentState = processInstances.get(processInstances.size() - 1).getState().getApplicationStatus();
-        if (PENDING_FOR_ASSIGNMENT.equals(currentState) || PENDINGFORASSIGNMENT_THEFT.equals(currentState)) {
-            remainingTotalSla += getDurationFromMap(slaMap, tenantId, businessService, PENDING_RESOLUTION).toMillis();
-        } else if (currentState.startsWith(PENDING_ASSIGNMENT_PREFIX)) {
-            String suffix = currentState.replace(PENDING_ASSIGNMENT_PREFIX, "");
-            String resolutionState = PENDING_RESOLUTION_PREFIX + suffix;
-            remainingTotalSla += getDurationFromMap(slaMap, tenantId, businessService, resolutionState).toMillis();
-        } else if (PENDINGFORASSIGNMENT_RMS_DEVICE.equals(currentState)) {
-            long techPoc = getDurationFromMap(slaMap, tenantId, businessService, RMS_DEVICE_PENDING_TECH_POC).toMillis();
-            long rmsResolution = getDurationFromMap(slaMap, tenantId, businessService, RMS_DEVICE_PENDINGRESOLUTION).toMillis();
-            remainingTotalSla += techPoc + rmsResolution;
-        } else if (RMS_DEVICE_PENDING_TECH_POC.equals(currentState)) {
-            remainingTotalSla += getDurationFromMap(slaMap, tenantId, businessService, RMS_DEVICE_PENDINGRESOLUTION).toMillis();
-        } else if (OUT_OF_SCOPE.equals(currentState)) {
-            remainingTotalSla += getDurationFromMap(slaMap, tenantId, businessService, PENDING_RESOLUTION_OUT_OF_SCOPE).toMillis();
-        } else if (OUT_OF_WARRANTY_PENDING_TECH_POC.equals(currentState)) {
-            long pendingAssignmentOow = getDurationFromMap(slaMap, tenantId, businessService, PENDING_ASSIGNMENT_OUT_OF_WARRANTY).toMillis();
-            long pendingResolutionOow = getDurationFromMap(slaMap, tenantId, businessService, PENDING_RESOLUTION_OUT_OF_WARRANTY).toMillis();
-            remainingTotalSla += pendingAssignmentOow + pendingResolutionOow;
-        } else if (PENDING_REVISION.equals(currentState)) {
-            long roundTwoTechPoc = getDurationFromMap(slaMap, tenantId, businessService, OUT_OF_WARRANTY_PENDING_TECH_POC_ROUND_2).toMillis();
-            long pendingAssignmentOow = getDurationFromMap(slaMap, tenantId, businessService, PENDING_ASSIGNMENT_OUT_OF_WARRANTY).toMillis();
-            long pendingResolutionOow = getDurationFromMap(slaMap, tenantId, businessService, PENDING_RESOLUTION_OUT_OF_WARRANTY).toMillis();
-            remainingTotalSla += roundTwoTechPoc + pendingAssignmentOow + pendingResolutionOow;
-        } else if (OUT_OF_WARRANTY_PENDING_TECH_POC_ROUND_2.equals(currentState)) {
-            long pendingAssignmentOow = getDurationFromMap(slaMap, tenantId, businessService, PENDING_ASSIGNMENT_OUT_OF_WARRANTY).toMillis();
-            long pendingResolutionOow = getDurationFromMap(slaMap, tenantId, businessService, PENDING_RESOLUTION_OUT_OF_WARRANTY).toMillis();
-            remainingTotalSla += pendingAssignmentOow + pendingResolutionOow;
+        for (String followUp : followUpSlaStates(currentState)) {
+            remainingTotalSla += getDurationFromMap(slaMap, tenantId, businessService, followUp).toMillis();
         }
 
         return remainingTotalSla;
@@ -422,49 +397,10 @@ public class PrioritySLAService {
                 log.debug("Added SLA duration for state {}: {}ms", state, stateDuration.toMillis());
             }
         }
-        if (PENDING_FOR_ASSIGNMENT.equals(currentState) || PENDINGFORASSIGNMENT_THEFT.equals(currentState)) {
-            Duration resolutionDuration = getDurationFromMap(slaMap, tenantId, businessService, PENDING_RESOLUTION);
-            total = total.plus(resolutionDuration);
-            log.debug("Added resolution SLA duration: {}ms", resolutionDuration.toMillis());
-        } else if (currentState.startsWith(PENDING_ASSIGNMENT_PREFIX)) {
-            String suffix = currentState.replace(PENDING_ASSIGNMENT_PREFIX, "");
-            String resolutionState = PENDING_RESOLUTION_PREFIX + suffix;
-            Duration resolutionDuration = getDurationFromMap(slaMap, tenantId, businessService, resolutionState);
-            total = total.plus(resolutionDuration);
-            log.debug("Added resolution SLA duration for state {}: {}ms", resolutionState, resolutionDuration.toMillis());
-        } else if (PENDINGFORASSIGNMENT_RMS_DEVICE.equals(currentState)) {
-            Duration techPocDuration = getDurationFromMap(slaMap, tenantId, businessService, RMS_DEVICE_PENDING_TECH_POC);
-            Duration rmsResolutionDuration = getDurationFromMap(slaMap, tenantId, businessService, RMS_DEVICE_PENDINGRESOLUTION);
-            total = total.plus(techPocDuration).plus(rmsResolutionDuration);
-            log.debug("Added RMS device SLA durations (tech POC + resolution): {}ms, {}ms",
-                    techPocDuration.toMillis(), rmsResolutionDuration.toMillis());
-        } else if (RMS_DEVICE_PENDING_TECH_POC.equals(currentState)) {
-            Duration rmsResolutionDuration = getDurationFromMap(slaMap, tenantId, businessService, RMS_DEVICE_PENDINGRESOLUTION);
-            total = total.plus(rmsResolutionDuration);
-            log.debug("Added RMS device resolution SLA duration: {}ms", rmsResolutionDuration.toMillis());
-        } else if (OUT_OF_SCOPE.equals(currentState)) {
-            Duration outOfScopeResolution = getDurationFromMap(slaMap, tenantId, businessService, PENDING_RESOLUTION_OUT_OF_SCOPE);
-            total = total.plus(outOfScopeResolution);
-            log.debug("Added out-of-scope resolution SLA duration: {}ms", outOfScopeResolution.toMillis());
-        } else if (OUT_OF_WARRANTY_PENDING_TECH_POC.equals(currentState)) {
-            Duration pendingAssignmentOow = getDurationFromMap(slaMap, tenantId, businessService, PENDING_ASSIGNMENT_OUT_OF_WARRANTY);
-            Duration pendingResolutionOow = getDurationFromMap(slaMap, tenantId, businessService, PENDING_RESOLUTION_OUT_OF_WARRANTY);
-            total = total.plus(pendingAssignmentOow).plus(pendingResolutionOow);
-            log.debug("Added out-of-warranty SLA durations (assignment + resolution): {}ms, {}ms",
-                    pendingAssignmentOow.toMillis(), pendingResolutionOow.toMillis());
-        } else if (PENDING_REVISION.equals(currentState)) {
-            Duration roundTwoTechPoc = getDurationFromMap(slaMap, tenantId, businessService, OUT_OF_WARRANTY_PENDING_TECH_POC_ROUND_2);
-            Duration pendingAssignmentOow = getDurationFromMap(slaMap, tenantId, businessService, PENDING_ASSIGNMENT_OUT_OF_WARRANTY);
-            Duration pendingResolutionOow = getDurationFromMap(slaMap, tenantId, businessService, PENDING_RESOLUTION_OUT_OF_WARRANTY);
-            total = total.plus(roundTwoTechPoc).plus(pendingAssignmentOow).plus(pendingResolutionOow);
-            log.debug("Added out-of-warranty round-2 SLA durations (tech POC + assignment + resolution): {}ms, {}ms, {}ms",
-                    roundTwoTechPoc.toMillis(), pendingAssignmentOow.toMillis(), pendingResolutionOow.toMillis());
-        } else if (OUT_OF_WARRANTY_PENDING_TECH_POC_ROUND_2.equals(currentState)) {
-            Duration pendingAssignmentOow = getDurationFromMap(slaMap, tenantId, businessService, PENDING_ASSIGNMENT_OUT_OF_WARRANTY);
-            Duration pendingResolutionOow = getDurationFromMap(slaMap, tenantId, businessService, PENDING_RESOLUTION_OUT_OF_WARRANTY);
-            total = total.plus(pendingAssignmentOow).plus(pendingResolutionOow);
-            log.debug("Added out-of-warranty round-2 SLA durations (assignment + resolution): {}ms, {}ms",
-                    pendingAssignmentOow.toMillis(), pendingResolutionOow.toMillis());
+        for (String followUp : followUpSlaStates(currentState)) {
+            Duration followUpDuration = getDurationFromMap(slaMap, tenantId, businessService, followUp);
+            total = total.plus(followUpDuration);
+            log.debug("Added follow-up SLA duration for state {}: {}ms", followUp, followUpDuration.toMillis());
         }
         log.debug("Total SLA computed: {}ms", total.toMillis());
         return total;
@@ -475,6 +411,53 @@ public class PrioritySLAService {
         Duration duration = map.getOrDefault(new TenantServiceStateKey(tenantId, service, state), Duration.ZERO);
         log.debug("Retrieved duration: {}ms", duration.toMillis());
         return duration;
+    }
+
+    /**
+     * The states that positively follow {@code currentState}, in order, whose SLAs are counted ahead of
+     * time: the rest of the forward path to resolution. Empty when the ticket is with the vendor.
+     */
+    static List<String> followUpSlaStates(String currentState) {
+        if (currentState == null) {
+            return List.of();
+        }
+        List<String> oowTail = List.of(PENDING_ASSIGNMENT_OUT_OF_WARRANTY, PENDING_RESOLUTION_OUT_OF_WARRANTY);
+        if (PENDING_FOR_ASSIGNMENT.equals(currentState) || PENDINGFORASSIGNMENT_THEFT.equals(currentState)) {
+            return List.of(PENDING_RESOLUTION);
+        }
+        if (currentState.startsWith(PENDING_ASSIGNMENT_PREFIX)) {
+            return List.of(PENDING_RESOLUTION_PREFIX + currentState.replace(PENDING_ASSIGNMENT_PREFIX, ""));
+        }
+        if (PENDINGFORASSIGNMENT_RMS_DEVICE.equals(currentState)) {
+            return List.of(RMS_DEVICE_PENDING_TECH_POC, RMS_DEVICE_PENDINGRESOLUTION);
+        }
+        if (RMS_DEVICE_PENDING_TECH_POC.equals(currentState)) {
+            return List.of(RMS_DEVICE_PENDINGRESOLUTION);
+        }
+        if (OUT_OF_SCOPE.equals(currentState)) {
+            return List.of(PENDING_RESOLUTION_OUT_OF_SCOPE);
+        }
+        if (currentState.startsWith(OUT_OF_WARRANTY_PENDING_TECH_POC)) {
+            return oowTail; // every review round: approval is the forward path
+        }
+        String nextReview = switch (currentState) {
+            case PENDING_REVISION -> OUT_OF_WARRANTY_PENDING_TECH_POC_ROUND_2;
+            case PENDING_REVISION_ROUND_2 -> OUT_OF_WARRANTY_PENDING_TECH_POC_ROUND_3;
+            case PENDING_REVISION_ROUND_3 -> OUT_OF_WARRANTY_PENDING_TECH_POC_ROUND_4;
+            default -> null;
+        };
+        if (nextReview != null) {
+            return List.of(nextReview, PENDING_ASSIGNMENT_OUT_OF_WARRANTY, PENDING_RESOLUTION_OUT_OF_WARRANTY);
+        }
+        if (currentState.startsWith(PENDING_UPDATED_QUOTATION)) {
+            // PENDING_UPDATED_QUOTATION[_ROUND_n] -> PENDING_SPOC_QUOTATION_REVIEW[_ROUND_n], then resolution
+            return List.of(PENDING_SPOC_QUOTATION_REVIEW + currentState.substring(PENDING_UPDATED_QUOTATION.length()),
+                    PENDING_RESOLUTION_OUT_OF_WARRANTY);
+        }
+        if (currentState.startsWith(PENDING_SPOC_QUOTATION_REVIEW)) {
+            return List.of(PENDING_RESOLUTION_OUT_OF_WARRANTY);
+        }
+        return List.of();
     }
 
     private boolean isSlaBearingState(String state) {
@@ -490,9 +473,11 @@ public class PrioritySLAService {
                         || RMS_DEVICE_PENDING_TECH_POC.equals(state)
                         || RMS_DEVICE_PENDINGRESOLUTION.equals(state)
                         || OUT_OF_SCOPE.equals(state)
-                        || OUT_OF_WARRANTY_PENDING_TECH_POC.equals(state)
-                        || PENDING_REVISION.equals(state)
-                        || OUT_OF_WARRANTY_PENDING_TECH_POC_ROUND_2.equals(state)
+                        // every Tech PoC review round, revision round, updated quotation and SPOC review
+                        || state.startsWith(OUT_OF_WARRANTY_PENDING_TECH_POC)
+                        || state.startsWith(PENDING_REVISION)
+                        || state.startsWith(PENDING_UPDATED_QUOTATION)
+                        || state.startsWith(PENDING_SPOC_QUOTATION_REVIEW)
                         || state.startsWith(PENDING_ASSIGNMENT_PREFIX)
                         || state.startsWith(PENDING_RESOLUTION_PREFIX);
         log.debug("State {} SLA-bearing: {}", state, result);

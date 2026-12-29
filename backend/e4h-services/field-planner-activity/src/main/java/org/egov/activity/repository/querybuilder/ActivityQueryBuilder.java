@@ -4,6 +4,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 import org.egov.activity.config.ActivityConfiguration;
+import org.egov.activity.util.SearchTextUtil;
 import org.egov.activity.web.models.ActivityFacilitySearchCriteria;
 import org.egov.activity.web.models.ActivityFacilitySearchRequest;
 import org.egov.activity.web.models.ActivitySearchCriteria;
@@ -26,7 +27,7 @@ public class ActivityQueryBuilder {
     private static final String FETCH_ACTIVITY_QUERY = "SELECT fa.id as fa_facilityActivityId, fa.tenant_id as fa_tenantId, fa.facility_id as fa_facilityId, fa.activity_id as fa_activityId, " +
             "fa.field_plan_id as fa_fieldPlanId, fa.status as fa_status, fa.conditions_met as fa_conditionsMet, fa.assigned_user as fa_assignedUser, " +
             "fa.additional_details as fa_additionalDetails, fa.scheduled_at as fa_scheduledAt, fa.activated_at as fa_activatedAt, fa.completed_at as fa_completedAt, fa.created_time as fa_createdTime, " +
-            "fa.last_modified_time as fa_lastModifiedTime, fac.id AS facilityId, fac.tenant_id AS fac_tenantId, fac.facility_category AS fac_facilityCategory, fac.facility_type AS fac_facilityType, " +
+            "fa.last_modified_time as fa_lastModifiedTime, fa.isdeleted as fa_isDeleted, fac.id AS facilityId, fac.tenant_id AS fac_tenantId, fac.facility_category AS fac_facilityCategory, fac.facility_type AS fac_facilityType, " +
             "fac.facility_subtype AS fac_facilitySubtype, fac.facility_name AS fac_facilityName, fac.facility_ownership AS fac_facilityOwnership, fac.facility_region AS fac_facilityRegion, " +
             "fac.addressid, fac.facility_details AS fac_facilityDetails, fac.wf_status AS fac_status, fac.is_active AS fac_isActive, fac.additional_details AS fac_additionalDetails, fac.created_by AS fac_createdBy, " +
             "fac.created_at, fac.updated_by, fac.updated_at, fac.boundary_code AS fac_boundaryCode, ac.name AS activity_type, " +
@@ -44,6 +45,8 @@ public class ActivityQueryBuilder {
             "({})" +
             " result) result_offset " +
             "WHERE offset_ > ? AND offset_ <= ?";
+
+    private static final List<String> SEARCH_TEXT_COLUMNS = List.of("fac.facility_name", "fac.hfr_id", "fac.nin_id", "ac.name");
 
     private final ActivityConfiguration config;
 
@@ -175,9 +178,25 @@ public class ActivityQueryBuilder {
         }
 
         if (!CollectionUtils.isEmpty(activityFacility.getBoundaryCodes())) {
+            // A facility's boundary_code is its own leaf node under the block
+            // (e.g. India_Karnataka_Tumkur_Kunigal_FAC/2026/16548), so a filter on a
+            // block or district code must match that code itself or any code below it.
             addClauseIfRequired(preparedStmtList, queryBuilder);
-            queryBuilder.append(" fac.boundary_code IN (").append(createQuery(activityFacility.getBoundaryCodes())).append(")");
+            queryBuilder.append(" (fac.boundary_code IN (").append(createQuery(activityFacility.getBoundaryCodes())).append(")")
+                    .append(" OR fac.boundary_code LIKE ANY (ARRAY[").append(createQuery(activityFacility.getBoundaryCodes())).append("]))");
             preparedStmtList.addAll(activityFacility.getBoundaryCodes());
+            for (String boundaryCode : activityFacility.getBoundaryCodes()) {
+                preparedStmtList.add(escapeLikePattern(boundaryCode) + "\\_%");
+            }
+        }
+
+        // Free-text "contains" search over columns already joined by both the fetch and the count
+        // query, so totals match the page.
+        if (StringUtils.isNotBlank(activityFacility.getSearchText())) {
+            addClauseIfRequired(preparedStmtList, queryBuilder);
+            queryBuilder.append(SearchTextUtil.containsClause(SEARCH_TEXT_COLUMNS));
+            String pattern = SearchTextUtil.containsPattern(activityFacility.getSearchText());
+            SEARCH_TEXT_COLUMNS.forEach(column -> preparedStmtList.add(pattern));
         }
 
         // Everyone except a project manager or facility admin sees only what they are assigned to.
@@ -277,6 +296,14 @@ public class ActivityQueryBuilder {
         criteria.setCountQuery(true);
         URLParams urlParams = URLParams.builder().tenantId(tenantId).includeDeleted(includeDeleted).lastChangedSince(lastChangedSince).build();
         return getActivityFacilitySearchQuery(activityFacilities, urlParams, preparedStatement);
+    }
+
+    /* Escapes LIKE wildcards so '_' in boundary codes matches a literal underscore (PostgreSQL's default escape is '\'). */
+    private static String escapeLikePattern(String value) {
+        if (value == null) {
+            return "";
+        }
+        return value.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_");
     }
 
     private String createQuery(Collection<String> ids) {

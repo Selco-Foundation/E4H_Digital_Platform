@@ -45,6 +45,10 @@ public class ActivityAssignmentSearchCriteria {
     @JsonProperty("fieldPlanCode")
     private @Valid String fieldPlanCode = null;
 
+    /** Free text matched (contains, case-insensitive) against the field plan name. Blank means no text filter. */
+    @JsonProperty("searchText")
+    private String searchText = null;
+
     private String tenantId;
 
     private boolean isActive;

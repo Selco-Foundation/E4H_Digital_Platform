@@ -67,6 +67,8 @@ public class BomPdfService {
     private static final String APPROVE_ACTION = "APPROVE";
 
     private static final String DOCUMENTS_KEY = "documents";
+    /** additionalDetails key of the ICC template data the activity facility was scheduled with. */
+    private static final String ICC_TEMPLATE_KEY = "bom";
     private static final String DOCUMENT_TYPE_KEY = "documentType";
     private static final String FILE_STORE_ID_KEY = "fileStoreId";
 
@@ -177,11 +179,37 @@ public class BomPdfService {
         return boms.get(0);
     }
 
+    /**
+     * Copies the optional-image ICC Yes/No toggles (BomService.IMAGE_TOGGLE_KEYS) that bom.data lacks
+     * from the ICC template saved on the activity facility (additionalDetails.bom). The mobile submit
+     * replaces bom.data wholesale and may leave them out, and a missing image toggle would make the
+     * report show a blank space instead of "N/A" for a skipped image. A value already in bom.data
+     * wins. Only the image toggles are copied - not the BOM section ones (bom_*_applicable), which
+     * the report does not read.
+     */
+    @SuppressWarnings("unchecked")
+    static void addMissingImageToggles(Map<String, Object> data, ActivityFacility activityFacility) {
+        Object iccTemplate = activityFacility.getAdditionalDetails() != null
+                ? activityFacility.getAdditionalDetails().get(ICC_TEMPLATE_KEY)
+                : null;
+        if (!(iccTemplate instanceof Map)) {
+            return;
+        }
+        Map<String, Object> template = (Map<String, Object>) iccTemplate;
+        for (String key : BomService.IMAGE_TOGGLE_KEYS) {
+            Object value = template.get(key);
+            if (value != null && data.get(key) == null) {
+                data.put(key, value);
+            }
+        }
+    }
+
     private Map<String, Object> buildBomData(RequestInfo requestInfo, ActivityFacility activityFacility, BillOfMaterial bom) {
         Map<String, Object> data = new HashMap<>();
         if (bom.getData() != null) {
             data.putAll(bom.getData());
         }
+        addMissingImageToggles(data, activityFacility);
         data.putAll(BomUomUtil.countUnits(data));
 
         Facility facility = activityFacility.getFacility();

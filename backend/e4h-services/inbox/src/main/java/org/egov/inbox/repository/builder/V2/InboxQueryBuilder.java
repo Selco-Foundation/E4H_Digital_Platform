@@ -347,16 +347,8 @@ public class InboxQueryBuilder implements QueryBuilderInterface {
                     || CollectionUtils.isEmpty(statusesByRole.get(roleCode))) {
                 return null;
             }
-            List<String> statuses = new ArrayList<String>(statusesByRole.get(roleCode));
-            // On Hold is actionable but parked: out of the default bucket, back in for the counts.
-            Set<String> excluded = inboxRequest.getInbox().getMineExcludedStatuses();
-            if (!CollectionUtils.isEmpty(excluded)) {
-                statuses.removeAll(excluded);
-                if (statuses.isEmpty()) {
-                    return null;
-                }
-            }
-            return Collections.singletonMap("terms", Collections.singletonMap(statusPath, statuses));
+            return Collections.singletonMap(TERMS_KEY,
+                    Collections.singletonMap(statusPath, new ArrayList<>(statusesByRole.get(roleCode))));
         }
         String assigneePath = nameToPathMap.get("assignee");
         String userName = inboxRequest.getRequestInfo() == null
@@ -420,7 +412,7 @@ public class InboxQueryBuilder implements QueryBuilderInterface {
             if (CollectionUtils.isEmpty(codes)) {
                 return;
             }
-            clauses.add(Collections.singletonMap("terms",
+            clauses.add(Collections.singletonMap(TERMS_KEY,
                     Collections.singletonMap(path, new ArrayList<>(codes))));
         });
         return clauses;
@@ -702,13 +694,10 @@ public class InboxQueryBuilder implements QueryBuilderInterface {
          */
         ProcessInstanceSearchCriteria criteria = inboxRequest.getInbox().getProcessSearchCriteria();
         List<String> chosenStatuses = criteria == null ? null : criteria.getStatus();
-        // Same trick for the On Hold carve-out: the counts report it, the default list does not.
-        Set<String> heldBack = inboxRequest.getInbox().getMineExcludedStatuses();
         try {
             if (criteria != null) {
                 criteria.setStatus(null);
             }
-            inboxRequest.getInbox().setMineExcludedStatuses(null);
             Map<String, Object> baseEsQuery = getESQuery(inboxRequest, Boolean.FALSE, Boolean.FALSE);
             appendStatusCountAggsNode(baseEsQuery);
             return baseEsQuery;
@@ -716,7 +705,6 @@ public class InboxQueryBuilder implements QueryBuilderInterface {
             if (criteria != null) {
                 criteria.setStatus(chosenStatuses);
             }
-            inboxRequest.getInbox().setMineExcludedStatuses(heldBack);
         }
     }
 
@@ -820,8 +808,8 @@ public class InboxQueryBuilder implements QueryBuilderInterface {
         Map<String, Object> aggsNode = new HashMap<>();
         aggsNode.put("statusCount", new HashMap<>());
         Map<String, Object> statusCountNode = (Map<String, Object>) aggsNode.get("statusCount");
-        statusCountNode.put("terms", new HashMap<>());
-        Map<String, Object> innerTermsQuery = (Map<String, Object>) statusCountNode.get("terms");
+        statusCountNode.put(TERMS_KEY, new HashMap<>());
+        Map<String, Object> innerTermsQuery = (Map<String, Object>) statusCountNode.get(TERMS_KEY);
         innerTermsQuery.put("field", "Data.incident.applicationStatus.keyword");
         innerTermsQuery.put("size", 50);
         baseEsQuery.put("aggs", aggsNode);
@@ -876,8 +864,8 @@ public class InboxQueryBuilder implements QueryBuilderInterface {
             if (params.get(key) instanceof List) {
                 log.debug("📌 Adding TERMS clause for key='{}' with values={}", key, params.get(key));
                 Map<String, Object> termsClause = new HashMap<>();
-                termsClause.put("terms", new HashMap<>());
-                Map<String, Object> innerTermsClause = (Map<String, Object>) termsClause.get("terms");
+                termsClause.put(TERMS_KEY, new HashMap<>());
+                Map<String, Object> innerTermsClause = (Map<String, Object>) termsClause.get(TERMS_KEY);
                 innerTermsClause.put(addDataPathToSearchParamKey(key, nameToPathMap), params.get(key));
                 return termsClause;
             } else {
@@ -908,8 +896,8 @@ public class InboxQueryBuilder implements QueryBuilderInterface {
             Map<String, Object> mustNotClause = (Map<String, Object>) boolClause.get("bool");
             mustNotClause.put("must_not", new HashMap<>());
             Map<String, Object> termClause = (Map<String, Object>) mustNotClause.get("must_not");
-            termClause.put("terms", new HashMap<>());
-            Map<String, Object> innerTermClause = (Map<String, Object>) termClause.get("terms");
+            termClause.put(TERMS_KEY, new HashMap<>());
+            Map<String, Object> innerTermClause = (Map<String, Object>) termClause.get(TERMS_KEY);
             innerTermClause.put(addDataPathToSearchParamKey(key, nameToPathMap), params.get(key));
             return boolClause;
         } else if (operator.equals(SearchParam.Operator.SHOULD)) {
@@ -917,8 +905,8 @@ public class InboxQueryBuilder implements QueryBuilderInterface {
             Map<String, Object> shouldClause = new HashMap<>();
             shouldClause.put("should", new HashMap<>());
             Map<String, Object> termsClause = (Map<String, Object>) shouldClause.get("should");
-            termsClause.put("terms", new HashMap<>());
-            Map<String, Object> innerShouldClause = (Map<String, Object>) termsClause.get("terms");
+            termsClause.put(TERMS_KEY, new HashMap<>());
+            Map<String, Object> innerShouldClause = (Map<String, Object>) termsClause.get(TERMS_KEY);
             innerShouldClause.put(addDataPathToSearchParamKey(key, nameToPathMap), params.get(key));
             log.info("SHOULD request : {}", shouldClause);
             return shouldClause;
@@ -935,10 +923,53 @@ public class InboxQueryBuilder implements QueryBuilderInterface {
             Map<String, Object> parent = new HashMap<>();
             parent.put("multi_match", multiMatch);
             return parent;
+        } else if (operator.equals(SearchParam.Operator.CONTAINS)) {
+            return prepareContainsClause(params.get(key), key, nameToPathMap);
         } else {
             log.error("❌ Unsupported operator '{}' for key='{}'", operator, key);
             throw new CustomException(ErrorConstants.INVALID_OPERATOR_DATA, "Unsupported Operator : " + operator);
         }
+    }
+
+    /**
+     * Builds the clause for a CONTAINS param: a bool/should of case-insensitive {@code *text*}
+     * wildcards, one per configured field, any one of which is enough. An empty map (the clause is
+     * then left out) is returned for blank text or a param with no configured fields.
+     */
+    private Map<String, Object> prepareContainsClause(Object value, String key, Map<String, String> nameToPathMap) {
+        String text = value == null ? "" : value.toString().trim();
+        String paths = nameToPathMap.get(key);
+        if (text.isEmpty() || StringUtils.isEmpty(paths)) {
+            log.debug("📌 Skipping CONTAINS clause for key='{}': blank text or no configured path", key);
+            return new HashMap<>();
+        }
+
+        String pattern = "*" + escapeWildcard(text) + "*";
+        List<Map<String, Object>> shouldClauses = new ArrayList<>();
+        for (String path : paths.split(",")) {
+            if (path.trim().isEmpty()) {
+                continue;
+            }
+            Map<String, Object> wildcardValue = new HashMap<>();
+            wildcardValue.put("value", pattern);
+            wildcardValue.put("case_insensitive", true);
+            shouldClauses.add(Collections.singletonMap("wildcard",
+                    Collections.singletonMap(path.trim(), wildcardValue)));
+        }
+        if (shouldClauses.isEmpty()) {
+            return new HashMap<>();
+        }
+
+        Map<String, Object> bool = new HashMap<>();
+        bool.put("should", shouldClauses);
+        bool.put("minimum_should_match", 1);
+        log.debug("📌 Adding CONTAINS clause for key='{}' over {} field(s)", key, shouldClauses.size());
+        return Collections.singletonMap("bool", bool);
+    }
+
+    /** Escapes the ES wildcard metacharacters so typed text is matched literally. */
+    static String escapeWildcard(String text) {
+        return text.replace("\\", "\\\\").replace("*", "\\*").replace("?", "\\?");
     }
 
     private List<Map<String, Object>> prepareMustClauseWildCardChild(Map<String, Object> params, String key,

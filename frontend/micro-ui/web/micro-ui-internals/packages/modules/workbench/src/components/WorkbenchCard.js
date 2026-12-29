@@ -1,10 +1,12 @@
 import { EmployeeModuleCard, ArrowRightInbox, WorksMgmtIcon } from "@egovernments/digit-ui-react-components";
 import React from "react";
 import { useTranslation } from "react-i18next";
+import { TRANSLATE_ROLES } from "../utils/localisationTranslate";
 
 const ROLES = {
   LOCALISATION: ["EMPLOYEE", "SUPERUSER","EMPLOYEE_COMMON","LOC_ADMIN"],
-  MDMS: ["MDMS_ADMIN", "EMPLOYEE", "SUPERUSER"],
+  // Selco: not EMPLOYEE, which every user has; master data is only for the MDMS admin (the API refuses everyone else)
+  MDMS: ["MDMS_ADMIN", "SUPERUSER"],
   DSS: ["STADMIN"],
 };
 
@@ -13,9 +15,7 @@ const WorkbenchCard = () => {
   if (!Digit.Utils.didEmployeeHasAtleastOneRole(Object.values(ROLES).flatMap((e) => e))) {
     return null;
   }
-
   const { t } = useTranslation();
-  const tenantId = Digit.ULBService.getCurrentTenantId();
 
   let links = [
     {
@@ -28,6 +28,16 @@ const WorkbenchCard = () => {
       link: `/${window?.contextPath}/employee/workbench/localisation-search`,
       roles: ROLES.LOCALISATION,
     },
+    {
+      label: t("WBH_LOC_GENERATE_TRANSLATIONS", "Generate translations"),
+      link: `/${window?.contextPath}/employee/workbench/generate-translations`,
+      roles: TRANSLATE_ROLES,
+    },
+    // {
+    //   label: t("ACTION_TEST_UPLOAD_BOUNDARY"),
+    //   link: `/${window?.contextPath}/employee/workbench/upload-boundary`,
+    //   roles: ROLES.LOCALISATION,
+    // },
     // {
     //   label: t("Sample Create master"),
     //   link: `/${window?.contextPath}/employee/workbench/mdms-add-v2?moduleName=common-masters&masterName=Sample`,
@@ -43,7 +53,7 @@ const WorkbenchCard = () => {
   links = links.filter((link) => (link?.roles && link?.roles?.length > 0 ? Digit.Utils.didEmployeeHasAtleastOneRole(link?.roles) : true));
 
   const propsForModuleCard = {
-    Icon: <WorksMgmtIcon />,
+    Icon: "Settings",
     moduleName: t("ACTION_TEST_WORKBENCH"),
     kpis: [],
     links: links,

@@ -123,4 +123,37 @@ class ActivityAssignmentQueryBuilderTest {
             assertEquals("INVALID_USER", refused.getCode());
         }
     }
+
+    private static final String SEARCH_TEXT_CLAUSE = "( fp.name ILIKE ? ESCAPE '\\' )";
+
+    @Test
+    @DisplayName("no searchText leaves the query and binds exactly as before")
+    void noSearchTextUnchanged() {
+        List<Object> without = new ArrayList<>();
+        String baseline = query(request(UUID, "PROJECT_MANAGER"), without);
+
+        ActivityAssignmentSearchRequest blank = request(UUID, "PROJECT_MANAGER");
+        blank.getCriteria().setSearchText("");
+        List<Object> withBlank = new ArrayList<>();
+
+        assertEquals(baseline, query(blank, withBlank));
+        assertEquals(without, withBlank);
+        assertFalse(baseline.contains("ILIKE"));
+    }
+
+    @Test
+    @DisplayName("searchText matches the field plan name, on the fetch and the count query")
+    void searchTextAddsContainsClause() {
+        for (boolean count : new boolean[]{false, true}) {
+            ActivityAssignmentSearchRequest request = request(UUID, "PROJECT_MANAGER");
+            request.getCriteria().setSearchText(" Zq_9 ");
+            request.getCriteria().setCountQuery(count);
+            List<Object> binds = new ArrayList<>();
+            String sql = query(request, binds);
+
+            assertTrue(sql.contains(SEARCH_TEXT_CLAUSE), sql);
+            assertFalse(sql.contains("Zq"), "user text is bound, never concatenated");
+            assertTrue(binds.contains("%Zq\\_9%"));
+        }
+    }
 }
