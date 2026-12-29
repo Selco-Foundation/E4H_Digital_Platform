@@ -10,7 +10,6 @@ on:
       - 'backend/e4h-services/amc-scheduler-service/**'
   pull_request:
     branches:
-      - dev-build-n-test-on-pr
       - develop
       - staging
       - main
