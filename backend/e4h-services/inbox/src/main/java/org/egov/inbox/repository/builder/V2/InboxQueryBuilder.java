@@ -347,16 +347,8 @@ public class InboxQueryBuilder implements QueryBuilderInterface {
                     || CollectionUtils.isEmpty(statusesByRole.get(roleCode))) {
                 return null;
             }
-            List<String> statuses = new ArrayList<String>(statusesByRole.get(roleCode));
-            // On Hold is actionable but parked: out of the default bucket, back in for the counts.
-            Set<String> excluded = inboxRequest.getInbox().getMineExcludedStatuses();
-            if (!CollectionUtils.isEmpty(excluded)) {
-                statuses.removeAll(excluded);
-                if (statuses.isEmpty()) {
-                    return null;
-                }
-            }
-            return Collections.singletonMap("terms", Collections.singletonMap(statusPath, statuses));
+            return Collections.singletonMap("terms",
+                    Collections.singletonMap(statusPath, new ArrayList<>(statusesByRole.get(roleCode))));
         }
         String assigneePath = nameToPathMap.get("assignee");
         String userName = inboxRequest.getRequestInfo() == null
@@ -702,13 +694,10 @@ public class InboxQueryBuilder implements QueryBuilderInterface {
          */
         ProcessInstanceSearchCriteria criteria = inboxRequest.getInbox().getProcessSearchCriteria();
         List<String> chosenStatuses = criteria == null ? null : criteria.getStatus();
-        // Same trick for the On Hold carve-out: the counts report it, the default list does not.
-        Set<String> heldBack = inboxRequest.getInbox().getMineExcludedStatuses();
         try {
             if (criteria != null) {
                 criteria.setStatus(null);
             }
-            inboxRequest.getInbox().setMineExcludedStatuses(null);
             Map<String, Object> baseEsQuery = getESQuery(inboxRequest, Boolean.FALSE, Boolean.FALSE);
             appendStatusCountAggsNode(baseEsQuery);
             return baseEsQuery;
@@ -716,7 +705,6 @@ public class InboxQueryBuilder implements QueryBuilderInterface {
             if (criteria != null) {
                 criteria.setStatus(chosenStatuses);
             }
-            inboxRequest.getInbox().setMineExcludedStatuses(heldBack);
         }
     }
 
