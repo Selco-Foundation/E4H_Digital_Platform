@@ -33,6 +33,14 @@ public class TicketCreationGuardService {
         if (alert == null || !StringUtils.hasText(alert.getFacilityId())) {
             return false;
         }
+        if (config.isInverterShutdownTicketPaused()
+                && alert.getAlertType() == Alert.AlertType.INVERTER
+                && alert.getAlertSubType() == Alert.AlertSubType.SHUTDOWN) {
+            log.info("TICKET POLICY: Skipping ticket — Inverter - Shutdown ticket creation is paused (facility {})",
+                    alert.getFacilityId());
+            return true;
+        }
+
         String facilityId = alert.getFacilityId();
         String hfrId = alert.getHfrId();
 
