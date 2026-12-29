@@ -260,12 +260,14 @@ public class QueryBuilderUtil {
         return new QueryBuilderResult(whereClause.toString(), params);
     }
 
+    private static final String UPDATED_AT_COLUMN = "fac.updated_at";
+
     /** The {@code sortBy} values bulk search accepts, lower-cased, with what each orders on. */
     private static final Map<String, String> BULK_SORT_COLUMNS = Map.of(
             "createdat", "fac.created_at",
             "created_at", "fac.created_at",
-            "updatedat", "fac.updated_at",
-            "updated_at", "fac.updated_at",
+            "updatedat", UPDATED_AT_COLUMN,
+            "updated_at", UPDATED_AT_COLUMN,
             "facilityname", "LOWER(fac.facility_name)",
             "facility_name", "LOWER(fac.facility_name)");
 
@@ -287,7 +289,7 @@ public class QueryBuilderUtil {
      */
     public static String buildBulkSearchOrderBy(FacilityBulkSearchCriteria criteria) {
         String sortBy = criteria.getSortBy() == null ? "" : criteria.getSortBy().trim().toLowerCase(Locale.ROOT);
-        String column = BULK_SORT_COLUMNS.getOrDefault(sortBy, "fac.updated_at");
+        String column = BULK_SORT_COLUMNS.getOrDefault(sortBy, UPDATED_AT_COLUMN);
         boolean asc = "asc".equalsIgnoreCase(criteria.getSortOrder());
         return " ORDER BY " + column + (asc ? " ASC " : " DESC ") + " NULLS LAST, fac.id ASC ";
     }

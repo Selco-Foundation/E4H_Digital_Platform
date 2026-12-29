@@ -347,7 +347,7 @@ public class InboxQueryBuilder implements QueryBuilderInterface {
                     || CollectionUtils.isEmpty(statusesByRole.get(roleCode))) {
                 return null;
             }
-            return Collections.singletonMap("terms",
+            return Collections.singletonMap(TERMS_KEY,
                     Collections.singletonMap(statusPath, new ArrayList<>(statusesByRole.get(roleCode))));
         }
         String assigneePath = nameToPathMap.get("assignee");
@@ -412,7 +412,7 @@ public class InboxQueryBuilder implements QueryBuilderInterface {
             if (CollectionUtils.isEmpty(codes)) {
                 return;
             }
-            clauses.add(Collections.singletonMap("terms",
+            clauses.add(Collections.singletonMap(TERMS_KEY,
                     Collections.singletonMap(path, new ArrayList<>(codes))));
         });
         return clauses;
@@ -808,8 +808,8 @@ public class InboxQueryBuilder implements QueryBuilderInterface {
         Map<String, Object> aggsNode = new HashMap<>();
         aggsNode.put("statusCount", new HashMap<>());
         Map<String, Object> statusCountNode = (Map<String, Object>) aggsNode.get("statusCount");
-        statusCountNode.put("terms", new HashMap<>());
-        Map<String, Object> innerTermsQuery = (Map<String, Object>) statusCountNode.get("terms");
+        statusCountNode.put(TERMS_KEY, new HashMap<>());
+        Map<String, Object> innerTermsQuery = (Map<String, Object>) statusCountNode.get(TERMS_KEY);
         innerTermsQuery.put("field", "Data.incident.applicationStatus.keyword");
         innerTermsQuery.put("size", 50);
         baseEsQuery.put("aggs", aggsNode);
@@ -864,8 +864,8 @@ public class InboxQueryBuilder implements QueryBuilderInterface {
             if (params.get(key) instanceof List) {
                 log.debug("📌 Adding TERMS clause for key='{}' with values={}", key, params.get(key));
                 Map<String, Object> termsClause = new HashMap<>();
-                termsClause.put("terms", new HashMap<>());
-                Map<String, Object> innerTermsClause = (Map<String, Object>) termsClause.get("terms");
+                termsClause.put(TERMS_KEY, new HashMap<>());
+                Map<String, Object> innerTermsClause = (Map<String, Object>) termsClause.get(TERMS_KEY);
                 innerTermsClause.put(addDataPathToSearchParamKey(key, nameToPathMap), params.get(key));
                 return termsClause;
             } else {
@@ -896,8 +896,8 @@ public class InboxQueryBuilder implements QueryBuilderInterface {
             Map<String, Object> mustNotClause = (Map<String, Object>) boolClause.get("bool");
             mustNotClause.put("must_not", new HashMap<>());
             Map<String, Object> termClause = (Map<String, Object>) mustNotClause.get("must_not");
-            termClause.put("terms", new HashMap<>());
-            Map<String, Object> innerTermClause = (Map<String, Object>) termClause.get("terms");
+            termClause.put(TERMS_KEY, new HashMap<>());
+            Map<String, Object> innerTermClause = (Map<String, Object>) termClause.get(TERMS_KEY);
             innerTermClause.put(addDataPathToSearchParamKey(key, nameToPathMap), params.get(key));
             return boolClause;
         } else if (operator.equals(SearchParam.Operator.SHOULD)) {
@@ -905,8 +905,8 @@ public class InboxQueryBuilder implements QueryBuilderInterface {
             Map<String, Object> shouldClause = new HashMap<>();
             shouldClause.put("should", new HashMap<>());
             Map<String, Object> termsClause = (Map<String, Object>) shouldClause.get("should");
-            termsClause.put("terms", new HashMap<>());
-            Map<String, Object> innerShouldClause = (Map<String, Object>) termsClause.get("terms");
+            termsClause.put(TERMS_KEY, new HashMap<>());
+            Map<String, Object> innerShouldClause = (Map<String, Object>) termsClause.get(TERMS_KEY);
             innerShouldClause.put(addDataPathToSearchParamKey(key, nameToPathMap), params.get(key));
             log.info("SHOULD request : {}", shouldClause);
             return shouldClause;
