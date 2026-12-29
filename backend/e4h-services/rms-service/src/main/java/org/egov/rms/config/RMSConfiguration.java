@@ -75,7 +75,7 @@ public class RMSConfiguration {
     private int panelIdleMaxHours;
 
     /** When true, no tickets are created for the Inverter - Shutdown type/sub-type. */
-    @Value("${rms.ticket.inverter.shutdown.paused:false}")
+    @Value("${rms.ticket.inverter.shutdown.paused:true}")
     private boolean inverterShutdownTicketPaused;
 
     @Value("${rms.rule.inverter.no.signal.days:2}")
