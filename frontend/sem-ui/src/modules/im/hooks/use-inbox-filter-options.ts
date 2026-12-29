@@ -1,17 +1,28 @@
-import { aggregateBoundaryCodes, useBoundary, useFacility, useJurisdictionStore, useTranslate } from "@/shared";
+import {
+  jurisdictionsForRoles,
+  useAuthStore,
+  useBoundary,
+  useFacility,
+  useJurisdictionStore,
+  useTranslate,
+} from "@/shared";
+import { hasRole, IM_SCOPE_ROLES } from "../utils/access";
 import { effectiveBoundary, toBoundaryOptions } from "../utils/inbox-filter-options";
 
 /**
  * The State → District → Block → Facility option lists behind the inbox Filters popover, for the
- * filters currently applied (`pgrQuery`), built from the user's jurisdiction as micro-ui's inbox
- * Filter.js does. Only mounted for users who get the popover (everyone but facility users).
+ * filters currently applied (`pgrQuery`), built from the user's jurisdictions for their IM roles
+ * as micro-ui's inbox Filter.js does. Only mounted for users who get the popover (everyone but facility users).
  */
 export function useInboxFilterOptions(pgrQuery: Record<string, string> | undefined) {
   const { t } = useTranslate();
-  const jurisdiction = useJurisdictionStore((state) => state.boundaries);
+  const userRoles = useAuthStore((state) => state.user?.roles);
+  const grants = useJurisdictionStore((state) => state.hrmsUser?.jurisdictions);
 
   // "-" is the "no boundary" placeholder some jurisdictions carry, not a code to look up.
-  const jurisdictionCodes = aggregateBoundaryCodes(jurisdiction).filter((code) => code && code !== "-");
+  const jurisdictionCodes = [
+    ...new Set(jurisdictionsForRoles(grants, IM_SCOPE_ROLES).map((grant) => grant.boundary ?? "")),
+  ].filter((code) => code && code !== "-");
   const boundaries = useBoundary(jurisdictionCodes).data;
 
   const states = toBoundaryOptions(boundaries?.states, t);
@@ -25,7 +36,9 @@ export function useInboxFilterOptions(pgrQuery: Record<string, string> | undefin
   const blockFacilityCodes = block
     ? (boundaries?.facilities ?? []).filter((node) => node.parentCode === block).map((node) => node.code)
     : [];
-  const facilityData = useFacility(blockFacilityCodes).data;
+  // Only held roles: the facility service refuses a request naming any other.
+  const actingRoles = IM_SCOPE_ROLES.filter((role) => hasRole(userRoles, role));
+  const facilityData = useFacility(blockFacilityCodes, { actingRoles }).data;
   const facilities = toBoundaryOptions(
     facilityData?.facilities.map((facility) => ({ code: facility.boundaryCode, parentCode: block ?? "" })),
     t,

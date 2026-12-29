@@ -6,7 +6,7 @@ vi.mock("@/shared", async (importOriginal) => {
   return { ...actual, useBoundary: vi.fn(), useFacility: vi.fn() };
 });
 
-import { useBoundary, useFacility, useJurisdictionStore } from "@/shared";
+import { useAuthStore, useBoundary, useFacility, useJurisdictionStore } from "@/shared";
 import { useInboxFilterOptions } from "./use-inbox-filter-options";
 
 const BOUNDARIES = {
@@ -26,15 +26,25 @@ const BOUNDARIES = {
 beforeEach(() => {
   vi.mocked(useBoundary).mockReturnValue({ data: BOUNDARIES } as never);
   vi.mocked(useFacility).mockReturnValue({ data: undefined } as never);
-  useJurisdictionStore.setState({ boundaries: { state: ["KA"], country: ["-"] } });
+  useAuthStore.setState({ user: { roles: [{ code: "EMPLOYEE" }, { code: "COMPLAINT_ASSESSOR" }] } });
+  useJurisdictionStore.setState({
+    hrmsUser: {
+      jurisdictions: [
+        { boundary: "KA", roles: [{ code: "COMPLAINT_ASSESSOR" }] },
+        { boundary: "ML", roles: [{ code: "PROJECT_MANAGER" }] },
+        { boundary: "-" },
+      ],
+    },
+  });
 });
 
 afterEach(() => {
+  useAuthStore.setState({ user: null });
   useJurisdictionStore.setState({ boundaries: null, hrmsUser: null });
 });
 
 describe("useInboxFilterOptions", () => {
-  it("looks boundaries up from the jurisdiction, skipping the '-' placeholder", () => {
+  it("looks boundaries up from the IM roles' jurisdictions, skipping the '-' placeholder", () => {
     renderHook(() => useInboxFilterOptions(undefined));
     expect(useBoundary).toHaveBeenCalledWith(["KA"]);
   });
@@ -55,7 +65,7 @@ describe("useInboxFilterOptions", () => {
     const { result } = renderHook(() => useInboxFilterOptions({ district: "BIDAR" }));
 
     expect(result.current.selectedBoundaries.block).toBe("AURAD");
-    expect(useFacility).toHaveBeenLastCalledWith(["FAC_1", "FAC_2"]);
+    expect(useFacility).toHaveBeenLastCalledWith(["FAC_1", "FAC_2"], { actingRoles: ["COMPLAINT_ASSESSOR"] });
     expect(result.current.facilities).toEqual([{ value: "FAC_2", label: "FAC_2" }]);
   });
 });

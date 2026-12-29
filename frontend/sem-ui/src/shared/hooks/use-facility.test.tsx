@@ -62,6 +62,20 @@ describe("useFacility", () => {
     expect(fetchFacilities).toHaveBeenCalledWith(["B1"], "tenant-1", "token-1", authedUser, { onmReadyOnly: false });
   });
 
+  it("passes the acting roles through", async () => {
+    useAuthStore.setState({ accessToken: "token-1", employeeTenantId: "tenant-1", user: authedUser });
+    vi.mocked(fetchFacilities).mockResolvedValue({ facilities: [], total: 0 });
+    const { wrapper } = createWrapper();
+
+    const { result } = renderHook(() => useFacility(["B1"], { actingRoles: ["COMPLAINANT"] }), { wrapper });
+
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(fetchFacilities).toHaveBeenCalledWith(["B1"], "tenant-1", "token-1", authedUser, {
+      onmReadyOnly: true,
+      actingRoles: ["COMPLAINANT"],
+    });
+  });
+
   it.each([
     ["missing accessToken", { accessToken: null, employeeTenantId: "tenant-1" }],
     ["missing employeeTenantId", { accessToken: "token-1", employeeTenantId: null }],

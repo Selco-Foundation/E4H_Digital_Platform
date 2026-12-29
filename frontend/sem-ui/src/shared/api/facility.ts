@@ -26,7 +26,7 @@ export async function fetchFacilities(
   employeeTenantId: string,
   accessToken: string,
   user?: AuthUser | null,
-  { onmReadyOnly = true }: { onmReadyOnly?: boolean } = {},
+  { onmReadyOnly = true, actingRoles }: { onmReadyOnly?: boolean; actingRoles?: string[] } = {},
 ): Promise<{ facilities: FacilitySummary[]; total: number }> {
   const response = await apiClient.post<FacilitySearchResponse>(
     "/facility-service/v2/facility/_bulk-search",
@@ -39,6 +39,8 @@ export async function fetchFacilities(
         sendNonPaginatedResponse: true,
       },
     },
+    // The facility service scopes the answer to the caller's jurisdictions for these roles.
+    actingRoles?.length ? { headers: { "x-acting-role": actingRoles.join(",") } } : undefined,
   );
 
   const facilities =

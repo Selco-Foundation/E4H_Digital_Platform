@@ -32,7 +32,20 @@ describe("fetchFacilities", () => {
           sendNonPaginatedResponse: true,
         },
       },
+      undefined,
     );
+  });
+
+  it("names the acting roles in the x-acting-role header", async () => {
+    vi.mocked(apiClient.post).mockResolvedValue({ data: {} });
+
+    await fetchFacilities(["B1"], "tenant-1", "token-1", undefined, {
+      actingRoles: ["COMPLAINT_ASSESSOR", "COMPLAINANT"],
+    });
+
+    expect(vi.mocked(apiClient.post).mock.calls[0][2]).toEqual({
+      headers: { "x-acting-role": "COMPLAINT_ASSESSOR,COMPLAINANT" },
+    });
   });
 
   it("leaves out the isOnmReady filter when onmReadyOnly is false", async () => {

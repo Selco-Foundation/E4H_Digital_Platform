@@ -134,6 +134,7 @@ export {
   aggregateBoundaryCodes,
   aggregateBoundaryTypes,
   buildJurisdictionBoundaries,
+  jurisdictionsForRoles,
   type JurisdictionBoundaries,
 } from "./utils/boundary-util";
 export {
