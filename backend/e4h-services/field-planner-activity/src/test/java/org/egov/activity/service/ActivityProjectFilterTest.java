@@ -41,7 +41,8 @@ class ActivityProjectFilterTest {
                 mock(ServiceRequestRepository.class), mock(JdbcTemplate.class), mock(ActivityFacilityUsersService.class),
                 new ObjectMapper(), mock(ActivityAssignmentRepository.class), mock(BoundaryUtil.class),
                 mock(AmcSchedulerService.class), mock(ActivityAnalyticsService.class), mock(BomPdfService.class),
-                mock(ActivityFacilityUserFanoutService.class), mock(ReviewerActionGuard.class));
+                mock(ActivityFacilityUserFanoutService.class), mock(ReviewerActionGuard.class),
+                mock(ReportVersionService.class));
     }
 
     private static ActivityFacilitySearchRequest request(ActivityFacilitySearchCriteria criteria) {
