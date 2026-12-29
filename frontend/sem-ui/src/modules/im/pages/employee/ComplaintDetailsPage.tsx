@@ -1,4 +1,11 @@
-import { contextPath, employeeHomePath, translateOr, useAuthStore, useTranslate } from "@/shared";
+import {
+  contextPath,
+  employeeHomePath,
+  translateOr,
+  useAuthStore,
+  useBoundary,
+  useTranslate,
+} from "@/shared";
 import { Button, Skeleton, TopBar } from "@/ui";
 import { Link } from "@tanstack/react-router";
 import { Clock, FileText, Info } from "lucide-react";
@@ -65,6 +72,8 @@ export function ComplaintDetailsPage() {
         )
       : [];
   const takeAction = useTicketAction(complaintDetails);
+  const boundaryCode = complaintDetails?.incident.boundaryCode;
+  const boundaries = useBoundary(boundaryCode ? [boundaryCode] : []).data;
 
   const header = (
     <TopBar
@@ -131,7 +140,7 @@ export function ComplaintDetailsPage() {
     workflowDetails.nextActions,
     workflowDetails.processInstances,
   );
-  const detailFields = toTicketDetailFields(complaintDetails.incident);
+  const detailFields = toTicketDetailFields(complaintDetails.incident, boundaries);
   if (sendBacks) {
     detailFields.push({
       labelKey: "IM_SEND_BACKS_USED_LABEL",

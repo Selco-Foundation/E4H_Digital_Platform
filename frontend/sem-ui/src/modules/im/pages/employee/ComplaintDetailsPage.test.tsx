@@ -7,6 +7,7 @@ import type { ComplaintDetailsData, WorkflowDetailsData } from "../../types/inci
 vi.mock("@/shared", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/shared")>()),
   useLanguages: () => [{ code: "en_IN", label: "English", nativeLabel: "English" }],
+  useBoundary: () => ({ data: undefined }),
 }));
 vi.mock("@tanstack/react-router", () => ({
   Link: ({ to, children, ...rest }: { to: string; children: React.ReactNode }) => (
