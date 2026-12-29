@@ -1,11 +1,13 @@
 import { translateOr, useTranslate } from "@/shared";
 import { Avatar, AvatarFallback, AvatarImage, Button, UserIcon, toast } from "@/ui";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   PROFILE_PHOTO_UPLOAD_EMPTY,
   useProfilePhotoUpload,
 } from "../hooks/use-profile-photo-upload";
+import { cropPhoto, type CropArea } from "../utils/photo-crop";
 import { isProfilePhotoTooLarge, PROFILE_PHOTO_ACCEPT } from "../utils/profile-photo";
+import { PhotoCropDialog } from "./PhotoCropDialog";
 
 interface ProfilePhotoFieldProps {
   /** Image to show; undefined shows the placeholder. */
@@ -18,9 +20,10 @@ interface ProfilePhotoFieldProps {
 
 /**
  * Profile photo with Delete / Update (Tertiary buttons), as in the Profile
- * Section design. Update uploads the picked image to egov-filestore right
- * away; the profile itself only changes when the page's Save is pressed.
- * Upload rules and messages follow micro-ui's UploadDrawer.
+ * Section design. Update opens the picked image for cropping and uploads the
+ * cropped photo to egov-filestore on Apply; the profile itself only changes
+ * when the page's Save is pressed. Messages follow micro-ui's UploadDrawer; its
+ * size limit applies to the cropped photo, so large originals are accepted.
  */
 export function ProfilePhotoField({
   imageUrl,
@@ -33,6 +36,17 @@ export function ProfilePhotoField({
   const upload = useProfilePhotoUpload();
   const [error, setError] = useState<string | null>(null);
 
+  // The picked image while it is being cropped.
+  const [picked, setPicked] = useState<{ file: File; url: string } | null>(null);
+  const [isCropping, setIsCropping] = useState(false);
+
+  useEffect(() => {
+    if (!picked) {
+      return;
+    }
+    return () => URL.revokeObjectURL(picked.url);
+  }, [picked]);
+
   const onFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     // Reset so picking the same file again still fires onChange.
@@ -42,6 +56,31 @@ export function ProfilePhotoField({
     }
 
     setError(null);
+    setPicked({ file, url: URL.createObjectURL(file) });
+  };
+
+  const rejectAsInvalid = () => {
+    setPicked(null);
+    toast.error(translateOr(t, "CORE_COMMON_PROFILE_INVALID_FILE_INPUT", "Invalid file input"));
+  };
+
+  const onCropApply = async (area: CropArea) => {
+    if (!picked) {
+      return;
+    }
+    setIsCropping(true);
+    try {
+      const photo = await cropPhoto(picked.url, area, picked.file.name);
+      setPicked(null);
+      uploadPhoto(photo);
+    } catch {
+      rejectAsInvalid();
+    } finally {
+      setIsCropping(false);
+    }
+  };
+
+  const uploadPhoto = (file: File) => {
     if (isProfilePhotoTooLarge(file)) {
       const message = translateOr(
         t,
@@ -127,6 +166,16 @@ export function ProfilePhotoField({
           />
         </div>
       </div>
+
+      {picked ? (
+        <PhotoCropDialog
+          imageUrl={picked.url}
+          isApplying={isCropping}
+          onApply={(area) => void onCropApply(area)}
+          onCancel={() => setPicked(null)}
+          onImageError={rejectAsInvalid}
+        />
+      ) : null}
 
       {error ? <p className="text-sm leading-[21px] text-destructive">{error}</p> : null}
     </div>

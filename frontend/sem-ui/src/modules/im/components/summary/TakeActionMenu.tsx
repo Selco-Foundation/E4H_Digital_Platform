@@ -35,7 +35,9 @@ export function TakeActionMenu({ actions, onSelect, currentState, usage }: TakeA
         side="top"
         align="end"
         sideOffset={12}
-        className="min-w-52 rounded-lg border-neutral-200 bg-neutral-25 p-1 shadow-floating"
+        collisionPadding={16}
+        // Long labels wrap rather than running off a narrow screen.
+        className="max-w-(--radix-dropdown-menu-content-available-width) min-w-52 rounded-lg border-neutral-200 bg-neutral-25 p-1 shadow-floating"
       >
         {actions.map((action) => {
           const label = actionMenuLabel(action, currentState);

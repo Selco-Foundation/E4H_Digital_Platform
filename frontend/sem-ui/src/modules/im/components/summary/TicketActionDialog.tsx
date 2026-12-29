@@ -164,7 +164,8 @@ export function TicketActionDialog({ action, incident, context, isSubmitting, on
           </DialogDescription>
         </DialogHeader>
 
-        <div className="-mx-1 max-h-[65vh] space-y-4 overflow-y-auto px-1">
+        {/* The right margin and padding cancel out: fields keep their width, the scroll bar sits clear of them. */}
+        <div className="-mr-4 -ml-1 max-h-[65vh] space-y-4 overflow-y-auto pr-4 pl-1">
           {action === "OOW_SPARE_PART" && context.sparePartSubmission ? (
             <section
               aria-label={translateOr(t, "IM_SPARE_PART_SUBMISSION", "Spare-part change details")}

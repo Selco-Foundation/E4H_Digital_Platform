@@ -14,6 +14,21 @@ vi.mock("@tanstack/react-router", () => ({
 
 const mockPhotoUploadMutate = vi.fn();
 
+// jsdom can neither lay out the cropper nor draw on a canvas.
+vi.mock("react-easy-crop", async () => {
+  const { useEffect } = await import("react");
+  return {
+    default: function Cropper({ onCropComplete, mediaProps }: any) {
+      useEffect(() => onCropComplete({}, { x: 0, y: 0, width: 10, height: 10 }), []);
+      return <img alt="crop-source" onError={mediaProps.onError} />;
+    },
+  };
+});
+
+vi.mock("../../utils/photo-crop", () => ({
+  cropPhoto: () => Promise.resolve(new File(["c"], "me.jpg", { type: "image/jpeg" })),
+}));
+
 vi.mock("../../hooks/use-profile-photo-upload", () => ({
   useProfilePhotoUpload: () => ({ mutate: mockPhotoUploadMutate, isPending: false }),
 }));
@@ -371,6 +386,7 @@ describe("ProfilePage", () => {
     fireEvent.change(screen.getByTestId("profile-photo-input"), {
       target: { files: [new File(["x"], "me.png", { type: "image/png" })] },
     });
+    await user.click(screen.getByRole("button", { name: "Apply" }));
     await user.click(screen.getByRole("button", { name: "Save" }));
 
     await vi.waitFor(() =>

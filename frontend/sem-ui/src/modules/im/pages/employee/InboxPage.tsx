@@ -24,7 +24,7 @@ import {
   defaultsToAssignedToMe,
   isFacilityUser,
 } from "../../utils/access";
-import { setInboxFilter, splitCodes, type InboxFilterKey } from "../../utils/inbox-filter-options";
+import { setInboxFilter, splitCodes } from "../../utils/inbox-filter-options";
 import {
   buildInboxStatusOptions,
   selectedStatusOptionCodes,
@@ -101,12 +101,13 @@ export function InboxPage() {
     updateSearch({ filter: { ...filters, pgrQuery: { ...filters?.pgrQuery, reporterType: tab } } });
   };
 
-  const handleFilterChange = (key: InboxFilterKey, codes: string[]) => {
-    updateSearch({ filter: { ...filters, pgrQuery: setInboxFilter(filters?.pgrQuery, key, codes) } });
+  const handleFilterChange = (pgrQuery: Record<string, string>) => {
+    updateSearch({ filter: { ...filters, pgrQuery } });
   };
 
   const handleStatusChange = (codes: string[]) => {
-    handleFilterChange("applicationStatus", statusesForOptionCodes(statusOptions, codes));
+    const statuses = statusesForOptionCodes(statusOptions, codes);
+    handleFilterChange(setInboxFilter(filters?.pgrQuery, "applicationStatus", statuses));
   };
 
   const canClear =

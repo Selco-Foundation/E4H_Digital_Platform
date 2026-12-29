@@ -1,19 +1,27 @@
-import { translateOr, useTranslate } from "@/shared";
+import { translateOr, useDebouncedValue, useTranslate } from "@/shared";
 import { Checkbox, Popover, PopoverContent, PopoverTrigger, SearchInput, Sheet, SheetTrigger, cn } from "@/ui";
 import { ChevronDown, Filter } from "lucide-react";
-import { useId, useState } from "react";
+import { useState, type UIEvent } from "react";
+import { useFacilityFilterOptions } from "../../hooks/use-facility-filter-options";
 import { useInboxFilterOptions } from "../../hooks/use-inbox-filter-options";
 import { CHECKBOX_CLASS } from "../common/control-styles";
 import { OptionText, optionTitle } from "../common/OptionText";
 import { FilterSheetContent, SHEET_CHECKBOX_CLASS, SHEET_OPTION_ROW } from "./FilterSheetContent";
-import { splitCodes, type FilterOption, type InboxFilterKey } from "../../utils/inbox-filter-options";
+import {
+  facilityBoundaryCriteria,
+  setGeographyFilter,
+  splitCodes,
+  type FilterOption,
+  type InboxFilterKey,
+} from "../../utils/inbox-filter-options";
 
 interface InboxFilterPopoverProps {
   pgrQuery: Record<string, string> | undefined;
   statusOptions: FilterOption[];
   selectedStatusCodes: string[];
   onStatusChange: (codes: string[]) => void;
-  onFilterChange: (key: InboxFilterKey, codes: string[]) => void;
+  /** A geography pick changed: the whole `pgrQuery` to apply. */
+  onFilterChange: (pgrQuery: Record<string, string>) => void;
   canClear: boolean;
   onClearAll: () => void;
 }
@@ -23,13 +31,16 @@ interface FilterCategory {
   label: string;
   options: FilterOption[];
   selected: string[];
-  /** One pick at a time: picking another replaces it (micro-ui's dropdowns). */
-  single?: boolean;
   /** A lone boundary is picked for the user and can't be changed. */
   locked?: boolean;
-  /** Shown instead of "No options found" while the level above is still unpicked. */
-  emptyHint?: string;
+  /** The search box is answered by the server: only the ticked options are matched here. */
+  remoteSearch?: boolean;
+  /** Shown instead of "No options found", while loading or after a failure. */
+  emptyText?: string;
 }
+
+/** How close to the bottom of the list the next page is asked for. */
+const LOAD_MORE_WITHIN_PX = 48;
 
 /** The filters counted on the button: everything in `pgrQuery` the popover controls. */
 const COUNTED_KEYS: InboxFilterKey[] = ["state", "district", "block", "facility", "applicationStatus"];
@@ -38,7 +49,7 @@ const COUNTED_KEYS: InboxFilterKey[] = ["state", "district", "block", "facility"
  * The inbox filters for everyone but facility users: one "Filters" button that opens the
  * categories on the left and the chosen one's options on the right (Livelihood's inbox filter):
  * State → District → Block → Facility, and Status. Phones get the same in a bottom sheet. Every
- * tick applies at once.
+ * category takes several picks and every tick applies at once.
  */
 export function InboxFilterPopover({
   pgrQuery,
@@ -51,53 +62,57 @@ export function InboxFilterPopover({
 }: InboxFilterPopoverProps) {
   const { t } = useTranslate();
   const options = useInboxFilterOptions(pgrQuery);
-  const { state, district, block } = options.selectedBoundaries;
   // Separate open states: the popover portals to <body> even while its trigger is hidden, so one
   // shared flag would open both overlays at once and each would dismiss the other.
   const [desktopOpen, setDesktopOpen] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [activeKey, setActiveKey] = useState<InboxFilterKey>("state");
   const [query, setQuery] = useState("");
-  const radioName = useId();
+  const facilitySearch = useDebouncedValue(activeKey === "facility" ? query.trim() : "");
+  const facility = useFacilityFilterOptions({
+    boundaryCriteria: facilityBoundaryCriteria(pgrQuery, options.grants),
+    searchText: facilitySearch,
+    enabled: (desktopOpen || mobileOpen) && activeKey === "facility",
+  });
 
   const picked = (key: InboxFilterKey) => splitCodes(pgrQuery?.[key]);
-  const boundaryPick = (current: string | undefined) => (current ? [current] : []);
+  const loadingText = translateOr(t, "CORE_COMMON_LOADING", "Loading...");
+
+  /** A boundary level; a lone option is shown as picked. */
+  const boundaryCategory = (key: InboxFilterKey, label: string, levelOptions: FilterOption[]): FilterCategory => ({
+    key,
+    label,
+    options: levelOptions,
+    selected: levelOptions.length === 1 ? [levelOptions[0].value] : picked(key),
+    locked: levelOptions.length === 1,
+    emptyText: options.isLoading ? loadingText : undefined,
+  });
+
+  // Ticked facilities are listed even when their page hasn't been loaded.
+  const loadedFacilities = new Set(facility.options.map((option) => option.value));
+  const unloadedPicks = picked("facility")
+    .filter((code) => !loadedFacilities.has(code))
+    .map((code) => ({ value: code, label: translateOr(t, `Boundary_${code}`, code) }));
+  const loneFacility = !facilitySearch && !facility.hasMore && facility.options.length === 1 && !unloadedPicks.length;
+  let facilityEmptyText: string | undefined;
+  if (facility.isLoading) {
+    facilityEmptyText = loadingText;
+  } else if (facility.isError) {
+    facilityEmptyText = translateOr(t, "CS_COMMON_SOMETHING_WENT_WRONG", "Something went wrong. Please try again.");
+  }
 
   const categories: FilterCategory[] = [
-    {
-      key: "state",
-      label: translateOr(t, "CS_STATE", "State"),
-      options: options.states,
-      selected: boundaryPick(state),
-      single: true,
-      locked: options.states.length === 1,
-    },
-    {
-      key: "district",
-      label: translateOr(t, "CS_DISTRICT", "District"),
-      options: options.districts,
-      selected: boundaryPick(district),
-      single: true,
-      locked: options.districts.length === 1,
-      emptyHint: state ? undefined : translateOr(t, "IM_FILTER_SELECT_STATE_FIRST", "Select a state first"),
-    },
-    {
-      key: "block",
-      label: translateOr(t, "CS_BLOCK", "Block"),
-      options: options.blocks,
-      selected: boundaryPick(block),
-      single: true,
-      locked: options.blocks.length === 1,
-      emptyHint: district ? undefined : translateOr(t, "IM_FILTER_SELECT_DISTRICT_FIRST", "Select a district first"),
-    },
+    boundaryCategory("state", translateOr(t, "CS_STATE", "State"), options.states),
+    boundaryCategory("district", translateOr(t, "CS_DISTRICT", "District"), options.districts),
+    boundaryCategory("block", translateOr(t, "CS_BLOCK", "Block"), options.blocks),
     {
       key: "facility",
       label: translateOr(t, "CS_HEALTH_CARE", "Facility"),
-      options: options.facilities,
-      selected:
-        options.facilities.length === 1 ? [options.facilities[0].value] : picked("facility"),
-      locked: options.facilities.length === 1,
-      emptyHint: block ? undefined : translateOr(t, "IM_FILTER_SELECT_BLOCK_FIRST", "Select a block first"),
+      options: [...unloadedPicks, ...facility.options],
+      selected: loneFacility ? [facility.options[0].value] : picked("facility"),
+      locked: loneFacility,
+      remoteSearch: true,
+      emptyText: facilityEmptyText,
     },
     {
       key: "applicationStatus",
@@ -112,18 +127,13 @@ export function InboxFilterPopover({
   const buttonLabel = translateOr(t, "IM_FILTERS", "Filters");
 
   const toggle = (category: FilterCategory, value: string, checked: boolean) => {
-    let codes: string[];
-    if (category.single) {
-      codes = checked ? [value] : [];
-    } else {
-      codes = checked
-        ? [...category.selected, value]
-        : category.selected.filter((code) => code !== value);
-    }
+    const codes = checked
+      ? [...category.selected, value]
+      : category.selected.filter((code) => code !== value);
     if (category.key === "applicationStatus") {
       onStatusChange(codes);
     } else {
-      onFilterChange(category.key, codes);
+      onFilterChange(setGeographyFilter(pgrQuery, category.key, codes, options.hierarchy));
     }
   };
 
@@ -139,9 +149,19 @@ export function InboxFilterPopover({
 
   const search = query.trim().toLowerCase();
   const visible = active.options
-    .filter((option) => !search || option.label.toLowerCase().includes(search))
+    .filter(
+      (option) =>
+        !search ||
+        (active.remoteSearch && !active.selected.includes(option.value)) ||
+        option.label.toLowerCase().includes(search),
+    )
     // Ticked options first, so a pick isn't lost further down a long list.
     .sort((a, b) => Number(active.selected.includes(b.value)) - Number(active.selected.includes(a.value)));
+
+  const onListScroll = ({ currentTarget }: UIEvent<HTMLDivElement>) => {
+    const remaining = currentTarget.scrollHeight - currentTarget.scrollTop - currentTarget.clientHeight;
+    if (active.key === "facility" && remaining < LOAD_MORE_WITHIN_PX) facility.loadMore();
+  };
 
   // Phones: the sheet has a fixed height, so the list takes the space left and scrolls; rows are one
   // line each. Desktop: a fixed 240px box.
@@ -161,6 +181,7 @@ export function InboxFilterPopover({
           "overflow-y-auto pr-1 [scrollbar-color:var(--color-neutral-300)_transparent] [scrollbar-width:thin]",
           phone ? "min-h-0 flex-1" : "h-60",
         )}
+        onScroll={onListScroll}
       >
         {visible.length ? (
           <ul className="space-y-1">
@@ -174,29 +195,12 @@ export function InboxFilterPopover({
                     active.locked ? "cursor-default" : "cursor-pointer hover:bg-primary-50",
                   )}
                 >
-                  {active.single ? (
-                    // One pick, so a radio. Clicking the picked one again still clears it, as the
-                    // checkbox did, so a level can be unpicked without clearing every filter.
-                    <input
-                      type="radio"
-                      name={`${radioName}-${phone ? "sheet" : "popover"}-${active.key}`}
-                      value={option.value}
-                      checked={active.selected.includes(option.value)}
-                      onChange={() => toggle(active, option.value, true)}
-                      onClick={() => {
-                        if (active.selected.includes(option.value)) toggle(active, option.value, false);
-                      }}
-                      disabled={active.locked}
-                      className="sem-radio"
-                    />
-                  ) : (
-                    <Checkbox
-                      checked={active.selected.includes(option.value)}
-                      onCheckedChange={(checked) => toggle(active, option.value, checked === true)}
-                      disabled={active.locked}
-                      className={phone ? SHEET_CHECKBOX_CLASS : CHECKBOX_CLASS}
-                    />
-                  )}
+                  <Checkbox
+                    checked={active.selected.includes(option.value)}
+                    onCheckedChange={(checked) => toggle(active, option.value, checked === true)}
+                    disabled={active.locked}
+                    className={phone ? SHEET_CHECKBOX_CLASS : CHECKBOX_CLASS}
+                  />
                   <OptionText label={option.label} count={option.count} />
                 </label>
               </li>
@@ -204,10 +208,12 @@ export function InboxFilterPopover({
           </ul>
         ) : (
           <p className="px-2 py-1.5 text-body-9 text-neutral-500">
-            {(!search && active.emptyHint) ||
-              translateOr(t, "IM_FILTER_NO_OPTIONS", "No options found")}
+            {active.emptyText ?? translateOr(t, "IM_FILTER_NO_OPTIONS", "No options found")}
           </p>
         )}
+        {active.key === "facility" && facility.isLoadingMore ? (
+          <p className="px-2 py-1.5 text-body-9 text-neutral-500">{loadingText}</p>
+        ) : null}
       </div>
     </div>
   );

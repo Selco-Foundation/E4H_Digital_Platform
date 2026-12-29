@@ -34,6 +34,7 @@ export {
 export {
   searchHrmsEmployees,
   type HrmsEmployee,
+  type HrmsJurisdiction,
   type HrmsEmployeeSearchCriteria,
   type HrmsEmployeeUser,
 } from "./api/hrms";
@@ -42,7 +43,11 @@ export {
   type BoundaryHierarchy,
   type BoundaryNode,
 } from "./api/boundary";
-export { fetchFacilities, type FacilitySummary } from "./api/facility";
+export {
+  searchFacilities,
+  type FacilitySearchCriteria,
+  type FacilitySearchResponse,
+} from "./api/facility";
 export {
   approveMobileChangeRequest,
   cancelMobileChangeRequest,
@@ -91,9 +96,9 @@ export { queryClient } from "./query/query-client";
 export { QueryProvider } from "./query/provider";
 export { useBoundary, useBoundaryHierarchy } from "./hooks/use-boundary";
 export { useDebouncedValue } from "./hooks/use-debounced-value";
-export { useFacility } from "./hooks/use-facility";
 export { useLanguages } from "./hooks/use-languages";
 export { useLoginBannerImages } from "./hooks/use-login-banner-images";
+export { useRefreshJurisdictions } from "./hooks/use-refresh-jurisdictions";
 export { useAuthStore, type AuthUser } from "./stores/auth-store";
 export { useJurisdictionStore } from "./stores/jurisdiction-store";
 export { isSessionRemembered, setRememberSession } from "./stores/session-persistence";
@@ -134,6 +139,7 @@ export {
   aggregateBoundaryCodes,
   aggregateBoundaryTypes,
   buildJurisdictionBoundaries,
+  jurisdictionsForRoles,
   type JurisdictionBoundaries,
 } from "./utils/boundary-util";
 export {
