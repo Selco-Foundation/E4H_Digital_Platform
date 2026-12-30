@@ -28,7 +28,7 @@ from app.utils.facility_validator import (
     field_plan_facility_validation,
     assessment_plan_include_validation,
     collect_hfr_nin_errors_for_row,
-    collect_anganwadi_poc_username_errors_for_row,
+    collect_poc_username_errors_for_row,
     collect_coordinate_errors_for_row,
     collect_identifier_conflicts,
 )
@@ -263,7 +263,7 @@ def _bulk_create_facilities_for_ingestion(
         hfr_nin_errs = collect_hfr_nin_errors_for_row(
             row, index, df, facility_client, {}, check_db=False,
         )
-        anganwadi_poc_errs = collect_anganwadi_poc_username_errors_for_row(
+        poc_username_errs = collect_poc_username_errors_for_row(
             row, index, df, facility_schema,
         )
         coordinate_errs = collect_coordinate_errors_for_row(row)
@@ -272,7 +272,7 @@ def _bulk_create_facilities_for_ingestion(
         if vendor_resolver is not None and vendor_column:
             vendor_code, vendor_err = vendor_resolver.resolve(row.get(vendor_column))
         pre_errs = list(dict.fromkeys([
-            *hfr_nin_errs, *anganwadi_poc_errs, *identifier_conflicts.get(index, []), *coordinate_errs,
+            *hfr_nin_errs, *poc_username_errs, *identifier_conflicts.get(index, []), *coordinate_errs,
             *scope_errs, *([vendor_err] if vendor_err else []),
         ]))
         if pre_errs:

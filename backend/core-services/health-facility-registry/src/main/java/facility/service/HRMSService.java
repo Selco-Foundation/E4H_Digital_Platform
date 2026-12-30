@@ -4,6 +4,7 @@ import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import facility.config.Configuration;
 import facility.repository.ServiceRequestRepository;
+import facility.util.FacilityCategories;
 import facility.util.MdmsUtil;
 import facility.util.PocPassword;
 import facility.web.models.Facility;
@@ -26,7 +27,6 @@ import static org.apache.commons.lang3.StringUtils.firstNonBlank;
 @RequiredArgsConstructor
 public class HRMSService {
 
-    private static final String CATEGORY_ANGANWADI = "ANGANWADI";
     private static final String MDMS_COMMON_MASTERS_MODULE = "common-masters";
     private static final String MDMS_DESIGNATION_MASTER = "Designation";
 
@@ -197,24 +197,21 @@ public class HRMSService {
         log.trace("Entering createFacilityPOCEmployee method");
         HealthFacilityDetails facilityDetails = facility.getFacilityDetails();
 
-        String normalizedCategory = facility.getFacilityCategory() == null
-                ? ""
-                : facility.getFacilityCategory().trim().toUpperCase(Locale.ROOT);
-        boolean isAnganwadi = CATEGORY_ANGANWADI.equals(normalizedCategory);
+        String normalizedCategory = FacilityCategories.normalize(facility.getFacilityCategory());
 
         String employeeCode;
-        if (isAnganwadi) {
+        if (FacilityCategories.usesPocUsername(normalizedCategory)) {
             if (facilityDetails == null || facilityDetails.getPocContact() == null
                     || facilityDetails.getPocContact().isBlank()
                     || facilityDetails.getPocName() == null || facilityDetails.getPocName().isBlank()) {
-                log.warn("Cannot create POC employee for ANGANWADI facility {}: missing POC contact or name",
-                        sanitizeForLog(facility.getFacilityId()));
+                log.warn("Cannot create POC employee for {} facility {}: missing POC contact or name",
+                        normalizedCategory, sanitizeForLog(facility.getFacilityId()));
                 return false;
             }
             String pocUsername = facility.getFacilityPocUsername();
             if (pocUsername == null || pocUsername.isBlank()) {
-                log.warn("Cannot create POC employee for ANGANWADI facility {}: missing facility POC username",
-                        sanitizeForLog(facility.getFacilityId()));
+                log.warn("Cannot create POC employee for {} facility {}: missing facility POC username",
+                        normalizedCategory, sanitizeForLog(facility.getFacilityId()));
                 return false;
             }
             employeeCode = pocUsername.trim();
