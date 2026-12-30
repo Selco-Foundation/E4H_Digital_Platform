@@ -29,6 +29,7 @@ public class AssessmentSubmissionService {
     private final AllowedActionsService allowedActionsService;
     private final PlanFacilitySearchService searchService;
     private final AssessmentFacilityMetadataService facilityMetadataService;
+    private final AssessmentFacilityMdmsService facilityMdmsService;
 
     private static final int DEFAULT_QUEUE_LIMIT = 50;
     private static final int MAX_QUEUE_LIMIT = 500;
@@ -103,14 +104,11 @@ public class AssessmentSubmissionService {
         PlanFacility facility = facilityRepository.findById(request.getPlanFacilityId())
                 .orElseThrow(() -> new CustomException(AssessmentConstants.ASSESSMENT_PLAN_FACILITY_NOT_FOUND,
                         "Plan facility not found: " + request.getPlanFacilityId()));
-        if (facility.getFacilityCategory() != null
-                && !facility.getFacilityCategory().equalsIgnoreCase(request.getFacilityCategory())) {
-            throw new CustomException(AssessmentConstants.ASSESSMENT_CATEGORY_MISMATCH,
-                    "facilityCategory does not match plan facility snapshot");
-        }
-        String formType = mdmsService.resolveFormType(
-                facility, request.getFacilityCategory(), request.getAssessmentPhase());
         String tenantId = resolveTenantId(request.getTenantId());
+        String categoryCode = validateCategory(request.getRequestInfo(), tenantId, facility,
+                request.getFacilityCategory());
+        String formType = mdmsService.resolveFormType(
+                facility, categoryCode, request.getAssessmentPhase());
         AssessmentFormSchema schema = mdmsService.getFormSchema(
                 request.getRequestInfo(), tenantId, formType);
         if (schema == null || schema.getFields() == null || schema.getFields().isEmpty()) {
@@ -136,9 +134,10 @@ public class AssessmentSubmissionService {
                     "Remote assessment already completed");
         }
 
-        String formType = mdmsService.resolveFormType(
-                facility, request.getFacilityCategory(), AssessmentConstants.PHASE_PHONE);
         String tenantId = resolveTenantId(request.getTenantId());
+        String formType = mdmsService.resolveFormType(facility,
+                facilityMdmsService.resolveCategoryCode(request.getRequestInfo(), tenantId, request.getFacilityCategory()),
+                AssessmentConstants.PHASE_PHONE);
         AssessmentFormSchema schema = mdmsService.getFormSchema(
                 request.getRequestInfo(), tenantId, formType);
         outcomeEngineService.validateSubmissionData(schema, request.getSubmissionData());
@@ -200,9 +199,10 @@ public class AssessmentSubmissionService {
                     "On-site assessment must be assigned (field_status=PENDING) before submit");
         }
 
-        String formType = mdmsService.resolveFormType(
-                facility, request.getFacilityCategory(), AssessmentConstants.PHASE_FIELD);
         String tenantId = resolveTenantId(request.getTenantId());
+        String formType = mdmsService.resolveFormType(facility,
+                facilityMdmsService.resolveCategoryCode(request.getRequestInfo(), tenantId, request.getFacilityCategory()),
+                AssessmentConstants.PHASE_FIELD);
         AssessmentFormSchema schema = mdmsService.getFormSchema(
                 request.getRequestInfo(), tenantId, formType);
         outcomeEngineService.validateSubmissionData(schema, request.getSubmissionData());
@@ -337,9 +337,10 @@ public class AssessmentSubmissionService {
         PlanFacility facility = facilityRepository.findById(request.getPlanFacilityId())
                 .orElseThrow(() -> new CustomException(AssessmentConstants.ASSESSMENT_PLAN_FACILITY_NOT_FOUND,
                         "Plan facility not found: " + request.getPlanFacilityId()));
-        validateCategory(facility, request.getFacilityCategory());
+        String tenantId = resolveTenantId(request.getTenantId());
+        validateCategory(request.getRequestInfo(), tenantId, facility, request.getFacilityCategory());
         assessorService.authorizeAssessor(request.getRequestInfo(), facility,
-                AssessmentConstants.ROLE_ENUMERATOR, resolveTenantId(request.getTenantId()));
+                AssessmentConstants.ROLE_ENUMERATOR, tenantId);
         return facility;
     }
 
@@ -347,18 +348,30 @@ public class AssessmentSubmissionService {
         PlanFacility facility = facilityRepository.findById(request.getPlanFacilityId())
                 .orElseThrow(() -> new CustomException(AssessmentConstants.ASSESSMENT_PLAN_FACILITY_NOT_FOUND,
                         "Plan facility not found: " + request.getPlanFacilityId()));
-        validateCategory(facility, request.getFacilityCategory());
+        String tenantId = resolveTenantId(request.getTenantId());
+        validateCategory(request.getRequestInfo(), tenantId, facility, request.getFacilityCategory());
         assessorService.authorizeAssessor(request.getRequestInfo(), facility,
-                AssessmentConstants.ROLE_FIELD_POC, resolveTenantId(request.getTenantId()));
+                AssessmentConstants.ROLE_FIELD_POC, tenantId);
         return facility;
     }
 
-    private void validateCategory(PlanFacility facility, String facilityCategory) {
-        if (facility.getFacilityCategory() != null
-                && !facility.getFacilityCategory().equalsIgnoreCase(facilityCategory)) {
-            throw new CustomException(AssessmentConstants.ASSESSMENT_CATEGORY_MISMATCH,
-                    "facilityCategory does not match plan facility snapshot");
+    /**
+     * Checks the requested category against the plan facility snapshot and returns its MDMS code.
+     * Both sides are compared as codes: the submission queue hands the app the category's display
+     * name ("Raitha Samparka Kendra"), while the snapshot holds the code (RAITHA_SAMPARKA_KENDRA).
+     */
+    private String validateCategory(RequestInfo requestInfo, String tenantId, PlanFacility facility,
+                                    String facilityCategory) {
+        String requestedCode = facilityMdmsService.resolveCategoryCode(requestInfo, tenantId, facilityCategory);
+        if (StringUtils.isNotBlank(facility.getFacilityCategory())) {
+            String snapshotCode = facilityMdmsService.resolveCategoryCode(
+                    requestInfo, tenantId, facility.getFacilityCategory());
+            if (!snapshotCode.equalsIgnoreCase(requestedCode)) {
+                throw new CustomException(AssessmentConstants.ASSESSMENT_CATEGORY_MISMATCH,
+                        "facilityCategory does not match plan facility snapshot");
+            }
         }
+        return requestedCode;
     }
 
     private AssessmentSubmission persistSubmission(RequestInfo requestInfo, PlanFacility facility, String formType,
