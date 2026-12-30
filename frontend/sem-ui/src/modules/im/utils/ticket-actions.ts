@@ -180,13 +180,26 @@ export interface Usage {
 
 export type ActionUsageMap = Partial<Record<TicketAction, Usage>>;
 
-/** The used / limit the server sent for each limited action it offers. */
-export function actionUsage(nextActions: Array<{ action: string; used?: number; limit?: number }>): ActionUsageMap {
+/** Revise is capped by the workflow itself: a state per round, and no Revise after the third. */
+const REVISION_LIMIT = 3;
+
+/**
+ * The used / limit of each limited action offered: as the server sent it, and for Revise from the
+ * review round in the ticket's state.
+ */
+export function actionUsage(
+  nextActions: Array<{ action: string; used?: number; limit?: number }>,
+  currentState?: string,
+): ActionUsageMap {
   const usage: ActionUsageMap = {};
   for (const next of nextActions) {
     if (next.limit !== undefined && (TICKET_ACTIONS as readonly string[]).includes(next.action)) {
       usage[next.action as TicketAction] = { used: next.used ?? 0, limit: next.limit };
     }
+  }
+  const review = currentState?.match(/^OUT_OF_WARRANTY_PENDING_TECH_POC(?:_ROUND_(\d+))?$/);
+  if (review && nextActions.some((next) => next.action === "REVISE")) {
+    usage.REVISE ??= { used: Number(review[1] ?? 1) - 1, limit: REVISION_LIMIT };
   }
   return usage;
 }

@@ -65,13 +65,13 @@ public class RequestsApiController{
     }
 
     /**
-     * Open tickets of a facility for a component (SEM 4.0 Ticket Reporting duplicate check), called
-     * right after the component is chosen - creating a ticket while one is open is refused.
+     * Open tickets of a facility for an issue type (SEM 4.0 Ticket Reporting duplicate check), called
+     * right after a facility user chooses the component - creating a ticket while one is open is refused.
      */
     @RequestMapping(value="/request/_duplicateCheck", method = RequestMethod.POST)
     public ResponseEntity<DuplicateCheckResponse> requestsDuplicateCheckPost(@Valid @RequestBody DuplicateCheckRequest request) {
         log.trace("RequestsApiController::requestsDuplicateCheckPost method invoked");
-        log.info("Received duplicate check for boundaryCode={} component={}", request.getBoundaryCode(), request.getComponent());
+        log.info("Received duplicate check for boundaryCode={} incidentType={}", request.getBoundaryCode(), request.getIncidentType());
         DuplicateCheckResponse response = imService.checkDuplicates(request);
         response.setResponseInfo(responseInfoFactory.createResponseInfoFromRequestInfo(request.getRequestInfo(), true));
         return new ResponseEntity<>(response, HttpStatus.OK);
@@ -134,6 +134,9 @@ public class RequestsApiController{
      * Same request and response shapes as {@code /egov-workflow-v2/egov-wf/process/_search} - the
      * ticket details page points here instead, because workflow sees only a businessId and so
      * cannot know a ticket's boundary. Every query parameter is forwarded untouched.
+     *
+     * An action capped by MDMS Incident.ActionLimits is left out once its allowance is used up, and
+     * each limited action that is kept carries {@code used} and {@code limit} (the "1 of 3" display).
      *
      * Presentation only: {@code ServiceRequestValidator} refuses the transition regardless.
      */

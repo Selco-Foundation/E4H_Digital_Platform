@@ -807,6 +807,13 @@ describe("reviewer actions", () => {
     ).toEqual({ OOS_SEND_BACK: { used: 1, limit: 3 } });
   });
 
+  it("counts the revisions used from the Tech PoC review round", () => {
+    const offered = [{ action: "REVISE" }];
+    expect(actionUsage(offered, "OUT_OF_WARRANTY_PENDING_TECH_POC")).toEqual({ REVISE: { used: 0, limit: 3 } });
+    expect(actionUsage(offered, "OUT_OF_WARRANTY_PENDING_TECH_POC_ROUND_3")).toEqual({ REVISE: { used: 2, limit: 3 } });
+    expect(actionUsage([{ action: "APPROVE" }], "OUT_OF_WARRANTY_PENDING_TECH_POC_ROUND_4")).toEqual({});
+  });
+
   it("counts the send-backs used at a review, from the server or else the history since the last new vendor", () => {
     expect(sendBacksUsed("OUT_OF_SCOPE", [{ action: "OOS_SEND_BACK", used: 2, limit: 3 }], [])).toEqual({ used: 2, limit: 3 });
 

@@ -143,7 +143,7 @@ export function MultiSelect<TOption extends MultiSelectOption>({
             which is how the required state reaches it now that aria-required has been dropped. */}
         {required ? (
           <>
-            <span className="text-destructive" aria-hidden="true"> *</span>
+            <span className="text-destructive" aria-hidden="true">*</span>
             <span className="sr-only">{translateOr(t, "ES_COMMON_REQUIRED_SUFFIX", " (required)")}</span>
           </>
         ) : null}

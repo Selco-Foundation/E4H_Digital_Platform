@@ -273,4 +273,162 @@ class ActivityQueryBuilderTest {
         assertTrue(sql.contains(SEARCH_TEXT_CLAUSE));
         assertTrue(binds.contains("%50\\%\\_a\\\\b%"));
     }
+
+    @Test
+    @DisplayName("the approval window filters on completed_at, never on last_modified_time")
+    void approvalWindowFiltersOnCompletedAt() {
+        ActivityFacilitySearchRequest request = request(UUID, "EMPLOYEE");
+        request.getCriteria().setCompletedFrom(1_000L);
+        request.getCriteria().setCompletedTo(2_000L);
+        List<Object> binds = new ArrayList<>();
+
+        String sql = query(request, binds);
+
+        assertTrue(sql.contains("fa.completed_at >= ?"));
+        assertTrue(sql.contains("fa.completed_at <= ?"));
+        assertFalse(sql.contains("fa.last_modified_time >= ?"));
+        assertTrue(binds.containsAll(List.of(1_000L, 2_000L)));
+        assertTrue(sql.contains(SCOPE_CLAUSE), "the window narrows the caller's scope, it does not replace it");
+    }
+
+    @Test
+    @DisplayName("an open-ended window only bounds the side that was given")
+    void openEndedApprovalWindow() {
+        ActivityFacilitySearchRequest request = request(UUID, "EMPLOYEE");
+        request.getCriteria().setCompletedFrom(1_000L);
+        List<Object> binds = new ArrayList<>();
+
+        String sql = query(request, binds);
+
+        assertTrue(sql.contains("fa.completed_at >= ?"));
+        assertFalse(sql.contains("fa.completed_at <= ?"));
+    }
+
+    @Test
+    @DisplayName("the assignment window filters on created_time, within the caller's scope")
+    void assignmentWindowFiltersOnCreatedTime() {
+        ActivityFacilitySearchRequest request = request(UUID, "EMPLOYEE");
+        request.getCriteria().setAssignedFrom(1_000L);
+        request.getCriteria().setAssignedTo(2_000L);
+        List<Object> binds = new ArrayList<>();
+
+        String sql = query(request, binds);
+
+        assertTrue(sql.contains("fa.created_time >= ?"));
+        assertTrue(sql.contains("fa.created_time <= ?"));
+        assertTrue(binds.indexOf(1_000L) >= 0 && binds.indexOf(1_000L) + 1 == binds.indexOf(2_000L));
+        assertTrue(sql.contains(SCOPE_CLAUSE));
+    }
+
+    @Test
+    @DisplayName("assignedFrom alone (last 7 days, last 3 months) leaves the end open")
+    void openEndedAssignmentWindow() {
+        ActivityFacilitySearchRequest request = request(UUID, "EMPLOYEE");
+        request.getCriteria().setAssignedFrom(1_000L);
+
+        String sql = query(request, new ArrayList<>());
+
+        assertTrue(sql.contains("fa.created_time >= ?"));
+        assertFalse(sql.contains("fa.created_time <= ?"));
+    }
+
+    /* ----------------------------------------------------------------------------------------
+     * Sorting (sort_by / sort_direction).
+     *
+     * The page is cut by the window function's ORDER BY, so the sort key has to reach the SQL:
+     * ordering the returned list in Java would only ever sort the page the database already chose.
+     * -------------------------------------------------------------------------------------- */
+
+    private static final String FACILITY_NAME_SORT = "LOWER(fac_facilityName)";
+    private static final String DISTRICT_SORT = "LOWER(split_part(fac_boundaryCode, '_', 3))";
+
+    /** The caller's page is ranked by this expression; everything after ORDER BY up to "offset_". */
+    private static String orderBy(String sql) {
+        int from = sql.indexOf("ORDER BY ");
+        int to = sql.indexOf(") offset_", from);
+        assertTrue(from >= 0 && to > from, "no pagination ORDER BY in: " + sql);
+        return sql.substring(from + "ORDER BY ".length(), to);
+    }
+
+    private String sortedBy(String sortBy, String direction) {
+        ActivityFacilitySearchRequest request = request(UUID, "EMPLOYEE");
+        request.getCriteria().setSortBy(sortBy);
+        request.getCriteria().setSortDirection(direction);
+        return query(request, new ArrayList<>());
+    }
+
+    @Test
+    @DisplayName("without sort_by the page keeps ordering by last modified time, newest first")
+    void defaultsToLastModifiedDesc() {
+        String sql = query(request(UUID, "EMPLOYEE"), new ArrayList<>());
+
+        assertEquals("fa_lastModifiedTime DESC NULLS LAST, fa_facilityactivityid", orderBy(sql));
+    }
+
+    @Test
+    @DisplayName("sort_by facilityName orders on the joined facility name, case-insensitively")
+    void sortsByFacilityName() {
+        String sql = sortedBy("facilityName", "ASC");
+
+        assertEquals(FACILITY_NAME_SORT + " ASC NULLS LAST, fa_facilityactivityid", orderBy(sql));
+    }
+
+    @Test
+    @DisplayName("sort_by districtName orders on the district segment of the facility boundary code")
+    void sortsByDistrictName() {
+        String sql = sortedBy("districtName", "ASC");
+
+        assertEquals(DISTRICT_SORT + " ASC NULLS LAST, fa_facilityactivityid", orderBy(sql));
+    }
+
+    @Test
+    @DisplayName("a sort key is only ever looked up, never interpolated into the SQL")
+    void unknownSortKeyFallsBackToTheDefault() {
+        String injected = "fa_lastModifiedTime; DROP TABLE facility_activities--";
+
+        String sql = sortedBy(injected, "ASC");
+
+        assertFalse(sql.contains("DROP TABLE"), "sort_by reached the SQL verbatim");
+        assertEquals("fa_lastModifiedTime ASC NULLS LAST, fa_facilityactivityid", orderBy(sql));
+    }
+
+    @Test
+    @DisplayName("a blank or missing sort key falls back to the default rather than failing")
+    void blankSortKeyFallsBackToTheDefault() {
+        assertEquals("fa_lastModifiedTime DESC NULLS LAST, fa_facilityactivityid", orderBy(sortedBy(null, null)));
+        assertEquals("fa_lastModifiedTime DESC NULLS LAST, fa_facilityactivityid", orderBy(sortedBy("  ", null)));
+    }
+
+    @Test
+    @DisplayName("an unrecognised direction falls back to DESC, as before")
+    void unknownDirectionFallsBackToDesc() {
+        String sql = sortedBy("facilityName", "sideways");
+
+        assertEquals(FACILITY_NAME_SORT + " DESC NULLS LAST, fa_facilityactivityid", orderBy(sql));
+    }
+
+    @Test
+    @DisplayName("paging stays stable on a sort key that ties: unique tie-breaker, one row per rank")
+    void pagingStaysStableOnTiedNames() {
+        String sql = sortedBy("facilityName", "ASC");
+
+        // Two facilities sharing a name must not share an offset_, or the page window skips or
+        // repeats them - which DENSE_RANK, unlike ROW_NUMBER, would do.
+        assertTrue(sql.contains("ROW_NUMBER() OVER"), "DENSE_RANK ties rows together across pages");
+        assertFalse(sql.contains("DENSE_RANK"));
+        assertTrue(orderBy(sql).endsWith(", fa_facilityactivityid"), "the ordering is no longer total");
+    }
+
+    @Test
+    @DisplayName("facilities with no name or no boundary code sort last, not first")
+    void missingValuesSortLast() {
+        assertTrue(orderBy(sortedBy("facilityName", "DESC")).contains("NULLS LAST"));
+        assertTrue(orderBy(sortedBy("districtName", "DESC")).contains("NULLS LAST"));
+    }
+
+    @Test
+    @DisplayName("sorting does not widen the caller's scope")
+    void sortingKeepsTheScope() {
+        assertTrue(sortedBy("facilityName", "ASC").contains(SCOPE_CLAUSE));
+    }
 }

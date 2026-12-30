@@ -9,6 +9,7 @@ import {
   translateOr,
   useAuthStore,
   useJurisdictionStore,
+  useRefreshJurisdictions,
   useTranslate,
   type NavItem,
 } from "@/shared";
@@ -80,6 +81,7 @@ export function AppShell() {
   const { t } = useTranslate();
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
+  useRefreshJurisdictions();
 
   const initials =
     user?.name?.slice(0, 2).toUpperCase() ??

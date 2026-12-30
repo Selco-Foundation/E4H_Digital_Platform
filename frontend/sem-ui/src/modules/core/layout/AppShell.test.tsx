@@ -37,6 +37,8 @@ vi.mock("@/shared", async (importOriginal) => {
     ...actual,
     useTranslate: vi.fn(),
     logoutUser: vi.fn(),
+    // Its own tests cover it; here it would call HRMS for the signed-in user.
+    useRefreshJurisdictions: vi.fn(),
     // Avoids LanguageSwitcher (rendered in the mobile header) firing a real
     // network call through useQuery on every render.
     useLanguages: () => [{ code: "en_IN", label: "English", nativeLabel: "English" }],

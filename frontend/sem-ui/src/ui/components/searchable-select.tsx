@@ -94,7 +94,7 @@ export function SearchableSelect<TOption extends SearchableSelectOption>({
           {/* Decorative; the word beside it is what assistive technology reads. */}
           {required ? (
             <>
-              <span className="text-destructive" aria-hidden="true"> *</span>
+              <span className="text-destructive" aria-hidden="true">*</span>
               <span className="sr-only"> (required)</span>
             </>
           ) : null}

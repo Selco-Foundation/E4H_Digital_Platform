@@ -1,6 +1,6 @@
 import { translateOr, useTranslate } from "@/shared";
 import { X } from "lucide-react";
-import type { RejectionReason } from "../../types/facility-review";
+import type { RejectionReason } from "../../types/rejection-reason";
 
 interface ReasonChipsProps {
   reasons: RejectionReason[];

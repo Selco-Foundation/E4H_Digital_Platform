@@ -5,36 +5,21 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/shared", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/shared")>()),
-  fetchFileUrls: vi.fn(),
   fetchMdmsMasters: vi.fn(),
   tenantId: () => "state",
 }));
+vi.mock("@/shared/api/activity-facility", () => ({ searchActivityFacilities: vi.fn() }));
 vi.mock("../services/activity-facility", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../services/activity-facility")>()),
-  searchActivityFacilities: vi.fn(),
   updateActivityFacilityWorkflow: vi.fn(),
 }));
-vi.mock("../services/asset", () => ({ searchAssets: vi.fn() }));
-vi.mock("../services/file-details", () => ({ fetchFileHeaders: vi.fn() }));
-vi.mock("../services/installation-report", () => ({ fetchInstallationReportFile: vi.fn() }));
-vi.mock("../utils/installation-report-zip", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../utils/installation-report-zip")>()),
-  saveFile: vi.fn(),
-}));
 
-import { fetchFileUrls, fetchMdmsMasters, useAuthStore } from "@/shared";
-import { searchActivityFacilities, updateActivityFacilityWorkflow } from "../services/activity-facility";
-import { searchAssets } from "../services/asset";
-import { fetchFileHeaders } from "../services/file-details";
-import { fetchInstallationReportFile } from "../services/installation-report";
-import type { FacilityReviewDetail } from "../types/facility-review";
+import { fetchMdmsMasters, useAuthStore } from "@/shared";
+import { searchActivityFacilities } from "@/shared/api/activity-facility";
+import { updateActivityFacilityWorkflow } from "../services/activity-facility";
 import { IR_REVIEWER_ROLE } from "../utils/access";
-import { saveFile } from "../utils/installation-report-zip";
-import { useDownloadReviewReport } from "./use-download-review-report";
-import { useFacilityAssets } from "./use-facility-assets";
 import { useFacilityReview } from "./use-facility-review";
-import { useInstallationImageCriteria, useRejectionReasonOptions } from "./use-review-masters";
-import { useSectionDocuments } from "./use-section-documents";
+import { useRejectionReasonOptions } from "./use-review-masters";
 import { toSubmitReviewBody, useSubmitReview } from "./use-submit-review";
 
 const initialAuth = useAuthStore.getState();
@@ -91,44 +76,7 @@ describe("useFacilityReview", () => {
   });
 });
 
-describe("useFacilityAssets", () => {
-  it("groups the assets and resolves their photos in one filestore call", async () => {
-    vi.mocked(searchAssets).mockResolvedValue([
-      { assetId: "a1", assetTypeID: "PANEL", documents: [{ documentType: "ASSET", fileStore: "f1" }] },
-      { assetId: "a2", assetTypeID: "PANEL", documents: [{ documentType: "ASSET", fileStore: "f1" }] },
-    ]);
-    vi.mocked(fetchFileUrls).mockResolvedValue({ fileStoreIds: [{ id: "f1", url: "https://f1" }] });
-
-    const { result } = renderHook(() => useFacilityAssets("af1"), { wrapper });
-
-    await waitFor(() => expect(result.current.isSuccess).toBe(true));
-    expect(searchAssets).toHaveBeenCalledWith(
-      { tenantId: "in", activityFacilityID: "af1" },
-      { limit: 1000, offset: 0 },
-      "token-1",
-      reviewer,
-    );
-    expect(fetchFileUrls).toHaveBeenCalledWith(["f1"], "in", "token-1", reviewer);
-    expect(result.current.data).toHaveLength(1);
-    expect(result.current.data?.[0].items[1].imageUrls).toEqual(["https://f1"]);
-  });
-});
-
-describe("review masters", () => {
-  it("reads the installation images asked for the system type", async () => {
-    vi.mocked(fetchMdmsMasters).mockResolvedValue({
-      InstallationImages: [
-        { InstallationImage: [{ code: "SITE", short_title: "Site", system_types: [{ code: "OFF_GRID", order: 1 }] }] },
-      ],
-    });
-
-    const { result } = renderHook(() => useInstallationImageCriteria("OFF_GRID"), { wrapper });
-
-    await waitFor(() => expect(result.current.isSuccess).toBe(true));
-    expect(fetchMdmsMasters).toHaveBeenCalledWith("state", "common-masters", ["InstallationImages"], "token-1", reviewer);
-    expect(result.current.data).toEqual([{ code: "SITE", shortTitle: "Site", description: undefined, requiredCount: undefined }]);
-  });
-
+describe("useRejectionReasonOptions", () => {
   it("reads the rejection reasons, Other last", async () => {
     vi.mocked(fetchMdmsMasters).mockResolvedValue({
       RejectionReasons: [{ code: "OTHER", name: "Other" }, { code: "B", name: "Blurry" }, { code: "X" }],
@@ -142,50 +90,6 @@ describe("review masters", () => {
       { code: "B", name: "Blurry" },
       { code: "OTHER", name: "Other" },
     ]);
-  });
-});
-
-describe("useSectionDocuments", () => {
-  const detail: FacilityReviewDetail = {
-    facility: { id: "af1", facilityName: "PHC", status: "SUBMITTED_BY_SUPERVISOR", canAct: true, isRectificationSite: false },
-    auditTrail: [],
-    latestAction: "SUBMIT_REPORT_A",
-    workflowDocuments: [
-      { documentType: "INSTALLATION_REPORT_BOM", fileStoreId: "r1" },
-      { documentType: "INSTALLATION_REPORT", fileStoreId: "r2" },
-      { documentType: "PANEL-IMAGE", fileStoreId: "p1" },
-    ],
-  };
-
-  it("loads only the opened sections, with file details for documents", async () => {
-    vi.mocked(fetchFileUrls).mockResolvedValue({
-      fileStoreIds: [
-        { id: "r1", url: "https://s/r1.pdf" },
-        { id: "r2", url: "https://s/r2.pdf" },
-      ],
-    });
-    vi.mocked(fetchFileHeaders)
-      .mockResolvedValueOnce({ contentDisposition: null, contentType: "application/pdf", contentLength: "1024" })
-      .mockRejectedValueOnce(new Error("cors"));
-
-    const { result } = renderHook(() => useSectionDocuments(detail, ["INSTALLATION_COMPLETION_REPORT"]), { wrapper });
-
-    await waitFor(() => expect(result.current.INSTALLATION_COMPLETION_REPORT.data).toBeDefined());
-    expect(fetchFileUrls).toHaveBeenCalledWith(["r1", "r2"], "in", "token-1", reviewer);
-    const documents = result.current.INSTALLATION_COMPLETION_REPORT.data!;
-    expect(documents.report).toMatchObject({ name: "r1.pdf", size: "1 KB", fileType: "pdf" });
-    // A file whose details can't be read is still listed.
-    expect(documents.supportingDocuments).toEqual([expect.objectContaining({ name: "r2.pdf" })]);
-  });
-
-  it("doesn't read file details for photos", async () => {
-    vi.mocked(fetchFileUrls).mockResolvedValue({ fileStoreIds: [{ id: "p1", url: "https://s/p1" }] });
-
-    const { result } = renderHook(() => useSectionDocuments(detail, ["PANEL"]), { wrapper });
-
-    await waitFor(() => expect(result.current.PANEL.data).toBeDefined());
-    expect(result.current.PANEL.data?.images).toEqual(["https://s/p1"]);
-    expect(fetchFileHeaders).not.toHaveBeenCalled();
   });
 });
 
@@ -234,29 +138,9 @@ describe("useSubmitReview", () => {
       reviewer,
     );
     expect(invalidate.mock.calls.map(([filters]) => filters?.queryKey?.[0])).toEqual([
-      "ir-review-facilities",
+      "activity-facilities",
       "ir-installation-plans",
-      "ir-facility-review",
+      "activity-facility-detail",
     ]);
-  });
-});
-
-describe("useDownloadReviewReport", () => {
-  it("saves a PDF under the shown name", async () => {
-    vi.mocked(fetchInstallationReportFile).mockResolvedValue(new Blob(["%PDF-1.7"]));
-
-    const { result } = renderHook(() => useDownloadReviewReport(), { wrapper });
-    await act(() => result.current.mutateAsync({ url: "https://s/r", filename: "PHC_Project.pdf" }));
-
-    expect(saveFile).toHaveBeenCalledWith(expect.any(Blob), "PHC_Project.pdf");
-  });
-
-  it("refuses a file that isn't a PDF", async () => {
-    vi.mocked(fetchInstallationReportFile).mockResolvedValue(new Blob(["<html>"]));
-
-    const { result } = renderHook(() => useDownloadReviewReport(), { wrapper });
-
-    await expect(result.current.mutateAsync({ url: "https://s/r", filename: "a.pdf" })).rejects.toThrow("not a PDF");
-    expect(saveFile).not.toHaveBeenCalled();
   });
 });

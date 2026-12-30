@@ -1,4 +1,4 @@
-import { translateOr, useTranslate } from "@/shared";
+import { fillPlaceholders, translateOr, useTranslate } from "@/shared";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -10,7 +10,6 @@ import {
   AlertDialogTitle,
 } from "@/ui";
 import type { ReviewDecision } from "../../hooks/use-submit-review";
-import { fillPlaceholders } from "../../utils/rejection-reasons";
 
 interface ConfirmReviewDialogProps {
   decision: ReviewDecision | null;
@@ -50,8 +49,8 @@ export function ConfirmReviewDialog({ decision, facilityName, isSubmitting, onCa
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogCancel disabled={isSubmitting}>{translateOr(t, "CORE_COMMON_CANCEL", "Cancel")}</AlertDialogCancel>
-          <AlertDialogAction
+          <AlertDialogCancel size="sm" disabled={isSubmitting}>{translateOr(t, "CORE_COMMON_CANCEL", "Cancel")}</AlertDialogCancel>
+          <AlertDialogAction size="sm"
             disabled={isSubmitting}
             onClick={(event) => {
               // Stay open until the request finishes; the page closes it.

@@ -108,10 +108,6 @@ public class InboxServiceV2 {
         Integer totalCount = getTotalApplicationCount(inboxRequest, inboxQueryConfiguration.getIndex());
         log.info("📊 Total applications count={}", totalCount);
 
-        // On Hold is counted even though it is kept out of the default bucket, so the filter shows
-        // how many are waiting before it is selected. getStatusCountQuery does the widening now -
-        // it already suppresses the client's status filter the same way, and doing it here would
-        // not reach the per-role clause that actually does the scoping.
         List<HashMap<String, Object>> statusCountMap =
                 getStatusCountMap(inboxRequest, inboxQueryConfiguration.getIndex());
         log.debug("📌 Status count map={}", statusCountMap);
@@ -392,14 +388,6 @@ public class InboxServiceV2 {
             inboxRequest.getInbox().setActionableStatusesByRole(
                     workflowService.getActionableStatusesByRole(inboxRequest.getRequestInfo(), businessServices,
                             inboxRequest.getInbox().getProcessSearchCriteria()));
-
-            // An On Hold ticket is parked rather than waiting on the role that could act on it, so
-            // it stays out of the default bucket - but only while the user has not asked for a
-            // status themselves. Asking for On Hold explicitly must still return them, which is why
-            // this is skipped the moment the client sends a status of its own.
-            if (CollectionUtils.isEmpty(inboxRequest.getInbox().getProcessSearchCriteria().getStatus())) {
-                inboxRequest.getInbox().setMineExcludedStatuses(new HashSet<>(ON_HOLD_STATUSES));
-            }
         } catch (Exception e) {
             log.error("❌ Failed to scope the inbox to the caller's actionable statuses, "
                     + "leaving the requested statuses untouched", e);

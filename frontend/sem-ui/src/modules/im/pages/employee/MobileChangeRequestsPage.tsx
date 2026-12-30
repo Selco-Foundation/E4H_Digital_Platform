@@ -6,9 +6,8 @@ import {
   useTranslate,
   type MobileChangeRequestView,
 } from "@/shared";
-import { Button, Pagination, Skeleton, toast, TopBar } from "@/ui";
+import { Button, Pagination, Skeleton, toast, TopBar, UnderlineTabs } from "@/ui";
 import { useEffect, useState, type ReactNode } from "react";
-import { UnderlineTabs } from "../../components/common/UnderlineTabs";
 import { MobileChangeDecisionDialog } from "../../components/mobile-change/MobileChangeDecisionDialog";
 import {
   MobileChangeRequestCardList,

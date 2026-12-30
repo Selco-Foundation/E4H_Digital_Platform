@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
   availableReasonOptions,
-  fillPlaceholders,
   hasAnyRejectionReason,
   isOtherReason,
   sortReasonOptions,
@@ -74,11 +73,5 @@ describe("toRejectionComments", () => {
         assetType: "INSTALLATION_IMAGE_SITE",
       },
     ]);
-  });
-});
-
-describe("fillPlaceholders", () => {
-  it("fills known placeholders and leaves unknown ones", () => {
-    expect(fillPlaceholders("At {{facilityName}} by {{ who }}", { facilityName: "PHC" })).toBe("At PHC by {{ who }}");
   });
 });

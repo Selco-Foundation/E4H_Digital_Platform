@@ -34,6 +34,7 @@ export {
 export {
   searchHrmsEmployees,
   type HrmsEmployee,
+  type HrmsJurisdiction,
   type HrmsEmployeeSearchCriteria,
   type HrmsEmployeeUser,
 } from "./api/hrms";
@@ -42,7 +43,11 @@ export {
   type BoundaryHierarchy,
   type BoundaryNode,
 } from "./api/boundary";
-export { fetchFacilities, type FacilitySummary } from "./api/facility";
+export {
+  searchFacilities,
+  type FacilitySearchCriteria,
+  type FacilitySearchResponse,
+} from "./api/facility";
 export {
   approveMobileChangeRequest,
   cancelMobileChangeRequest,
@@ -91,9 +96,9 @@ export { queryClient } from "./query/query-client";
 export { QueryProvider } from "./query/provider";
 export { useBoundary, useBoundaryHierarchy } from "./hooks/use-boundary";
 export { useDebouncedValue } from "./hooks/use-debounced-value";
-export { useFacility } from "./hooks/use-facility";
 export { useLanguages } from "./hooks/use-languages";
 export { useLoginBannerImages } from "./hooks/use-login-banner-images";
+export { useRefreshJurisdictions } from "./hooks/use-refresh-jurisdictions";
 export { useAuthStore, type AuthUser } from "./stores/auth-store";
 export { useJurisdictionStore } from "./stores/jurisdiction-store";
 export { isSessionRemembered, setRememberSession } from "./stores/session-persistence";
@@ -134,6 +139,7 @@ export {
   aggregateBoundaryCodes,
   aggregateBoundaryTypes,
   buildJurisdictionBoundaries,
+  jurisdictionsForRoles,
   type JurisdictionBoundaries,
 } from "./utils/boundary-util";
 export {
@@ -194,4 +200,96 @@ export {
   toMobileChangeRequestViews,
   type MobileChangeRequestView,
 } from "./utils/mobile-change-request";
+export {
+  createInstallationReportZip,
+  installationReportFilename,
+  installationReportsZipName,
+  isPdfFile,
+  saveFile,
+  type InstallationReportFile,
+} from "./utils/installation-report-zip";
+// An installation's report as the field team submitted it, read by the modules that list or review
+// field plan installations.
+export {
+  searchActivityFacilities,
+  type ActivityFacilitySearchCriteria,
+} from "./api/activity-facility";
+export { searchAssets, type AssetSearchCriteria } from "./api/asset";
+export { fetchFileHeaders, type FileHeaders } from "./api/file-details";
+export { fetchInstallationReportFile } from "./api/installation-report-file";
+export {
+  ACTIVITY_FACILITIES_QUERY_KEY,
+  ACTIVITY_FACILITY_DETAIL_QUERY_KEY,
+  useActivityFacilities,
+  useActivityFacilityDetail,
+  type UseActivityFacilitiesOptions,
+} from "./hooks/use-activity-facilities";
+export { useFacilityAssets } from "./hooks/use-facility-assets";
+export {
+  InstallationReportDownloadError,
+  useDownloadInstallationReport,
+  useDownloadInstallationReportsZip,
+  type InstallationReportSearch,
+} from "./hooks/use-installation-report-downloads";
+export { useInstallationImageCriteria } from "./hooks/use-installation-image-criteria";
+export { useSectionDocuments, type SectionDocumentsState } from "./hooks/use-section-documents";
+export type {
+  ActivityFacilityBoundary,
+  ActivityFacilityRecord,
+  ActivityFacilityRow,
+  ActivityFacilitySearchResponse,
+  ActivityTransaction,
+  ActivityWorkflowStep,
+  ReviewFacility,
+  ReviewFacilitySearchResult,
+  WorkflowDocument,
+} from "./types/activity-facility";
+export type { AssetSearchResponse, RegistryAsset, RegistryAssetDocument } from "./types/asset";
+export type {
+  AuditCheckpoint,
+  AuditReason,
+  AuditSectionReasons,
+  FacilityReviewDetail,
+  InstallationImageCriterion,
+  ReviewAssetGroup,
+  ReviewAssetItem,
+  ReviewFacilityDetails,
+  ReviewFile,
+  SectionDocuments,
+} from "./types/facility-review";
+export type { InstallationReportDocument, InstallationReportSearchResponse } from "./types/installation-report";
+export { assetCapacity, assetImageFileStoreIds, toAssetGroups } from "./utils/activity-review/asset-mapping";
+export {
+  blocksOfDistricts,
+  FACILITY_STATUS_FILTER_CODES,
+  facilityStatusTone,
+  pruneBlocks,
+  stateDistricts,
+  STATUS_PENDING_QC_REVIEW,
+  toBoundaryQuery,
+  toStatusQuery,
+  type FacilityStatusTone,
+} from "./utils/activity-review/facility-filters";
+export { toReviewFacility } from "./utils/activity-review/facility-mapping";
+export { buildAuditTrail, toFacilityReviewDetail } from "./utils/activity-review/facility-review-mapping";
+export { buildReviewSections, type ReviewSection } from "./utils/activity-review/facility-review-sections";
+export { criteriaForSystemType, type InstallationImageMasterEntry } from "./utils/activity-review/installation-images";
+export { isRectificationSite } from "./utils/activity-review/rectification";
+export {
+  formatFileSize,
+  groupSectionDocuments,
+  hasReportDocuments,
+  hasWarrantyCard,
+  installationImageSection,
+  isImageFile,
+  isMediaDocument,
+  isSectionDocument,
+  REPORT_SECTION,
+  sectionDocuments,
+  toReviewFile,
+  WARRANTY_CARD_SECTION,
+  type LoadedDocument,
+} from "./utils/activity-review/review-documents";
+export { formatEpochDdMmYyyy, formatEpochMmDdYyyy } from "./utils/date-format";
+export { fillPlaceholders } from "./utils/fill-placeholders";
 export type { ModuleDefinition, ModuleOverview, NavItem } from "./modules/types";

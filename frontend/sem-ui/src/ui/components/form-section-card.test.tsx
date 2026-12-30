@@ -71,4 +71,17 @@ describe("FormSectionCard", () => {
 
     expect(container.querySelector("hr")).not.toBeInTheDocument();
   });
+
+  it("puts an action beside the title", () => {
+    render(
+      <FormSectionCard icon={FactoryIcon} title="Facility Data" action={<button type="button">Download Template</button>}>
+        <p>child content</p>
+      </FormSectionCard>,
+    );
+
+    const title = screen.getByRole("heading", { name: "Facility Data" });
+    const action = screen.getByRole("button", { name: "Download Template" });
+    expect(title.closest("section")).toContainElement(action);
+    expect(action.compareDocumentPosition(screen.getByText("child content")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
 });

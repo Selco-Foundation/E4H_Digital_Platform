@@ -7,6 +7,7 @@ import type { ComplaintDetailsData, WorkflowDetailsData } from "../../types/inci
 vi.mock("@/shared", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/shared")>()),
   useLanguages: () => [{ code: "en_IN", label: "English", nativeLabel: "English" }],
+  useBoundary: () => ({ data: undefined }),
 }));
 vi.mock("@tanstack/react-router", () => ({
   Link: ({ to, children, ...rest }: { to: string; children: React.ReactNode }) => (
@@ -208,7 +209,7 @@ describe("ComplaintDetailsPage", () => {
     render(<ComplaintDetailsPage />);
 
     await user.click(screen.getByRole("button", { name: "Take action" }));
-    await user.click(screen.getByRole("menuitem", { name: "Revise" }));
+    await user.click(screen.getByRole("menuitem", { name: /^Revise/ }));
     const dialog = screen.getByRole("dialog");
     await user.type(within(dialog).getByLabelText(/Comments/), "Please revise the quotation with the correct spare part cost.");
     await user.click(within(dialog).getByRole("button", { name: "Submit" }));

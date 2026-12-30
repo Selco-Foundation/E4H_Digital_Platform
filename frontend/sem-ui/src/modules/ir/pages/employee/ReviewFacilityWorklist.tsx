@@ -1,45 +1,46 @@
 import {
+  blocksOfDistricts,
   employeeHomePath,
   extractApiErrorMessage,
+  FACILITY_STATUS_FILTER_CODES,
+  InstallationReportDownloadError,
+  installationReportsZipName,
+  pruneBlocks,
+  saveFile,
+  stateDistricts,
+  toBoundaryQuery,
+  toStatusQuery,
   translateOr,
   useAuthStore,
   useBoundary,
   useTranslate,
 } from "@/shared";
-import { Button, Pagination, Skeleton, TopBar, toast } from "@/ui";
+import {
+  Button,
+  FacilityCardList,
+  FacilityFilterPopover,
+  FacilityTable,
+  FacilityToolbar,
+  Pagination,
+  Skeleton,
+  TopBar,
+  toast,
+  type FacilityFilterKey,
+  type FacilityFilters,
+} from "@/ui";
 import { useNavigate, useParams, useSearch } from "@tanstack/react-router";
 import { Download } from "lucide-react";
 import { useState } from "react";
 import { ConfirmBulkApproveDialog } from "../../components/activities/ConfirmBulkApproveDialog";
-import {
-  FacilityFilterPopover,
-  type FacilityFilterKey,
-  type FacilityFilters,
-} from "../../components/activities/FacilityFilterPopover";
-import { FacilityCardList } from "../../components/activities/FacilityCardList";
-import { FacilityTable } from "../../components/activities/FacilityTable";
-import { FacilityToolbar } from "../../components/activities/FacilityToolbar";
 import { PlanInfoCard } from "../../components/activities/PlanInfoCard";
 import { useBulkApproveFacilities } from "../../hooks/use-bulk-approve-facilities";
-import {
-  InstallationReportDownloadError,
-  useDownloadInstallationReports,
-} from "../../hooks/use-download-installation-reports";
+import { useDownloadInstallationReports } from "../../hooks/use-download-installation-reports";
 import { useInstallationPlans } from "../../hooks/use-installation-plans";
 import { useReviewFacilities } from "../../hooks/use-review-facilities";
 import type { ReviewFacilitiesRouteSearch } from "../../routes";
 import { hasIrAccess } from "../../utils/access";
-import {
-  blocksOfDistricts,
-  FACILITY_STATUS_FILTER_CODES,
-  isSelectableFacility,
-  pruneBlocks,
-  stateDistricts,
-  toBoundaryQuery,
-  toStatusQuery,
-} from "../../utils/facility-filters";
-import { installationReportsZipName, saveFile } from "../../utils/installation-report-zip";
-import { irInstallationPlansPath } from "../../utils/paths";
+import { isSelectableFacility } from "../../utils/facility-selection";
+import { irActivityReviewPath, irInstallationPlansPath } from "../../utils/paths";
 
 const PAGE_SIZE = 10;
 // No "Items per Page": the list stays at 10 a page. Hidden here so the shared Pagination is unchanged.
@@ -238,11 +239,10 @@ export function ReviewFacilityWorklist() {
   } else if (facilities.length === 0) {
     list = emptyMessage(translateOr(t, "CS_NO_FACILITIES_FOUND", "No facilities found"));
   } else {
-    const selectionProps = {
-      planId,
-      facilities,
+    const selection = {
       selectedIds: current.ids,
       allSelected: current.all,
+      isSelectable: isSelectableFacility,
       onToggleAll: (checked: boolean) => setSelection({ scope, ids: checked ? selectableIds : [], all: checked }),
       onToggleOne: (id: string, checked: boolean) => {
         // Unticking one row after "all" keeps the page's other rows ticked, and stops meaning "all".
@@ -254,6 +254,11 @@ export function ReviewFacilityWorklist() {
         });
       },
     };
+    const listProps = {
+      facilities,
+      rowPath: (facility: { id: string }) => irActivityReviewPath(planId, facility.id),
+      selection,
+    };
     const hasSelection = current.all || current.ids.length > 0;
     let countSuffix = "";
     if (current.all) {
@@ -262,19 +267,19 @@ export function ReviewFacilityWorklist() {
       countSuffix = ` (${current.ids.length})`;
     }
     // Phones get one card per installation instead of the wide table; both share one selection.
-    // The design's table card: 24px 16px padding, the approve button (Medium) under the table on
+    // The design's table card: 24px 16px padding, the approve button (Small) under the table on
     // the right, 9px below it. Phones keep the cards on the page and the button under them.
     list = (
       <div className="flex flex-col items-end gap-[9px] md:rounded-xl md:bg-neutral-25 md:px-4 md:py-6 md:shadow-default">
         <div className="hidden w-full md:block">
-          <FacilityTable {...selectionProps} />
+          <FacilityTable {...listProps} />
         </div>
         <div className="w-full md:hidden">
-          <FacilityCardList {...selectionProps} />
+          <FacilityCardList {...listProps} />
         </div>
         <Button
           type="button"
-          size="lg"
+          size="sm"
           disabled={!hasSelection}
           loading={bulkApprove.isPending}
           onClick={() => setConfirmOpen(true)}
@@ -298,7 +303,12 @@ export function ReviewFacilityWorklist() {
           { label: plansTitle, to: irInstallationPlansPath() },
           { label: plan?.name ?? planId },
         ]}
-        actions={
+      />
+
+      <PlanInfoCard
+        plan={plan}
+        action={
+          // Sits on the plan's card, as the PM project details card's Download Reports.
           <Button
             type="button"
             variant="outline"
@@ -314,8 +324,6 @@ export function ReviewFacilityWorklist() {
           </Button>
         }
       />
-
-      <PlanInfoCard plan={plan} />
 
       <FacilityToolbar
         filters={

@@ -12,7 +12,7 @@ import java.util.List;
 public class IncidentQueryBuilder {
 
     private static final String CLOSED_STATUSES =
-            "'RESOLVED', 'CLOSEDAFTERRESOLUTION', 'REJECTED', 'CLOSEDAFTERREJECTION'";
+            "'RESOLVED', 'CLOSEDAFTERRESOLUTION', 'REJECTED', 'RMS_DEVICE_REJECTED', 'CLOSEDAFTERREJECTION'";
 
     /** Parked tickets: counted as on hold, not open. Still "not closed" for solar panel status. */
     private static final String ON_HOLD_STATUSES = "'OUT_OF_WARRANTY_ON_HOLD'";

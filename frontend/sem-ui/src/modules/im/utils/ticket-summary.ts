@@ -1,3 +1,4 @@
+import type { BoundaryHierarchy } from "@/shared";
 import type { ActionStamp, Incident, OutOfWarrantyResponse, WorkflowTimelineCheckpoint } from "../types/incident-details";
 import { formatEpochDdMmYyyy } from "./date-format";
 import { getAttachmentKind, getFileName } from "./file";
@@ -55,8 +56,39 @@ function issueValue(type?: string, subType?: string): Pick<SummaryField, "value"
   };
 }
 
-/** The Ticket Details card: the Figma's six fields, plus the Reported and Assessed issue (R-14), for every role. */
-export function toTicketDetailFields(incident: Incident): SummaryField[] {
+/**
+ * State, District, Block and Facility of the ticket's facility, read up the boundary tree from its
+ * boundary code so they are shown in the user's language. A level the tree doesn't give (it hasn't
+ * loaded, or the lookup failed) falls back to the English name stored on the ticket.
+ */
+function geographyFields(incident: Incident, hierarchy: BoundaryHierarchy | undefined): SummaryField[] {
+  const parentOf = (nodes: BoundaryHierarchy["facilities"], code: string | undefined) =>
+    nodes?.find((node) => node.code === code)?.parentCode;
+  const facility = incident.boundaryCode || undefined;
+  const block = parentOf(hierarchy?.facilities, facility);
+  const district = parentOf(hierarchy?.blocks, block);
+  const state = parentOf(hierarchy?.districts, district);
+
+  const field = (labelKey: string, label: string, code: string | undefined, stored?: string): SummaryField => ({
+    labelKey,
+    label,
+    value: orDash(stored ?? code),
+    valueKey: code ? `Boundary_${code}` : undefined,
+  });
+
+  return [
+    field("CS_STATE", "State", state),
+    field("CS_DISTRICT", "District", district, incident.district),
+    field("CS_BLOCK", "Block", block, incident.block),
+    field("CS_HEALTH_CARE", "Facility", facility),
+  ];
+}
+
+/**
+ * The Ticket Details card: the Figma's six fields, the ticket's geography, and the Reported and
+ * Assessed issue (R-14), for every role.
+ */
+export function toTicketDetailFields(incident: Incident, hierarchy?: BoundaryHierarchy): SummaryField[] {
   const type = incident.incidentType ?? "";
   const working = incident.systemFunctional ?? "";
 
@@ -75,6 +107,7 @@ export function toTicketDetailFields(incident: Incident): SummaryField[] {
       // im-services sends filedDate 0 when it was never set, so 0 means "use the created time" (as micro-ui).
       value: formatEpochDdMmYyyy(incident.filedDate || incident.auditDetails?.createdTime),
     },
+    ...geographyFields(incident, hierarchy),
     {
       labelKey: "IM_COMPONENT",
       label: "Component",
