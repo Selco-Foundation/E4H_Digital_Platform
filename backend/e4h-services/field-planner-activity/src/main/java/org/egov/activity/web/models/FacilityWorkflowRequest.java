@@ -25,6 +25,14 @@ public class FacilityWorkflowRequest {
     @NotNull
     private String activityFacilityId;
 
+    /**
+     * Manufacturer invoice number. Optional: only report submissions carry it, so approve/reject
+     * calls must not be refused for its absence. When present it is stored on the activity
+     * facility's additionalDetails and printed in the BOM installation report header.
+     */
+    @JsonProperty("invoiceNumber")
+    private String invoiceNumber;
+
     @JsonProperty
     private Workflow workflow;
 

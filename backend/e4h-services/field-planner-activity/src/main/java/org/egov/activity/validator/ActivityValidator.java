@@ -485,8 +485,14 @@ public class ActivityValidator {
      * is not an error here - it simply has no installation plan, hence no installation report.
      */
     public List<String> getFieldPlanIdsByProjectId(RequestInfo requestInfo, String projectId, String tenantId) {
+        return getFieldPlanIdsByProjectIds(requestInfo, List.of(projectId), tenantId);
+    }
+
+    /** Installation plans of all these projects, in one field-planner search. */
+    public List<String> getFieldPlanIdsByProjectIds(RequestInfo requestInfo, List<String> projectIds, String tenantId) {
+        String projectId = String.join(",", projectIds);
         FieldPlanSearchCriteria criteria = FieldPlanSearchCriteria.builder()
-                .projectId(List.of(projectId))
+                .projectId(projectIds)
                 .tenantId(tenantId)
                 .build();
         FieldPlanSearchRequest fieldPlanRequest = FieldPlanSearchRequest.builder()
@@ -508,6 +514,50 @@ public class ActivityValidator {
                 .toList();
         log.debug("Resolved {} installation plans for projectId: {}", fieldPlanIds.size(), projectId);
         return fieldPlanIds;
+    }
+
+    /**
+     * Distinct projects of these installation plans, from field-planner searches by plan id (one
+     * per maxLimit ids). A plan carries its project as projectId, or as the joined project.
+     */
+    public Set<String> getProjectIdsByFieldPlanIds(RequestInfo requestInfo, Collection<String> fieldPlanIds, String tenantId) {
+        return new HashSet<>(getProjectNamesByFieldPlanIds(requestInfo, fieldPlanIds, tenantId).keySet());
+    }
+
+    /**
+     * Projects of these installation plans as id -> name, from field-planner searches by plan id
+     * (one per maxLimit ids). The name is null when the plan carries only the projectId.
+     */
+    public Map<String, String> getProjectNamesByFieldPlanIds(RequestInfo requestInfo, Collection<String> fieldPlanIds, String tenantId) {
+        List<String> ids = fieldPlanIds.stream().filter(Objects::nonNull).distinct().toList();
+        Map<String, String> namesByProjectId = new HashMap<>();
+        int batchSize = Math.max(1, config.getMaxLimit());
+        for (int from = 0; from < ids.size(); from += batchSize) {
+            List<String> batch = ids.subList(from, Math.min(ids.size(), from + batchSize));
+            FieldPlanSearchRequest fieldPlanRequest = FieldPlanSearchRequest.builder()
+                    .requestInfo(requestInfo)
+                    .fieldPlan(FieldPlanSearchCriteria.builder().ids(batch).tenantId(tenantId).build())
+                    .build();
+            String url = config.getFieldPlanServiceHost() + config.getFieldPlanServiceSearchUrl()
+                    + "?tenantId=" + tenantId + "&offset=0&limit=" + batch.size();
+            Object response = serviceRequestRepository.fetchResult(new StringBuilder(url), fieldPlanRequest, Map.class);
+            FieldPlanResponse fieldPlanResponse = mapper.convertValue(response, FieldPlanResponse.class);
+            if (fieldPlanResponse == null || fieldPlanResponse.getFieldPlans() == null) {
+                continue;
+            }
+            for (FieldPlan fieldPlan : fieldPlanResponse.getFieldPlans()) {
+                String projectId = fieldPlan.getProjectId() != null ? fieldPlan.getProjectId()
+                        : (fieldPlan.getProject() != null ? fieldPlan.getProject().getId() : null);
+                if (projectId == null) {
+                    continue;
+                }
+                String name = fieldPlan.getProject() != null ? fieldPlan.getProject().getName() : null;
+                if (name != null || !namesByProjectId.containsKey(projectId)) {
+                    namesByProjectId.put(projectId, name);
+                }
+            }
+        }
+        return namesByProjectId;
     }
 
     public void isActivityAsignmentWithinFieldPlan(FieldPlan fieldPlan, ActivityAssignment activityAssignment, Map<String, String> errorMap) {
@@ -658,12 +708,19 @@ public class ActivityValidator {
                 && StringUtils.isBlank(activityFacility.getAssignedToMe())
                 && StringUtils.isBlank(activityFacility.getAssignedUserId())
                 && (activityFacility.getBoundaryCodes()==null || activityFacility.getBoundaryCodes().isEmpty())
+                && (activityFacility.getProjectIds()==null || activityFacility.getProjectIds().isEmpty())
+                && (activityFacility.getSystemTypes()==null || activityFacility.getSystemTypes().isEmpty())
+                && activityFacility.getAssignedFrom()==null && activityFacility.getAssignedTo()==null
                 && (activityFacility.getFacilityId()==null || activityFacility.getFacilityId().isEmpty())
                 && (activityFacility.getActivityCodes()==null || activityFacility.getActivityCodes().isEmpty())
                 && StringUtils.isBlank(activityFacility.getFacilityName()))
         {
             log.error("Any one Activity search field is required for Installation Plan Search");
             throw new CustomException("ACTIVITY_SEARCH_FIELDS", "Any one activity search field is required");
+        }
+        if (activityFacility.getAssignedFrom() != null && activityFacility.getAssignedTo() != null
+                && activityFacility.getAssignedFrom() > activityFacility.getAssignedTo()) {
+            throw new CustomException("INVALID_DATE_RANGE", "assignedFrom must not be after assignedTo");
         }
 
         if (!activityFacility.getTenantId().equals(tenantId)) {
