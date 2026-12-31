@@ -19,6 +19,7 @@ import org.egov.asset.web.models.Document;
 import org.egov.tracer.model.CustomException;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.RowCallbackHandler;
 import org.springframework.stereotype.Service;
 import org.springframework.util.CollectionUtils;
 
@@ -225,6 +226,100 @@ public class AssetService {
         }
     }
 
+    /**
+     * Re-evaluates the duplicate flag of the assets stored as potential duplicates, so a flag does
+     * not outlive the clash that raised it: correcting the serial number of one asset only rewrites
+     * that asset's own row, leaving the assets it used to clash with flagged in the database.
+     * <p>
+     * Done on read rather than by rewriting those other rows on update: writes go through the
+     * persister asynchronously, so republishing a row read a moment too early could undo a change
+     * still in flight. Assets not flagged are left alone, which keeps the common search free of
+     * any extra query.
+     * <p>
+     * Never throws: the flag is advisory, so the stored value is returned if it cannot be refreshed.
+     */
+    private void refreshPotentialDuplicates(List<Asset> assets) {
+        List<Asset> flagged = assets.stream()
+                .filter(asset -> asset.getAssetDetails() != null
+                        && Boolean.TRUE.equals(asset.getAssetDetails().get(AssetConstants.IS_POTENTIAL_DUPLICATE)))
+                .collect(Collectors.toList());
+        if (flagged.isEmpty()) {
+            return;
+        }
+        log.debug("Refreshing potential duplicate flags | flaggedCount={}", flagged.size());
+        try {
+            Map<List<String>, List<SerialHolder>> holdersByKey = findSerialHolders(flagged);
+            Map<DuplicateMatch, Optional<String>> facilityNames = new HashMap<>();
+            for (Asset asset : flagged) {
+                DuplicateMatch own = new DuplicateMatch(asset.getFacilityID(), asset.getTenantId());
+                // The asset is itself one of the holders in its own facility, so that facility only
+                // counts when it holds the serial number more than once.
+                List<DuplicateMatch> matches = holdersByKey
+                        .getOrDefault(Arrays.asList(asset.getBrandID(), asset.getSerialNumber()), List.of())
+                        .stream()
+                        .filter(holder -> holder.assetCount() > 1 || !holder.facility().equals(own))
+                        .map(SerialHolder::facility)
+                        .limit(MAX_DUPLICATE_FACILITIES)
+                        .collect(Collectors.toList());
+
+                Map<String, Object> assetDetails = new LinkedHashMap<>(asset.getAssetDetails());
+                if (matches.isEmpty()) {
+                    log.info("Duplicate no longer exists, clearing flag | assetId={} brandID={} serialNumber={}",
+                            asset.getAssetId(), asset.getBrandID(), asset.getSerialNumber());
+                    assetDetails.put(AssetConstants.IS_POTENTIAL_DUPLICATE, false);
+                    assetDetails.remove(AssetConstants.DUPLICATE_FACILITY_NAME);
+                } else {
+                    List<String> names = matches.stream()
+                            .map(match -> facilityNames.computeIfAbsent(match, key -> Optional.ofNullable(
+                                    facilityUtil.getFacilityName(key.tenantId(), key.facilityId()))))
+                            .flatMap(Optional::stream)
+                            .distinct()
+                            .collect(Collectors.toList());
+                    // Keep the stored names when none can be resolved right now.
+                    if (!names.isEmpty()) {
+                        assetDetails.put(AssetConstants.DUPLICATE_FACILITY_NAME, names);
+                    }
+                }
+                asset.setAssetDetails(assetDetails);
+            }
+        } catch (Exception e) {
+            log.error("Could not refresh potential duplicate flags, returning stored values | flaggedCount={} error={}",
+                    flagged.size(), e.getMessage(), e);
+        }
+    }
+
+    /* One health facility holding a brand + serial number, and how many of its assets carry it. */
+    private record SerialHolder(DuplicateMatch facility, int assetCount) {
+    }
+
+    /**
+     * Facilities currently holding the serial numbers of the given assets, keyed by
+     * [brand, serial number], oldest submission first. Same rule as {@link #findDuplicates}, in a
+     * single query for all assets.
+     */
+    private Map<List<String>, List<SerialHolder>> findSerialHolders(List<Asset> assets) {
+        List<String> serialNumbers = assets.stream()
+                .filter(asset -> StringUtils.isNoneBlank(asset.getBrandID(), asset.getSerialNumber()))
+                .map(Asset::getSerialNumber)
+                .distinct()
+                .collect(Collectors.toList());
+        Map<List<String>, List<SerialHolder>> holdersByKey = new HashMap<>();
+        if (serialNumbers.isEmpty()) {
+            return holdersByKey;
+        }
+        String query = "SELECT brand_id, serial_number, facility_id, tenant_id, COUNT(*) AS asset_count,"
+                + " MIN(created_time) AS first_created_time FROM asset"
+                + " WHERE serial_number IN (" + createQuery(serialNumbers) + ")"
+                + " GROUP BY brand_id, serial_number, facility_id, tenant_id ORDER BY first_created_time ASC";
+        RowCallbackHandler collectHolder = rs -> holdersByKey
+                .computeIfAbsent(Arrays.asList(rs.getString("brand_id"), rs.getString("serial_number")),
+                        key -> new ArrayList<>())
+                .add(new SerialHolder(new DuplicateMatch(rs.getString("facility_id"), rs.getString("tenant_id")),
+                        rs.getInt("asset_count")));
+        jdbcTemplate.query(query, collectHolder, serialNumbers.toArray());
+        return holdersByKey;
+    }
+
     public List<Asset> fetchAssetsWithDocuments(Asset request, int limit, int offset) {
         log.trace("AssetService::fetchAssetsWithDocuments called");
         log.info("Fetching assets with documents | tenantId={} limit={} offset={}",
@@ -244,6 +339,8 @@ public class AssetService {
                 log.debug("Enriched assetId={} with {} documents", asset.getAssetId(), documents.size());
             });
             log.info("Assets enriched with documents successfully | assetsCount={}", assets.size());
+
+            refreshPotentialDuplicates(assets);
         }
 
         return assets;
