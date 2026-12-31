@@ -10,6 +10,7 @@ import org.egov.activity.config.ActivityConfiguration;
 import org.egov.activity.service.ActivityFacilityUsersService;
 import org.egov.activity.service.ActivityService;
 import org.egov.activity.service.FacilityWorkflowService;
+import org.egov.activity.service.InstallationReportRegenerationService;
 import org.egov.activity.web.models.*;
 import org.egov.common.contract.models.RequestInfoWrapper;
 import org.egov.common.contract.response.ResponseInfo;
@@ -38,15 +39,17 @@ public class ActivityApiController {
     private final ActivityService activityService;
     private final ActivityFacilityUsersService facilityUsersService;
     private final FacilityWorkflowService facilityWorkflowService;
+    private final InstallationReportRegenerationService installationReportRegenerationService;
     private final KafkaTemplate<String, Object> kafkaTemplate;
 
     @Autowired
     public ActivityApiController(HttpServletRequest httpServletRequest,
-                                 ActivityService activityService, ActivityFacilityUsersService facilityUsersService, FacilityWorkflowService facilityWorkflowService, KafkaTemplate<String, Object> kafkaTemplate) {
+                                 ActivityService activityService, ActivityFacilityUsersService facilityUsersService, FacilityWorkflowService facilityWorkflowService, InstallationReportRegenerationService installationReportRegenerationService, KafkaTemplate<String, Object> kafkaTemplate) {
         this.httpServletRequest = httpServletRequest;
         this.activityService = activityService;
         this.facilityUsersService = facilityUsersService;
         this.facilityWorkflowService = facilityWorkflowService;
+        this.installationReportRegenerationService = installationReportRegenerationService;
         this.kafkaTemplate = kafkaTemplate;
     }
 
@@ -206,6 +209,25 @@ public class ActivityApiController {
         List<InstallationReportDocument> documents = activityService.searchInstallationReportDocumentsByProjectId(
                 requestInfoWrapper.getRequestInfo(), projectId, tenantId);
         return ResponseEntity.ok(buildInstallationReportResponse(requestInfoWrapper, documents));
+    }
+
+    /**
+     * One-off backfill: regenerates the INSTALLATION_REPORT_BOM PDFs named by their documentUid
+     * with the current pdf-service templates, and returns the UPDATE statements swapping the new
+     * fileStoreIds into eg_wf_document_v2 - that table has no update path through the service.
+     * <p>
+     * Disabled unless activity.installation-report.regenerate.enabled is true. Defaults to a dry
+     * run: the PDFs are generated and can be reviewed, but no SQL is handed out until the caller
+     * sends dryRun=false.
+     */
+    @PostMapping("/installation-report/_regenerate")
+    public ResponseEntity<InstallationReportRegenerateResponse> regenerateInstallationReports(
+            @ApiParam(value = "Documents to regenerate.", required = true) @Valid @RequestBody InstallationReportRegenerateRequest request) {
+        int documentCount = request.getDocumentUids() != null ? request.getDocumentUids().size() : 0;
+        log.info("Received installation report regeneration request for {} document(s)", documentCount);
+        InstallationReportRegenerateResponse response = installationReportRegenerationService.regenerate(request);
+        response.setResponseInfo(ResponseInfoFactory.createResponseInfo(request.getRequestInfo(), true));
+        return ResponseEntity.ok(response);
     }
 
     private InstallationReportDocumentResponse buildInstallationReportResponse(RequestInfoWrapper requestInfoWrapper,

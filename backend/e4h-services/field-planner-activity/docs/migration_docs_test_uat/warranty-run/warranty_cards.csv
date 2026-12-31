@@ -1,0 +1,7 @@
+activityFacilityId,processInstanceId,imageFile,documentUid,fileStoreId,rowId,status,error
+c2f7e036-c871-4746-b848-27e68a4e721e,e9bb01ac-858a-4c06-a834-49e7d9c4d13d,Bethlehem.IV.pdf,WARRANTY-CARD-image-1,,0070cd77-67b3-49f3-95e3-c4187a76f4c6,FAILED,<urlopen error [Errno 61] Connection refused>
+c2f7e036-c871-4746-b848-27e68a4e721e,e9bb01ac-858a-4c06-a834-49e7d9c4d13d,card1.jpeg,WARRANTY-CARD-image-2,,5b767bba-95e0-4edf-8ac3-c5d56a614834,FAILED,<urlopen error [Errno 61] Connection refused>
+c2f7e036-c871-4746-b848-27e68a4e721e,e9bb01ac-858a-4c06-a834-49e7d9c4d13d,card2.jpg,WARRANTY-CARD-image-3,,b9efe2b9-9a4a-4ed2-963b-63d2162d9fa6,FAILED,<urlopen error [Errno 61] Connection refused>
+c2f7e036-c871-4746-b848-27e68a4e721e,e9bb01ac-858a-4c06-a834-49e7d9c4d13d,Bethlehem.IV.pdf,WARRANTY-CARD-image-1,b57b9822-415a-4759-8a93-fa23a046fbe0,74180f7a-29eb-4338-ba7d-2eba690f51f0,UPLOADED,
+c2f7e036-c871-4746-b848-27e68a4e721e,e9bb01ac-858a-4c06-a834-49e7d9c4d13d,card1.jpeg,WARRANTY-CARD-image-2,02c6a30c-563c-41e0-bcb4-a6e97336c43c,f3a05b10-7d92-40b9-a617-70f3b28722e1,UPLOADED,
+c2f7e036-c871-4746-b848-27e68a4e721e,e9bb01ac-858a-4c06-a834-49e7d9c4d13d,card2.jpg,WARRANTY-CARD-image-3,9e85b6e8-25e3-4285-94d0-0539f1d5f373,38ec0143-9656-40e0-9f66-ffa742a6f0bb,UPLOADED,
