@@ -88,6 +88,22 @@ public final class EscalationActorUtil {
                     "Out of Warranty (Revised Quotation) - Pending with Tech POC";
             case EscalationWorkflowStates.PENDING_REVISION -> "Out of Warranty - Quotation Revision Pending with Vendor";
             case EscalationWorkflowStates.PENDING_FOR_REASSIGNMENT -> "Pending For Reassignment";
+            case EscalationWorkflowStates.PENDING_RESOLUTION_SENT_BACK -> "Sent Back - Pending with Vendor";
+            case EscalationWorkflowStates.OUT_OF_WARRANTY_PENDING_TECH_POC_ROUND_3 ->
+                    "Out of Warranty (Revision 2) - Pending with Tech POC";
+            case EscalationWorkflowStates.OUT_OF_WARRANTY_PENDING_TECH_POC_ROUND_4 ->
+                    "Out of Warranty (Revision 3) - Pending with Tech POC";
+            case EscalationWorkflowStates.PENDING_REVISION_ROUND_2 -> "Out of Warranty - Revision 2 Pending with Vendor";
+            case EscalationWorkflowStates.PENDING_REVISION_ROUND_3 -> "Out of Warranty - Revision 3 Pending with Vendor";
+            case EscalationWorkflowStates.PENDING_UPDATED_QUOTATION -> "Updated Quotation Pending with Vendor";
+            case EscalationWorkflowStates.PENDING_UPDATED_QUOTATION_ROUND_2 -> "Updated Quotation (Round 2) Pending with Vendor";
+            case EscalationWorkflowStates.PENDING_UPDATED_QUOTATION_ROUND_3 -> "Updated Quotation (Round 3) Pending with Vendor";
+            case EscalationWorkflowStates.PENDING_SPOC_QUOTATION_REVIEW -> "Updated Quotation - Pending with State SPOC";
+            case EscalationWorkflowStates.PENDING_SPOC_QUOTATION_REVIEW_ROUND_2 ->
+                    "Updated Quotation (Round 2) - Pending with State SPOC";
+            case EscalationWorkflowStates.PENDING_SPOC_QUOTATION_REVIEW_ROUND_3 ->
+                    "Updated Quotation (Round 3) - Pending with State SPOC";
+            case EscalationWorkflowStates.RMS_DEVICE_REJECTED -> "RMS Device - Declined by Tech POC";
             default -> applicationStatus;
         };
     }

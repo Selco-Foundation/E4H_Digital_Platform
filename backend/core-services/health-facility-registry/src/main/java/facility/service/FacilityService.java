@@ -30,13 +30,11 @@ public class FacilityService {
     /** Serialises additional_details for the mapped-vendor backfill's JSONB write. */
     private static final ObjectMapper ADDITIONAL_DETAILS_MAPPER = new ObjectMapper();
 
-    private static final String CATEGORY_HEALTH = "HEALTH";
-    public static final String CATEGORY_ANGANWADI = "ANGANWADI";
     /** When category is HEALTH, MDMS-style rule: at least one of HFR ID or NIN ID must be present. */
     private static final String ERR_HFR_OR_NIN_REQUIRED_WHEN_HEALTH =
             "When Facility Category is HEALTH, at least one of HFR ID or NIN ID is required.";
-    private static final String ERR_POC_USERNAME_REQUIRED_WHEN_ANGANWADI =
-            "PoC Username is required when Facility Category is ANGANWADI.";
+    private static final String ERR_POC_USERNAME_REQUIRED =
+            "PoC Username is required when Facility Category is %s.";
 
     private final FacilityRepository facilityRepository;
     private final JdbcTemplate jdbcTemplate;
@@ -237,7 +235,7 @@ public class FacilityService {
                 // Check uniqueness of facility name + boundaryCode
                 validateFacilityNameBoundaryCodeUnique(facility, tenantId);
 
-                validateAnganwadiPocUsernamePresent(facility.getFacilityCategory(), facility.getFacilityPocUsername(), tenantId);
+                validatePocUsernamePresent(facility.getFacilityCategory(), facility.getFacilityPocUsername(), tenantId);
 
                 tenantFacilities.add(facility);
             }
@@ -468,7 +466,7 @@ public class FacilityService {
 
     /**
      * Validates that HFR ID, NIN ID and POC username are unique across all three fields: any of
-     * them can become the POC's HRMS username (POC username for ANGANWADI, otherwise HFR ID then
+     * them can become the POC's HRMS username (POC username for non-HEALTH categories, otherwise HFR ID then
      * NIN ID), and HRMS does not allow two employees with the same username. A value is rejected
      * when it is used by another facility in the same request, by an existing facility in the
      * tenant (in any of the three columns), or as the code of an existing HRMS employee.
@@ -595,13 +593,16 @@ public class FacilityService {
         }
     }
 
-    /** POC username is required for ANGANWADI facilities, since it becomes the POC's HRMS username. */
-    private void validateAnganwadiPocUsernamePresent(String facilityCategory, String facilityPocUsername, String tenantId) {
-        String normalizedCategory = facilityCategory == null ? "" : facilityCategory.trim().toUpperCase(Locale.ROOT);
-        if (CATEGORY_ANGANWADI.equals(normalizedCategory)
+    /**
+     * POC username is required for non-HEALTH facilities (ANGANWADI, RAITHA_SAMPARKA_KENDRA, ...),
+     * since it becomes the POC's HRMS username.
+     */
+    private void validatePocUsernamePresent(String facilityCategory, String facilityPocUsername, String tenantId) {
+        if (FacilityCategories.usesPocUsername(facilityCategory)
                 && (facilityPocUsername == null || facilityPocUsername.isBlank())) {
-            log.warn("Missing facility POC username for ANGANWADI facility in tenant {}", tenantId);
-            throw new IllegalArgumentException(ERR_POC_USERNAME_REQUIRED_WHEN_ANGANWADI);
+            String normalizedCategory = FacilityCategories.normalize(facilityCategory);
+            log.warn("Missing facility POC username for {} facility in tenant {}", normalizedCategory, tenantId);
+            throw new IllegalArgumentException(String.format(ERR_POC_USERNAME_REQUIRED, normalizedCategory));
         }
     }
 
@@ -618,19 +619,14 @@ public class FacilityService {
         return code == null || code.isBlank() ? null : code.trim();
     }
 
+    /** HFR / NIN are mandatory only for HEALTH; other categories are identified by their PoC username. */
     private void validateCategoryBasedIdentifiers(String facilityCategory, String hfrId, String ninId) {
-        String normalizedCategory = facilityCategory == null ? "" : facilityCategory.trim().toUpperCase(Locale.ROOT);
-        if (CATEGORY_HEALTH.equals(normalizedCategory)) {
+        if (FacilityCategories.isHealth(facilityCategory)) {
             boolean hasHfr = hfrId != null && !hfrId.isBlank();
             boolean hasNin = ninId != null && !ninId.isBlank();
             if (!hasHfr && !hasNin) {
                 throw new IllegalArgumentException(ERR_HFR_OR_NIN_REQUIRED_WHEN_HEALTH);
             }
-            return;
-        }
-        if (CATEGORY_ANGANWADI.equals(normalizedCategory)) {
-            // Explicitly optional for ANGANWADI.
-            return;
         }
     }
 
@@ -648,7 +644,7 @@ public class FacilityService {
      *   <li>The user exists whenever the facility does: it is created if missing, inactive unless
      *       {@code active}.</li>
      *   <li>Its username always follows the facility identifier ({@code facilityPocUsername} for
-     *       {@code ANGANWADI}, otherwise HFR ID, then NIN ID), whatever the ONM state.</li>
+     *       non-HEALTH categories, otherwise HFR ID, then NIN ID), whatever the ONM state.</li>
      *   <li>When {@code active}, an inactive user is activated, and only then is its password set.
      *       Deactivation is the caller's job ({@link #deactivateFacilityPOCUser}).</li>
      * </ul>
@@ -677,21 +673,19 @@ public class FacilityService {
         facilityDetails.setPocName(preferColumn(facility.getFacilityPocName(), facilityDetails.getPocName()));
         facilityDetails.setPocEmail(preferColumn(facility.getFacilityPocEmail(), facilityDetails.getPocEmail()));
 
-        String normalizedCategory = facility.getFacilityCategory() == null
-                ? ""
-                : facility.getFacilityCategory().trim().toUpperCase(Locale.ROOT);
-        boolean isAnganwadi = CATEGORY_ANGANWADI.equals(normalizedCategory);
+        boolean usesPocUsername = FacilityCategories.usesPocUsername(facility.getFacilityCategory());
 
-        // Validate required fields (ANGANWADI: POC username + contact + name; HEALTH/other: HFR or NIN + contact + name)
-        if (isAnganwadi) {
+        // Validate required fields (non-HEALTH: POC username + contact + name; HEALTH/none: HFR or NIN + contact + name)
+        if (usesPocUsername) {
             String pocUsername = facility.getFacilityPocUsername() == null
                     ? ""
                     : facility.getFacilityPocUsername().trim();
             if (pocUsername.isBlank()
                     || facilityDetails.getPocContact() == null || facilityDetails.getPocContact().isBlank()
                     || facilityDetails.getPocName() == null || facilityDetails.getPocName().isBlank()) {
-                log.warn("Cannot create POC user for ANGANWADI facility {}: missing facility POC username, POC contact, or POC name. " +
+                log.warn("Cannot create POC user for {} facility {}: missing facility POC username, POC contact, or POC name. " +
                                 "POC username: {}, POC Contact: {}, POC Name: {}",
+                        FacilityCategories.normalize(facility.getFacilityCategory()),
                         sanitizeForLog(facility.getFacilityId()),
                         sanitizeForLog(pocUsername.isBlank() ? null : pocUsername),
                         sanitizeForLog(facilityDetails.getPocContact()),
@@ -728,7 +722,7 @@ public class FacilityService {
         String username;
         boolean usernameMatches;
         boolean updatingHfr = false;
-        if (isAnganwadi) {
+        if (usesPocUsername) {
             username = facility.getFacilityPocUsername().trim();
             usernameMatches = matchedEmployee != null && username.equals(codeOf(matchedEmployee));
         } else {
@@ -775,7 +769,7 @@ public class FacilityService {
         // never activates the user and never touches the password.
         if (!usernameMatches) {
             renamePocEmployeeAndSyncFacility(matchedEmployee, username, facility, tenantId, requestInfo,
-                    isAnganwadi, updatingHfr);
+                    usesPocUsername, updatingHfr);
         }
         if (active) {
             activatePocUser(matchedEmployee, username, facility, facilityDetails, requestInfo);
@@ -967,7 +961,7 @@ public class FacilityService {
         String effectiveNinId = update.getNinId();
         validateCategoryBasedIdentifiers(effectiveCategory, effectiveHfrId, effectiveNinId);
 
-        validateAnganwadiPocUsernamePresent(effectiveCategory, facility.getFacilityPocUsername(), update.getTenantId());
+        validatePocUsernamePresent(effectiveCategory, facility.getFacilityPocUsername(), update.getTenantId());
 
         // Only values this update introduces are checked: unchanged ones already belong to this
         // facility (and to its own HRMS user), and re-checking them would block unrelated edits on
@@ -1519,7 +1513,7 @@ public class FacilityService {
                         "FROM facility fac");
         query.append(" LEFT JOIN facility_address fa ON fac.addressid = fa.id ");
         query.append(result.getWhereClause());
-        query.append(buildBulkSearchOrderBy(request.getFacilityBulkSearchCriteria()));
+        query.append(QueryBuilderUtil.buildBulkSearchOrderBy(request.getFacilityBulkSearchCriteria()));
 
         List<Object> allParams = new ArrayList<>(result.getParams());
         if (!Boolean.TRUE.equals(request.getFacilityBulkSearchCriteria().getSendNonPaginatedResponse())) {
@@ -2164,12 +2158,8 @@ public class FacilityService {
     }
 
     public void updatedHRMSUser(FacilityUpdateRequest request, Facility existingFacilityDetails, Facility requestFacilityDetails){
-        String normalizedCategory = existingFacilityDetails.getFacilityCategory() == null
-                ? ""
-                : existingFacilityDetails.getFacilityCategory().trim().toUpperCase(Locale.ROOT);
-        boolean isAnganwadi = CATEGORY_ANGANWADI.equals(normalizedCategory);
         String username;
-        if (isAnganwadi) {
+        if (FacilityCategories.usesPocUsername(existingFacilityDetails.getFacilityCategory())) {
             username = existingFacilityDetails.getFacilityPocUsername() !=null && !existingFacilityDetails.getFacilityPocUsername().trim().isBlank() ?
                     existingFacilityDetails.getFacilityPocUsername().trim() : "";
         } else {
@@ -2198,16 +2188,12 @@ public class FacilityService {
 
     /**
      * Deactivates the HRMS POC user associated with a facility when the facility is marked as
-     * non ONM-ready. The username is resolved the same way it is created (POC username for ANGANWADI,
+     * non ONM-ready. The username is resolved the same way it is created (POC username for non-HEALTH categories,
      * otherwise HFR ID falling back to NIN ID). If no HRMS user exists, this is a no-op.
      */
     public void deactivateFacilityPOCUser(FacilityUpdateRequest request, Facility existingFacilityDetails) {
-        String normalizedCategory = existingFacilityDetails.getFacilityCategory() == null
-                ? ""
-                : existingFacilityDetails.getFacilityCategory().trim().toUpperCase(Locale.ROOT);
-        boolean isAnganwadi = CATEGORY_ANGANWADI.equals(normalizedCategory);
         String username;
-        if (isAnganwadi) {
+        if (FacilityCategories.usesPocUsername(existingFacilityDetails.getFacilityCategory())) {
             username = existingFacilityDetails.getFacilityPocUsername() != null && !existingFacilityDetails.getFacilityPocUsername().trim().isBlank()
                     ? existingFacilityDetails.getFacilityPocUsername().trim() : "";
         } else {
@@ -2275,7 +2261,7 @@ public class FacilityService {
      * Kibana index's {@code code} field.
      */
     private void renamePocEmployeeAndSyncFacility(Employee matchedEmployee, String newCode, Facility facility,
-            String tenantId, RequestInfo requestInfo, boolean isAnganwadi, boolean updatingHfr) {
+            String tenantId, RequestInfo requestInfo, boolean usesPocUsername, boolean updatingHfr) {
         log.info("POC identifier mismatch for facility {} (HRMS user code={}, expected={}); renaming HRMS user and syncing facility",
                 sanitizeForLog(facility.getFacilityId()), sanitizeForLog(matchedEmployee.getCode()), sanitizeForLog(newCode));
 
@@ -2308,7 +2294,7 @@ public class FacilityService {
                 .isActive(facility.getIsActive())
                 .build();
 
-        if (isAnganwadi) {
+        if (usesPocUsername) {
             updatePayload.setFacilityPocUsername(newCode);
             facility.setFacilityPocUsername(newCode);
         } else if (updatingHfr) {
@@ -2847,26 +2833,6 @@ public class FacilityService {
         }
         String[] segments = newBlockBoundaryCode.split("_");
         return segments[segments.length - 1];
-    }
-
-    /**
-     * Sort for bulk search, always ending in a unique tiebreaker.
-     *
-     * <p>{@code created_at} / {@code updated_at} are not unique — facilities loaded in the same
-     * import share a timestamp, and rows with a null timestamp all land together under
-     * {@code NULLS LAST}. Postgres may return tied rows in any order, and it need not be the same
-     * order across the separate queries a LIMIT/OFFSET walk issues. A caller paging through the
-     * whole table would then see some facilities twice and miss others entirely, with nothing in
-     * the response to indicate it happened.
-     *
-     * <p>Appending {@code fac.id} makes the total order deterministic, so every row is returned
-     * exactly once across a full scan.
-     */
-    private String buildBulkSearchOrderBy(FacilityBulkSearchCriteria criteria) {
-        String sortBy = criteria.getSortBy() != null ? criteria.getSortBy().trim().toLowerCase() : "updated_at";
-        String column = ("created_at".equals(sortBy) || "createdat".equals(sortBy)) ? "fac.created_at" : "fac.updated_at";
-        boolean asc = "asc".equalsIgnoreCase(criteria.getSortOrder());
-        return " ORDER BY " + column + (asc ? " ASC " : " DESC ") + " NULLS LAST, fac.id ASC ";
     }
 
 }

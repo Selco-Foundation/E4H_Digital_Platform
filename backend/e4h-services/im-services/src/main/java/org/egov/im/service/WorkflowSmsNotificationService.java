@@ -90,6 +90,17 @@ public class WorkflowSmsNotificationService {
                     List.of(new SmsRule(TPL_OUT_OF_WARRANTY_REVISION_REQUIRED, ROLE_COMPLAINT_RESOLVER))),
             Map.entry("SUBMIT_" + OUT_OF_WARRANTY_PENDING_TECH_POC_ROUND_2,
                     List.of(new SmsRule(TPL_OUT_OF_WARRANTY_REVISED_QUOTATION_SUBMITTED, ROLE_COMPLAINT_FACILITATOR_2))),
+            // SEM 4.0 revision rounds 2 and 3 and the spare-part OOW reuse the existing templates.
+            Map.entry("OOW_SPARE_PART_" + OUT_OF_WARRANTY_PENDING_TECH_POC,
+                    List.of(new SmsRule(TPL_OUT_OF_WARRANTY_QUOTATION_SUBMITTED, ROLE_COMPLAINT_FACILITATOR_2))),
+            Map.entry("REVISE_" + PENDING_REVISION_ROUND_2,
+                    List.of(new SmsRule(TPL_OUT_OF_WARRANTY_REVISION_REQUIRED, ROLE_COMPLAINT_RESOLVER))),
+            Map.entry("REVISE_" + PENDING_REVISION_ROUND_3,
+                    List.of(new SmsRule(TPL_OUT_OF_WARRANTY_REVISION_REQUIRED, ROLE_COMPLAINT_RESOLVER))),
+            Map.entry("SUBMIT_" + OUT_OF_WARRANTY_PENDING_TECH_POC_ROUND_3,
+                    List.of(new SmsRule(TPL_OUT_OF_WARRANTY_REVISED_QUOTATION_SUBMITTED, ROLE_COMPLAINT_FACILITATOR_2))),
+            Map.entry("SUBMIT_" + OUT_OF_WARRANTY_PENDING_TECH_POC_ROUND_4,
+                    List.of(new SmsRule(TPL_OUT_OF_WARRANTY_REVISED_QUOTATION_SUBMITTED, ROLE_COMPLAINT_FACILITATOR_2))),
             Map.entry("ASSIGN_" + PENDING_RESOLUTION_PREFIX + "OUT_OF_WARRANTY",
                     List.of(new SmsRule(TPL_OUT_OF_WARRANTY_ASSIGNED_VENDOR, ROLE_COMPLAINT_RESOLVER))),
             Map.entry("MARK_OUT_OF_SCOPE_" + OUT_OF_SCOPE, List.of(

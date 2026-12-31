@@ -10,17 +10,23 @@ logger = AppLogger().get_logger()
 # project.projectType is stored as the MDMS ProjectType record's `name`, not its `code`
 # (e.g. "DRE for Anganwadis - Anganwadis"), so the category is read directly off that string -
 # no MDMS lookup needed. The suffix after the last " - " is title-cased and plural for
-# Anganwadi, while facility_category values are upper-cased and singular ("HEALTH"/"ANGANWADI").
+# Anganwadi, while facility_category values are upper-cased and singular MDMS codes
+# ("HEALTH"/"ANGANWADI"/"RAITHA_SAMPARKA_KENDRA").
 _CATEGORY_SUFFIX_MAP = {
     "HEALTH": "HEALTH",
     "ANGANWADI": "ANGANWADI",
     "ANGANWADIS": "ANGANWADI",
+    "RAITHA SAMPARKA KENDRA": "RAITHA_SAMPARKA_KENDRA",
+    "RAITHA SAMPARKA KENDRAS": "RAITHA_SAMPARKA_KENDRA",
+    "RAITHA_SAMPARKA_KENDRA": "RAITHA_SAMPARKA_KENDRA",
+    "RSK": "RAITHA_SAMPARKA_KENDRA",
 }
 
 
 def category_from_project_type_name(project_type_name: Optional[str]) -> Optional[str]:
     """
-    Derive the facility category ("HEALTH"/"ANGANWADI") from a project's projectType name.
+    Derive the facility category ("HEALTH"/"ANGANWADI"/"RAITHA_SAMPARKA_KENDRA") from a project's
+    projectType name.
     Returns None for a missing or unrecognized suffix.
     """
     if not project_type_name:

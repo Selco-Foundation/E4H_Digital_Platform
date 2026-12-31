@@ -306,4 +306,19 @@ public class ActivityConfiguration {
     /** Most reports one installation-report/_download call lists; the rest are reported as truncated. */
     @Value("${installation.report.download.max:500}")
     private int installationReportDownloadMax;
+
+    /**
+     * Guards the one-off INSTALLATION_REPORT_BOM backfill endpoint. Off by default: it regenerates
+     * production PDFs and hands out UPDATE statements for eg_wf_document_v2, so it is switched on
+     * for the duration of a backfill and switched back off.
+     */
+    @Value("${activity.installation-report.regenerate.enabled:false}")
+    private Boolean installationReportRegenerateEnabled;
+
+    /**
+     * Documents accepted per backfill call. Each one is a pdf-service round trip inside a single
+     * synchronous request, so the cap keeps the call well short of any gateway read timeout.
+     */
+    @Value("${activity.installation-report.regenerate.max-batch-size:25}")
+    private Integer installationReportRegenerateMaxBatchSize;
 }

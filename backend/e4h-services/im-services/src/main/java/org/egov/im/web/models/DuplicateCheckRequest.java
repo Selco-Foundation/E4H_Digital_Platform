@@ -33,7 +33,8 @@ public class DuplicateCheckRequest {
         @JsonProperty("boundaryCode")
         private String boundaryCode = null;
 
+        // The issue type (HF component) the reporter chose
         @NotBlank
-        @JsonProperty("component")
-        private String component = null;
+        @JsonProperty("incidentType")
+        private String incidentType = null;
 }

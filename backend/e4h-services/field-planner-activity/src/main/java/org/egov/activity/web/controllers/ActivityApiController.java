@@ -13,6 +13,7 @@ import org.egov.activity.service.ActivityService;
 import org.egov.activity.service.ActivityFilterOptionsService;
 import org.egov.activity.service.ActivitySummaryService;
 import org.egov.activity.service.FacilityWorkflowService;
+import org.egov.activity.service.InstallationReportRegenerationService;
 import org.egov.activity.web.models.*;
 import org.egov.activity.web.models.otp.ActivityFacilityOtpRequest;
 import org.egov.activity.web.models.filter.FilterOptionsResponse;
@@ -46,6 +47,7 @@ public class ActivityApiController {
     private final ActivityService activityService;
     private final ActivityFacilityUsersService facilityUsersService;
     private final FacilityWorkflowService facilityWorkflowService;
+    private final InstallationReportRegenerationService installationReportRegenerationService;
     private final KafkaTemplate<String, Object> kafkaTemplate;
     private final ActivityFacilityOtpService otpService;
     private final ActivitySummaryService summaryService;
@@ -53,13 +55,14 @@ public class ActivityApiController {
 
     @Autowired
     public ActivityApiController(HttpServletRequest httpServletRequest,
-                                 ActivityService activityService, ActivityFacilityUsersService facilityUsersService, FacilityWorkflowService facilityWorkflowService, KafkaTemplate<String, Object> kafkaTemplate,
+                                 ActivityService activityService, ActivityFacilityUsersService facilityUsersService, FacilityWorkflowService facilityWorkflowService, KafkaTemplate<String, Object> kafkaTemplate,InstallationReportRegenerationService installationReportRegenerationService,
                                  ActivityFacilityOtpService otpService, ActivitySummaryService summaryService,
                                  ActivityFilterOptionsService filterOptionsService) {
         this.httpServletRequest = httpServletRequest;
         this.activityService = activityService;
         this.facilityUsersService = facilityUsersService;
         this.facilityWorkflowService = facilityWorkflowService;
+        this.installationReportRegenerationService = installationReportRegenerationService;
         this.kafkaTemplate = kafkaTemplate;
         this.otpService = otpService;
         this.summaryService = summaryService;
@@ -316,6 +319,25 @@ public class ActivityApiController {
             @RequestParam(value = "tenantId", required = false) String tenantId) {
         log.info("Received request to download installation reports");
         InstallationReportDownloadResponse response = activityService.downloadApprovedInstallationReports(request, tenantId);
+        response.setResponseInfo(ResponseInfoFactory.createResponseInfo(request.getRequestInfo(), true));
+        return ResponseEntity.ok(response);
+    }
+
+    /**
+     * One-off backfill: regenerates the INSTALLATION_REPORT_BOM PDFs named by their documentUid
+     * with the current pdf-service templates, and returns the UPDATE statements swapping the new
+     * fileStoreIds into eg_wf_document_v2 - that table has no update path through the service.
+     * <p>
+     * Disabled unless activity.installation-report.regenerate.enabled is true. Defaults to a dry
+     * run: the PDFs are generated and can be reviewed, but no SQL is handed out until the caller
+     * sends dryRun=false.
+     */
+    @PostMapping("/installation-report/_regenerate")
+    public ResponseEntity<InstallationReportRegenerateResponse> regenerateInstallationReports(
+            @ApiParam(value = "Documents to regenerate.", required = true) @Valid @RequestBody InstallationReportRegenerateRequest request) {
+        int documentCount = request.getDocumentUids() != null ? request.getDocumentUids().size() : 0;
+        log.info("Received installation report regeneration request for {} document(s)", documentCount);
+        InstallationReportRegenerateResponse response = installationReportRegenerationService.regenerate(request);
         response.setResponseInfo(ResponseInfoFactory.createResponseInfo(request.getRequestInfo(), true));
         return ResponseEntity.ok(response);
     }

@@ -451,11 +451,15 @@ SFP_FIELD_MAPS = {
 
 # ON GRID SYSTEM FUNCTIONALITY PARAMETERS: Data_Ingestion_Map (section, label) -> the
 # common-masters.BOMFormSchema fieldNames (AssetForm.AC_ON_GRID_*), one per occurrence of the pair
-# in sheet order - the 3-Phase table repeats its labels for R-N, Y-N, B-N, then R-Y, R-B, Y-B.
+# in sheet order. Labels follow the V2 form ("..._57_Image_Toggle_V2.xlsx"); a field whose meaning
+# did not change keeps its previous fieldName, one that did (kVA -> kW, per-pole breakers) has a new one.
 # Keyed by label rather than (row, col) so a row inserted in the ICC sheet does not shift every
 # value onto its neighbour's key, which is what happened to SFP_FIELD_MAP_AC_ON_GRID.
-_ONGRID_3PH = ("r_phase_neutral", "y_phase_neutral", "b_phase_neutral")
-_ONGRID_3PH_LL = ("r_y_phase", "r_b_phase", "y_b_phase")
+# (label suffix, key part, label prefix of the current row - the form omits "PCU/" on the Y one)
+_ONGRID_3PH = (("(R phase & Neutral)", "r_phase_neutral", "PCU/Inverter"),
+               ("(Y phase & Neutral)", "y_phase_neutral", "Inverter"),
+               ("(B phase & Neutral)", "b_phase_neutral", "PCU/Inverter"))
+_ONGRID_3PH_LL = (("(R & Y phase)", "r_y_phase"), ("(R & B phase)", "r_b_phase"), ("(Y & B phase)", "y_b_phase"))
 _ONGRID_STRINGS = [f"String {i}" for i in range(1, 6)] + ["Array"]
 _ONGRID_STRING_KEYS = [f"string{i}" for i in range(1, 6)] + ["array"]
 _ONGRID_POLARITY = (
@@ -466,23 +470,24 @@ _ONGRID_POLARITY = (
     + [(f"PCU/Inverter: PV Input Line {i}", f"ongrid_pcu_pv_input_line{i}_status") for i in range(1, 6)]
     + [
         ("PCU/Inverter: PCU Output (R-Y-B-N)", "ongrid_pcu_output_rybn_status"),
-        ("ACDB-1 PCU (R-Y-B-N)", "ongrid_acdb1_pcu_rybn_status"),
-        ("ACDB-1 ACDB-1 (R-Y-B-N)", "ongrid_acdb1_rybn_status"),
-        ("Solar Check Meter: ACDB-1 (R-Y-B-N)", "ongrid_solar_check_meter_acdb1_rybn_status"),
-        ("Solar Check Meter: Solar Check Meter (R-Y-B-N)", "ongrid_solar_check_meter_rybn_status"),
-        ("LT Panel Solar Check Meter (R-Y-B-N)", "ongrid_lt_panel_solar_check_meter_rybn_status"),
-        ("LT Panel Bi-Directional Meter (R-Y-B-N)", "ongrid_lt_panel_bidirectional_meter_rybn_status"),
-        ("Bi-Directional Meter: ACDB-2 (R-Y-B-N)", "ongrid_bidirectional_meter_acdb2_rybn_status"),
-        ("Bi-Directional Meter: Grid (R-Y-B-N)", "ongrid_bidirectional_meter_grid_rybn_status"),
+        ("GIPB PCU Output (R-Y-B-N)", "ongrid_gipb_pcu_output_rybn_status"),
+        ("GIPB Solar Meter (R-Y-B-N)", "ongrid_gipb_solar_meter_rybn_status"),
+        ("Solar Meter GIPB (R-Y-B-N)", "ongrid_solar_meter_gipb_rybn_status"),
+        ("Solar Meter Net Meter (R-Y-B-N)", "ongrid_solar_meter_net_meter_rybn_status"),
+        ("Net Meter Solar Meter (R-Y-B-N)", "ongrid_net_meter_solar_meter_rybn_status"),
+        ("Net Meter LT/HT Panel (R-Y-B-N)", "ongrid_net_meter_lt_ht_panel_rybn_status"),
+        ("LT/HT Panel Net Meter (R-Y-B-N)", "ongrid_lt_ht_panel_net_meter_rybn_status"),
+        ("LT/HT Panel Main Grid (R-Y-B-N)", "ongrid_lt_ht_panel_main_grid_rybn_status"),
     ]
 )
 _ONGRID_CONTINUITY = [
     ("DC side: Panel - Panel", "panel_panel"), ("DC side: Panel - MMS", "panel_mms"),
-    ("DC side: MMS - AJB", "mms_ajb"), ("DC side: AJB - Busbar", "ajb_busbar"),
-    ("DC side: Busbar - Earth pit", "busbar_earth_pit_dc"), ("AC side: Inverter - Busbar", "inverter_busbar"),
-    ("AC side: ACDB - Busbar", "acdb_busbar"), ("AC side: LT Panel - Busbar", "lt_panel_busbar"),
-    ("AC side: Loads - Busbar", "loads_busbar"), ("AC side: CO Switch - Busbar", "co_switch_busbar"),
-    ("AC side: Busbar - Earth pit", "busbar_earth_pit_ac"),
+    ("DC side: MMS - AJB", "mms_ajb"), ("DC side: AJB – Busbar (MET)", "ajb_busbar"),
+    ("DC side: Busbar (MET) - Earth pit", "busbar_earth_pit_dc"),
+    ("AC side: Inverter – Busbar (MET)", "inverter_busbar"),
+    # The GIPB is what the previous format called the ACDB, so it keeps that row's key.
+    ("AC side: GIPB – Busbar (MET)", "acdb_busbar"),
+    ("AC side: Busbar (MET) - Earth pit", "busbar_earth_pit_ac"),
     ("Lightning Arrester 1 LA - Aluminium cable", "la1_aluminium_cable"),
     ("Lightning Arrester 1 Aluminium cable – GI strip", "la1_cable_gi_strip"),
     ("Lightning Arrester 1 GI strip – Earth pit", "la1_gi_strip_earth_pit"),
@@ -492,14 +497,12 @@ _ONGRID_CONTINUITY = [
     ("AC – DC Earth pit interconnection", "ac_dc_earth_pit_interconnection"),
     ("LA 1 – LA 2 Earth pit interconnection", "la1_la2_earth_pit_interconnection"),
 ]
-_ONGRID_BREAKERS = (
-    [(f"PV Line-{i} & PCU MCB Isolator", f"pv_line_{i}_pcu_mcb") for i in range(1, 6)]
-    + [(f"ACDB Contactor {p}", f"acdb_contactor_{p.replace('-', '').lower()}") for p in ("R-Y", "Y-B", "R-B")]
-    + [(f"ACDB MCB {p}", f"acdb_mcb_{p.replace('-', '').lower()}") for p in ("R-Y", "Y-B", "R-B")]
-    + [(f"LT Panel Main MCB {p}", f"lt_panel_main_mcb_{p.replace('-', '').lower()}") for p in ("R-Y", "Y-B", "R-B")]
-    + [(f"LT Panel Phase MCB-{m} {p}", f"lt_panel_phase_mcb_{m}_{p.replace('-', '').lower()}")
-       for m in (1, 2, 3) for p in ("R-Y", "Y-B", "R-B")]
-)
+_ONGRID_BREAKERS = [
+    (f"{label} {poles} Pole", f"{key}_{poles}_pole")
+    for label, key in (("GIPB Contactor", "gipb_contactor"), ("GIPB MCB", "gipb_mcb"),
+                       ("LT/HT Panel Main MCB", "lt_ht_panel_main_mcb"))
+    for poles in (2, 4)
+]
 _ONGRID_ORIENTATION = [
     ("Is the orientation on the solar system’s basic operational instructions given to the health center POC?",
      "ongrid_operational_instructions_status"),
@@ -538,22 +541,15 @@ _SFP_LABEL_ROWS_AC_ON_GRID = (
     + [
         ("PCU/Inverter & Charge Controller Details", "Number of PCUs/Inverters", ["ongrid_no_of_pcus_inverters"], None, False),
         ("PCU/Inverter & Charge Controller Details", "Number of Charge Controllers", ["ongrid_no_of_charge_controllers"], None, False),
-        ("PCU/Inverter & Charge Controller Details", "Ratings of each PCU/Inverter (kVA)", ["ongrid_each_pcu_rating_kva"], "kVA:", False),
+        ("PCU/Inverter & Charge Controller Details", "Ratings of each PCU/Inverter (kW)", ["ongrid_each_pcu_rating_kw"], "kW:", False),
         ("PCU/Inverter & Charge Controller Details", "Ratings of each PCU/Inverter (Phase)", ["ongrid_each_pcu_rating_phase"], "Phase:", False),
         ("PCU/Inverter & Charge Controller Details", "Charge Controller ratings", ["ongrid_charge_controller_ratings"], None, False),
-        ("PCU/Inverter & Charge Controller Details", "Total capacity of the PCU/Inverter (kVA)", ["ongrid_total_pcu_capacity_kva"], "kVA:", False),
+        ("PCU/Inverter & Charge Controller Details", "Total capacity of the PCU/Inverter (kW)", ["ongrid_total_pcu_capacity_kw"], "kW:", False),
+        ("PCU/Inverter & Charge Controller Details", "Total capacity of the PCU/Inverter (Phase)", ["ongrid_total_pcu_capacity_phase"], "Phase:", False),
         ("PCU/Inverter & Charge Controller Details", "Number of MPPTs", ["ongrid_no_of_mppts"], None, False),
-        ("1-Phase PCU/Inverter Parameters", "Load voltage/Inverter output voltage", ["ongrid_1ph_load_voltage_mv"], None, False),
-        ("1-Phase PCU/Inverter Parameters", "Inverter output frequency", ["ongrid_1ph_output_frequency_mv"], None, False),
-        ("1-Phase PCU/Inverter Parameters", "Inverter output power", ["ongrid_1ph_output_power_mv"], None, False),
-        ("3-Phase PCU/Inverter Parameters", "Load voltage/Inverter output voltage",
-         [f"ongrid_3ph_{p}_mv" for p in _ONGRID_3PH], None, False),
-        ("3-Phase PCU/Inverter Parameters", "Inverter output frequency",
-         [f"ongrid_3ph_{p}_freq_mv" for p in _ONGRID_3PH + _ONGRID_3PH_LL], None, False),
-        ("3-Phase PCU/Inverter Parameters", "Inverter output current at full load",
-         [f"ongrid_3ph_{p}_current_mv" for p in _ONGRID_3PH], None, False),
-        ("3-Phase PCU/Inverter Parameters", "Inverter output voltage",
-         [f"ongrid_3ph_{p}_voltage_mv" for p in _ONGRID_3PH_LL], None, False),
+        ("1-Phase PCU/Inverter Parameters", "PCU/Inverter output voltage", ["ongrid_1ph_load_voltage_mv"], None, False),
+        ("1-Phase PCU/Inverter Parameters", "PCU/Inverter output frequency", ["ongrid_1ph_output_frequency_mv"], None, False),
+        ("1-Phase PCU/Inverter Parameters", "PCU/Inverter output power", ["ongrid_1ph_output_power_mv"], None, False),
         ("PCU/Inverter Display", "Display", ["ongrid_pcu_display_status"], "ON - Clear display", True),
         ("PCU/Inverter Display", "Parameters", ["ongrid_pcu_display_parameters"], "Normal", True),
         ("Earth Pit Tests", "DC Earthing", ["ongrid_earth_pit_dc_earthing_mv"], None, False),
@@ -561,12 +557,19 @@ _SFP_LABEL_ROWS_AC_ON_GRID = (
         ("Earth Pit Tests", "Lightning arrester-1", ["ongrid_earth_pit_lightning_arrester_1_mv"], None, False),
         ("Earth Pit Tests", "Lightning arrester-2", ["ongrid_earth_pit_lightning_arrester_2_mv"], None, False),
     ]
+    + [("3-Phase PCU/Inverter Parameters", f"{prefix}: {suffix}", [f"ongrid_3ph_{phase}{measure}_mv"], None, False)
+       for suffix, phase, current_prefix in _ONGRID_3PH
+       for prefix, measure in (("PCU/Inverter output voltage", ""), ("PCU/Inverter output frequency", "_freq"),
+                               (f"{current_prefix} output current at full load", "_current"))]
+    + [("3-Phase PCU/Inverter Parameters", f"PCU/Inverter output voltage: {suffix}",
+        [f"ongrid_3ph_{phase}_voltage_mv"], None, False) for suffix, phase in _ONGRID_3PH_LL]
     + [("Power Lines Polarity Check", label, [key], "Verified", True) for label, key in _ONGRID_POLARITY]
     + [("Earth-Down Conductor Continuity Test", label, [f"ongrid_continuity_{key}_mv"], None, False)
        for label, key in _ONGRID_CONTINUITY]
-    + [("Isolator & Breaker Functionality Check", f"{label} - {state}", [f"ongrid_{key}_{state.lower()}_voltage"], None, False)
+    + [("Breaker Functionality Check", f"{label} - {state}", [f"ongrid_{key}_{state.lower()}_voltage"], None, False)
        for label, key in _ONGRID_BREAKERS for state in ("ON", "OFF")]
     + [("Orientation Checklist", label, [key], "YES", True) for label, key in _ONGRID_ORIENTATION]
+    + [("Orientation Checklist", "Additional remarks", ["ongrid_orientation_additional_remarks"], None, False)]
 )
 
 SFP_LABEL_FIELDS = {
@@ -712,7 +715,38 @@ def validate_icc_report(wb, requested_system_type):
             f"{_INTERNAL_TO_SYSTEM_TYPE.get(detected_type, detected_type)}."
         )
 
+    if detected_type == "ac_on_grid":
+        _validate_on_grid_bom_rows(instances)
+
     return detected_type
+
+
+def _validate_on_grid_bom_rows(instances):
+    """Rejects an AC_ON_GRID workbook whose BOM rows are not the ones of the bundled template.
+
+    align_bom_rows() pairs rows by position, so a workbook of the previous form (Solar Battery,
+    ACDB, Isolator MCBs rows) would convert without any error but with every value stored under
+    its neighbour's key.
+    """
+    with open(os.path.join(TEMPLATE_DIR, TEMPLATE_BY_TYPE["ac_on_grid"])) as f:
+        template = json.load(f)
+    toggle_label = normalize_label(SECTION_VISIBILITY_LABEL)
+    expected = [label for label, _ in extract_bom_entries(
+        extract_section_rows(template, SECTION_TEMPLATE_HEADERS["Bill Of Material"]))]
+    actual = [inst["label"] for inst in instances
+              if inst["section"] == "Bill Of Material" and normalize_label(inst["label"]) != toggle_label]
+    if [normalize_label(label) for label in actual] == [normalize_label(label) for label in expected]:
+        return
+
+    expected_labels = {normalize_label(label) for label in expected}
+    actual_labels = {normalize_label(label) for label in actual}
+    missing = [label for label in expected if normalize_label(label) not in actual_labels]
+    unexpected = [label for label in actual if normalize_label(label) not in expected_labels]
+    raise ICCValidationError(
+        "The uploaded On-Grid ICC report does not use the current form: its Bill Of Material rows "
+        f"differ. Missing: {missing or 'none'}; not expected: {unexpected or 'none'}. "
+        "Please download and fill in the latest On-Grid template."
+    )
 
 
 _INTERNAL_TO_SYSTEM_TYPE = {v: k for k, v in SYSTEM_TYPE_TO_INTERNAL.items() if v}
@@ -1114,7 +1148,7 @@ BRAND_SCHEMA_CODE = "asset-registry.BrandSchema"
 # type, and which asset_type_code (from BRAND_SCHEMA_CODE) it must be validated against. Mirrors
 # FieldPlannerService.INVERTER_KEY_CANDIDATES on the Java side: DC has no dedicated inverter (the
 # CCU serves that role), HYBRID's is the "hybrid PCU", AC_OFF_GRID/AC_ON_GRID call it "inverter".
-# AC_ON_GRID has no battery bank at all, so it's omitted from that type's mapping.
+# AC_ON_GRID has no battery bank at all, so it has no BATTERY entry.
 BOM_BRAND_FIELDS_BY_TYPE = {
     "dc": {
         "solar_module_make": "PANEL",
@@ -1133,7 +1167,6 @@ BOM_BRAND_FIELDS_BY_TYPE = {
     },
     "ac_on_grid": {
         "solar_module_make": "PANEL",
-        "solar_battery_make": "BATTERY",
         "solar_on_grid_pcu_inverter_make": "INVERTER",
     },
 }

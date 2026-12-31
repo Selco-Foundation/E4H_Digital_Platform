@@ -6,7 +6,7 @@ import pandas as pd
 
 from app.utils.facility_validator import (
     ERR_HFR_OR_NIN_REQUIRED_WHEN_HEALTH,
-    ERR_POC_USERNAME_REQUIRED_WHEN_ANGANWADI,
+    ERR_POC_USERNAME_REQUIRED_WHEN_NOT_HEALTH,
 )
 from openpyxl import load_workbook
 from openpyxl.comments import Comment
@@ -732,7 +732,7 @@ def add_facility_category_conditional_validations(file_path: str, sheet_name: st
     """
     Excel client-side rules aligned with facility_validator:
     - HEALTH: at least one of HFR ID or NIN ID (MDMS atLeastOneRequired semantics)
-    - ANGANWADI: PoC Username required
+    - any other category (ANGANWADI, RAITHA_SAMPARKA_KENDRA, ...): PoC Username required
     """
     try:
         wb = load_workbook(file_path)
@@ -772,7 +772,8 @@ def add_facility_category_conditional_validations(file_path: str, sheet_name: st
 
         if cat_letter and poc_letter:
             poc_formula = (
-                f'=IF(UPPER(TRIM(${cat_letter}2))="ANGANWADI",LEN(TRIM({poc_letter}2))>0,TRUE)'
+                f'=IF(OR(LEN(TRIM(${cat_letter}2))=0,UPPER(TRIM(${cat_letter}2))="HEALTH"),TRUE,'
+                f'LEN(TRIM({poc_letter}2))>0)'
             )
             dv_poc = DataValidation(
                 type="custom",
@@ -780,7 +781,7 @@ def add_facility_category_conditional_validations(file_path: str, sheet_name: st
                 allow_blank=True,
                 showErrorMessage=True,
                 errorTitle="Validation",
-                error=ERR_POC_USERNAME_REQUIRED_WHEN_ANGANWADI,
+                error=ERR_POC_USERNAME_REQUIRED_WHEN_NOT_HEALTH,
             )
             ws.add_data_validation(dv_poc)
             dv_poc.add(f"{poc_letter}2:{poc_letter}{max_row}")
@@ -794,7 +795,7 @@ def add_health_category_hfr_nin_validations(
     file_path: str,
     sheet_name: str,
 ) -> None:
-    """Backward-compatible alias; applies HEALTH HFR/NIN and ANGANWADI PoC Username rules."""
+    """Backward-compatible alias; applies HEALTH HFR/NIN and non-HEALTH PoC Username rules."""
     add_facility_category_conditional_validations(file_path, sheet_name)
 
 

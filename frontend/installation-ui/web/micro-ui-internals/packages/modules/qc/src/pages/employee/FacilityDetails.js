@@ -152,7 +152,8 @@ const FacilityDetails = ({t}) => {
 
   const installationImageCriteria = getInstallationImageCriteriaBySystemType(
     mdmsResponse?.["common-masters"]?.["InstallationImages"]?.[0]?.["InstallationImage"] || [],
-    facilityDetails.systemType
+    facilityDetails.systemType,
+    facilityData?.workflow?.[0]?.documents
   );
   const hasInstallationReport = facilityData?.workflow?.[0]?.documents?.some((document) => (
     [
