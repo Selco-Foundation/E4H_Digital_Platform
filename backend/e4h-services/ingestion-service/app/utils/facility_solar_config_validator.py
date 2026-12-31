@@ -78,6 +78,8 @@ _DEFAULT_RULES: List[Dict[str, Any]] = [
     {"facilityType": "ANGANWADI", "systemType": "AC_OFF_GRID", "solutionDesignType": "LIGHT_FAN_EQUIPMENT", "capacityKwp": 0.63},
     {"facilityType": "ANGANWADI", "systemType": "AC_OFF_GRID", "solutionDesignType": "LIGHT_FAN_EQUIPMENT", "capacityKwp": 1.0},
     {"facilityType": "ANGANWADI", "systemType": "DC_OFF_GRID", "solutionDesignType": "ONLY_LIGHT_FAN", "capacityKwp": 0.25},
+    {"facilityType": "RAITHA_SAMPARKA_KENDRA", "systemType": "AC_ON_GRID", "solutionDesignType": "RSK_ONGRID_SYSTEM", "capacityKwp": 0.63},
+    {"facilityType": "RAITHA_SAMPARKA_KENDRA", "systemType": "AC_ON_GRID", "solutionDesignType": "RSK_ONGRID_SYSTEM", "capacityKwp": 1.0},
 ]
 
 SolarRulesIndex = Dict[Tuple[str, str], Set[Tuple[str, float]]]
