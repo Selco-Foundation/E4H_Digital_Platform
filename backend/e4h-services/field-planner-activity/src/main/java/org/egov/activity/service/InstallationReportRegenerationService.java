@@ -220,7 +220,7 @@ public class InstallationReportRegenerationService {
         // Unscoped, like the workflow-update re-read: the caller named these documents explicitly,
         // so a missing assignment row must not read as "facility not found".
         List<ActivityFacility> activityFacilities = activityService.searchActivityFacility(searchRequest,
-                activityConfiguration.getMaxLimit(), activityConfiguration.getDefaultOffset(), tenantId, false, null, false);
+                activityConfiguration.getMaxLimit(), activityConfiguration.getDefaultOffset(), tenantId, false, null);
         if (activityFacilities == null || activityFacilities.isEmpty()) {
             throw new CustomException("FACILITY_NOT_FOUND", "Activity Facility not found with ID: " + activityFacilityId);
         }

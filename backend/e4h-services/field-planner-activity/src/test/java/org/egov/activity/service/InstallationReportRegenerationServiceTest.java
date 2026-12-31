@@ -79,7 +79,7 @@ class InstallationReportRegenerationServiceTest {
         when(activityConfiguration.getDefaultOffset()).thenReturn(0);
 
         when(activityService.searchActivityFacility(any(ActivityFacilitySearchRequest.class), anyInt(), anyInt(),
-                anyString(), anyBoolean(), isNull(), anyBoolean())).thenReturn(List.of(activityFacility()));
+                anyString(), anyBoolean(), isNull())).thenReturn(List.of(activityFacility()));
         when(facilityWorkflowService.getProcessInstanceById(anyString(), anyString(), any(RequestInfo.class), anyInt()))
                 .thenReturn(List.of(otherSubmission(), reportSubmission()));
         when(bomPdfService.generateInstallationReportPdf(any(RequestInfo.class), any(ActivityFacility.class), any()))
@@ -231,7 +231,7 @@ class InstallationReportRegenerationServiceTest {
         service.regenerate(request(Boolean.TRUE, DOCUMENT_UID, secondUid));
 
         verify(activityService, times(1)).searchActivityFacility(any(ActivityFacilitySearchRequest.class), anyInt(),
-                anyInt(), anyString(), anyBoolean(), isNull(), anyBoolean());
+                anyInt(), anyString(), anyBoolean(), isNull());
         verify(facilityWorkflowService, times(1)).getProcessInstanceById(anyString(), anyString(),
                 any(RequestInfo.class), anyInt());
     }
