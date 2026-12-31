@@ -26,6 +26,7 @@ import org.springframework.stereotype.Service;
 
 import java.sql.Array;
 import org.apache.commons.lang3.StringUtils;
+import org.springframework.util.CollectionUtils;
 
 import java.util.*;
 import java.util.stream.Collectors;
@@ -404,6 +405,32 @@ public class ActivityService {
         return activityAssignments;
     }
 
+    /**
+     * Turns the Filter sheet's projectIds into a fieldPlanId filter (their installation plans, from
+     * field-planner), intersected with any fieldPlanId already in the request. When nothing is left
+     * the criteria is marked noProjectMatch so the search returns nothing. Called once per /_search,
+     * before both the page and the count queries.
+     */
+    public void applyProjectFilter(ActivityFacilitySearchRequest request, String urlTenantId) {
+        ActivityFacilitySearchCriteria criteria = request != null ? request.getCriteria() : null;
+        if (criteria == null || CollectionUtils.isEmpty(criteria.getProjectIds())) {
+            return;
+        }
+        String tenantId = StringUtils.isNotBlank(criteria.getTenantId()) ? criteria.getTenantId() : urlTenantId;
+        List<String> projectIds = criteria.getProjectIds().stream().filter(StringUtils::isNotBlank).distinct().toList();
+        List<String> fieldPlanIds = projectIds.isEmpty() ? List.of()
+                : new ArrayList<>(activityValidator.getFieldPlanIdsByProjectIds(request.getRequestInfo(), projectIds, tenantId));
+        if (!CollectionUtils.isEmpty(criteria.getFieldPlanId())) {
+            fieldPlanIds.retainAll(criteria.getFieldPlanId());
+        }
+        log.debug("Project filter {} resolved to {} installation plans", projectIds, fieldPlanIds.size());
+        if (fieldPlanIds.isEmpty()) {
+            criteria.setNoProjectMatch(true);
+        } else {
+            criteria.setFieldPlanId(fieldPlanIds);
+        }
+    }
+
     public List<ActivityFacility> searchActivityFacility(ActivityFacilitySearchRequest request, Integer limit, Integer offset, String tenantId, Boolean includeDeleted, Long lastChangedSince) {
         return searchActivityFacility(request, limit, offset, tenantId, includeDeleted, lastChangedSince, true);
     }
@@ -546,6 +573,120 @@ public class ActivityService {
         log.info("Returning {} installation report documents out of {} approved activity facilities",
                 installationReportDocuments.size(), activityFacilities.size());
         return installationReportDocuments;
+    }
+
+    /**
+     * Approved installation reports (APPROVED_BY_QC_SPOC) matching the technician's download filters,
+     * scoped like every activity facility search to the caller's own assignments.
+     */
+    public int countApprovedInstallationReports(InstallationReportFilterRequest request, String tenantId) {
+        String resolvedTenantId = resolveTenantId(tenantId);
+        ActivityFacilitySearchCriteria criteria = buildApprovedInstallationReportCriteria(request, resolvedTenantId);
+        if (criteria == null) {
+            return 0;
+        }
+        Integer count = countAllFacilityActivities(ActivityFacilitySearchRequest.builder()
+                .requestInfo(request.getRequestInfo()).criteria(criteria).build(), resolvedTenantId, null, false);
+        return count != null ? count : 0;
+    }
+
+    /**
+     * The INSTALLATION_REPORT_BOM document of each report _count counts, read page by page up to
+     * installation.report.download.max. An approved facility without a generated report is
+     * counted in missingReportCount instead of listed.
+     */
+    public InstallationReportDownloadResponse downloadApprovedInstallationReports(InstallationReportFilterRequest request, String tenantId) {
+        String resolvedTenantId = resolveTenantId(tenantId);
+        ActivityFacilitySearchCriteria criteria = buildApprovedInstallationReportCriteria(request, resolvedTenantId);
+        if (criteria == null) {
+            return InstallationReportDownloadResponse.builder().reports(Collections.emptyList()).build();
+        }
+        ActivityFacilitySearchRequest searchRequest = ActivityFacilitySearchRequest.builder()
+                .requestInfo(request.getRequestInfo()).criteria(criteria).build();
+
+        Integer totalCount = countAllFacilityActivities(searchRequest, resolvedTenantId, null, false);
+        int total = totalCount != null ? totalCount : 0;
+        int max = activityConfiguration.getInstallationReportDownloadMax();
+        int pageSize = activityConfiguration.getMaxLimit();
+
+        List<InstallationReportDownloadItem> reports = new ArrayList<>();
+        int missing = 0;
+        int read = 0;
+        while (read < Math.min(total, max)) {
+            List<ActivityFacility> page = searchActivityFacility(searchRequest,
+                    Math.min(pageSize, max - read), read, resolvedTenantId, false, null);
+            if (page == null || page.isEmpty()) {
+                break;
+            }
+            read += page.size();
+            for (ActivityFacility activityFacility : page) {
+                Document report = findLatestInstallationReportDocument(activityFacility, request.getRequestInfo());
+                if (report == null) {
+                    log.warn("No {} document found for approved activityFacilityId: {}",
+                            INSTALLATION_REPORT_BOM_DOCUMENT_TYPE, activityFacility.getId());
+                    missing++;
+                    continue;
+                }
+                reports.add(InstallationReportDownloadItem.builder()
+                        .activityFacilityId(activityFacility.getId())
+                        .facilityName(activityFacility.getFacility() != null
+                                ? activityFacility.getFacility().getFacilityName() : null)
+                        .filestoreId(report.getFileStoreId())
+                        .projectId(resolveProjectId(activityFacility))
+                        .projectName(resolveProjectName(activityFacility))
+                        .approvedAt(activityFacility.getCompletedAt())
+                        .build());
+            }
+        }
+        log.info("Installation report download: {} reports listed, {} without report, {} matching in total",
+                reports.size(), missing, total);
+        return InstallationReportDownloadResponse.builder()
+                .reports(reports)
+                .totalCount(total)
+                .missingReportCount(missing)
+                .truncated(total > read)
+                .build();
+    }
+
+    /**
+     * Search criteria for approved reports, or null when the projects asked for have no
+     * installation plan, so nothing can match. "Approved in" is completed_at: it is set on every
+     * workflow transition, so for a row in APPROVED_BY_QC_SPOC it is the approval time.
+     */
+    ActivityFacilitySearchCriteria buildApprovedInstallationReportCriteria(InstallationReportFilterRequest request, String tenantId) {
+        InstallationReportFilterCriteria filters = request.getCriteria() != null
+                ? request.getCriteria() : new InstallationReportFilterCriteria();
+        if (filters.getApprovedFrom() != null && filters.getApprovedTo() != null
+                && filters.getApprovedFrom() > filters.getApprovedTo()) {
+            throw new CustomException("INVALID_DATE_RANGE", "approvedFrom must not be after approvedTo");
+        }
+
+        List<String> fieldPlanIds = null;
+        List<String> projectIds = nonBlank(filters.getProjectIds());
+        if (!projectIds.isEmpty()) {
+            fieldPlanIds = activityValidator.getFieldPlanIdsByProjectIds(request.getRequestInfo(), projectIds, tenantId);
+            if (fieldPlanIds.isEmpty()) {
+                log.info("No installation plan found for projectIds: {} - no installation report matches", projectIds);
+                return null;
+            }
+        }
+        List<String> districtCodes = nonBlank(filters.getDistrictCodes());
+
+        return ActivityFacilitySearchCriteria.builder()
+                .tenantId(tenantId)
+                .statuses(List.of(APPROVED_BY_QC_SPOC))
+                .fieldPlanId(fieldPlanIds)
+                .boundaryCodes(districtCodes.isEmpty() ? null : districtCodes)
+                .completedFrom(filters.getApprovedFrom())
+                .completedTo(filters.getApprovedTo())
+                .build();
+    }
+
+    private static List<String> nonBlank(List<String> values) {
+        if (values == null) {
+            return Collections.emptyList();
+        }
+        return values.stream().filter(value -> value != null && !value.isBlank()).map(String::trim).distinct().toList();
     }
 
     /**
@@ -813,6 +954,10 @@ public class ActivityService {
         reviewerActionGuard.requireAssignedReviewer(request.getRequestInfo(), existingActivityFacitlity,
                 request.getWorkflow().getAction());
 
+        // Stored before the PDF is generated so the report header can print it; persisted with the
+        // rest of additionalDetails in step 6.
+        storeInvoiceNumber(request.getInvoiceNumber(), existingActivityFacitlity);
+
         // On every (re)submission, the BOM installation report PDF is regenerated and attached to
         // the workflow's documents BEFORE the transition call - that call is the only place
         // documents travel to workflow-v2. Regenerating every time (rather than skipping when one
@@ -899,6 +1044,21 @@ public class ActivityService {
 
         log.info("Workflow update completed for activity facility: {}, new status: {}", request.getActivityFacilityId(), updatedWorkflow.getState().getState());
         return new FacilityStatusWrapper(updatedActivityFacility, updatedWorkflow.getState().getState(), null, null);
+    }
+
+    /**
+     * Puts the manufacturer invoice number on the activity facility's additionalDetails under
+     * {@code invoiceNumber}. A null or blank value leaves any previously stored number untouched.
+     */
+    static void storeInvoiceNumber(String invoiceNumber, ActivityFacility activityFacility) {
+        if (invoiceNumber == null || invoiceNumber.isBlank()) {
+            return;
+        }
+        Map<String, Object> additionalDetails = activityFacility.getAdditionalDetails() != null
+                ? new HashMap<>(activityFacility.getAdditionalDetails())
+                : new HashMap<>();
+        additionalDetails.put(BomPdfService.INVOICE_NUMBER_KEY, invoiceNumber.trim());
+        activityFacility.setAdditionalDetails(additionalDetails);
     }
 
     /**
