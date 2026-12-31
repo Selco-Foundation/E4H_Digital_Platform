@@ -816,3 +816,35 @@ serviceMaps:
             - jsonPath: $.comments.*.auditDetails.lastModifiedBy
             - jsonPath: $.comments.*.auditDetails.createdTime
             - jsonPath: $.comments.*.auditDetails.lastModifiedTime
+
+    # version is assigned here (last version + 1). The unique constraint (activity_facility_id, version)
+    # rejects two simultaneous submissions; ON CONFLICT (id) makes a redelivered message harmless.
+    - version: 1.0
+      description: Persists installation report versions
+      fromTopic: save-activity-facility-report-version-topic
+      isTransaction: true
+      queryMaps:
+        - query: >
+            INSERT INTO activity_facility_report_version (
+              id, tenant_id, activity_facility_id, version, action,
+              submitted_by, submitted_at, process_instance_id, report_data, documents
+            ) VALUES (?, ?, ?,
+              (SELECT COALESCE(MAX(version), 0) + 1 FROM activity_facility_report_version WHERE activity_facility_id = ?),
+              ?, ?, ?, ?, ?, ?)
+            ON CONFLICT (id) DO NOTHING
+          basePath: $.reportVersions.*
+          jsonMaps:
+            - jsonPath: $.reportVersions.*.id
+            - jsonPath: $.reportVersions.*.tenantId
+            - jsonPath: $.reportVersions.*.activityFacilityId
+            - jsonPath: $.reportVersions.*.activityFacilityId
+            - jsonPath: $.reportVersions.*.action
+            - jsonPath: $.reportVersions.*.submittedBy
+            - jsonPath: $.reportVersions.*.submittedAt
+            - jsonPath: $.reportVersions.*.processInstanceId
+            - jsonPath: $.reportVersions.*.reportData
+              type: JSON
+              dbType: JSONB
+            - jsonPath: $.reportVersions.*.documents
+              type: JSON
+              dbType: JSONB

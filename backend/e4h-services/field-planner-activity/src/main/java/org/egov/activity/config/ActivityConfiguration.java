@@ -134,6 +134,10 @@ public class ActivityConfiguration {
     @Value("${bom.kafka.update.topic}")
     private String updateBOMTopic;
 
+    // Defaulted inline so environments that predate this property still start.
+    @Value("${report.version.kafka.create.topic:save-activity-facility-report-version-topic}")
+    private String createReportVersionTopic;
+
     @Value("${facility.user.kafka.create.topic}")
     private String createFacilityUserTopic;
 

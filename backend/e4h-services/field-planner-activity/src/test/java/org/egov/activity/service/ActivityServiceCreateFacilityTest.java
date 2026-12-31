@@ -76,6 +76,7 @@ class ActivityServiceCreateFacilityTest {
     @Mock private BomPdfService bomPdfService;
     @Mock private ActivityFacilityUserFanoutService fanoutService;
     @Mock private ReviewerActionGuard reviewerActionGuard;
+    @Mock private ReportVersionService reportVersionService;
 
     private ActivityService service;
 
@@ -100,7 +101,7 @@ class ActivityServiceCreateFacilityTest {
         service = new ActivityService(activityFacilityRepository, enrichment, config, validator, producer,
                 workflowService, serviceUtil, serviceRequestRepository, jdbcTemplate, facilityUsersService,
                 new ObjectMapper(), assignmentRepository, boundaryUtil, amcSchedulerService, analyticsService,
-                bomPdfService, fanoutService, reviewerActionGuard);
+                bomPdfService, fanoutService, reviewerActionGuard, reportVersionService);
     }
 
     private static ActivityFacility requested(String facilityId) {

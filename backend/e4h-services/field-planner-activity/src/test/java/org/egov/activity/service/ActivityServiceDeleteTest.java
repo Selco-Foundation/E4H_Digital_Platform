@@ -69,6 +69,7 @@ class ActivityServiceDeleteTest {
     @Mock private BomPdfService bomPdfService;
     @Mock private ActivityFacilityUserFanoutService fanoutService;
     @Mock private ReviewerActionGuard reviewerActionGuard;
+    @Mock private ReportVersionService reportVersionService;
 
     private ActivityService service;
 
@@ -81,7 +82,7 @@ class ActivityServiceDeleteTest {
         service = spy(new ActivityService(activityFacilityRepository, enrichment, config, validator, producer,
                 workflowService, serviceUtil, serviceRequestRepository, jdbcTemplate, facilityUsersService,
                 new ObjectMapper(), assignmentRepository, boundaryUtil, amcSchedulerService, analyticsService,
-                bomPdfService, fanoutService, reviewerActionGuard));
+                bomPdfService, fanoutService, reviewerActionGuard, reportVersionService));
     }
 
     private static ActivityFacility stored(String id, String status) {

@@ -72,6 +72,8 @@ public class BomPdfService {
     private static final String APPROVE_ACTION = "APPROVE";
 
     private static final String DOCUMENTS_KEY = "documents";
+    /** additionalDetails key of the ICC template data the activity facility was scheduled with. */
+    private static final String ICC_TEMPLATE_KEY = "bom";
     private static final String DOCUMENT_TYPE_KEY = "documentType";
     private static final String FILE_STORE_ID_KEY = "fileStoreId";
 
@@ -122,25 +124,32 @@ public class BomPdfService {
         this.facilityWorkflowService = facilityWorkflowService;
     }
 
+    /** Same as {@link #generateInstallationReport}, for callers that only need the fileStoreId. */
+    public String generateInstallationReportPdf(RequestInfo requestInfo, ActivityFacility activityFacility,
+                                                List<Document> workflowDocuments) {
+        return generateInstallationReport(requestInfo, activityFacility, workflowDocuments).fileStoreId();
+    }
+
     /**
      * Generates the BOM installation-report PDF via pdf-service and returns the resulting
-     * fileStoreId.
+     * fileStoreId, along with the BOM and the assets read to build it.
      *
      * @param workflowDocuments documents carried on the incoming workflow. The installation images
      *                          among them are rendered inside the report and the appendable ones are
      *                          merged onto its end, both by
      *                          {@link BomService#generateAndSaveBOMPdfToFilestore}; may be null.
      */
-    public String generateInstallationReportPdf(RequestInfo requestInfo, ActivityFacility activityFacility,
-                                                List<Document> workflowDocuments) {
-        log.trace("Entering generateInstallationReportPdf method for activityFacilityId: {}", activityFacility.getId());
+    public InstallationReportPdf generateInstallationReport(RequestInfo requestInfo, ActivityFacility activityFacility,
+                                                            List<Document> workflowDocuments) {
+        log.trace("Entering generateInstallationReport method for activityFacilityId: {}", activityFacility.getId());
         String tenantId = activityFacility.getTenantId();
 
         String systemType = resolveSystemType(activityFacility);
         BillOfMaterial bom = findBomForActivityFacility(requestInfo, activityFacility, tenantId);
         Map<String, Object> bomData = buildBomData(requestInfo, activityFacility, bom);
         bomData.put(DOCUMENTS_KEY, toPdfDocuments(workflowDocuments));
-        bomData.putAll(buildSerialNumbersByAssetType(requestInfo, activityFacility.getId(), tenantId));
+        List<Asset> assets = searchAssets(requestInfo, activityFacility.getId(), tenantId);
+        bomData.putAll(buildSerialNumbersByAssetType(assets, activityFacility.getId()));
 
         GenerateBOMPdfRequest pdfRequest = GenerateBOMPdfRequest.builder()
                 .requestInfo(requestInfo)
@@ -151,7 +160,7 @@ public class BomPdfService {
         String fileStoreId = bomService.generateAndSaveBOMPdfToFilestore(pdfRequest, tenantId);
         log.info("BOM installation report PDF generated for activityFacilityId: {}, filestoreId: {}",
                 activityFacility.getId(), fileStoreId);
-        return fileStoreId;
+        return new InstallationReportPdf(fileStoreId, bom, assets);
     }
 
     private String resolveSystemType(ActivityFacility activityFacility) {
@@ -184,11 +193,37 @@ public class BomPdfService {
         return boms.get(0);
     }
 
+    /**
+     * Copies the optional-image ICC Yes/No toggles (BomService.IMAGE_TOGGLE_KEYS) that bom.data lacks
+     * from the ICC template saved on the activity facility (additionalDetails.bom). The mobile submit
+     * replaces bom.data wholesale and may leave them out, and a missing image toggle would make the
+     * report show a blank space instead of "N/A" for a skipped image. A value already in bom.data
+     * wins. Only the image toggles are copied - not the BOM section ones (bom_*_applicable), which
+     * the report does not read.
+     */
+    @SuppressWarnings("unchecked")
+    static void addMissingImageToggles(Map<String, Object> data, ActivityFacility activityFacility) {
+        Object iccTemplate = activityFacility.getAdditionalDetails() != null
+                ? activityFacility.getAdditionalDetails().get(ICC_TEMPLATE_KEY)
+                : null;
+        if (!(iccTemplate instanceof Map)) {
+            return;
+        }
+        Map<String, Object> template = (Map<String, Object>) iccTemplate;
+        for (String key : BomService.IMAGE_TOGGLE_KEYS) {
+            Object value = template.get(key);
+            if (value != null && data.get(key) == null) {
+                data.put(key, value);
+            }
+        }
+    }
+
     private Map<String, Object> buildBomData(RequestInfo requestInfo, ActivityFacility activityFacility, BillOfMaterial bom) {
         Map<String, Object> data = new HashMap<>();
         if (bom.getData() != null) {
             data.putAll(bom.getData());
         }
+        addMissingImageToggles(data, activityFacility);
         data.putAll(BomUomUtil.countUnits(data));
 
         Facility facility = activityFacility.getFacility();
@@ -347,13 +382,13 @@ public class BomPdfService {
      * </pre>
      * srNo restarts at 1 for each type and follows the order asset-registry returns.
      */
-    private Map<String, Object> buildSerialNumbersByAssetType(RequestInfo requestInfo, String activityFacilityId, String tenantId) {
+    private Map<String, Object> buildSerialNumbersByAssetType(List<Asset> assets, String activityFacilityId) {
         Map<String, List<Map<String, Object>>> serialNumbersByKey = new LinkedHashMap<>();
         for (String bomDataKey : SERIAL_NUMBER_KEY_BY_ASSET_TYPE.values()) {
             serialNumbersByKey.put(bomDataKey, new ArrayList<>());
         }
 
-        for (Asset asset : searchAssets(requestInfo, activityFacilityId, tenantId)) {
+        for (Asset asset : assets) {
             if (asset == null || asset.getAssetTypeID() == null) {
                 continue;
             }
